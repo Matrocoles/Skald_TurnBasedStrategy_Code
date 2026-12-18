@@ -90,6 +90,14 @@ class SKALD_API UBattleHUDWidget : public UUserWidget {
 public:
   UBattleHUDWidget(const FObjectInitializer &ObjectInitializer);
 
+  virtual void NativeOnInitialized() override;
+  virtual FReply NativeOnPreviewKeyDown(const FGeometry &Geometry,
+                                       const FKeyEvent &Event) override;
+
+  /** Build the compact layout on other HUD variants as well. */
+  UPROPERTY(EditDefaultsOnly, Category = "Skald|Battle|Layout")
+  bool bUseCompactBattleLayout = false;
+
   virtual void NativeConstruct() override;
   virtual void NativeTick(const FGeometry &MyGeometry,
                           float InDeltaTime) override;
@@ -611,6 +619,32 @@ public:
       AFighterPawn *Attacker, AFighterPawn *Defender, const FDiceRollResult &Result) const;
 
 private:
+  void BuildCompactLayout();
+  void SyncCompactLayout();
+  UFUNCTION()
+  void ToggleFriendlySheet();
+  UFUNCTION()
+  void ToggleEnemySheet();
+  UFUNCTION()
+  void CloseCompactSheet();
+  UFUNCTION()
+  void ToggleCompactRoster();
+
+  // The runtime widget tree owns these controls throughout the HUD lifetime.
+  TWeakObjectPtr<UWidget> CompactFriendlySheet;
+  TWeakObjectPtr<UWidget> CompactEnemySheet;
+  TWeakObjectPtr<UWidget> CompactRoster;
+  TWeakObjectPtr<UButton> CompactFriendlyButton;
+  TWeakObjectPtr<UButton> CompactEnemyButton;
+  TWeakObjectPtr<UImage> CompactPortrait;
+  TWeakObjectPtr<UImage> CompactEnemyPortrait;
+  TWeakObjectPtr<UTextBlock> CompactName;
+  TWeakObjectPtr<UTextBlock> CompactHealth;
+  TWeakObjectPtr<UTextBlock> CompactActions;
+  TWeakObjectPtr<UImage> CompactHealthFill;
+  TWeakObjectPtr<UTextBlock> CompactAbilities;
+  float CompactRefreshTime = 0.f;
+
   void UpdateEnemyStatPanel(AFighterPawn *Fighter);
   void RefreshEnemyDisplayAfterResolution();
   void ClearEnemyStatPanel();

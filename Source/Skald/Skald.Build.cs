@@ -8,6 +8,10 @@ public class Skald : ModuleRules
         {
                 PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 
+                RuntimeDependencies.Add("$(ProjectDir)/Content/SkaldHUD/Frame.jpg", StagedFileType.UFS);
+
+                RuntimeDependencies.Add("$(ProjectDir)/Content/SkaldHUD/Commands.jpg", StagedFileType.UFS);
+
                 PublicDependencyModuleNames.AddRange(new string[]
                 {
                         "Core",

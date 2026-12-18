@@ -271,6 +271,13 @@ void UBattleHUDWidget::NativeTick(const FGeometry &MyGeometry,
                                   float InDeltaTime) {
   Super::NativeTick(MyGeometry, InDeltaTime);
   UpdateCombatFloaters(InDeltaTime);
+  if (CompactFriendlySheet.IsValid()) {
+    CompactRefreshTime -= InDeltaTime;
+    if (CompactRefreshTime <= 0.f) {
+      CompactRefreshTime = 0.05f;
+      SyncCompactLayout();
+    }
+  }
 }
 
 void UBattleHUDWidget::NativeDestruct() {
@@ -346,6 +353,10 @@ void UBattleHUDWidget::NativeDestruct() {
   }
   HideAbilityTriggeredText();
 
+  CloseCompactSheet();
+  if (CompactRoster.IsValid()) {
+    CompactRoster->SetVisibility(ESlateVisibility::Collapsed);
+  }
   Super::NativeDestruct();
 }
 
