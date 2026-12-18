@@ -531,8 +531,14 @@ public:
 
   bool IsInitiativePromptActive() const;
 
-  /** Update the round and initiative labels. */
+  /** Compatibility for controllers that only supply the formatted round. */
   void SetRoundInfo(const FText &RoundLabel, const FText &InitiativeLabel);
+
+  /** Prefer the numeric round ID when available. */
+  void SetRoundInfo(int32 RoundNumber, const FText &RoundLabel,
+                    const FText &InitiativeLabel);
+  /** Dismiss the current banner without rearming it for this round. */
+  void HideInitiativeText();
 
   /** Update the label that shows whose turn is active. */
   void SetPlayersTurnLabel(const FText &PlayerLabel);
@@ -772,8 +778,8 @@ private:
   /** Cached numeric value for the pending dice render target update. */
   int32 PendingDiceRenderValue = 0;
 
-  /** Hide the initiative text after the timer elapses. */
-  void HideInitiativeText();
+  void UpdateRoundAnnouncement(TOptional<int32> RoundNumber,
+                               const FText &RoundLabel, const FText &InitiativeLabel);
 
   /** Reveal the initiative roll button after a short delay. */
   void RevealInitiativeRollButton();
@@ -971,6 +977,9 @@ private:
 
   /** Timer managing initiative label visibility. */
   FTimerHandle InitiativeHideTimer;
+  TOptional<int32> LastAnnouncedInitiativeRound;
+  FText LastAnnouncedRoundLabel;
+  bool bInitiativeAnnouncementActive = false;
 
   /** Timer delaying the display of the initiative roll button. */
   FTimerHandle InitiativeRollButtonDelayTimer;

@@ -94,6 +94,9 @@ UBattleHUDWidget::UBattleHUDWidget(const FObjectInitializer &ObjectInitializer)
 
 void UBattleHUDWidget::NativeConstruct() {
   Super::NativeConstruct();
+  LastAnnouncedInitiativeRound.Reset();
+  LastAnnouncedRoundLabel = FText::GetEmpty();
+  HideInitiativeText();
 
   if (MoveButton) {
     MoveButton->OnClicked.AddDynamic(this,
@@ -351,6 +354,7 @@ void UBattleHUDWidget::NativeDestruct() {
   if (UWorld *World = GetWorld()) {
     World->GetTimerManager().ClearTimer(AbilityTriggerHideTimer);
   }
+  HideInitiativeText();
   HideAbilityTriggeredText();
 
   CloseCompactSheet();
@@ -1872,38 +1876,60 @@ void UBattleHUDWidget::UpdatePassiveAbilityIcon(
 
 void UBattleHUDWidget::SetRoundInfo(const FText &RoundLabel,
                                     const FText &InitiativeLabel) {
+  UpdateRoundAnnouncement(TOptional<int32>(), RoundLabel, InitiativeLabel);
+}
+
+void UBattleHUDWidget::SetRoundInfo(int32 RoundNumber, const FText &RoundLabel,
+                                    const FText &InitiativeLabel) {
+  UpdateRoundAnnouncement(TOptional<int32>(RoundNumber), RoundLabel, InitiativeLabel);
+}
+
+void UBattleHUDWidget::UpdateRoundAnnouncement(
+    TOptional<int32> RoundNumber, const FText &RoundLabel, const FText &InitiativeLabel) {
   if (RoundText) {
     RoundText->SetText(RoundLabel);
   }
-  if (InitiativeText) {
-    InitiativeText->SetText(InitiativeLabel);
-    const bool bHasInitiativeText = !InitiativeLabel.IsEmptyOrWhitespace();
-    InitiativeText->SetVisibility(bHasInitiativeText
-                                      ? ESlateVisibility::HitTestInvisible
-                                      : ESlateVisibility::Collapsed);
+  if (RoundNumber.IsSet() ? RoundNumber.GetValue() <= 0 : RoundLabel.IsEmptyOrWhitespace()) {
+    LastAnnouncedInitiativeRound.Reset();
+    LastAnnouncedRoundLabel = FText::GetEmpty();
+    HideInitiativeText();
+    return;
+  }
 
-    if (UWorld *World = GetWorld()) {
-      FTimerManager &TimerManager = World->GetTimerManager();
-      TimerManager.ClearTimer(InitiativeHideTimer);
+  // A refresh must neither restart the timer nor replay an expired banner.
+  const bool bSameRound = RoundNumber.IsSet() && LastAnnouncedInitiativeRound.IsSet()
+      ? RoundNumber.GetValue() == LastAnnouncedInitiativeRound.GetValue()
+      : !LastAnnouncedRoundLabel.IsEmpty() && LastAnnouncedRoundLabel.EqualTo(RoundLabel);
+  if (bSameRound) {
+    return;
+  }
 
-      if (bHasInitiativeText) {
-        const TWeakObjectPtr<UBattleHUDWidget> WeakThis(this);
-        FTimerDelegate TimerDelegate;
-        TimerDelegate.BindLambda([WeakThis]() {
-          if (WeakThis.IsValid()) {
-            WeakThis->HideInitiativeText();
-          }
-        });
+  HideInitiativeText();
+  if (!InitiativeText || InitiativeLabel.IsEmptyOrWhitespace()) {
+    return;
+  }
 
-        TimerManager.SetTimer(InitiativeHideTimer, TimerDelegate, 3.f, false);
-      }
-    }
+  LastAnnouncedInitiativeRound = RoundNumber;
+  LastAnnouncedRoundLabel = RoundLabel;
+  bInitiativeAnnouncementActive = true;
+  InitiativeText->SetText(InitiativeLabel);
+  InitiativeText->SetVisibility(ESlateVisibility::HitTestInvisible);
+  if (PlayersTurnText && !CompactFriendlySheet.IsValid()) {
+    PlayersTurnText->SetVisibility(ESlateVisibility::Collapsed);
+  }
+  if (UWorld *World = GetWorld()) {
+    World->GetTimerManager().SetTimer(InitiativeHideTimer, this,
+        &UBattleHUDWidget::HideInitiativeText, 3.f, false);
+  } else {
+    HideInitiativeText();
   }
 }
 
 void UBattleHUDWidget::SetPlayersTurnLabel(const FText &PlayerLabel) {
   if (PlayersTurnText) {
     PlayersTurnText->SetText(PlayerLabel);
+    PlayersTurnText->SetVisibility(bInitiativeAnnouncementActive && !CompactFriendlySheet.IsValid()
+        ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
   }
 }
 
@@ -2244,10 +2270,16 @@ void UBattleHUDWidget::HandleDiceRenderTargetUpdate(UCanvas *Canvas, int32 Width
 }
 
 void UBattleHUDWidget::HideInitiativeText() {
-  if (!InitiativeText) {
-    return;
+  if (UWorld *World = GetWorld()) {
+    World->GetTimerManager().ClearTimer(InitiativeHideTimer);
   }
-  InitiativeText->SetVisibility(ESlateVisibility::Collapsed);
+  bInitiativeAnnouncementActive = false;
+  if (InitiativeText) {
+    InitiativeText->SetVisibility(ESlateVisibility::Collapsed);
+  }
+  if (PlayersTurnText) {
+    PlayersTurnText->SetVisibility(ESlateVisibility::HitTestInvisible);
+  }
 }
 
 void UBattleHUDWidget::ShowCombatFloater(const FVector &WorldLocation,
