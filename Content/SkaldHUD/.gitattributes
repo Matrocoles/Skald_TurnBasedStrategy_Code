@@ -1,0 +1,3 @@
+# Small runtime HUD textures stored directly in Git.
+/Commands.jpg -filter -diff -merge -text
+/Frame.jpg -filter -diff -merge -text
