@@ -44,6 +44,10 @@ public:
     /** Returns whether a given roll spawned physical dice actors. */
     bool DidRollUsePhysicalDice(const FGuid& RollId) const;
 
+    /** Read-only handles to the current simulation for local HUD capture. */
+    bool GetRollScene(const FGuid& Id, TArray<AActor*>& Actors, FVector& Extent,
+                      bool& bInitiative) const;
+
     /**
      * Schedule authoritative roll callbacks for results rendered elsewhere.
      * This intentionally does not spawn an arena or dice actors.
@@ -140,6 +144,8 @@ private:
     void HandleDieSettled(ASkaldDiceD6* Dice, int32 FaceValue);
 
     TMap<FGuid, FActiveRoll> ActiveRolls;
+    // A completed roll may still have a physical arena during its cleanup delay.
+    TArray<TWeakObjectPtr<ADiceRollArena>> PresentationArenas;
 
     struct FDeferredInitiativeCleanup
     {

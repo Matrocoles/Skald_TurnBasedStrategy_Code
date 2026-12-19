@@ -159,6 +159,22 @@ bool USkaldDiceManager::IsRollActive(const FGuid& RollId) const
     return RollId.IsValid() && ActiveRolls.Contains(RollId);
 }
 
+bool USkaldDiceManager::GetRollScene(const FGuid& Id, TArray<AActor*>& Actors,
+                                     FVector& Extent, bool& bInitiative) const
+{
+    Actors.Reset();
+    const auto* Roll = ActiveRolls.Find(Id);
+    if (!Roll || !Roll->bSpawnedPhysicalDice || !Roll->Arena.IsValid() || !Config) return false;
+    bInitiative = Roll->bIsInitiative;
+    Extent = Config->ArenaBounds.GetExtent();
+    Actors.Add(Roll->Arena.Get());
+    for (const auto& Die : Roll->Dice)
+    {
+        if (Die.Actor.IsValid()) Actors.Add(Die.Actor.Get());
+    }
+    return Actors.Num() > 1;
+}
+
 bool USkaldDiceManager::DidRollUsePhysicalDice(const FGuid& RollId) const
 {
     if (const FActiveRoll* Roll = ActiveRolls.Find(RollId))
@@ -446,30 +462,22 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
         return false;
     }
 
-    FVector ArenaLocation = Config->ArenaBounds.GetCenter();
-    FRotator ArenaRotation = FRotator::ZeroRotator;
+    // Use separate elevated stages for overlapping throws. The world camera
+    // never enters these stages. Keep the shared initiative arena until release.
+    const double Spacing = FMath::Max(5000.0, double(Config->ArenaBounds.GetExtent().GetMax()) * 6.0);
+    FVector ArenaLocation(0, 0, 50000);
+    PresentationArenas.RemoveAll([](const TWeakObjectPtr<ADiceRollArena>& Item) { return !Item.IsValid(); });
+    for (int32 Lane = 0; Lane <= PresentationArenas.Num(); ++Lane)
+    {
+        ArenaLocation.X = Lane * Spacing;
+        if (!PresentationArenas.ContainsByPredicate([&](const TWeakObjectPtr<ADiceRollArena>& Item) {
+            return FVector::DistSquared(Item->GetActorLocation(), ArenaLocation) < Spacing * Spacing * .5;
+        })) break;
+    }
+    const FRotator ArenaRotation = FRotator::ZeroRotator;
     ADiceRollArena* Arena = ResolveInitiativeArenaForRoll(Roll);
-
     if (!Arena)
     {
-        if (Config->bAnchorArenaToCamera)
-        {
-            if (APlayerController* PlayerController = World->GetFirstPlayerController())
-            {
-                FVector ViewLocation = FVector::ZeroVector;
-                FRotator ViewRotation = FRotator::ZeroRotator;
-                PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
-
-                const FVector Offset = ViewRotation.RotateVector(Config->ArenaCameraRelativeOffset);
-                ArenaLocation = ViewLocation + Offset;
-
-                if (Config->bMatchCameraYaw)
-                {
-                    ArenaRotation = FRotator(0.f, ViewRotation.Yaw, 0.f);
-                }
-            }
-        }
-
         const FTransform ArenaTransform(ArenaRotation, ArenaLocation);
 
         FActorSpawnParameters ArenaParams;
@@ -486,6 +494,7 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
         Arena->ConfigureArena(Config);
         Arena->FinishSpawning(ArenaTransform);
         Arena->SetActorLocationAndRotation(ArenaLocation, ArenaRotation);
+        PresentationArenas.Add(Arena);
         Roll.Arena = Arena;
 
         if (Roll.bIsInitiative && bHoldInitiativeDiceUntilRelease)
@@ -493,26 +502,6 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
             SharedInitiativeArena = Arena;
         }
     }
-    else if (Config->bAnchorArenaToCamera)
-    {
-        if (APlayerController* PlayerController = World->GetFirstPlayerController())
-        {
-            FVector ViewLocation = FVector::ZeroVector;
-            FRotator ViewRotation = FRotator::ZeroRotator;
-            PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
-
-            const FVector Offset = ViewRotation.RotateVector(Config->ArenaCameraRelativeOffset);
-            ArenaLocation = ViewLocation + Offset;
-
-            if (Config->bMatchCameraYaw)
-            {
-                ArenaRotation = FRotator(0.f, ViewRotation.Yaw, 0.f);
-            }
-
-            Arena->SetActorLocationAndRotation(ArenaLocation, ArenaRotation);
-        }
-    }
-
     const FVector ArenaCenter = Arena->GetActorLocation();
     const FVector Extent = Config->ArenaBounds.GetExtent();
     const float SpawnSpread = FMath::Max(Config->SpawnSpread, 10.f);

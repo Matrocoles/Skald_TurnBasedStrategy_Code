@@ -3959,9 +3959,33 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   // Push the resolved world-state values before checking victory conditions.
   // CheckVictoryConditions can ServerTravel to the end screen, so do not touch
   // Source/Target actors or issue the resolution RPC after that point.
+  // Send a self-contained report to each owning client after opening the
+  // acknowledgement window. Do not rely on the battle manager still existing.
+  FS_BattlePayload Report;
+  Report.AttackerPlayerID = Battle.AttackerPlayerID;
+  Report.DefenderPlayerID = Battle.DefenderPlayerID;
+  Report.AttackerFaction = Battle.AttackerFaction;
+  Report.DefenderFaction = Battle.DefenderFaction;
+  Report.AttackerDisplayName = Battle.AttackerDisplayName;
+  Report.DefenderDisplayName = Battle.DefenderDisplayName;
+  Report.DefenderTerritoryName = Target->TerritoryName;
+  Report.ArmyCountSent = AttackerCommitted;
+  Report.DefenderArmyCount = DefenderCommitted;
+  const bool bCaptured = Resolution.AttackerSurvivorArmyCost > 0 &&
+                         Resolution.DefenderSurvivorArmyCost <= 0;
+  const bool bDraw = Resolution.AttackerSurvivorArmyCost <= 0 &&
+                     Resolution.DefenderSurvivorArmyCost <= 0;
   ClientBattleResolved(WinningPlayerID, AttackerCasualties, DefenderCasualties,
                        ResolvedFromTerritoryID, ResolvedTargetTerritoryID,
                        NewOwnerPlayerID, ResolvedSourceArmy, ResolvedTargetArmy);
+
+  for (auto It = World->GetPlayerControllerIterator(); It; ++It) {
+    auto *PC = Cast<ASkaldPlayerController>(It->Get());
+    if (PC && (PC->GetLocalPlayer() || PC->GetNetConnection())) {
+      PC->ClientPresentBattleReport(Report, bDraw ? INDEX_NONE : WinningPlayerID,
+          AttackerCasualties, DefenderCasualties, ResolvedTargetArmy, bCaptured);
+    }
+  }
 
   // The battle result multicast above is the final consumer of the replicated
   // battle context. Clear it before normal overworld play resumes so local
@@ -4010,21 +4034,6 @@ void ATurnManager::ClientBattleResolved_Implementation(
            World->GetPlayerControllerIterator();
        It; ++It) {
     if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(It->Get())) {
-      if (USkaldMainHUDWidget *HUD = PC->GetHUDWidget()) {
-        FString WinnerName = TEXT("Unknown");
-        if (ASkaldGameState *GSLocal =
-                World->GetGameState<ASkaldGameState>()) {
-          if (ASkaldPlayerState *WinnerPS =
-                  GSLocal->GetPlayerById(WinningPlayerID)) {
-            WinnerName =
-                GetResolvedPlayerName(WinnerPS, TEXT("ClientBattleResolved"));
-          }
-        }
-        const FString Msg = FString::Printf(
-            TEXT("%s won: A-%d D-%d casualties"), *WinnerName,
-            AttackerCasualties, DefenderCasualties);
-        HUD->UpdateInitiativeText(Msg);
-      }
       PC->HandleWorldStateChanged();
     }
   }

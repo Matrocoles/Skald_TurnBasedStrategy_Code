@@ -467,6 +467,8 @@ private:
         FVector CameraTransitionTargetLocation = FVector::ZeroVector;
         FRotator CameraTransitionStartRotation = FRotator::ZeroRotator;
         FRotator CameraTransitionTargetRotation = FRotator::ZeroRotator;
+        float FocusLift = 0.f;
+        bool bManualBattleZoom = false;
         float CameraTransitionStartZoom = 0.f;
         float CameraTransitionTargetZoom = 0.f;
 

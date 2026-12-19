@@ -238,16 +238,13 @@ void ASkald_PlayerCharacter::ApplyBattleMouseDragInput()
 
 void ASkald_PlayerCharacter::OrbitBattleCamera(const FVector2D& MouseDelta)
 {
-        if (!bBattleCameraActive || bCameraTransitionActive || MouseDelta.IsNearlyZero())
+        if (!bBattleCameraActive || MouseDelta.IsNearlyZero())
         {
                 return;
         }
 
-        if (bBattleCameraLocked)
-        {
-                bHasManuallyRotatedWhileLocked = true;
-        }
-
+        if (bCameraTransitionActive) ClearBattleCameraLock();
+        bHasManuallyRotatedWhileLocked = true;
         DesiredBattleRotation.Yaw = FRotator::NormalizeAxis(
                 DesiredBattleRotation.Yaw + (MouseDelta.X * BattleMouseYawSpeed));
         DesiredBattleRotation.Pitch = FMath::Clamp(
@@ -325,6 +322,7 @@ void ASkald_PlayerCharacter::Tick(float DeltaTime)
         {
                 if (bCameraTransitionActive)
                 {
+                        ApplyBattleMouseDragInput();
                         UpdateCameraTransition(DeltaTime);
                 }
                 else
@@ -496,11 +494,8 @@ void ASkald_PlayerCharacter::BattleRotateCamera(float Value)
                 return;
         }
 
-        if (bBattleCameraLocked)
-        {
-                bHasManuallyRotatedWhileLocked = true;
-        }
-
+        if (bCameraTransitionActive) ClearBattleCameraLock();
+        bHasManuallyRotatedWhileLocked = true;
         const float YawDelta = Value * BattleKeyboardYawSpeed * DeltaTime;
         DesiredBattleRotation.Yaw = FRotator::NormalizeAxis(DesiredBattleRotation.Yaw + YawDelta);
 }
@@ -582,7 +577,9 @@ void ASkald_PlayerCharacter::AdjustZoom(float Value)
 
 	if (bBattleCameraActive)
 {
-		const float TargetZoom = DesiredBattleZoom - (Value * BattleZoomStep);
+		if (bCameraTransitionActive) ClearBattleCameraLock();
+                bManualBattleZoom = true;
+                const float TargetZoom = DesiredBattleZoom - (Value * BattleZoomStep);
 		DesiredBattleZoom = FMath::Clamp(TargetZoom, MinBattleZoom, MaxBattleZoom);
 	}
 	else
@@ -848,6 +845,8 @@ void ASkald_PlayerCharacter::SetBattleCameraActive(bool bActive)
         if (bActive)
         {
                 ClearOverviewCameraFocus();
+                bManualBattleZoom = false;
+                bHasManuallyRotatedWhileLocked = false;
 
                 CachedDefaultArmLength = CameraBoom->TargetArmLength;
                 CachedDefaultBoomRotation = CameraBoom->GetRelativeRotation();
@@ -928,27 +927,29 @@ void ASkald_PlayerCharacter::FocusCameraOnActor(AActor* FocusActor)
         }
 
         // Reconciliation often re-sends the same focus. Respect manual orbit.
-        if (bBattleCameraLocked && LockedBattleActor.Get() == FocusActor &&
-            bHasManuallyRotatedWhileLocked)
+        if (bBattleCameraLocked && LockedBattleActor.Get() == FocusActor)
         {
                 return;
         }
+        const bool KeepOrbit = bHasManuallyRotatedWhileLocked;
         LockedBattleActor = FocusActor;
         bBattleCameraLocked = true;
-        bHasManuallyRotatedWhileLocked = false;
         BattleCameraVelocity = FVector::ZeroVector;
-
-        DesiredBattleZoom = FMath::Clamp(LockedBattleZoom, MinBattleZoom, MaxBattleZoom);
-
-        if (bAutoFaceLockTarget)
+        const FVector Target = FocusActor->GetActorLocation() + GetBattleLockWorldOffset(FocusActor);
+        const float Distance = FVector::Dist2D(GetActorLocation(), Target);
+        const float Zoom = FMath::Clamp(bManualBattleZoom ? DesiredBattleZoom : LockedBattleZoom,
+                                          MinBattleZoom, MaxBattleZoom);
+        FRotator Facing = CurrentBattleRotation;
+        if (!KeepOrbit)
         {
-                const FRotator TargetRotation = FocusActor->GetActorRotation();
-                DesiredBattleRotation.Yaw = TargetRotation.Yaw + LockedBattleYawOffset;
+                if (bAutoFaceLockTarget) Facing.Yaw = FocusActor->GetActorRotation().Yaw + LockedBattleYawOffset;
+                Facing.Pitch = FMath::Clamp(LockedBattlePitch, MinBattlePitch, MaxBattlePitch);
         }
-
-        const float ClampedPitch = FMath::Clamp(LockedBattlePitch, MinBattlePitch, MaxBattlePitch);
-        DesiredBattleRotation.Pitch = ClampedPitch;
-        DesiredBattleRotation.Roll = 0.f;
+        Facing.Roll = 0.f;
+        const float Duration = FMath::Clamp(.26f + Distance / 3600.f, .26f, .88f);
+        StartCameraTransition(Target, Facing, Zoom, Duration);
+        FocusLift = FMath::Min(FMath::Max(0.f, MaxBattleZoom - FMath::Max(CameraTransitionStartZoom, Zoom)),
+                               FMath::Clamp((Distance - 325.f) * .48f, 0.f, 780.f));
 }
 
 void ASkald_PlayerCharacter::ClearCameraFocus()
@@ -975,6 +976,7 @@ void ASkald_PlayerCharacter::StartCameraTransition(const FVector& TargetLocation
         CameraTransitionTargetRotation = TargetRotation;
         CameraTransitionStartZoom = GetCurrentBattleCameraZoom();
         CameraTransitionTargetZoom = FMath::Clamp(TargetZoom, MinBattleZoom, MaxBattleZoom);
+        FocusLift = 0.f;
         CameraTransitionElapsed = 0.f;
         CameraTransitionDuration = SanitisedDuration;
         bCameraTransitionActive = true;
@@ -994,19 +996,29 @@ void ASkald_PlayerCharacter::UpdateCameraTransition(float DeltaTime)
         const float Duration = FMath::Max(CameraTransitionDuration, KINDA_SMALL_NUMBER);
         const float Alpha = FMath::Clamp(CameraTransitionElapsed / Duration, 0.f, 1.f);
 
-        const FVector NewLocation = FMath::Lerp(CameraTransitionStartLocation, CameraTransitionTargetLocation, Alpha);
+        if (bBattleCameraLocked)
+        {
+                AActor* Target = LockedBattleActor.Get();
+                if (!Target) { ClearBattleCameraLock(); return; }
+                CameraTransitionTargetLocation = Target->GetActorLocation() + GetBattleLockWorldOffset(Target);
+        }
+        const float Delay = FocusLift > 0.f ? .18f : 0.f;
+        const float Progress = FMath::SmoothStep(Delay, 1.f, Alpha);
+        const FVector NewLocation = FMath::Lerp(CameraTransitionStartLocation, CameraTransitionTargetLocation, Progress);
         SetActorLocation(NewLocation);
 
         const FQuat StartQuat = CameraTransitionStartRotation.Quaternion();
         const FQuat TargetQuat = CameraTransitionTargetRotation.Quaternion();
-        const FQuat BlendedQuat = FQuat::Slerp(StartQuat, TargetQuat, Alpha).GetNormalized();
+        const FQuat BlendedQuat = FQuat::Slerp(StartQuat, TargetQuat, Progress).GetNormalized();
         const FRotator NewRotation = BlendedQuat.Rotator();
 
         DesiredBattleRotation = NewRotation;
         CurrentBattleRotation = NewRotation;
 
-        const float NewZoom = FMath::Lerp(CameraTransitionStartZoom, CameraTransitionTargetZoom, Alpha);
-        DesiredBattleZoom = NewZoom;
+        const float Arc = FMath::SmoothStep(0.f, .36f, Alpha) * (1.f - FMath::SmoothStep(.48f, 1.f, Alpha));
+        const float NewZoom = FMath::Lerp(CameraTransitionStartZoom, CameraTransitionTargetZoom, Progress)
+                            + FocusLift * Arc;
+        DesiredBattleZoom = CameraTransitionTargetZoom;
 
         if (CameraBoom)
         {
@@ -1021,7 +1033,7 @@ void ASkald_PlayerCharacter::UpdateCameraTransition(float DeltaTime)
                 DesiredBattleRotation = CameraTransitionTargetRotation;
                 CurrentBattleRotation = CameraTransitionTargetRotation;
 
-                        if (CameraBoom)
+                if (CameraBoom)
                 {
                         CameraBoom->SetWorldRotation(CameraTransitionTargetRotation);
                         CameraBoom->TargetArmLength = CameraTransitionTargetZoom;
@@ -1075,7 +1087,7 @@ void ASkald_PlayerCharacter::UpdateBattleCamera(float DeltaTime)
         const FRotator YawRotation(0.f, CurrentBattleRotation.Yaw, 0.f);
         const FVector ForwardVector = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
         const FVector RightVector = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-        FVector DesiredVelocity = (ForwardVector * BattleMoveInput.X + RightVector * BattleMoveInput.Y) * BattlePanSpeed;
+        const FVector DesiredVelocity = (ForwardVector * BattleMoveInput.X + RightVector * BattleMoveInput.Y).GetClampedToMaxSize(1.f) * BattlePanSpeed;
 
         BattleCameraVelocity = FMath::VInterpTo(BattleCameraVelocity, DesiredVelocity, DeltaTime, BattlePanSmoothing);
 
@@ -1095,13 +1107,11 @@ void ASkald_PlayerCharacter::ClearBattleCameraLock()
         bBattleCameraLocked = false;
         LockedBattleActor = nullptr;
         BattleCameraVelocity = FVector::ZeroVector;
-        bHasManuallyRotatedWhileLocked = false;
-        bBattleRightMouseDragActive = false;
-
-        DesiredBattleZoom = FMath::Clamp(DefaultBattleZoom, MinBattleZoom, MaxBattleZoom);
-        const float ClampedPitch = FMath::Clamp(DefaultBattlePitch, MinBattlePitch, MaxBattlePitch);
-        DesiredBattleRotation.Pitch = ClampedPitch;
-        DesiredBattleRotation.Roll = 0.f;
+        bCameraTransitionActive = false;
+        FocusLift = 0.f;
+        // Releasing a fighter must not pull the view back to its spawn pose.
+        DesiredBattleZoom = GetCurrentBattleCameraZoom();
+        DesiredBattleRotation = CurrentBattleRotation;
 }
 
 FVector ASkald_PlayerCharacter::GetBattleLockWorldOffset(const AActor* FocusActor) const

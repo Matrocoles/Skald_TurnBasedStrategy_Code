@@ -15,7 +15,12 @@ class SKALD_API UBattleResultWidget : public UUserWidget {
   GENERATED_BODY()
 
 public:
+  virtual TSharedRef<SWidget> RebuildWidget() override;
   virtual void NativeConstruct() override;
+  virtual FReply NativeOnKeyDown(const FGeometry &Geometry, const FKeyEvent &Event) override;
+  void SetCampaignSummary(const FText &Territory, const FText &Disposition,
+                          int32 AttackerCommitted, int32 DefenderCommitted,
+                          bool bLocalAttacker, bool bObserver);
   virtual void NativeDestruct() override;
 
   /** Fired whenever the close button is pressed. */
@@ -32,6 +37,14 @@ public:
 
 private:
   void EnsureLayout();
+  bool bBuiltReport = false;
+  bool bClosed = false;
+  UPROPERTY(Transient)
+  UTextBlock *LeftRole = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *RightRole = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *Aftermath = nullptr;
   UFUNCTION()
   void HandleCloseClicked();
 

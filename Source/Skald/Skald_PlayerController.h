@@ -99,6 +99,11 @@ struct FBattleResultDisplayData {
   FText PlayerFactionText;
   FText EnemyNameText;
   FText EnemyFactionText;
+  FText Territory;
+  FText Disposition;
+  bool bObserver = false;
+  int32 AttackerCommitted = INDEX_NONE;
+  int32 DefenderCommitted = INDEX_NONE;
 };
 
 /** Simple Slate-backed widget used to render custom cursor art. */
@@ -190,6 +195,10 @@ public:
   /** Inform the server that this client has closed the battle results widget. */
   UFUNCTION(Server, Reliable)
   void ServerAcknowledgeBattleResults();
+
+  UFUNCTION(Client, Reliable)
+  void ClientPresentBattleReport(const FS_BattlePayload &Report, int32 WinnerId,
+      int32 AttackLosses, int32 DefenceLosses, int32 Garrison, bool bCaptured);
 
   // === Manual Attack Roll UI Flow ===
 
@@ -545,6 +554,8 @@ protected:
 
   /** True when the overworld should recreate the battle result widget. */
   bool bPendingOverworldBattleResults = false;
+  float ReportRetryDelay = 0.f;
+  void PresentCachedReport();
 
   /** True when closing the battle result widget should notify the server. */
   bool bAwaitingBattleResultCloseAck = false;
@@ -1296,29 +1307,15 @@ private:
   FLinearColor ResolveFactionColor(ESkaldFaction Faction);
   FLinearColor ResolveBattleFactionColor(bool bAttackerSide);
 
-  void StartInitiativeDiceSequence(int32 AttackerRoll, int32 DefenderRoll);
-  void HandleInitiativeDiceOverviewReached();
-  void HandleInitiativeDiceCleanupFinished();
-  void HandleInitiativeDiceReturnComplete();
-  void ResetInitiativeDiceSequence();
-  void CompletePendingInitiativeSequence();
-
   void StartAttackDiceSequence(AFighterPawn *Attacker, AFighterPawn *Defender,
                                const FDiceRollResult &Result);
   void ProcessAttackResolutionPresentation(AFighterPawn *Attacker,
                                            AFighterPawn *Defender,
                                            const FDiceRollResult &Result);
   void ResetAttackDiceSequence();
-  void HandleAttackDiceOverviewReached();
   void HandleAttackDiceCleanupFinished();
-  void HandleAttackDiceReturnComplete();
   void CompletePendingAttackSequence();
-  bool ComputeBattlefieldOverviewTransform(float CurrentYaw,
-                                           FVector &OutLocation,
-                                           FRotator &OutRotation,
-                                           float &OutZoom) const;
   void EnsureDiceManagerBindings();
-  void RestoreStrategicInitiativeCamera();
   void CacheStrategicInitiativeRollId(const FGuid &RollId);
 
   UFUNCTION()
@@ -1369,7 +1366,7 @@ private:
   bool bPendingStrategicInitiativeWin = false;
 
   FGuid PendingStrategicInitiativeRollId;
-  bool bStrategicInitiativeCameraActive = false;
+
 
   /** Whether the main HUD is waiting for the player to roll strategic initiative. */
   bool bAwaitingStrategicInitiativeRoll = false;
@@ -1420,29 +1417,6 @@ private:
   /** Prevents duplicate initiative dice visuals per round. */
   bool bInitiativeRollPresentationShown = false;
 
-  struct FPendingInitiativeDiceSequence
-  {
-    bool bActive = false;
-    bool bHadBattleCamera = false;
-    bool bOverviewPrimed = false;
-    FVector OriginalLocation = FVector::ZeroVector;
-    FRotator OriginalRotation = FRotator::ZeroRotator;
-    float OriginalZoom = 0.f;
-    TWeakObjectPtr<AActor> OriginalLockTarget;
-    FGuid ActiveRollId;
-    int32 AttackerResult = 0;
-    int32 DefenderResult = 0;
-    float OverviewStartTime = 0.f;
-    float OverviewDuration = 0.f;
-    FTimerHandle OverviewTimerHandle;
-    FTimerHandle CleanupDelayHandle;
-    FTimerHandle ReturnTimerHandle;
-  };
-
-  FPendingInitiativeDiceSequence PendingInitiativeSequence;
-
-  void PrimeInitiativeDiceOverview();
-
   struct FPendingAttackDiceSequence
   {
     TWeakObjectPtr<AFighterPawn> Attacker;
@@ -1450,18 +1424,11 @@ private:
     FDiceRollResult Result;
     TArray<int32> PhysicalRollResults;
     bool bActive = false;
-    bool bHadBattleCamera = false;
     bool bHasPhysicalResults = false;
-    FVector OriginalLocation = FVector::ZeroVector;
-    FRotator OriginalRotation = FRotator::ZeroRotator;
-    float OriginalZoom = 0.f;
-    TWeakObjectPtr<AActor> OriginalLockTarget;
     FGuid ActiveRollId;
     FFighterStats AttackerSnapshot;
     FFighterStats DefenderSnapshot;
-    FTimerHandle OverviewTimerHandle;
     FTimerHandle CleanupDelayHandle;
-    FTimerHandle ReturnTimerHandle;
   };
 
   FPendingAttackDiceSequence PendingAttackSequence;
@@ -1471,29 +1438,29 @@ private:
     TWeakObjectPtr<AFighterPawn> Defender;
     FDiceRollResult Result;
     bool bActive = false;
-    bool bHadBattleCamera = false;
     bool bTriggerServerRoll = false;
     bool bAwaitingRollId = false;
     bool bAwaitingRollCompletion = false;
     bool bHasResult = false;
     bool bPendingResolutionDispatch = false;
-    FVector OriginalLocation = FVector::ZeroVector;
-    FRotator OriginalRotation = FRotator::ZeroRotator;
-    float OriginalZoom = 0.f;
-    TWeakObjectPtr<AActor> OriginalLockTarget;
     FGuid ActiveRollId;
-    FTimerHandle OverviewTimerHandle;
     FTimerHandle CleanupDelayHandle;
-    FTimerHandle ReturnTimerHandle;
   };
 
   void ResetManualDiceSequence();
   bool BeginManualDiceSequence(class AFighterPawn* Attacker);
-  void HandleManualDiceOverviewReached();
+  void StartManualRoll();
   void HandleManualDiceCleanupFinished();
-  void HandleManualDiceReturnComplete();
   void TryCompleteManualDiceSequence();
 
   FPendingManualDiceSequence PendingManualSequence;
+  UPROPERTY(Transient)
+  TObjectPtr<class UPhysicalDiceView> DiceView;
+  TSet<FGuid> RelayedRolls;
+  TSet<FGuid> RemoteRolls;
+
+  UFUNCTION(Client, Reliable)
+  void ClientConfirmDiceFaces(const FGuid &RollId, const TArray<int32> &Values);
+
   bool bDiceDelegatesBound = false;
 };
