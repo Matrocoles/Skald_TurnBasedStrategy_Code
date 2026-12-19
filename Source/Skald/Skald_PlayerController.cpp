@@ -173,7 +173,7 @@ constexpr int32 VeilStepRange = 3;
 const FColor VeilStepHighlightColor(128, 64, 255, 215);
 const FName VeilStepAbilityId(TEXT("Ability_Elf_Skirmish"));
 
-bool IsCursorOverInteractableSlateWidget() {
+bool IsCursorOverInteractableSlateWidget(const UWidget *OverviewHUD = nullptr) {
   if (!FSlateApplication::IsInitialized()) {
     return false;
   }
@@ -198,9 +198,15 @@ bool IsCursorOverInteractableSlateWidget() {
     // Ignore the underlying viewport; everything else should block world
     // clicks so UI buttons don't lose their press/release sequence.
     if (Widget->GetTypeAsString() == TEXT("SViewport")) {
+      if (OverviewHUD) {
+        break; // PIE editor ancestors above the viewport cannot consume a map press.
+      }
       continue;
     }
 
+    if (OverviewHUD && OverviewHUD->GetCachedWidget().Get() == &Widget.Get()) {
+      continue; // The focusable main HUD itself is not a control.
+    }
     // Treat only interactive/focusable widgets as input blockers. Using
     // IsEnabled() here is too broad because many layout-only Slate widgets are
     // enabled by default, which can incorrectly swallow world-map/battle clicks.
@@ -4116,8 +4122,6 @@ void ASkaldPlayerController::ExecuteLocalTurnStart() {
 }
 
 void ASkaldPlayerController::EndTurn() {
-  UWidgetBlueprintLibrary::SetInputMode_GameOnly(this);
-  bShowMouseCursor = false;
   if (!EnsureTurnManager(TEXT("EndTurn"))) {
     return;
   }
@@ -4682,6 +4686,8 @@ void ASkaldPlayerController::ServerRequestRetreat_Implementation() {
 void ASkaldPlayerController::ServerConfirmRetreatDestination_Implementation(
     int32 TerritoryID) {
   if (!EnsureTurnManager(TEXT("ServerConfirmRetreatDestination"))) {
+    ClientRetreatFailed(NSLOCTEXT("SkaldHUD", "RetreatManagerUnavailable",
+        "Unable to confirm retreat. Please try again."));
     return;
   }
 
@@ -4935,6 +4941,17 @@ void ASkaldPlayerController::ServerDeployUnits_Implementation(int32 TerritoryID,
   }
 }
 
+void ASkaldPlayerController::HandleOverviewTerritoryPress(ATerritory *Territory) {
+  // The mesh click delegate and controller trace can fire for the same press.
+  if (!IsLocalController() || !IsValid(Territory) || LastOverviewPressFrame == GFrameCounter ||
+      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap) ||
+      IsCursorOverInteractableSlateWidget(MainHUD.Get())) {
+    return;
+  }
+  LastOverviewPressFrame = GFrameCounter;
+  RequestSelectTerritory(Territory);
+}
+
 void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
   if (!IsLocalController()) {
     return;
@@ -4947,6 +4964,15 @@ void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
     return;
   }
 
+  // The defender chooses during the attacker's turn. Only an explicit
+  // local pick may issue the existing server-validated retreat RPC.
+  if (MainHUD && MainHUD->IsPickingRetreatDestination()) {
+    if (IsValid(Territory)) {
+      MainHUD->OnTerritoryClickedUI(Territory);
+    }
+    return;
+  }
+
   const FString TerrDesc = IsValid(Territory)
                                ? FString::Printf(TEXT("%s (%d)"),
                                                  *Territory->GetName(),
@@ -4955,15 +4981,20 @@ void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
 
   if (!IsMyTurn()) {
     if (ATerritory *PreviousVisual = VisualOnlySelectedTerritory.Get()) {
-      PreviousVisual->SetLocalVisualSelection(false);
+      if (PreviousVisual != Territory) {
+        PreviousVisual->SetLocalVisualSelection(false);
+      }
     }
-
-    ATerritory *NewVisualSelection = nullptr;
-    if (IsValid(Territory) && VisualOnlySelectedTerritory.Get() != Territory) {
-      NewVisualSelection = Territory;
-      NewVisualSelection->SetLocalVisualSelection(true);
+    VisualOnlySelectedTerritory = IsValid(Territory) ? Territory : nullptr;
+    if (ATerritory *Inspected = VisualOnlySelectedTerritory.Get()) {
+      Inspected->SetLocalVisualSelection(true);
+      if (MainHUD) {
+        MainHUD->UpdateTerritoryInfo(Inspected->TerritoryName,
+            ResolvePlayerName(Inspected->OwningPlayer, TEXT("OverviewInspection")), Inspected->ArmyUnits);
+      }
+    } else if (MainHUD) {
+      MainHUD->ClearTerritoryInfo();
     }
-    VisualOnlySelectedTerritory = NewVisualSelection;
 
     UE_LOG(LogSkald, Verbose,
            TEXT("RequestSelectTerritory applied visual-only off-turn selection of %s for %s"),
@@ -5507,7 +5538,7 @@ void ASkaldPlayerController::ClientHandlePhaseChanged_Implementation(
 }
 
 void ASkaldPlayerController::HandleTerritorySelected(ATerritory *Terr) {
-  if (!MainHUD) {
+  if (!MainHUD || MainHUD->IsPickingRetreatDestination() || !IsMyTurn()) {
     return;
   }
 
@@ -6005,6 +6036,9 @@ void ASkaldPlayerController::HandleReplicatedTurnOwnership() {
     if (ATerritory *PreviousVisual = VisualOnlySelectedTerritory.Get()) {
       PreviousVisual->SetLocalVisualSelection(false);
       VisualOnlySelectedTerritory.Reset();
+      if (MainHUD) {
+        MainHUD->ClearTerritoryInfo();
+      }
     }
   }
 
@@ -6073,6 +6107,12 @@ void ASkaldPlayerController::HandleReplicatedTurnOwnership() {
       // player in a non-interactive state.
       SetIgnoreMoveInput(false);
       SetIgnoreLookInput(false);
+    } else if (MainHUD && MainHUD->IsInViewport() && MainHUD->IsVisible() &&
+               !bIsBattleMap && !(CachedGameInstance && CachedGameInstance->bIsInBattleMap)) {
+      // Keep navigation and inspection available. Phase actions remain disabled.
+      if (!bShowMouseCursor || !bEnableClickEvents || !bEnableMouseOverEvents) {
+        ShowMainHUD();
+      }
     } else {
       ApplyHudCapturePolicy(/*bModalUIActive*/ false);
       // Ensure non-active players fully release world input and phase buttons
@@ -6242,8 +6282,9 @@ void ASkaldPlayerController::HandleWorldStateChanged() {
   }
 
   // Update territory info for the currently selected territory if available.
-  if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>()) {
-    if (ATerritory *Terr = PS->SelectedTerritory.Get()) {
+  if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>();
+      PS && !MainHUD->IsPickingRetreatDestination()) {
+    if (ATerritory *Terr = IsMyTurn() ? PS->SelectedTerritory.Get() : VisualOnlySelectedTerritory.Get()) {
       const FString OwnerName = ResolvePlayerName(
           Terr->OwningPlayer, TEXT("HandleWorldStateChanged"));
       MainHUD->UpdateTerritoryInfo(Terr->TerritoryName, OwnerName,
@@ -6792,7 +6833,7 @@ void ASkaldPlayerController::HandleGridClick() {
   const bool bBattleMapActive =
       bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap);
 
-  if (!bHandlingBattleHudForwardedClick &&
+  if (bBattleMapActive && !bHandlingBattleHudForwardedClick &&
       IsCursorOverInteractableSlateWidget()) {
     return;
   }
@@ -6808,7 +6849,7 @@ void ASkaldPlayerController::HandleGridClick() {
 
     GetHitResultUnderCursor(ECC_Visibility, /*bTraceComplex*/ true, Hit);
     if (ATerritory *Terr = Cast<ATerritory>(Hit.GetActor())) {
-      RequestSelectTerritory(Terr);
+      HandleOverviewTerritoryPress(Terr);
     }
     return;
   }
@@ -7925,6 +7966,7 @@ void ASkaldPlayerController::BeginRetreatSelectionLocal(
 
   if (MainHUD) {
     MainHUD->BeginRetreatSelection(DefendingTerritoryID, CandidateTerritoryIDs);
+    ShowMainHUD();
   }
 
   OnBeginRetreatSelection(DefendingTerritoryID, CandidateTerritoryIDs);

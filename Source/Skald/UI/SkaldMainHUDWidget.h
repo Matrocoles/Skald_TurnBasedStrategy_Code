@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Blueprint/UserWidget.h"
+#include "Components/Button.h"
 #include "CoreMinimal.h"
 #include "GridBattleManager.h"
 #include "SkaldTypes.h"
@@ -29,6 +30,18 @@ class UTexture2D;
 class UW_FloatingText;
 class UW_DiceResolutionPanel;
 class AFighterPawn;
+
+/** One explicit destination per button, including for territories with duplicate names. */
+UCLASS()
+class USkaldRetreatChoiceButton : public UButton {
+  GENERATED_BODY()
+public:
+  TWeakObjectPtr<class USkaldMainHUDWidget> Host;
+  int32 Destination = INDEX_NONE;
+
+  UFUNCTION()
+  void Choose();
+};
 
 struct FSkaldActiveFloater {
   TWeakObjectPtr<UW_FloatingText> Floater;
@@ -244,6 +257,9 @@ public:
   /** Hide the prepare for battle widget if active. */
   UFUNCTION(BlueprintCallable, Category = "Skald|HUD|Battle")
   void HidePrepareForBattleDialog();
+
+  bool IsPickingRetreatDestination() const { return bSelectingRetreatDestination; }
+  void PickRetreatDestination(int32 TerritoryID);
 
   /** Begin selecting a territory to retreat into. */
   void BeginRetreatSelection(int32 DefendingTerritoryID,
@@ -644,6 +660,22 @@ protected:
   UPrepareForBattleWidget *ActivePrepareForBattleWidget = nullptr;
 
   bool bPrepareForBattleReadySent = false;
+  bool EnsureOverviewCard();
+  void ShowRetreatChoices();
+
+  UPROPERTY(Transient)
+  class UBorder *OverviewCard = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OverviewTitle = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OverviewOwner = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OverviewArmy = nullptr;
+  UPROPERTY(Transient)
+  class UScrollBox *RetreatChoices = nullptr;
+  UPROPERTY(Transient)
+  class USizeBox *ChoiceBounds = nullptr;
+
   bool bRetreatRequestPending = false;
   bool bSelectingRetreatDestination = false;
   bool bAwaitingRetreatConfirmation = false;

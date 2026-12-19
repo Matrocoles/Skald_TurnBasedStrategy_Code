@@ -122,7 +122,7 @@ public:
         UFUNCTION(BlueprintCallable, Category="Input")
         void LookUp(float Value);
 
-        /** Rotate the battle camera with keyboard input. */
+        /** Rotate the active camera with keyboard input. */
         UFUNCTION(BlueprintCallable, Category="Input")
         void BattleRotateCamera(float Value);
 
@@ -269,6 +269,14 @@ protected:
         /** Interpolation speed when sliding the overview camera toward a focus point. */
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Overview")
         float OverviewPanInterpSpeed = 5.f;
+
+        /** Horizontal travel in world units per second at minimum zoom. */
+        UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Overview", meta=(ClampMin="0"))
+        float OverviewPanSpeed = 2200.f;
+
+        FVector2D OverviewPanInput = FVector2D::ZeroVector;
+        FVector2D PreviousOverviewPointer = FVector2D::ZeroVector;
+        bool bTrackingOverviewPointer = false;
 
         /** Interpolation speed applied when pitching toward the locked overview angle. */
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Overview")

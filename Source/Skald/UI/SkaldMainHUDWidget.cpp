@@ -1,8 +1,16 @@
 #include "UI/SkaldMainHUDWidget.h"
 #include "Components/Button.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/CanvasPanel.h"
+#include "Components/SizeBox.h"
+#include "Components/ScrollBox.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/OverlaySlot.h"
+#include "Components/Overlay.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/Widget.h"
@@ -509,6 +517,10 @@ void USkaldMainHUDWidget::UpdatePhaseBanner(ETurnPhase InPhase) {
   CurrentPhase = InPhase;
 
   BP_SetPhaseText(CurrentPhase);
+  if (bSelectingRetreatDestination) {
+    SyncPhaseButtons(false);
+    return;
+  }
   if (CurrentPhase != ETurnPhase::Attack) {
     CancelAttackSelection();
   }
@@ -557,17 +569,173 @@ void USkaldMainHUDWidget::UpdatePhaseBanner(ETurnPhase InPhase) {
   }
 }
 
+namespace {
+UTextBlock *OverviewLine(UWidgetTree *Tree, int32 Points, FLinearColor Ink) {
+  auto *Line = Tree->ConstructWidget<UTextBlock>();
+  auto Font = Line->GetFont();
+  Font.Size = Points;
+  Font.OutlineSettings.OutlineSize = 1;
+  Line->SetFont(Font);
+  Line->SetColorAndOpacity(FSlateColor(Ink));
+  Line->SetShadowColorAndOpacity(FLinearColor::Black);
+  Line->SetShadowOffset(FVector2D(1, 2));
+  Line->SetJustification(ETextJustify::Center);
+  Line->SetAutoWrapText(true);
+  Line->SetWrapTextAt(330.f);
+  Line->SetVisibility(ESlateVisibility::HitTestInvisible);
+  return Line;
+}
+}
+
+bool USkaldMainHUDWidget::EnsureOverviewCard() {
+  if (OverviewCard) {
+    return true;
+  }
+  auto *Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+  auto *OverlayRoot = WidgetTree ? Cast<UOverlay>(WidgetTree->RootWidget) : nullptr;
+  if (!Canvas && !OverlayRoot) {
+    return false; // Retain the designer bindings on other root layouts.
+  }
+  OverviewCard = WidgetTree->ConstructWidget<UBorder>();
+  OverviewCard->SetPadding(FMargin(26.f, 18.f));
+  if (auto *Texture = FImageUtils::ImportFileAsTexture2D(
+          FPaths::ProjectContentDir() / TEXT("SkaldHUD/Frame.jpg"))) {
+    FSlateBrush Frame;
+    Frame.SetResourceObject(Texture);
+    Frame.DrawAs = ESlateBrushDrawType::Box;
+    Frame.Margin = FMargin(.15f);
+    Frame.ImageSize = FVector2D(144, 144);
+    OverviewCard->SetBrush(Frame);
+  } else {
+    OverviewCard->SetBrushColor(FLinearColor(.025f, .016f, .01f, .97f));
+  }
+  auto *Bounds = WidgetTree->ConstructWidget<USizeBox>();
+  Bounds->SetWidthOverride(360.f);
+  OverviewCard->SetContent(Bounds);
+  auto *Lines = WidgetTree->ConstructWidget<UVerticalBox>();
+  Bounds->SetContent(Lines);
+  OverviewTitle = OverviewLine(WidgetTree, 22, FLinearColor(1.f, .73f, .34f));
+  OverviewOwner = OverviewLine(WidgetTree, 16, FLinearColor(.94f, .88f, .75f));
+  OverviewArmy = OverviewLine(WidgetTree, 19, FLinearColor::White);
+  Lines->AddChild(OverviewTitle);
+  Lines->AddChild(OverviewOwner);
+  Lines->AddChild(OverviewArmy);
+  ChoiceBounds = WidgetTree->ConstructWidget<USizeBox>();
+  ChoiceBounds->SetMaxDesiredHeight(224.f);
+  RetreatChoices = WidgetTree->ConstructWidget<UScrollBox>();
+  ChoiceBounds->SetContent(RetreatChoices);
+  Lines->AddChild(ChoiceBounds);
+  if (OverlayRoot) {
+    auto *OverlayPlacement = OverlayRoot->AddChildToOverlay(OverviewCard);
+    OverlayPlacement->SetHorizontalAlignment(HAlign_Center);
+    OverlayPlacement->SetVerticalAlignment(VAlign_Top);
+    OverlayPlacement->SetPadding(FMargin(0.f, 96.f, 0.f, 0.f));
+    return true;
+  }
+  auto *Placement = Canvas->AddChildToCanvas(OverviewCard);
+  Placement->SetAnchors(FAnchors(.5f, 0.f));
+  Placement->SetAlignment(FVector2D(.5f, 0.f));
+  Placement->SetPosition(FVector2D(0.f, 96.f));
+  Placement->SetAutoSize(true);
+  Placement->SetZOrder(5);
+  return true;
+}
+
+void USkaldRetreatChoiceButton::Choose() {
+  if (auto *HUD = Host.Get()) {
+    HUD->PickRetreatDestination(Destination);
+  }
+}
+
+void USkaldMainHUDWidget::ShowRetreatChoices() {
+  const bool bHasCard = EnsureOverviewCard();
+  if (bHasCard) {
+    RetreatChoices->ClearChildren();
+    RetreatChoices->SetIsEnabled(true);
+    RetreatChoices->ScrollToStart();
+    ChoiceBounds->SetVisibility(ESlateVisibility::Visible);
+    OverviewTitle->SetText(NSLOCTEXT("SkaldHUD", "RetreatTitle", "Choose a retreat"));
+    OverviewOwner->SetText(NSLOCTEXT("SkaldHUD", "RetreatHelp", "Pick a destination below or on the map"));
+    OverviewArmy->SetVisibility(ESlateVisibility::Collapsed);
+    OverviewCard->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+  }
+
+  auto *Map = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(GetWorld(), AWorldMap::StaticClass()));
+  auto IDs = RetreatCandidateIds.Array();
+  IDs.Sort();
+  for (int32 ID : IDs) {
+    ATerritory *Candidate = Map ? Map->GetTerritoryById(ID) : nullptr;
+    if (Candidate) {
+      Candidate->SetLocalVisualSelection(true);
+    }
+    if (!bHasCard) {
+      continue;
+    }
+    auto *Choice = WidgetTree->ConstructWidget<USkaldRetreatChoiceButton>();
+    Choice->Host = this;
+    Choice->Destination = ID;
+    Choice->OnClicked.AddDynamic(Choice, &USkaldRetreatChoiceButton::Choose);
+    Choice->SetBackgroundColor(FLinearColor(.18f, .105f, .045f));
+    auto *Label = OverviewLine(WidgetTree, 16, FLinearColor::White);
+    const FString Name = Candidate && !Candidate->TerritoryName.IsEmpty()
+        ? Candidate->TerritoryName : FString::Printf(TEXT("Territory %d"), ID);
+    Label->SetText(FText::FromString(Name));
+    auto *Row = WidgetTree->ConstructWidget<USizeBox>();
+    Row->SetMinDesiredHeight(44.f);
+    Row->SetContent(Label);
+    Choice->SetContent(Row);
+    RetreatChoices->AddChild(Choice);
+  }
+}
+
 void USkaldMainHUDWidget::UpdateTerritoryInfo(const FString &TerritoryName,
                                               const FString &OwnerName,
                                               int32 ArmyCount) {
-  BP_SetTerritoryPanel(TerritoryName, OwnerName, ArmyCount);
-
-  if (TerritoryPanelpng) {
-    TerritoryPanelpng->SetVisibility(ESlateVisibility::Visible);
+  if (bSelectingRetreatDestination) {
+    return;
   }
-
+  BP_SetTerritoryPanel(TerritoryName, OwnerName, ArmyCount);
+  // Never hide a designer container that also owns the deployment control.
+  bool bContainsDeploy = false;
+  for (UWidget *Node = DeployButton; Node; Node = Node->GetParent()) {
+    if (Node == TerritoryInfoPanel) {
+      bContainsDeploy = true;
+      break;
+    }
+  }
+  const bool bUseCard = !bContainsDeploy && EnsureOverviewCard();
+  if (!bUseCard && TerritoryInfoPanel && WidgetTree) {
+    // Keep the original layout when deployment shares the same parent.
+    WidgetTree->ForEachWidget([this](UWidget *Item) {
+      auto *Text = Cast<UTextBlock>(Item);
+      if (!Text) return;
+      for (UWidget *Parent = Text->GetParent(); Parent; Parent = Parent->GetParent()) {
+        if (Parent == DeployButton) break;
+        if (Parent == TerritoryInfoPanel) {
+          Text->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, .91f, .72f)));
+          Text->SetShadowColorAndOpacity(FLinearColor::Black);
+          Text->SetShadowOffset(FVector2D(1, 2));
+          break;
+        }
+      }
+    });
+  }
+  if (bUseCard) {
+    ChoiceBounds->SetVisibility(ESlateVisibility::Collapsed);
+    OverviewTitle->SetText(FText::FromString(TerritoryName));
+    OverviewOwner->SetText(FText::Format(NSLOCTEXT("SkaldHUD", "OverviewOwner", "Owner  ·  {0}"),
+        FText::FromString(OwnerName)));
+    OverviewArmy->SetText(FText::Format(NSLOCTEXT("SkaldHUD", "OverviewArmy", "Troops  ·  {0}"),
+        FText::AsNumber(ArmyCount)));
+    OverviewArmy->SetVisibility(ESlateVisibility::HitTestInvisible);
+    OverviewCard->SetVisibility(ESlateVisibility::HitTestInvisible);
+  }
+  const auto LegacyVisibility = bUseCard ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
+  if (TerritoryPanelpng) {
+    TerritoryPanelpng->SetVisibility(LegacyVisibility);
+  }
   if (TerritoryInfoPanel) {
-    TerritoryInfoPanel->SetVisibility(ESlateVisibility::Visible);
+    TerritoryInfoPanel->SetVisibility(LegacyVisibility);
   }
 
   // Keep Deploy button visibility in sync with current selection ownership.
@@ -608,6 +776,9 @@ void USkaldMainHUDWidget::UpdateTerritoryInfo(const FString &TerritoryName,
 }
 
 void USkaldMainHUDWidget::ClearTerritoryInfo() {
+  if (OverviewCard && !bSelectingRetreatDestination) {
+    OverviewCard->SetVisibility(ESlateVisibility::Collapsed);
+  }
   BP_ClearTerritoryPanel();
 
   if (TerritoryPanelpng) {
@@ -641,6 +812,10 @@ void USkaldMainHUDWidget::RefreshFromState(
 
   BP_SetTurnText(TurnNumber, CurrentPlayerID);
   BP_SetPhaseText(CurrentPhase);
+  if (bSelectingRetreatDestination) {
+    SyncPhaseButtons(false);
+    return;
+  }
   RebuildPlayerList(CachedPlayers);
   SyncPhaseButtons(CurrentPlayerID == LocalPlayerID);
   SetSelectionPromptSuppressed(CurrentPlayerID != LocalPlayerID);
@@ -847,6 +1022,7 @@ void USkaldMainHUDWidget::HideStrategicInitiativePrompt() {
 
 void USkaldMainHUDWidget::ShowPrepareForBattleDialog(
     const FPrepareForBattlePromptData &PromptData) {
+  CompleteRetreatSelection();
   bPrepareForBattleReadySent = false;
   bRetreatRequestPending = false;
   bSelectingRetreatDestination = false;
@@ -1062,8 +1238,11 @@ void USkaldMainHUDWidget::HidePrepareForBattleDialog() {
 
 void USkaldMainHUDWidget::BeginRetreatSelection(
     int32 DefendingTerritoryID, const TArray<int32> &CandidateTerritoryIDs) {
+  CompleteRetreatSelection();
   HidePrepareForBattleDialog();
 
+  ClearTerritoryInfo();
+  ClearTerritoryHighlights();
   bSelectingRetreatDestination = true;
   bAwaitingRetreatConfirmation = false;
   bRetreatRequestPending = false;
@@ -1078,22 +1257,10 @@ void USkaldMainHUDWidget::BeginRetreatSelection(
   SelectedSourceID = -1;
   SelectedTargetID = -1;
 
-  ClearTerritoryHighlights();
-
-  const FText PromptText = NSLOCTEXT(
-      "SkaldHUD", "RetreatSelectPrompt",
-      "Select a highlighted territory to retreat to.");
-  ShowSelectionPromptMessage(PromptText);
-
-  if (AWorldMap *WorldMap = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(
-          GetWorld(), AWorldMap::StaticClass()))) {
-    for (int32 CandidateID : RetreatCandidateIds) {
-      if (ATerritory *Candidate = WorldMap->GetTerritoryById(CandidateID)) {
-        Candidate->Select(LocalPlayerID);
-        HighlightedTerritories.Add(Candidate);
-      }
-    }
-  }
+  SyncPhaseButtons(false);
+  ShowRetreatChoices();
+  ShowSelectionPromptMessage(NSLOCTEXT("SkaldHUD", "RetreatSelectPrompt",
+      "Select a highlighted territory to retreat to."));
 }
 
 void USkaldMainHUDWidget::CompleteRetreatSelection() {
@@ -1103,6 +1270,17 @@ void USkaldMainHUDWidget::CompleteRetreatSelection() {
     return;
   }
 
+  if (auto *Map = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(GetWorld(), AWorldMap::StaticClass()))) {
+    for (int32 ID : RetreatCandidateIds) {
+      if (auto *Candidate = Map->GetTerritoryById(ID)) {
+        Candidate->SetLocalVisualSelection(false);
+      }
+    }
+  }
+  if (OverviewCard) {
+    OverviewCard->SetVisibility(ESlateVisibility::Collapsed);
+    RetreatChoices->ClearChildren();
+  }
   bSelectingRetreatDestination = false;
   bAwaitingRetreatConfirmation = false;
   RetreatCandidateIds.Empty();
@@ -1114,6 +1292,10 @@ void USkaldMainHUDWidget::CompleteRetreatSelection() {
 void USkaldMainHUDWidget::ShowRetreatUnavailableMessage(const FText &Message) {
   bRetreatRequestPending = false;
   bAwaitingRetreatConfirmation = false;
+  if (bSelectingRetreatDestination && RetreatChoices) {
+    RetreatChoices->SetIsEnabled(true);
+    OverviewOwner->SetText(Message);
+  }
 
   if (ActivePrepareForBattleWidget) {
     ActivePrepareForBattleWidget->ShowRetreatStatus(Message, 2.f);
@@ -1220,6 +1402,10 @@ void USkaldMainHUDWidget::HandleRetreatClicked() {
 
   bRetreatRequestPending = true;
   bAwaitingRetreatConfirmation = false;
+  if (bSelectingRetreatDestination && RetreatChoices) {
+    RetreatChoices->SetIsEnabled(true);
+    OverviewOwner->SetText(Message);
+  }
 
   if (ActivePrepareForBattleWidget) {
     ActivePrepareForBattleWidget->ShowRetreatStatus(FText::GetEmpty(), 0.f);
@@ -1695,7 +1881,7 @@ void USkaldMainHUDWidget::ShowSelectionPromptMessage(const FText &Message,
     return;
   }
 
-  if (!bShow || bAwaitingStrategicInitiative || bSelectionPromptSuppressed) {
+  if (!bShow || bAwaitingStrategicInitiative || (bSelectionPromptSuppressed && !bSelectingRetreatDestination)) {
     PromptLabel->SetText(FText::GetEmpty());
     PromptLabel->SetVisibility(ESlateVisibility::Collapsed);
     return;
@@ -1754,7 +1940,7 @@ void USkaldMainHUDWidget::ApplyPendingSelectionPrompt() {
   }
 
   if (!bPendingSelectionPromptVisible || bAwaitingStrategicInitiative ||
-      bSelectionPromptSuppressed) {
+      (bSelectionPromptSuppressed && !bSelectingRetreatDestination)) {
     PromptLabel->SetText(FText::GetEmpty());
     PromptLabel->SetVisibility(ESlateVisibility::Collapsed);
     return;
@@ -1777,7 +1963,7 @@ void USkaldMainHUDWidget::SetSelectionPromptSuppressed(
 
   bSelectionPromptSuppressed = bShouldSuppress;
 
-  if (bSelectionPromptSuppressed) {
+  if (bSelectionPromptSuppressed && !bSelectingRetreatDestination) {
     if (UTextBlock *PromptLabel = GetSelectionPromptTextBlock()) {
       PromptLabel->SetText(FText::GetEmpty());
       PromptLabel->SetVisibility(ESlateVisibility::Collapsed);
@@ -1815,6 +2001,9 @@ ATerritory *USkaldMainHUDWidget::GetCurrentlySelectedTerritory() const {
 }
 
 void USkaldMainHUDWidget::BeginAttackSelection() {
+  if (bSelectingRetreatDestination) {
+    return;
+  }
   ClearTerritoryHighlights();
   bSelectingForAttack = true;
   bSelectingForMove = false;
@@ -1874,6 +2063,9 @@ void USkaldMainHUDWidget::CancelAttackSelection() {
 }
 
 void USkaldMainHUDWidget::BeginMoveSelection() {
+  if (bSelectingRetreatDestination) {
+    return;
+  }
   ClearTerritoryHighlights();
   bSelectingForMove = true;
   bSelectingForAttack = false;
@@ -1939,6 +2131,23 @@ void USkaldMainHUDWidget::ResetMoveSelectionAfterInvalidAttempt() {
   }
 }
 
+void USkaldMainHUDWidget::PickRetreatDestination(int32 TerritoryID) {
+  if (!bSelectingRetreatDestination || bAwaitingRetreatConfirmation) {
+    return;
+  }
+  if (!RetreatCandidateIds.Contains(TerritoryID)) {
+    ShowSelectionErrorMessage(NSLOCTEXT("SkaldHUD", "RetreatInvalidTarget",
+        "Select a highlighted territory to retreat to."));
+    return;
+  }
+  bAwaitingRetreatConfirmation = true;
+  if (RetreatChoices) {
+    RetreatChoices->SetIsEnabled(false);
+    OverviewOwner->SetText(NSLOCTEXT("SkaldHUD", "SendingRetreat", "Confirming retreat…"));
+  }
+  OnRetreatDestinationChosen.Broadcast(TerritoryID);
+}
+
 void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
   if (!Territory) {
     return;
@@ -1961,21 +2170,7 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
       LocalStableId == OwnerStableId;
 
   if (bSelectingRetreatDestination) {
-    if (bAwaitingRetreatConfirmation) {
-      return;
-    }
-
-    if (!RetreatCandidateIds.Contains(Territory->TerritoryID)) {
-      const FText Error = NSLOCTEXT(
-          "SkaldHUD", "RetreatInvalidTarget",
-          "Select a highlighted territory to retreat to.");
-      ShowSelectionErrorMessage(Error);
-      return;
-    }
-
-    bAwaitingRetreatConfirmation = true;
-    Territory->Select(LocalPlayerID);
-    OnRetreatDestinationChosen.Broadcast(Territory->TerritoryID);
+    PickRetreatDestination(Territory->TerritoryID);
     return;
   }
 
@@ -2394,6 +2589,7 @@ void USkaldMainHUDWidget::HandleTurnIndexChanged(int32 /*NewTurnIndex*/) {
 }
 
 void USkaldMainHUDWidget::SyncPhaseButtons(bool bIsMyTurn) {
+  bIsMyTurn = bIsMyTurn && !bSelectingRetreatDestination;
   BP_SetPhaseButtons(CurrentPhase, bIsMyTurn);
 
   auto SetButtonState = [](UButton *Button, bool bShouldShow,

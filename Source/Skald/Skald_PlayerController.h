@@ -910,6 +910,8 @@ public:
   UFUNCTION(Server, Reliable)
   void ServerDeployUnits(int32 TerritoryID, int32 Amount);
 
+  void HandleOverviewTerritoryPress(ATerritory *Territory);
+
   /** Request the local player's selection be sent to the server for validation. */
   UFUNCTION(BlueprintCallable, Category = "Skald|Selection")
   void RequestSelectTerritory(class ATerritory *Territory);
@@ -1070,6 +1072,7 @@ private:
 
   /** Territory highlighted locally while inspecting the map outside our turn. */
   TWeakObjectPtr<ATerritory> VisualOnlySelectedTerritory;
+  uint64 LastOverviewPressFrame = MAX_uint64;
 
   /** Timer used to poll for world map readiness after an early selection arrives. */
   FTimerHandle PendingTerritorySelectionHandle;

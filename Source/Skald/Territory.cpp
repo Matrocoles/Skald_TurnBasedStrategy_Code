@@ -1,4 +1,5 @@
 #include "Territory.h"
+#include "InputCoreTypes.h"
 #include "Components/DecalComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -388,16 +389,9 @@ void ATerritory::HandleClicked(UPrimitiveComponent *TouchedComponent,
          TEXT("Territory %d received click from player controller %s (StableId=%d)"),
          TerritoryID, *LocalController->GetName(), LocalPlayerId);
 
-  bool bDeselected = bIsSelected;
-  if (AWorldMap *Map = Cast<AWorldMap>(GetOwner())) {
-    if (ATerritory *CurrentSelection = Map->GetSelectionForPlayer(LocalPlayerId)) {
-      bDeselected = CurrentSelection == this;
-    } else {
-      bDeselected = false;
-    }
+  if (ButtonPressed == EKeys::LeftMouseButton) {
+    LocalController->HandleOverviewTerritoryPress(this);
   }
-
-  LocalController->RequestSelectTerritory(bDeselected ? nullptr : this);
 }
 
 void ATerritory::SetSelectionDecalAdditionalHeightOffset(float AdditionalOffset) {
@@ -457,8 +451,8 @@ void ATerritory::UpdateTerritoryColor() {
     NewColor = ResolveFactionColor(this, OwningPlayer->Faction);
   }
 
-  DynamicMaterial->SetVectorParameterValue(FName("Color"), NewColor);
   DefaultColor = NewColor;
+  UpdateSelectionVisuals(IsSelectionVisibleToLocalPlayer());
 }
 
 void ATerritory::UpdateLabel() {
@@ -519,6 +513,9 @@ void ATerritory::UpdateSelectionVisuals(bool bVisible) {
     }
   }
 
+  if (LabelComponent) {
+    LabelComponent->SetTextRenderColor(bVisible ? FColor(255, 211, 112) : FColor::White);
+  }
   SetSelectionDecalVisible(bVisible);
 }
 
