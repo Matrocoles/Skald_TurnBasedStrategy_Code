@@ -491,9 +491,9 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
             return false;
         }
 
-        Arena->ConfigureArena(Config);
         Arena->FinishSpawning(ArenaTransform);
-        Arena->SetActorLocationAndRotation(ArenaLocation, ArenaRotation);
+        Arena->SetActorTransform(ArenaTransform);
+        Arena->ConfigureArena(Config);
         PresentationArenas.Add(Arena);
         Roll.Arena = Arena;
 
@@ -605,6 +605,41 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
             FVector AngularDirection = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f)).GetSafeNormal();
             FVector AngularImpulse = AngularDirection * AngularMagnitude;
 
+            // Leave rotational clearance and avoid launching overlapping bodies.
+            // Search a deterministic grid only when the random position is crowded.
+            const FBox Box = Dice->GetComponentsBoundingBox(false);
+            const double Radius = Box.IsValid ? Box.GetExtent().Size() + 1.0 : 20.0;
+            const FVector Room = (Extent - FVector(Radius)).ComponentMax(FVector::ZeroVector);
+            const FVector Offset = Box.IsValid ? Box.GetCenter() - Dice->GetActorLocation() : FVector::ZeroVector;
+            FVector Center = (SpawnPosition + Offset - ArenaCenter).BoundToBox(-Room, Room);
+            auto Clearance = [&](const FVector& Point) {
+                double Best = TNumericLimits<double>::Max();
+                for (const auto& Previous : Roll.Dice)
+                {
+                    if (auto* Other = Previous.Actor.Get())
+                    {
+                        const FBox OtherBox = Other->GetComponentsBoundingBox(false);
+                        if (OtherBox.IsValid)
+                            Best = FMath::Min(Best, FVector::Distance(ArenaCenter + Point, OtherBox.GetCenter())
+                                                  - OtherBox.GetExtent().Size() - Radius);
+                    }
+                }
+                return Best;
+            };
+            double Space = Clearance(Center);
+            if (Space < 0.0)
+            {
+                const double StartHeight = Center.Z;
+                for (int32 Layer = 0; Layer < 2; ++Layer)
+                for (int32 X = -2; X <= 2; ++X)
+                for (int32 Y = -2; Y <= 2; ++Y)
+                {
+                    const FVector Test(Room.X * X * .5, Room.Y * Y * .5, Layer ? Room.Z : StartHeight);
+                    const double Score = Clearance(Test);
+                    if (Score > Space) { Space = Score; Center = Test; }
+                }
+            }
+            SpawnPosition = ArenaCenter + Center - Offset;
             Dice->LaunchDie(SpawnPosition, SpawnRotation, LinearImpulse, AngularImpulse);
 
             FActiveRoll::FDieState& DieState = Roll.Dice.AddDefaulted_GetRef();

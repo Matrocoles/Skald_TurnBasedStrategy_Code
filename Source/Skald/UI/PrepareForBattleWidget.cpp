@@ -1,5 +1,14 @@
 #include "UI/PrepareForBattleWidget.h"
 #include "Components/Button.h"
+#include "Components/Border.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
+#include "Components/SizeBox.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
+#include "Styling/CoreStyle.h"
 #include "Components/ButtonSlot.h"
 #include "Components/Image.h"
 #include "Components/SlateWrapperTypes.h"
@@ -19,9 +28,7 @@
 void UPrepareForBattleWidget::NativeOnInitialized() {
   Super::NativeOnInitialized();
 
-  if (WidgetTree && !WidgetTree->RootWidget) {
-    BuildFallbackWidgetTree();
-  }
+  if (WidgetTree && !IsDesignTime()) BuildBriefing();
 
   if (PrepareForBattleButton &&
       !PrepareForBattleButton->OnClicked.IsAlreadyBound(
@@ -61,9 +68,6 @@ void UPrepareForBattleWidget::SetupBattleDetails(
     UTexture2D *InAttackingFactionIcon, const FText &InDefendingPlayerName,
     const FText &InDefendingTerritoryName, UTexture2D *InDefendingFactionIcon,
     int32 InAttackingUnits, int32 InDefendingUnits) {
-  if (WidgetTree && !WidgetTree->RootWidget) {
-    BuildFallbackWidgetTree();
-  }
 
   AttackingPlayerNameText = InAttackingPlayerName;
   AttackingTerritoryNameText = InAttackingTerritoryName;
@@ -135,9 +139,7 @@ void UPrepareForBattleWidget::RefreshTextWidgets() {
     if (Texture.IsValid()) {
       FSlateBrush Brush;
       Brush.SetResourceObject(Texture.Get());
-      if (UTexture2D *Resolved = Texture.Get()) {
-        Brush.ImageSize = FVector2D(Resolved->GetSizeX(), Resolved->GetSizeY());
-      }
+      Brush.ImageSize = FVector2D(64,64);
       ImageWidget->SetBrush(Brush);
       ImageWidget->SetVisibility(ESlateVisibility::HitTestInvisible);
     } else {
@@ -193,203 +195,116 @@ void UPrepareForBattleWidget::ClearRetreatStatus() {
 }
 
 void UPrepareForBattleWidget::ApplyFactionColors() {
-  auto AssignColor = [](UTextBlock *TextWidget, const FLinearColor &Color) {
-    if (TextWidget) {
-      TextWidget->SetColorAndOpacity(FSlateColor(Color));
-    }
-  };
-
-  AssignColor(AttackingPlayerName, AttackerFactionColor);
-  AssignColor(AttackingTerritoryName, AttackerFactionColor);
-  AssignColor(AttackingUnitsText, AttackerFactionColor);
-  AssignColor(DefendingPlayerName, DefenderFactionColor);
-  AssignColor(DefendingTerritoryName, DefenderFactionColor);
-  AssignColor(DefendingUnitsText, DefenderFactionColor);
+  if (LeftAccent.IsValid()) LeftAccent->SetBrushColor(AttackerFactionColor);
+  if (RightAccent.IsValid()) RightAccent->SetBrushColor(DefenderFactionColor);
 }
 
-void UPrepareForBattleWidget::BuildFallbackWidgetTree() {
-  if (!WidgetTree) {
-    return;
-  }
-
-  WidgetTree->RootWidget = nullptr;
-
-  UVerticalBox *Root = WidgetTree->ConstructWidget<UVerticalBox>(
-      UVerticalBox::StaticClass(), TEXT("PrepareForBattleRoot"));
-  if (!Root) {
-    return;
-  }
-
-  WidgetTree->RootWidget = Root;
-
-  auto AddFactionSection = [&](const TCHAR *Prefix, const FText &PlayerText,
-                               const FText &TerritoryText,
-                               UTextBlock *&OutPlayerText,
-                               UTextBlock *&OutTerritoryText,
-                               UImage *&OutEmblemImage) {
-    UVerticalBox *Section = WidgetTree->ConstructWidget<UVerticalBox>(
-        UVerticalBox::StaticClass(), FName(*FString::Printf(TEXT("%sSection"), Prefix)));
-    if (!Section) {
-      OutPlayerText = nullptr;
-      OutTerritoryText = nullptr;
-      OutEmblemImage = nullptr;
-      return;
-    }
-
-    if (UVerticalBoxSlot *SectionSlot =
-            Root->AddChildToVerticalBox(Section)) {
-      SectionSlot->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Fill);
-      SectionSlot->SetPadding(FMargin(8.f, 6.f));
-    }
-
-    auto AddText = [&](const TCHAR *Name, const FText &Value,
-                       UTextBlock *&OutText) {
-      UTextBlock *TextBlock = WidgetTree->ConstructWidget<UTextBlock>(
-          UTextBlock::StaticClass(), FName(Name));
-      if (!TextBlock) {
-        OutText = nullptr;
-        return;
-      }
-
-      TextBlock->SetJustification(ETextJustify::Center);
-      TextBlock->SetAutoWrapText(true);
-      TextBlock->SetText(Value);
-
-      if (UVerticalBoxSlot *TextSlot =
-              Section->AddChildToVerticalBox(TextBlock)) {
-        TextSlot->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Fill);
-        TextSlot->SetPadding(FMargin(4.f, 2.f));
-      }
-
-      OutText = TextBlock;
-    };
-
-    OutEmblemImage = WidgetTree->ConstructWidget<UImage>(
-        UImage::StaticClass(), FName(*FString::Printf(TEXT("%sEmblem"), Prefix)));
-    if (OutEmblemImage) {
-      OutEmblemImage->SetVisibility(ESlateVisibility::Collapsed);
-      if (UVerticalBoxSlot *ImageSlot =
-              Section->AddChildToVerticalBox(OutEmblemImage)) {
-        ImageSlot->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Center);
-        ImageSlot->SetPadding(FMargin(4.f, 2.f));
-      }
-    }
-
-    AddText(*FString::Printf(TEXT("%sPlayer"), Prefix), PlayerText, OutPlayerText);
-    AddText(*FString::Printf(TEXT("%sTerritory"), Prefix), TerritoryText,
-            OutTerritoryText);
-  };
-
-  AddFactionSection(TEXT("Attacking"), AttackingPlayerNameText,
-                    AttackingTerritoryNameText, AttackingPlayerName,
-                    AttackingTerritoryName, AttackingFactionEmblem);
-  AddFactionSection(TEXT("Defending"), DefendingPlayerNameText,
-                    DefendingTerritoryNameText, DefendingPlayerName,
-                    DefendingTerritoryName, DefendingFactionEmblem);
-
-  auto AddUnitsLabel = [&](const TCHAR *Name, UTextBlock *&OutTextBlock,
-                           const FText &Label, int32 UnitCount) {
-    UTextBlock *TextBlock = WidgetTree->ConstructWidget<UTextBlock>(
-        UTextBlock::StaticClass(), FName(Name));
-    if (!TextBlock) {
-      OutTextBlock = nullptr;
-      return;
-    }
-
-    TextBlock->SetJustification(ETextJustify::Center);
-    TextBlock->SetAutoWrapText(true);
-    const FText SanitisedLabel = Label.IsEmptyOrWhitespace()
-                                     ? FText::FromString(TEXT("Units"))
-                                     : Label;
-    TextBlock->SetText(FText::Format(FText::FromString(TEXT("{0}: {1}")),
-                                     SanitisedLabel, FText::AsNumber(UnitCount)));
-
-    if (UVerticalBoxSlot *TextSlot =
-            Root->AddChildToVerticalBox(TextBlock)) {
-      TextSlot->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Fill);
-      TextSlot->SetPadding(FMargin(4.f, 2.f));
-    }
-
-    OutTextBlock = TextBlock;
-  };
-
-  AddUnitsLabel(TEXT("AttackingUnitsText"), AttackingUnitsText,
-                AttackingUnitsLabelText, AttackingUnits);
-  AddUnitsLabel(TEXT("DefendingUnitsText"), DefendingUnitsText,
-                DefendingUnitsLabelText, DefendingUnits);
-
-  PrepareForBattleButton = WidgetTree->ConstructWidget<UButton>(
-      UButton::StaticClass(), TEXT("PrepareForBattleButton"));
-  if (PrepareForBattleButton) {
-    if (UVerticalBoxSlot *ButtonContainerSlot =
-            Root->AddChildToVerticalBox(PrepareForBattleButton)) {
-      ButtonContainerSlot->SetHorizontalAlignment(
-          EHorizontalAlignment::HAlign_Center);
-      ButtonContainerSlot->SetPadding(FMargin(8.f, 12.f, 8.f, 0.f));
-    }
-
-    UTextBlock *ButtonLabel = WidgetTree->ConstructWidget<UTextBlock>(
-        UTextBlock::StaticClass(), TEXT("PrepareForBattleLabel"));
-    if (ButtonLabel) {
-      ButtonLabel->SetText(NSLOCTEXT("SkaldHUD", "PrepareForBattleReady",
-                                     "Ready for Battle"));
-      ButtonLabel->SetJustification(ETextJustify::Center);
-      ButtonLabel->SetAutoWrapText(true);
-
-      if (UButtonSlot *ButtonSlot =
-              Cast<UButtonSlot>(PrepareForBattleButton->AddChild(ButtonLabel))) {
-        ButtonSlot->SetHorizontalAlignment(
-            EHorizontalAlignment::HAlign_Center);
-        ButtonSlot->SetVerticalAlignment(EVerticalAlignment::VAlign_Center);
-        ButtonSlot->SetPadding(FMargin(12.f, 6.f));
-      }
-    }
-  }
-
-  RetreatButton = WidgetTree->ConstructWidget<UButton>(
-      UButton::StaticClass(), TEXT("RetreatButton"));
-  if (RetreatButton) {
-    RetreatButton->SetVisibility(ESlateVisibility::Collapsed);
-    if (UVerticalBoxSlot *RetreatSlot =
-            Root->AddChildToVerticalBox(RetreatButton)) {
-      RetreatSlot->SetHorizontalAlignment(EHorizontalAlignment::HAlign_Center);
-      RetreatSlot->SetPadding(FMargin(8.f, 8.f, 8.f, 0.f));
-    }
-
-    UTextBlock *RetreatLabel = WidgetTree->ConstructWidget<UTextBlock>(
-        UTextBlock::StaticClass(), TEXT("RetreatLabel"));
-    if (RetreatLabel) {
-      RetreatLabel->SetText(
-          NSLOCTEXT("SkaldHUD", "PrepareForBattleRetreat", "Retreat"));
-      RetreatLabel->SetJustification(ETextJustify::Center);
-      RetreatLabel->SetAutoWrapText(true);
-
-      if (UButtonSlot *RetreatButtonSlot =
-              Cast<UButtonSlot>(RetreatButton->AddChild(RetreatLabel))) {
-        RetreatButtonSlot->SetHorizontalAlignment(
-            EHorizontalAlignment::HAlign_Center);
-        RetreatButtonSlot->SetVerticalAlignment(
-            EVerticalAlignment::VAlign_Center);
-        RetreatButtonSlot->SetPadding(FMargin(12.f, 6.f));
-      }
-    }
-  }
-
-  RetreatStatusText = WidgetTree->ConstructWidget<UTextBlock>(
-      UTextBlock::StaticClass(), TEXT("RetreatStatusText"));
-  if (RetreatStatusText) {
-    RetreatStatusText->SetJustification(ETextJustify::Center);
-    RetreatStatusText->SetAutoWrapText(true);
-    RetreatStatusText->SetVisibility(ESlateVisibility::Collapsed);
-    RetreatStatusText->SetColorAndOpacity(FSlateColor(FLinearColor::Red));
-    if (UVerticalBoxSlot *StatusSlot =
-            Root->AddChildToVerticalBox(RetreatStatusText)) {
-      StatusSlot->SetHorizontalAlignment(
-          EHorizontalAlignment::HAlign_Center);
-      StatusSlot->SetPadding(FMargin(8.f, 6.f, 8.f, 0.f));
-    }
-  }
-
-  ApplyFactionColors();
+void UPrepareForBattleWidget::SetBriefing(bool bAttack, bool bDefend,
+    const FText &LeftFaction, const FText &RightFaction) {
+  if (!Instructions.IsValid()) return;
+  LeftRole->SetText(FText::FromString(bAttack ? TEXT("ATTACKER   /   YOU") : TEXT("ATTACKER")));
+  RightRole->SetText(FText::FromString(bDefend ? TEXT("DEFENDER   /   YOU") : TEXT("DEFENDER")));
+  LeftArmy->SetText(LeftFaction);
+  RightArmy->SetText(RightFaction);
+  Instructions->SetText(FText::FromString(bDefend ? TEXT("Defend your territory or choose a retreat destination.") :
+      bAttack ? TEXT("Confirm when your army is ready to attack.") : TEXT("Waiting for the commanders to prepare.")));
 }
 
+void UPrepareForBattleWidget::MarkReady() {
+  if (Instructions.IsValid()) Instructions->SetText(
+      NSLOCTEXT("SkaldBrief","Ready","You are ready. Waiting for battle to begin."));
+}
+
+void UPrepareForBattleWidget::BuildBriefing() {
+  // Construct before the main HUD assigns participant permissions and binds events.
+  auto *Veil = WidgetTree->ConstructWidget<UBorder>();
+  WidgetTree->RootWidget = Veil;
+  Veil->SetBrushColor(FLinearColor(.005f,.004f,.003f,.46f));
+  Veil->SetPadding(FMargin(24));
+  auto *Scale = WidgetTree->ConstructWidget<UScaleBox>();
+  Veil->SetContent(Scale);
+  Scale->SetStretch(EStretch::ScaleToFit);
+  Scale->SetStretchDirection(EStretchDirection::DownOnly);
+  auto *Frame = WidgetTree->ConstructWidget<UBorder>();
+  auto *Cell = CastChecked<UScaleBoxSlot>(Scale->AddChild(Frame));
+  Cell->SetHorizontalAlignment(HAlign_Center);
+  Cell->SetVerticalAlignment(VAlign_Center);
+  Frame->SetPadding(FMargin(44,32));
+  if (auto *Art = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir() / TEXT("SkaldHUD/Frame.jpg"))) {
+    FSlateBrush Brush;
+    Brush.SetResourceObject(Art);
+    Brush.DrawAs = ESlateBrushDrawType::Box;
+    Brush.Margin = FMargin(.15f);
+    Brush.ImageSize = FVector2D(244,244);
+    Frame->SetBrush(Brush);
+  } else Frame->SetBrushColor(FLinearColor(.023f,.016f,.01f));
+
+  auto *Body = WidgetTree->ConstructWidget<UVerticalBox>();
+  Frame->SetContent(Body);
+  const FLinearColor Gold(1,.72f,.31f), Ivory(1,.94f,.82f);
+  auto Line = [&](UVerticalBox *Column, const TCHAR *Value, int32 Size, FLinearColor Ink) {
+    auto *Label = WidgetTree->ConstructWidget<UTextBlock>();
+    Label->SetText(FText::FromString(Value));
+    Label->SetColorAndOpacity(FSlateColor(Ink));
+    Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",Size));
+    Label->SetJustification(ETextJustify::Center);
+    Label->SetWrapTextAt(Column == Body ? 686 : 292);
+    Label->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Column->AddChildToVerticalBox(Label)->SetPadding(FMargin(0,4));
+    return Label;
+  };
+  Line(Body,TEXT("Prepare for battle"),30,Gold);
+  auto *Sides = WidgetTree->ConstructWidget<UHorizontalBox>();
+  Body->AddChildToVerticalBox(Sides)->SetPadding(FMargin(0,14));
+  auto Card = [&](bool bAttack) {
+    auto *Tile = WidgetTree->ConstructWidget<UBorder>();
+    Tile->SetBrushColor(bAttack ? FLinearColor(.087f,.019f,.009f,.95f)
+                               : FLinearColor(.012f,.035f,.066f,.95f));
+    Tile->SetPadding(FMargin(18,14));
+    Sides->AddChildToHorizontalBox(Tile)->SetPadding(FMargin(6,0));
+    auto *Width = WidgetTree->ConstructWidget<USizeBox>();
+    Width->SetWidthOverride(300);
+    Tile->SetContent(Width);
+    auto *Stack = WidgetTree->ConstructWidget<UVerticalBox>();
+    Width->SetContent(Stack);
+    (bAttack ? LeftRole : RightRole) = Line(Stack,bAttack ? TEXT("ATTACKER") : TEXT("DEFENDER"),15,Gold);
+    auto *Accent = WidgetTree->ConstructWidget<UBorder>();
+    Accent->SetPadding(FMargin(0));
+    auto *Rule = WidgetTree->ConstructWidget<USizeBox>();
+    Rule->SetHeightOverride(3);
+    Rule->SetContent(Accent);
+    Stack->AddChildToVerticalBox(Rule)->SetPadding(FMargin(0,5,0,9));
+    (bAttack ? LeftAccent : RightAccent) = Accent;
+    auto *Icon = WidgetTree->ConstructWidget<UImage>();
+    Stack->AddChildToVerticalBox(Icon)->SetHorizontalAlignment(HAlign_Center);
+    (bAttack ? AttackingFactionEmblem : DefendingFactionEmblem) = Icon;
+    (bAttack ? AttackingPlayerName : DefendingPlayerName) = Line(Stack,TEXT(""),20,Ivory);
+    (bAttack ? LeftArmy : RightArmy) = Line(Stack,TEXT(""),15,Gold);
+    Line(Stack,bAttack ? TEXT("Marching from") : TEXT("Defending"),13,FLinearColor(.78f,.74f,.67f));
+    (bAttack ? AttackingTerritoryName : DefendingTerritoryName) = Line(Stack,TEXT(""),19,Ivory);
+    (bAttack ? AttackingUnitsText : DefendingUnitsText) = Line(Stack,TEXT(""),18,Gold);
+  };
+  Card(true);
+  Card(false);
+  Instructions = Line(Body,TEXT(""),16,Ivory);
+  RetreatStatusText = Line(Body,TEXT(""),16,Gold);
+  RetreatStatusText->SetVisibility(ESlateVisibility::Collapsed);
+  auto *Actions = WidgetTree->ConstructWidget<UHorizontalBox>();
+  Body->AddChildToVerticalBox(Actions)->SetHorizontalAlignment(HAlign_Center);
+  auto Action = [&](UButton *&Button, const TCHAR *Caption, FLinearColor Tint) {
+    if (!Button) Button = WidgetTree->ConstructWidget<UButton>();
+    Button->RemoveFromParent();
+    Button->SetRenderTransform(FWidgetTransform());
+    Button->SetStyle(FCoreStyle::Get().GetWidgetStyle<FButtonStyle>("Button"));
+    Button->SetBackgroundColor(Tint);
+    Button->SetColorAndOpacity(FLinearColor::White);
+    auto *Box = WidgetTree->ConstructWidget<UVerticalBox>();
+    Button->SetContent(Box);
+    auto *Label = Line(Box,Caption,18,Ivory);
+    CastChecked<UVerticalBoxSlot>(Label->Slot)->SetPadding(FMargin(38,12));
+    Actions->AddChildToHorizontalBox(Button)->SetPadding(FMargin(8,14,8,0));
+  };
+  Action(RetreatButton,TEXT("Retreat"),FLinearColor(.16f,.11f,.07f));
+  RetreatButton->SetVisibility(ESlateVisibility::Collapsed);
+  Action(PrepareForBattleButton,TEXT("Ready for battle"),FLinearColor(.48f,.10f,.035f));
+}

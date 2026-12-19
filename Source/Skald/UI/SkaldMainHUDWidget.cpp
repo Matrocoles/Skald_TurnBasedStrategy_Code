@@ -1198,6 +1198,12 @@ void USkaldMainHUDWidget::ShowPrepareForBattleDialog(
       PromptData.DefenderFactionEmblem, PromptData.DefenderFaction,
       TEXT("Defender"));
 
+  const auto FactionCaption = [](ESkaldFaction Faction) {
+    return Faction == ESkaldFaction::None ? FText::GetEmpty() :
+        StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(Faction));
+  };
+  ActivePrepareForBattleWidget->SetBriefing(bLocalIsAttacker, bLocalIsDefender,
+      FactionCaption(PromptData.AttackerFaction), FactionCaption(PromptData.DefenderFaction));
   ActivePrepareForBattleWidget->SetupBattleDetails(
       AttackerPlayerText, AttackerTerritoryText, AttackerEmblem,
       DefenderPlayerText, DefenderTerritoryText, DefenderEmblem,
@@ -1431,7 +1437,7 @@ void USkaldMainHUDWidget::HandleRetreatClicked() {
   }
 
   if (ActivePrepareForBattleWidget) {
-    ActivePrepareForBattleWidget->ShowRetreatStatus(FText::GetEmpty(), 0.f);
+    ActivePrepareForBattleWidget->ShowRetreatStatus(NSLOCTEXT("SkaldBrief","Request","Requesting retreat..."), 0.f);
     if (ActivePrepareForBattleWidget->RetreatButton) {
       ActivePrepareForBattleWidget->RetreatButton->SetIsEnabled(false);
     }
@@ -2760,6 +2766,7 @@ void USkaldMainHUDWidget::HandlePrepareForBattleClicked() {
   if (ActivePrepareForBattleWidget &&
       ActivePrepareForBattleWidget->PrepareForBattleButton) {
     ActivePrepareForBattleWidget->PrepareForBattleButton->SetIsEnabled(false);
+    ActivePrepareForBattleWidget->MarkReady();
   }
 
   OnPrepareForBattleReady.Broadcast();

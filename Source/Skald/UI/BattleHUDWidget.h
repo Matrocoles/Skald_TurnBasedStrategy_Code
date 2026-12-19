@@ -811,6 +811,11 @@ private:
   void RevealInitiativeRollButton();
 
   void ProcessNextDiceResolution();
+  void AdvanceAttackFeedback();
+  FTimerHandle AttackFeedbackTimer;
+  int32 FeedbackIndex = 0;
+  UPROPERTY(Transient)
+  TObjectPtr<class UAttackFeedback> AttackFeedback;
 
   UFUNCTION()
   void HandleDicePanelResolved(const FDiceRollResult &Result);

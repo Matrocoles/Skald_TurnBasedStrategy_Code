@@ -31,7 +31,11 @@ private:
   UPROPERTY(Transient)
   TObjectPtr<class UImage> Picture;
   FGuid CurrentRoll;
+  bool bInitiativeRoll = false;
   float FrameDelay = 0.f;
   float Lifetime = 0.f;
+  FVector TrayExtent = FVector::ZeroVector;
+  TArray<TWeakObjectPtr<AActor>> TrackedDice;
+  void CaptureTray();
   void ReleaseCapture();
 };

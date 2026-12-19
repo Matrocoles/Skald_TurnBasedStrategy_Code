@@ -111,7 +111,7 @@ void ASkaldDiceD6::LaunchDie(const FVector& Position, const FRotator& Rotation, 
         return;
     }
 
-    const FTransform SpawnTransform(Rotation, Position);
+    const FTransform SpawnTransform(Rotation, Position, GetActorScale3D());
     SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
 
     DiceMesh->SetPhysicsLinearVelocity(FVector::ZeroVector);

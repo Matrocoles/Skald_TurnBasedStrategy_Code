@@ -1,4 +1,5 @@
 #include "UI/BattleHUDWidget.h"
+#include "UI/AttackFeedback.h"
 #include "SkaldLogging.h"
 #include "Skald_PlayerController.h"
 #include "Components/Button.h"
@@ -293,6 +294,11 @@ void UBattleHUDWidget::NativeTick(const FGeometry &MyGeometry,
 }
 
 void UBattleHUDWidget::NativeDestruct() {
+  if (auto *World = GetWorld()) World->GetTimerManager().ClearTimer(AttackFeedbackTimer);
+  if (AttackFeedback) {
+    AttackFeedback->RemoveFromParent();
+    AttackFeedback = nullptr;
+  }
   bOrbitPressed = false;
   StopRangePreview();
   if (DiceResolutionPanel) {
@@ -2567,34 +2573,42 @@ void UBattleHUDWidget::ProcessNextDiceResolution() {
                               ActiveDiceResolution.Defender.Get());
   UpdateEnemyStatPanel(EnemyForDisplay);
 
-  if (!DiceResolutionPanel) {
-    OnResolutionComplete.Broadcast(ActiveDiceResolution.Attacker.Get(),
-                                   ActiveDiceResolution.Defender.Get(),
-                                   ActiveDiceResolution.Result);
-    ReleaseHealthTextHold(ActiveDiceResolution.Defender.Get());
-    bDiceResolutionActive = false;
-    bManualDiceResolutionActive = false;
-    UpdateStatPanel();
-    RefreshEnemyDisplayAfterResolution();
-    ProcessNextDiceResolution();
-    return;
+  // Keep the combat queue and per-die FX callbacks, without rendering a
+  // second board or waiting for the passive recap to finish fading.
+  HideDiceRoller();
+  SetAttackRollButtonVisibility(false);
+  if (DiceBoardImage) DiceBoardImage->SetVisibility(ESlateVisibility::Collapsed);
+  if (DiceResolutionPanel) DiceResolutionPanel->SetVisibility(ESlateVisibility::Collapsed);
+  if (GetOwningLocalPlayer()) {
+    if (!AttackFeedback) AttackFeedback = CreateWidget<UAttackFeedback>(GetOwningPlayer());
+    if (AttackFeedback) {
+      if (!AttackFeedback->IsInViewport()) AttackFeedback->AddToPlayerScreen(47);
+      const auto *Target = ActiveDiceResolution.Defender.Get();
+      AttackFeedback->Present(ActiveDiceResolution.Result,
+          Target ? Target->GetFighterId().ToString() : FString());
+    }
   }
+  FeedbackIndex = 0;
+  AdvanceAttackFeedback();
+}
 
-  const FDiceResolutionPanelLayout Layout = ResolveDiceResolutionPanelLayout(
-      ActiveDiceResolution.Attacker.Get(), ActiveDiceResolution.Defender.Get(),
-      ActiveDiceResolution.Result);
-  ApplyDiceResolutionPanelLayoutInternal(Layout);
-
-  DiceResolutionPanel->SetManualRevealEnabled(bManualDiceResolutionActive);
-
-  DiceResolutionPanel->BeginResolution(ActiveDiceResolution.Result);
-
-  if (bManualDiceResolutionActive &&
-      ActiveDiceResolution.PendingManualReveals > 0) {
-    SetAttackRollButtonVisibility(true);
-  } else {
-    SetAttackRollButtonVisibility(false);
+void UBattleHUDWidget::AdvanceAttackFeedback() {
+  if (!bDiceResolutionActive) return;
+  const auto &Outcomes = ActiveDiceResolution.Result.DiceOutcomes;
+  while (Outcomes.IsValidIndex(FeedbackIndex)) {
+    const int32 Index = FeedbackIndex++;
+    const FDiceRollOutcome Outcome = Outcomes[Index];
+    OnDiceOutcomeRevealed.Broadcast(ActiveDiceResolution.Attacker.Get(),
+        ActiveDiceResolution.Defender.Get(), Outcome, Index);
+    if (!bDiceResolutionActive) return;
+    if (UWorld *World = GetWorld()) {
+      const float Gap = FMath::Min(.14f, .60f / Outcomes.Num());
+      World->GetTimerManager().SetTimer(AttackFeedbackTimer, this,
+          &UBattleHUDWidget::AdvanceAttackFeedback, Gap, false);
+      return;
+    }
   }
+  HandleDicePanelResolved(ActiveDiceResolution.Result);
 }
 
 void UBattleHUDWidget::HandleDicePanelResolved(

@@ -331,10 +331,13 @@ void UBattleHUDWidget::BuildCompactLayout() {
   L.Fit(Hint, CommandHintText.Get(), 28, 3, 630, 38);
   Hint->SetVisibility(Gone);
 
+  auto *DockAnchor = L.Make<UCanvasPanel>();
+  DockAnchor->SetVisibility(Children);
+  L.Place(Board, DockAnchor, 0, 0, 976, 224);
+  AnchorControl(DockAnchor, .5f, 1, -48, -6);
   auto *Commands = L.Make<UCanvasPanel>();
   Commands->SetVisibility(Children);
-  L.Place(Board, Commands, 0, 0, 976, 224);
-  AnchorControl(Commands, .5f, 1, -48, -6);
+  L.Place(DockAnchor, Commands, 0, 0, 976, 224);
   auto *Dock = L.Panel(Commands, 0, 68, 880, 112);
   auto *Rail = L.Panel(Commands, 0, 180, 880, 44);
   StatRail = Rail;
@@ -392,7 +395,8 @@ void UBattleHUDWidget::BuildCompactLayout() {
   L.Command(Dock, MoveButton, TEXT("Move"), 418, 15, 142, 82, false, 0);
   L.Command(Dock, DisengageButton, TEXT("Disengage"), 418, 15, 142, 82, false, 3);
   L.Command(Dock, AttackButton, TEXT("Attack"), 570, 15, 142, 82, true, 1);
-  L.Command(Dock, EndTurnButton, TEXT("End Turn"), 722, 15, 142, 82, false, 2);
+  // A locked fighter may still need End Turn after the selection is cleared.
+  L.Command(DockAnchor, EndTurnButton, TEXT("End Turn"), 722, 83, 142, 82, false, 2);
   L.Command(Commands, ActivateButton, TEXT("Activate"), 0, 0, 156, 60, true);
   L.Command(Board, RollInitiativeButton, TEXT("Roll Initiative"), 0, 0, 216, 60);
   L.Command(Board, AttackRollButton, TEXT("Roll Attack"), 0, 0, 216, 60, true);
@@ -550,7 +554,15 @@ void UBattleHUDWidget::SyncCompactLayout() {
   auto *Commands = CompactEnemyButton->GetParent();
   auto *Board = CompactFriendlySheet->GetParent();
   auto *Size = Board ? Cast<USizeBox>(Board->GetParent()) : nullptr;
-  if (Size && Commands) {
+  // Stat caches can still hold the last combatants after deselection.
+  // The roll prompts and roster toggle are siblings and stay available.
+  if (Commands) {
+    const bool bSelected = IsValid(BoundFighter) && BoundFighter->IsAlive();
+    Commands->SetVisibility(bSelected ? Children : Gone);
+    if (!bSelected && bSheet) CloseCompactSheet();
+  }
+  auto *DockAnchor = Commands ? Commands->GetParent() : nullptr;
+  if (Size && DockAnchor) {
     const FVector2D Extent = GetCachedGeometry().GetLocalSize();
     const FViewportLayout Layout(Extent.X, Extent.Y,
         CompactFriendlySheet->IsVisible() || CompactEnemySheet->IsVisible());
@@ -558,7 +570,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
       Size->SetWidthOverride(Layout.Width);
     if (!FMath::IsNearlyEqual(Size->GetHeightOverride(), Layout.Height, .01f))
       Size->SetHeightOverride(Layout.Height);
-    if (auto *Cell = Cast<UCanvasPanelSlot>(Commands->Slot)) {
+    if (auto *Cell = Cast<UCanvasPanelSlot>(DockAnchor->Slot)) {
       // Extra 96 units at the right hold the opposing portrait.
       const FVector2D Position(Layout.DockOffset - 48.f, -6.f);
       if (!Cell->GetPosition().Equals(Position, .01)) Cell->SetPosition(Position);

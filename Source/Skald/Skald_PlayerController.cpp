@@ -9063,11 +9063,9 @@ void ASkaldPlayerController::ProcessAttackResolutionPresentation(
     Defender->HoldHealthDisplay(Result.StartingHealth);
   }
 
+  // Only one HUD owns presentation. The overview is the fallback above.
   BattleHudWidget->QueueDiceResolution(Attacker, Defender, Result,
                                        /*bManualReveal*/ false);
-  if (MainHUD) {
-    MainHUD->QueueDiceResolution(Attacker, Defender, Result);
-  }
 
   RefreshLockedInFighterList();
 }

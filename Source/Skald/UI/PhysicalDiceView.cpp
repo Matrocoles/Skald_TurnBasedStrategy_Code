@@ -70,7 +70,7 @@ void UPhysicalDiceView::BeginRoll(const FGuid &Id, const TArray<AActor*> &Actors
     Target = NewObject<UTextureRenderTarget2D>(this);
     Target->RenderTargetFormat = RTF_RGBA8;
     Target->ClearColor = FLinearColor::Black;
-    Target->InitAutoFormat(960, 720);
+    Target->InitAutoFormat(1152, 864);
     Target->UpdateResourceImmediate(true);
     FSlateBrush Brush;
     Brush.SetResourceObject(Target);
@@ -79,6 +79,7 @@ void UPhysicalDiceView::BeginRoll(const FGuid &Id, const TArray<AActor*> &Actors
   }
   Picture->GetParent()->SetVisibility(ESlateVisibility::HitTestInvisible);
   CurrentRoll = Id;
+  bInitiativeRoll = bInitiative;
   Heading->SetText(FText::FromString(bInitiative ? TEXT("INITIATIVE") : TEXT("ATTACK ROLL")));
   Readout->SetText(NSLOCTEXT("SkaldDiceHUD","Rolling","Rolling..."));
   auto *Arena = Actors[0];
@@ -89,15 +90,14 @@ void UPhysicalDiceView::BeginRoll(const FGuid &Id, const TArray<AActor*> &Actors
   for (auto *Actor : Actors) Capture->ShowOnlyActors.Add(Actor);
   Capture->bCaptureEveryFrame = false;
   Capture->bCaptureOnMovement = false;
-  Capture->FOVAngle = 56.f;
+  Capture->ProjectionType = ECameraProjectionMode::Orthographic;
+  TrayExtent = Extent;
+  for (int32 Index = 1; Index < Actors.Num(); ++Index) TrackedDice.Add(Actors[Index]);
   Capture->PostProcessSettings.bOverride_MotionBlurAmount = true;
   Capture->PostProcessSettings.MotionBlurAmount = 0;
-  const double Width = FMath::Max(Extent.Y, Extent.X * 4.0 / 3.0);
-  const double Height = Width * 1.12 / FMath::Tan(FMath::DegreesToRadians(28.0)) + Extent.Z * .45;
-  Capture->SetWorldLocationAndRotation(Arena->GetActorLocation() + FVector(0,0,Height),
-                                       FRotator(-90,0,0));
+  Capture->OrthoWidth = 2.2 * FMath::Max(Extent.X, Extent.Y) * 4.0 / 3.0;
   Capture->RegisterComponent();
-  Capture->CaptureScene();
+  CaptureTray();
   FrameDelay = 1.f / 30.f;
   Lifetime = 15.f;
   SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -109,7 +109,7 @@ void UPhysicalDiceView::NativeTick(const FGeometry &Geometry, float Seconds) {
   if (Lifetime <= 0.f) { Stop(); return; }
   FrameDelay -= Seconds;
   if (IsValid(Capture.Get()) && FrameDelay <= 0.f) {
-    Capture->CaptureScene();
+    CaptureTray();
     FrameDelay = 1.f / 30.f;
   }
 }
@@ -128,7 +128,7 @@ void UPhysicalDiceView::Reveal(const FGuid &Id, const TArray<int32> &Values, boo
   if (bServerConfirmation || !IsValid(Capture.Get())) {
     Picture->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
   } else {
-    Capture->CaptureScene();
+    CaptureTray();
   }
   ReleaseCapture();
   FString Faces;
@@ -137,10 +137,33 @@ void UPhysicalDiceView::Reveal(const FGuid &Id, const TArray<int32> &Values, boo
     Faces += FString::FromInt(Value);
   }
   Readout->SetText(FText::FromString(Faces));
-  Lifetime = 1.65f;
+  Lifetime = bInitiativeRoll ? 1.65f : .45f;
+}
+
+void UPhysicalDiceView::CaptureTray() {
+  if (!IsValid(Capture.Get()) || !IsValid(Capture->GetOwner())) return;
+  const FVector Origin = Capture->GetOwner()->GetActorLocation();
+  FVector Half = TrayExtent;
+  for (const auto &Weak : TrackedDice) {
+    if (const AActor *Die = Weak.Get()) {
+      const FBox Box = Die->GetComponentsBoundingBox(false);
+      if (Box.IsValid)
+        Half = Half.ComponentMax((Box.GetCenter() - Origin).GetAbs() + Box.GetExtent());
+    }
+  }
+  // Keep the long axis horizontal throughout the throw. A parallel projection
+  // keeps bouncing dice the same size at the floor and at the ceiling.
+  const bool bWideX = TrayExtent.X > TrayExtent.Y;
+  const double Across = bWideX ? Half.X : Half.Y;
+  const double Down = bWideX ? Half.Y : Half.X;
+  Capture->OrthoWidth = 2.16 * FMath::Max(Across, Down * Target->SizeX / Target->SizeY);
+  Capture->SetWorldLocationAndRotation(Origin + FVector(0,0,Half.Z + 300.0),
+                                       FRotator(-90,bWideX ? 90 : 0,0));
+  Capture->CaptureScene();
 }
 
 void UPhysicalDiceView::ReleaseCapture() {
+  TrackedDice.Reset();
   if (IsValid(Capture.Get())) Capture->DestroyComponent();
   Capture = nullptr;
 }

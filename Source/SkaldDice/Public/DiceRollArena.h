@@ -22,6 +22,9 @@ public:
     void ConfigureArena(const UDiceRollConfig* Config);
 
 protected:
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UBoxComponent>> TrayFaces;
+
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dice")
     TObjectPtr<USceneComponent> Root;
 

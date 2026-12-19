@@ -60,8 +60,32 @@ void ADiceRollArena::ConfigureArena(const UDiceRollConfig* Config)
 
     const FVector Extent = Config->ArenaBounds.GetExtent();
     Bounds->SetBoxExtent(Extent);
-    const FVector Center = Config->ArenaBounds.GetCenter();
-    SetActorLocation(Center);
+    // A solid bounds box would eject dice from its interior. Instead place
+    // six overlapping slabs just outside the playable volume.
+    constexpr double Thickness = 32.0;
+    for (int32 Index = 0; Index < 6; ++Index)
+    {
+        const int32 Axis = Index / 2;
+        FVector Half = Extent + FVector(Thickness);
+        Half[Axis] = Thickness * .5;
+        FVector Offset = FVector::ZeroVector;
+        Offset[Axis] = (Index % 2 ? 1.0 : -1.0) * (Extent[Axis] + Half[Axis]);
+        if (!TrayFaces.IsValidIndex(Index))
+        {
+            auto* Face = NewObject<UBoxComponent>(this, NAME_None, RF_Transient);
+            Face->SetupAttachment(RootComponent);
+            Face->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+            Face->SetGenerateOverlapEvents(false);
+            Face->SetCanEverAffectNavigation(false);
+            Face->SetHiddenInGame(true);
+            TrayFaces.Add(Face);
+        }
+        UBoxComponent* Face = TrayFaces[Index];
+        Face->SetBoxExtent(Half);
+        Face->SetRelativeLocation(Offset);
+        if (!Face->IsRegistered()) Face->RegisterComponent();
+    }
+    // The manager owns the world-space stage transform. All tray faces are local.
 
     if (FloorVisual)
     {
@@ -71,6 +95,7 @@ void ADiceRollArena::ConfigureArena(const UDiceRollConfig* Config)
 
     if (FloorMesh)
     {
+        FloorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         const float SafeScale = 0.01f;
         const float ScaleX = FMath::Max((Extent.X * 2.f) / 100.f, SafeScale);
         const float ScaleY = FMath::Max((Extent.Y * 2.f) / 100.f, SafeScale);
