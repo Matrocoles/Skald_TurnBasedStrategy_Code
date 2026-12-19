@@ -79,6 +79,8 @@ void ULoadGameWidget::HandleLoadSlot(int32 SlotIndex)
     {
         if (USkaldGameInstance* GI = GetGameInstance<USkaldGameInstance>())
         {
+            // A failed load must leave the running match untouched.
+            GI->ResetSessionData();
             GI->LoadedSaveGame = LoadedGame;
             GI->QueuePendingStatusMessage(NSLOCTEXT("SkaldHUD", "LoadingIndicator", "Loading..."));
         }

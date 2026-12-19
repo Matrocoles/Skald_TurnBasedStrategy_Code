@@ -74,6 +74,9 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Territory", ReplicatedUsing = OnRep_ArmyUnits)
     int32 ArmyUnits = 0;
 
+    void SetOverviewTagActive(bool bActive);
+    bool bUsingOverviewTag = false;
+
     /** ID of siege equipment built in this territory, 0 if none. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Territory", Replicated)
     int32 BuiltSiegeID = 0;

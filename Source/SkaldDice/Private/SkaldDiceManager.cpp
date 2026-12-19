@@ -15,6 +15,13 @@ void USkaldDiceManager::Initialize(FSubsystemCollectionBase& Collection)
 
 void USkaldDiceManager::Deinitialize()
 {
+    ResetMatchRolls();
+    Super::Deinitialize();
+}
+
+void USkaldDiceManager::ResetMatchRolls()
+{
+    if (bDeterministic) DeterministicStream.Reset();
     if (UWorld* World = GetWorld())
     {
         for (TPair<FGuid, FActiveRoll>& Entry : ActiveRolls)
@@ -35,7 +42,6 @@ void USkaldDiceManager::Deinitialize()
     DeferredInitiativeCleanups.Empty();
     SharedInitiativeArena.Reset();
     bHoldInitiativeDiceUntilRelease = false;
-    Super::Deinitialize();
 }
 
 namespace

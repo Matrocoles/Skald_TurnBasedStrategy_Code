@@ -21,6 +21,7 @@ class SKALDDICE_API USkaldDiceManager : public UGameInstanceSubsystem
 public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
+    void ResetMatchRolls();
 
     UPROPERTY(BlueprintAssignable, Category = "Dice")
     FOnDiceRollStarted OnDiceRollStarted;

@@ -258,6 +258,9 @@ public:
   UFUNCTION(BlueprintCallable, Category = "Skald|HUD|Battle")
   void HidePrepareForBattleDialog();
 
+  void InspectOverviewTerritory(ATerritory *Territory);
+  void ReportOverviewMove(const FString &FromName, const FString &ToName, int32 Units);
+
   bool IsPickingRetreatDestination() const { return bSelectingRetreatDestination; }
   void PickRetreatDestination(int32 TerritoryID);
 
@@ -660,6 +663,47 @@ protected:
   UPrepareForBattleWidget *ActivePrepareForBattleWidget = nullptr;
 
   bool bPrepareForBattleReadySent = false;
+  void BuildOverviewLayout();
+  void TickOverview(const FVector2D &Viewport, float Seconds);
+  void ReleaseOverviewTags();
+  void RefreshOverviewOrder();
+  void AddOverviewEvent(const FString &Message, FLinearColor Color);
+
+  UPROPERTY(Transient)
+  class UCanvasPanel *OverviewLayer = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *PhaseHeading = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *StatusLine = nullptr;
+  UPROPERTY(Transient)
+  UVerticalBox *OrderRows = nullptr;
+  UPROPERTY(Transient)
+  UVerticalBox *EventRows = nullptr;
+  UPROPERTY(Transient)
+  UWidget *EventFrame = nullptr;
+  UPROPERTY(Transient)
+  UWidget *ActionFrame = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OrderHeading = nullptr;
+  UPROPERTY(Transient)
+  UTexture2D *OverviewTexture = nullptr;
+
+  struct FMapTag {
+    TWeakObjectPtr<ATerritory> Territory;
+    TWeakObjectPtr<class UBorder> Plate;
+    TWeakObjectPtr<UTextBlock> Caption;
+    int32 Units = 0;
+    bool bDetailed = false;
+    bool bHighlighted = false;
+    FString Name;
+  };
+  TArray<FMapTag> MapTags;
+  TWeakObjectPtr<ATerritory> InspectedTerritory;
+  TWeakObjectPtr<class AWorldMap> OverviewMap;
+  float OverviewPoll = 0.f;
+  float ActivityRemaining = 0.f;
+  FString LastOrderKey;
+  bool bOverviewBaseline = false;
   bool EnsureOverviewCard();
   void ShowRetreatChoices();
 

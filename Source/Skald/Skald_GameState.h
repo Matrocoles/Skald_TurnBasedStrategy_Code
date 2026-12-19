@@ -277,6 +277,13 @@ public:
     UPROPERTY(BlueprintReadOnly, ReplicatedUsing=OnRep_ActivePlayerId, Category="GameState|Turn")
     int32 ActivePlayerId = INDEX_NONE;
 
+    /** Server initiative order, independent of PlayerArray join order. */
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="GameState|Turn")
+    TArray<int32> OverviewTurnOrder;
+
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastOverviewMove(const FString &FromName, const FString &ToName, int32 Units);
+
     /** Broadcast whenever ActivePlayerId changes (server + clients). */
     UPROPERTY(BlueprintAssignable, Category="GameState|Events")
     FSkaldActivePlayerChanged OnActivePlayerChanged;

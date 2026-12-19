@@ -215,6 +215,7 @@ void USkaldGameInstance::Init() {
 }
 
 void USkaldGameInstance::Shutdown() {
+  if (GEngine) GEngine->OnNetworkFailure().RemoveAll(this);
   if (PostWorldBeginPlayHandle.IsValid()) {
 #if UE_VERSION_OLDER_THAN(5, 5, 0)
     FWorldDelegates::OnWorldBeginPlay.Remove(PostWorldBeginPlayHandle);
@@ -1007,7 +1008,8 @@ void USkaldGameInstance::HandleWorldBeginPlay(UWorld *LoadedWorld) {
   if (!GameMode->IsWorldInitialized() && bShouldResume) {
     FTimerDelegate InitDelegate = FTimerDelegate::CreateUObject(
         GameMode, &ASkaldGameMode::TryInitializeWorldAndStart);
-    LoadedWorld->GetTimerManager().SetTimerForNextTick(InitDelegate);
+    LoadedWorld->GetTimerManager().ClearTimer(PendingWorldInitHandle);
+    PendingWorldInitHandle = LoadedWorld->GetTimerManager().SetTimerForNextTick(InitDelegate);
   }
 }
 
@@ -1072,7 +1074,7 @@ void USkaldGameInstance::ScheduleTravelResume(UWorld *World) {
 
   FTimerDelegate ResumeDelegate = FTimerDelegate::CreateUObject(
       this, &USkaldGameInstance::AttemptResumeAfterTravel);
-  World->GetTimerManager().SetTimerForNextTick(ResumeDelegate);
+  PendingResumeRetryHandle = World->GetTimerManager().SetTimerForNextTick(ResumeDelegate);
 
   UE_LOG(LogSkald, Log,
          TEXT("ScheduleTravelResume: World=%s PendingSnapshot=%d CachedTravel=%d CachedWorldMap=%d"),
@@ -1322,6 +1324,8 @@ void USkaldGameInstance::HideDeployWidget() {
 void USkaldGameInstance::HandleNetworkFailure(
     UWorld *World, UNetDriver * /*Driver*/,
     ENetworkFailure::Type /*FailureType*/, const FString &ErrorString) {
+  // The engine delegate also fires for other PIE instances and departing worlds.
+  if (World && World != GetWorld()) return;
   UE_LOG(LogSkald, Error, TEXT("Network failure detected: %s"), *ErrorString);
   if (GEngine) {
     GEngine->AddOnScreenDebugMessage(
@@ -1414,7 +1418,7 @@ void USkaldGameInstance::RequestPendingBattleResolution(UWorld *LoadedWorld) {
 
   FTimerDelegate ResolveDelegate = FTimerDelegate::CreateWeakLambda(
       this, [this]() { AttemptResolvePendingBattle(0); });
-  World->GetTimerManager().SetTimerForNextTick(ResolveDelegate);
+  PendingBattleResolutionKickoffHandle = World->GetTimerManager().SetTimerForNextTick(ResolveDelegate);
 }
 
 void USkaldGameInstance::AttemptResolvePendingBattle(int32 Attempt) {
@@ -1460,7 +1464,58 @@ void USkaldGameInstance::AttemptResolvePendingBattle(int32 Attempt) {
 }
 
 void USkaldGameInstance::ResetSessionState() {
-  // Clear any per-session state so a fresh lobby is created.
+  // Retire callbacks before changing map state. The game instance and
+  // its dice subsystem outlive the old world, even in standalone play.
+  auto CancelCallbacks = [this](UWorld *World) {
+    if (!World) return;
+    auto &Timers = World->GetTimerManager();
+    Timers.ClearTimer(PendingWorldInitHandle);
+    Timers.ClearTimer(PendingResumeDelayHandle);
+    Timers.ClearTimer(PendingBattleResolutionKickoffHandle);
+    Timers.ClearTimer(PendingResumeRetryHandle);
+    Timers.ClearTimer(TerritorySnapshotRetryHandle);
+  };
+  if (UWorld *ResumeWorld = PendingResumeWorld.Get(); ResumeWorld && ResumeWorld != GetWorld()) {
+    // Clear copies, since ClearTimer invalidates the caller's handle.
+    FTimerHandle Retry = PendingResumeRetryHandle;
+    FTimerHandle Delay = PendingResumeDelayHandle;
+    ResumeWorld->GetTimerManager().ClearTimer(Retry);
+    ResumeWorld->GetTimerManager().ClearTimer(Delay);
+  }
+  CancelCallbacks(GetWorld());
+  PendingWorldInitHandle.Invalidate();
+  PendingResumeWorld.Reset();
+  PendingResumeDelayHandle.Invalidate();
+  PendingBattleResolutionKickoffHandle.Invalidate();
+  PendingResumeRetryHandle.Invalidate();
+  TerritorySnapshotRetryHandle.Invalidate();
+  if (auto *Dice = GetSubsystem<USkaldDiceManager>()) {
+    Dice->ResetMatchRolls();
+  }
+
+  bTurnStateFrozenForTravel = false;
+  bResumeTurns = false;
+  LoadedSaveGame = nullptr;
+  PendingBattle = FS_BattlePayload();
+  PendingBattleResolution = FGridBattleResolution();
+  bPendingBattleResolution = false;
+  GridBattleManager = nullptr;
+  PendingReturnMap.Reset();
+  CachedWorldMapTerritories.Empty();
+  PendingTravelTerritories.Empty();
+  TravelState = FSkaldTravelState();
+
+  const auto PreviousMode = ActiveBattleGameMode;
+  if (BattleLevelStreamingManager) {
+    BattleLevelStreamingManager->ResetForMatchExit();
+  }
+  if (auto *BattleGM = PreviousMode.Get()) {
+    if (!BattleGM->IsActorBeingDestroyed()) BattleGM->Destroy();
+  }
+  SetActiveBattleGameMode(nullptr);
+  SetBattleMapActive(false);
+  SetTravelPending(false);
+
   JoinAddress.Empty();
   AIPlayersToSpawn = 0;
   bIsMultiplayer = false;
@@ -1470,48 +1525,10 @@ void USkaldGameInstance::ResetSessionState() {
   PendingLobbyAIPlayers.Reset();
   PendingLobbyPlayers.Reset();
   ExpectedLobbyPlayerCount = 0;
-  OnFactionsUpdated.Broadcast();
-
-  PendingBattle = FS_BattlePayload();
-  PendingBattleResolution = FGridBattleResolution();
-  bPendingBattleResolution = false;
-  GridBattleManager = nullptr;
-  if (BattleLevelStreamingManager) {
-    BattleLevelStreamingManager->ReleaseBattleLevel();
-  }
-  if (ASkald_BattleGameMode *BattleGM = ActiveBattleGameMode.Get()) {
-    if (!BattleGM->IsActorBeingDestroyed()) {
-      BattleGM->Destroy();
-    }
-  }
-  SetActiveBattleGameMode(nullptr);
-  SetBattleMapActive(false);
-  SetTravelPending(false);
-  PendingReturnMap.Reset();
-  CachedWorldMapTerritories.Empty();
-  PendingTravelTerritories.Empty();
-  TravelState = FSkaldTravelState();
-
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(TerritorySnapshotRetryHandle);
-  } else {
-    TerritorySnapshotRetryHandle.Invalidate();
-  }
-
-  if (PendingResumeWorld.IsValid()) {
-    if (UWorld *World = PendingResumeWorld.Get()) {
-      World->GetTimerManager().ClearTimer(PendingResumeRetryHandle);
-    }
-    PendingResumeWorld.Reset();
-  }
-  PendingResumeRetryHandle.Invalidate();
-
   SeedCombatRandomStream(FMath::Rand());
   SavedTurnIndex = 0;
   SavedTurnPlayerId = 0;
   SavedTurnPhase = ETurnPhase::Reinforcement;
-  bResumeTurns = false;
-  LoadedSaveGame = nullptr;
 
   if (DeployWidget) {
     DeployWidget->RemoveFromParent();
@@ -1523,6 +1540,8 @@ void USkaldGameInstance::ResetSessionState() {
   PendingStatusMessage = FText::GetEmpty();
   bHasPendingStatusMessage = false;
   bPendingStatusPersistent = true;
+  ActiveStatusMessageDuration = 0.f;
+  OnFactionsUpdated.Broadcast();
 }
 
 bool USkaldGameInstance::ConsumePendingLobbyPlayerData(int32 PlayerId,

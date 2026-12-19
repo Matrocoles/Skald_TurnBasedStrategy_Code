@@ -1036,6 +1036,18 @@ void ATurnManager::SyncGameStateTurnIndex() {
     if (!ActivePlayerState && GS->ActivePlayerId != INDEX_NONE) {
       return;
     }
+    if (HasAuthority()) {
+      TArray<int32> Order;
+      for (const auto &Entry : Controllers) {
+        if (auto *PC = Entry.Get()) {
+          if (auto *Member = PC->GetPlayerState<ASkaldPlayerState>()) {
+            const int32 Id = Member->GetStablePlayerId();
+            if (Id != INDEX_NONE && !Member->IsEliminated) Order.AddUnique(Id);
+          }
+        }
+      }
+      GS->OverviewTurnOrder = MoveTemp(Order);
+    }
     GS->CurrentTurnIndex = NewIndex;
     GS->SetActivePlayerId(NewActivePlayerId);
     UE_LOG(LogSkald, Log,

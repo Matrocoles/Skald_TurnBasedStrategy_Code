@@ -1,0 +1,444 @@
+#include "UI/SkaldMainHUDWidget.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/Button.h"
+#include "Components/ButtonSlot.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
+#include "Components/SizeBox.h"
+#include "Components/TextBlock.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Engine/Texture2D.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "ImageUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "Misc/Paths.h"
+#include "Skald_GameInstance.h"
+#include "Skald_GameState.h"
+#include "Skald_PlayerState.h"
+#include "Territory.h"
+#include "Styling/CoreStyle.h"
+#include "WorldMap.h"
+
+namespace SkaldOverview {
+const FLinearColor Gold(1.f, .72f, .32f);
+const FLinearColor Ivory(1.f, .94f, .82f);
+const FLinearColor Gain(.46f, 1.f, .67f);
+const FLinearColor Loss(1.f, .49f, .36f);
+constexpr auto Passive = ESlateVisibility::HitTestInvisible;
+constexpr auto ChildrenOnly = ESlateVisibility::SelfHitTestInvisible;
+constexpr auto Hidden = ESlateVisibility::Collapsed;
+
+void Style(UTextBlock *Line, int32 Size, FLinearColor Ink, float Width) {
+  auto Font = FCoreStyle::GetDefaultFontStyle(Size >= 15 ? "Bold" : "Regular", Size);
+  Font.OutlineSettings.OutlineSize = 1;
+  Line->SetFont(Font);
+  Line->SetColorAndOpacity(FSlateColor(Ink));
+  Line->SetShadowColorAndOpacity(FLinearColor::Black);
+  Line->SetShadowOffset(FVector2D(1, 1));
+  Line->SetAutoWrapText(Width > 0.f);
+  Line->SetWrapTextAt(Width);
+  Line->SetJustification(ETextJustify::Center);
+}
+
+UTextBlock *LineFor(UWidgetTree *Tree, UVerticalBox *Box, const FString &Value,
+                    int32 Size, FLinearColor Color, float Width) {
+  auto *Line = Tree->ConstructWidget<UTextBlock>();
+  Style(Line, Size, Color, Width);
+  Line->SetText(FText::FromString(Value));
+  Line->SetVisibility(Passive);
+  Box->AddChildToVerticalBox(Line)->SetPadding(FMargin(0.f, 2.f));
+  return Line;
+}
+
+// Limit each group to its own fraction of the viewport. Small windows scale
+// the entire group, including its hit targets, without stretching the artwork.
+UScaleBox *Dock(UWidgetTree *Tree, UCanvasPanel *Layer, UWidget *Content,
+                float Left, float Right, float Top, float Bottom,
+                EHorizontalAlignment Horizontal, EVerticalAlignment Vertical) {
+  auto *Scale = Tree->ConstructWidget<UScaleBox>();
+  Scale->SetStretch(EStretch::ScaleToFit);
+  Scale->SetStretchDirection(EStretchDirection::DownOnly);
+  Scale->SetVisibility(ChildrenOnly);
+  auto *Inside = CastChecked<UScaleBoxSlot>(Scale->AddChild(Content));
+  Inside->SetHorizontalAlignment(Horizontal);
+  Inside->SetVerticalAlignment(Vertical);
+  auto *Place = Layer->AddChildToCanvas(Scale);
+  Place->SetAnchors(FAnchors(Left, Top, Right, Bottom));
+  Place->SetOffsets(FMargin(10.f));
+  Place->SetZOrder(3);
+  return Scale;
+}
+}
+
+void USkaldMainHUDWidget::BuildOverviewLayout() {
+  using namespace SkaldOverview;
+  if (OverviewLayer || !WidgetTree || !PlayerListBox || !PhaseText) return;
+  auto *Canvas = Cast<UCanvasPanel>(GetRootWidget());
+  auto *Stack = Cast<UOverlay>(GetRootWidget());
+  if (!Canvas && !Stack) return;
+
+  // Only retire static edge artwork associated with the old side panels.
+  // Preserve the dice board, dialogs, custom buttons and their bindings.
+  if (Canvas) {
+    for (int32 I = 0; I < Canvas->GetChildrenCount(); ++I) {
+      auto *Image = Cast<UImage>(Canvas->GetChildAt(I));
+      if (!Image || Image == InitiativeDiceBoardImage || Image == InitiativeDiceImage ||
+          Image == TerritoryPanelpng || !Image->IsVisible()) continue;
+      auto *Layout = CastChecked<UCanvasPanelSlot>(Image->Slot);
+      const auto Anchors = Layout->GetAnchors();
+      const auto Size = Layout->GetSize();
+      const auto Position = Layout->GetPosition();
+      if (Anchors.Minimum.X == Anchors.Maximum.X && Size.X >= 180 && Size.Y >= 90 &&
+          (Anchors.Minimum.X >= .9f || (Anchors.Minimum.X <= .1f &&
+           (Position.X < 120 || Position.X > 950)))) {
+        Image->SetVisibility(Hidden);
+      }
+    }
+  }
+  PlayerListBox->ClearChildren();
+  PlayerListBox->SetVisibility(Hidden);
+  if (SelectionPromptText && SelectionPrompt) SelectionPrompt->SetVisibility(Hidden);
+  PhaseText->SetVisibility(Hidden);
+  if (TurnText) TurnText->SetVisibility(Hidden);
+  OverviewLayer = WidgetTree->ConstructWidget<UCanvasPanel>();
+  OverviewLayer->SetVisibility(ChildrenOnly);
+  if (Canvas) {
+    auto *RootPlacement = Canvas->AddChildToCanvas(OverviewLayer);
+    RootPlacement->SetAnchors(FAnchors(0, 0, 1, 1));
+    RootPlacement->SetOffsets(FMargin(0));
+    RootPlacement->SetZOrder(1);
+  } else {
+    auto *RootPlacement = Stack->AddChildToOverlay(OverviewLayer);
+    RootPlacement->SetHorizontalAlignment(HAlign_Fill);
+    RootPlacement->SetVerticalAlignment(VAlign_Fill);
+  }
+
+  OverviewTexture = FImageUtils::ImportFileAsTexture2D(
+      FPaths::ProjectContentDir() / TEXT("SkaldHUD/Frame.jpg"));
+  auto Panel = [this](float Width, UVerticalBox *&Lines) {
+    auto *Frame = WidgetTree->ConstructWidget<UBorder>();
+    Frame->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Frame->SetPadding(FMargin(21, 14));
+    if (OverviewTexture) {
+      FSlateBrush Brush;
+      Brush.SetResourceObject(OverviewTexture);
+      Brush.DrawAs = ESlateBrushDrawType::Box;
+      Brush.ImageSize = FVector2D(144, 144);
+      Brush.Margin = FMargin(.15f);
+      Frame->SetBrush(Brush);
+    } else {
+      Frame->SetBrushColor(FLinearColor(.024f, .014f, .009f, .98f));
+    }
+    auto *Box = WidgetTree->ConstructWidget<USizeBox>();
+    Box->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Box->SetWidthOverride(Width);
+    Frame->SetContent(Box);
+    Lines = WidgetTree->ConstructWidget<UVerticalBox>();
+    Lines->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    Box->SetContent(Lines);
+    return Frame;
+  };
+  auto Transfer = [](UVerticalBox *Box, UTextBlock *Text, int32 Points, FLinearColor Ink, float Width) {
+    if (!Text) return;
+    Text->RemoveFromParent();
+    SkaldOverview::Style(Text, Points, Ink, Width);
+    Box->AddChildToVerticalBox(Text)->SetPadding(FMargin(0, 2));
+  };
+
+  UVerticalBox *Side = nullptr;
+  auto *Roster = Panel(256, Side);
+  OrderHeading = LineFor(WidgetTree, Side, TEXT("PLAYERS"), 15, Gold, 248);
+  OrderRows = WidgetTree->ConstructWidget<UVerticalBox>();
+  Side->AddChild(OrderRows);
+  Transfer(Side, ResourcesText, 17, Gold, 248);
+  Transfer(Side, DeployableUnitsText, 16, Gain, 248);
+  Dock(WidgetTree, OverviewLayer, Roster, 0, .235f, 0, .78f, HAlign_Left, VAlign_Top)->SetVisibility(Passive);
+
+  UVerticalBox *Top = nullptr;
+  auto *Banner = Panel(580, Top);
+  PhaseHeading = LineFor(WidgetTree, Top, TEXT("Preparing the map"), 20, Gold, 572);
+  Transfer(Top, EndingTurnText, 16, Ivory, 572);
+  StatusLine = LineFor(WidgetTree, Top, TEXT(""), 16, Ivory, 572);
+  StatusLine->SetVisibility(Hidden);
+  Dock(WidgetTree, OverviewLayer, Banner, .235f, .735f, 0, .23f, HAlign_Center, VAlign_Top)->SetVisibility(Passive);
+
+  auto *LogPanel = Panel(282, EventRows);
+  EventFrame = Dock(WidgetTree, OverviewLayer, LogPanel, .735f, 1, .56f, 1, HAlign_Right, VAlign_Bottom);
+  EventFrame->SetVisibility(Hidden);
+
+  UVerticalBox *Bottom = nullptr;
+  auto *Tray = Panel(680, Bottom);
+  Transfer(Bottom, GetSelectionPromptTextBlock(), 16, Ivory, 672);
+  auto *Commands = WidgetTree->ConstructWidget<UHorizontalBox>();
+  Commands->SetVisibility(ChildrenOnly);
+  Bottom->AddChildToVerticalBox(Commands)->SetHorizontalAlignment(HAlign_Center);
+  for (UButton *Button : {DeployButton, AttackButton, MoveButton, EndPhaseButton, EndTurnButton}) {
+    if (!Button) continue;
+    Button->RemoveFromParent();
+    Button->SetBackgroundColor(Button == EndTurnButton ? FLinearColor(.42f,.12f,.055f) :
+                                                       FLinearColor(.23f,.15f,.075f));
+    if (auto *Text = Cast<UTextBlock>(Button->GetContent())) {
+      Style(Text, 16, Ivory, 146);
+    }
+    Button->SetRenderTransform(FWidgetTransform());
+    if (auto *Inner = Button->GetContent()) {
+      if (auto *Cell = Cast<UButtonSlot>(Inner->Slot)) {
+        Cell->SetPadding(FMargin(14.f, 10.f));
+        Cell->SetHorizontalAlignment(HAlign_Center);
+        Cell->SetVerticalAlignment(VAlign_Center);
+      }
+    }
+    Commands->AddChildToHorizontalBox(Button)->SetPadding(FMargin(4.f, 3.f));
+  }
+  ActionFrame = Dock(WidgetTree, OverviewLayer, Tray, .20f, .735f, .79f, 1, HAlign_Center, VAlign_Bottom);
+  EnsureOverviewCard();
+  if (OverviewCard) {
+    OverviewCard->RemoveFromParent();
+    OverviewCard->SetVisibility(Hidden);
+    Dock(WidgetTree, OverviewLayer, OverviewCard, .735f, 1, 0, .56f, HAlign_Right, VAlign_Top);
+  }
+}
+
+void USkaldMainHUDWidget::RefreshOverviewOrder() {
+  using namespace SkaldOverview;
+  if (!OrderRows) return;
+  const int32 Active = GameState && GameState->ActivePlayerId != INDEX_NONE ?
+      GameState->ActivePlayerId : CurrentPlayerID;
+  const bool Ordered = GameState && GameState->OverviewTurnOrder.Num() > 0;
+  TArray<int32> Ids;
+  if (Ordered) Ids = GameState->OverviewTurnOrder;
+  for (const auto &P : CachedPlayers) {
+    if (!Ordered && !P.IsEliminated && P.PlayerID != INDEX_NONE) Ids.AddUnique(P.PlayerID);
+  }
+  Ids.RemoveAll([this](int32 Id) {
+    const auto *P = FindPlayerDataById(Id);
+    return !P || P->IsEliminated;
+  });
+  const auto *Current = FindPlayerDataById(Active);
+  const FString Phase = StaticEnum<ETurnPhase>()->GetDisplayNameTextByValue(int64(CurrentPhase)).ToString();
+  const FString Who = Current ? Current->PlayerName : FString(TEXT("Waiting for players"));
+  const FString Title = Phase + TEXT("    |    ") + Who;
+  FString Key = FString::Printf(TEXT("%d/%d/%d/%d/"), Active, LocalPlayerID, Ordered, bAwaitingStrategicInitiative) + Title;
+  for (int32 Id : Ids) {
+    const auto *P = FindPlayerDataById(Id);
+    Key += FString::Printf(TEXT("/%d/%d/%s"), Id, int32(P->Faction), *P->PlayerName);
+  }
+  if (Key == LastOrderKey) return;
+  LastOrderKey = Key;
+  PhaseHeading->SetText(FText::FromString(bAwaitingStrategicInitiative ? FString(TEXT("Rolling for initiative")) : Title));
+  OrderHeading->SetText(FText::FromString(Ordered && !bAwaitingStrategicInitiative ? TEXT("TURN ORDER") : TEXT("PLAYERS")));
+  OrderRows->ClearChildren();
+  const int32 CurrentIndex = Ids.IndexOfByKey(Active);
+  const int32 Next = Ordered && CurrentIndex != INDEX_NONE && Ids.Num() > 1 ?
+      (CurrentIndex + 1) % Ids.Num() : INDEX_NONE;
+  for (int32 I = 0; I < Ids.Num(); ++I) {
+    const auto *P = FindPlayerDataById(Ids[I]);
+    const bool Now = Ids[I] == Active && !bAwaitingStrategicInitiative;
+    auto *Band = WidgetTree->ConstructWidget<UBorder>();
+    Band->SetBrushColor(Now ? FLinearColor(.22f,.112f,.034f,.96f) : FLinearColor(.015f,.012f,.01f,.75f));
+    Band->SetPadding(FMargin(7.f, 5.f));
+    OrderRows->AddChildToVerticalBox(Band)->SetPadding(FMargin(0, 2));
+    auto *Lines = WidgetTree->ConstructWidget<UVerticalBox>();
+    Band->SetContent(Lines);
+    const FString Name = P->PlayerName + (P->PlayerID == LocalPlayerID ? TEXT("  (You)") : TEXT(""));
+    LineFor(WidgetTree, Lines, Name, 16, Ivory, 238);
+    const FString Faction = StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(P->Faction)).ToString();
+    const FString State = Now ? TEXT("ACTIVE   /   ") : (I == Next && !bAwaitingStrategicInitiative ? TEXT("NEXT   /   ") : TEXT(""));
+    LineFor(WidgetTree, Lines, State + Faction, 13, Now ? Gold : FLinearColor(.81f,.76f,.65f), 238);
+  }
+}
+
+void USkaldMainHUDWidget::AddOverviewEvent(const FString &Message, FLinearColor Color) {
+  if (!EventRows) return;
+  while (EventRows->GetChildrenCount() >= 4) EventRows->RemoveChildAt(0);
+  SkaldOverview::LineFor(WidgetTree, EventRows, Message, 15, Color, 274);
+  ActivityRemaining = 7.f;
+  EventFrame->SetVisibility(SkaldOverview::Passive);
+}
+
+void USkaldMainHUDWidget::ReportOverviewMove(const FString &FromName, const FString &ToName, int32 Units) {
+  AddOverviewEvent(FString::Printf(TEXT("Moved %d   /   %s to %s"), Units, *FromName, *ToName), SkaldOverview::Gold);
+}
+
+void USkaldMainHUDWidget::InspectOverviewTerritory(ATerritory *Territory) {
+  if (!IsValid(Territory) || bSelectingRetreatDestination) return;
+  const FString Owner = IsValid(Territory->OwningPlayer) ?
+      Territory->OwningPlayer->GetResolvedPlayerName(TEXT("OverviewCard")) : FString(TEXT("Neutral"));
+  UpdateTerritoryInfo(Territory->TerritoryName, Owner, Territory->ArmyUnits);
+  InspectedTerritory = Territory;
+}
+
+void USkaldMainHUDWidget::ReleaseOverviewTags() {
+  for (auto &Tag : MapTags) {
+    if (auto *Terr = Tag.Territory.Get()) Terr->SetOverviewTagActive(false);
+    if (auto *Plate = Tag.Plate.Get()) Plate->RemoveFromParent();
+  }
+  MapTags.Reset();
+  OverviewMap.Reset();
+  bOverviewBaseline = false;
+}
+
+void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds) {
+  using namespace SkaldOverview;
+  auto *PC = GetOwningPlayer();
+  if (!PC || !GetWorld() || GetWorld()->bIsTearingDown) return;
+  if (ActivityRemaining > 0.f) {
+    ActivityRemaining -= Seconds;
+    if (ActivityRemaining <= 0.f) {
+      EventRows->ClearChildren();
+      EventFrame->SetVisibility(Hidden);
+    }
+  }
+  const auto *Prompt = GetSelectionPromptTextBlock();
+  const bool ShowTray = (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
+      (AttackButton && AttackButton->IsVisible()) || (MoveButton && MoveButton->IsVisible()) ||
+      (DeployButton && DeployButton->IsVisible()) || (EndPhaseButton && EndPhaseButton->IsVisible()) ||
+      (EndTurnButton && EndTurnButton->IsVisible());
+  ActionFrame->SetVisibility(ShowTray ? ChildrenOnly : Hidden);
+  if (GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending())) {
+    if (MapTags.Num()) ReleaseOverviewTags();
+    return;
+  }
+  OverviewPoll -= Seconds;
+  const bool Poll = OverviewPoll <= 0.f;
+  if (Poll) {
+    if (InspectedTerritory.IsStale()) ClearTerritoryInfo();
+    OverviewPoll = .12f;
+    RefreshOverviewOrder();
+    if (ResourcesText) {
+      if (auto *LocalState = PC->GetPlayerState<ASkaldPlayerState>()) {
+        const FString Amount = FString::Printf(TEXT("Resources: %d"), LocalState->Resources);
+        if (ResourcesText->GetText().ToString() != Amount) UpdateResources(LocalState->Resources);
+      }
+    }
+    if (TurnText && TurnText->IsVisible()) TurnText->SetVisibility(Hidden);
+    if (PhaseText->IsVisible()) PhaseText->SetVisibility(Hidden);
+    if (!OverviewMap.IsValid()) {
+      ReleaseOverviewTags();
+      OverviewMap = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(GetWorld(), AWorldMap::StaticClass()));
+    }
+  }
+  auto *Map = OverviewMap.Get();
+  if (!Map || !Map->IsWorldActive() || bAwaitingStrategicInitiative) {
+    for (auto &Tag : MapTags) {
+      if (Tag.Plate.IsValid()) Tag.Plate->SetVisibility(Hidden);
+    }
+    bOverviewBaseline = false;
+    return;
+  }
+
+  if (Poll) {
+    for (int32 I = MapTags.Num() - 1; I >= 0; --I) {
+      auto &Tag = MapTags[I];
+      if (Tag.Territory.IsValid() && Map->Territories.Contains(Tag.Territory.Get())) continue;
+      if (Tag.Territory.IsValid()) Tag.Territory->SetOverviewTagActive(false);
+      if (Tag.Plate.IsValid()) Tag.Plate->RemoveFromParent();
+      MapTags.RemoveAtSwap(I);
+    }
+    for (ATerritory *Terr : Map->Territories) {
+      if (!IsValid(Terr) || MapTags.ContainsByPredicate([Terr](const FMapTag &Tag) {
+            return Tag.Territory.Get() == Terr;
+          })) continue;
+      auto *Plate = WidgetTree->ConstructWidget<UBorder>();
+      Plate->SetPadding(FMargin(5, 2));
+      Plate->SetVisibility(Hidden);
+      auto *Caption = WidgetTree->ConstructWidget<UTextBlock>();
+      Style(Caption, 12, Ivory, 0);
+      Plate->SetContent(Caption);
+      auto *Placement = OverviewLayer->AddChildToCanvas(Plate);
+      Placement->SetAlignment(FVector2D(.5, 1));
+      Placement->SetAutoSize(true);
+      auto &Tag = MapTags.AddDefaulted_GetRef();
+      Tag.Territory = Terr;
+      Tag.Plate = Plate;
+      Tag.Caption = Caption;
+      Tag.Units = Terr->ArmyUnits;
+      Terr->SetOverviewTagActive(true);
+    }
+  }
+
+  // Reserve space for selected territories first. On a dense map fall back
+  // to the count alone before omitting a label that cannot fit.
+  TArray<FBox2D, TInlineAllocator<64>> Occupied;
+  for (int32 Pass = 0; Pass < 2; ++Pass) {
+    for (auto &Tag : MapTags) {
+      auto *Terr = Tag.Territory.Get();
+      auto *Plate = Tag.Plate.Get();
+      auto *Caption = Tag.Caption.Get();
+      if (!Terr || !Plate || !Caption) continue;
+      if (Pass == 0 && Poll) Tag.bHighlighted = Terr->IsSelectionVisibleToLocalPlayer();
+      if (Tag.bHighlighted != (Pass == 0)) continue;
+      const int32 Change = Terr->ArmyUnits - Tag.Units;
+      const bool Dirty = Change != 0 || Tag.Name != Terr->TerritoryName;
+      const FVector Anchor = Terr->GetActorLocation() + FVector(0, 0, 105);
+      FVector2D Point;
+      const bool Visible = !Terr->IsHidden() &&
+          UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Anchor, Point, true) &&
+          Point.X >= 15 && Point.Y >= 24 && Point.X < Viewport.X - 15 && Point.Y <= Viewport.Y;
+      if (Change && bOverviewBaseline) {
+        const FLinearColor Tint = Change > 0 ? Gain : Loss;
+        const FString Delta = FString::Printf(TEXT("%+d"), Change);
+        AddOverviewEvent(FString::Printf(TEXT("%s   %s   /   %d total"), *Delta,
+                                         *Terr->TerritoryName, Terr->ArmyUnits), Tint);
+        if (Visible) ShowFloatingTextAtLocation(Anchor, FText::FromString(Delta), Tint, 1.25f, 1.8f);
+      }
+      if (Dirty || Poll) {
+        Tag.Units = Terr->ArmyUnits;
+        Tag.Name = Terr->TerritoryName;
+        if (OverviewCard && OverviewCard->IsVisible() && !bSelectingRetreatDestination &&
+            InspectedTerritory.Get() == Terr) {
+          const FString Owner = IsValid(Terr->OwningPlayer) ?
+              Terr->OwningPlayer->GetResolvedPlayerName(TEXT("OverviewCard")) : FString(TEXT("Neutral"));
+          const FText Army = FText::Format(NSLOCTEXT("SkaldHUD", "OverviewArmy", "Troops   {0}"), FText::AsNumber(Tag.Units));
+          const FText OwnerLine = FText::Format(NSLOCTEXT("SkaldHUD", "OverviewOwner", "Owner   {0}"), FText::FromString(Owner));
+          if (!OverviewArmy->GetText().EqualTo(Army)) OverviewArmy->SetText(Army);
+          if (!OverviewOwner->GetText().EqualTo(OwnerLine)) OverviewOwner->SetText(OwnerLine);
+        }
+        FLinearColor Base = IsValid(Terr->OwningPlayer) && GameInstance ?
+            GameInstance->GetFactionColor(Terr->OwningPlayer->Faction) : FLinearColor(.18f,.17f,.14f);
+        Base = Base.GetClamped() * .16f;
+        Base.A = .93f;
+        Plate->SetBrushColor(Tag.bHighlighted ? FLinearColor(.38f,.17f,.025f,.99f) : Base);
+        CastChecked<UCanvasPanelSlot>(Plate->Slot)->SetZOrder(Tag.bHighlighted ? 2 : 0);
+      }
+      if (!Visible) {
+        Plate->SetVisibility(Hidden);
+        continue;
+      }
+      auto Fits = [&Occupied, &Viewport](const FBox2D &Rect) {
+        return Rect.Min.X >= 0 && Rect.Max.X <= Viewport.X &&
+            !Occupied.ContainsByPredicate([&Rect](const FBox2D &Other) { return Other.Intersect(Rect); });
+      };
+      const float Half = 23.f + Tag.Name.Len() * 4.8f;
+      FBox2D Rect(Point - FVector2D(Half, 26), Point + FVector2D(Half, 2));
+      const bool Detailed = Tag.bHighlighted || Fits(Rect);
+      if (!Detailed) {
+        Rect = FBox2D(Point - FVector2D(18, 26), Point + FVector2D(18, 2));
+        if (!Fits(Rect)) {
+          Plate->SetVisibility(Hidden);
+          continue;
+        }
+      }
+      Occupied.Add(Rect);
+      if (Dirty || Tag.bDetailed != Detailed || !Plate->IsVisible()) {
+        const FString Value = Detailed ? FString::Printf(TEXT("%s   %d"), *Tag.Name, Tag.Units) : FString::FromInt(Tag.Units);
+        Caption->SetText(FText::FromString(Value));
+        Tag.bDetailed = Detailed;
+      }
+      Plate->SetVisibility(Passive);
+      CastChecked<UCanvasPanelSlot>(Plate->Slot)->SetPosition(Point);
+    }
+  }
+  bOverviewBaseline = GameState && GameState->ActivePlayerId != INDEX_NONE;
+}

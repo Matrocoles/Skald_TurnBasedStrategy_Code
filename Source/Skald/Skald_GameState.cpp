@@ -1,4 +1,5 @@
 #include "Skald_GameState.h"
+#include "UI/SkaldMainHUDWidget.h"
 #include "Skald_PlayerState.h"
 #include "Net/UnrealNetwork.h"
 #include "HAL/PlatformTime.h"
@@ -57,6 +58,7 @@ void ASkaldGameState::GetLifetimeReplicatedProps(
     DOREPLIFETIME(ASkaldGameState, RemainingDefenderActivations);
     DOREPLIFETIME(ASkaldGameState, bBattleAttackerTurn);
     DOREPLIFETIME(ASkaldGameState, ActivePlayerId);
+    DOREPLIFETIME(ASkaldGameState, OverviewTurnOrder);
 }
 
 void ASkaldGameState::AddPlayerState(APlayerState* PlayerState)
@@ -917,4 +919,15 @@ void ASkaldGameState::EndPlay(const EEndPlayReason::Type EndPlayReason)
     }
 
     Super::EndPlay(EndPlayReason);
+}
+
+void ASkaldGameState::MulticastOverviewMove_Implementation(
+    const FString &FromName, const FString &ToName, int32 Units) {
+  if (!GetWorld() || GetNetMode() == NM_DedicatedServer) return;
+  for (auto It = GetWorld()->GetPlayerControllerIterator(); It; ++It) {
+    auto *PC = Cast<ASkaldPlayerController>(It->Get());
+    if (PC && PC->IsLocalController() && PC->GetHUDWidget()) {
+      PC->GetHUDWidget()->ReportOverviewMove(FromName, ToName, Units);
+    }
+  }
 }

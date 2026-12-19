@@ -298,6 +298,11 @@ bool ATerritory::MoveTo(ATerritory *TargetTerritory, int32 Troops) {
 
   RefreshAppearance();
   TargetTerritory->RefreshAppearance();
+  if (HasAuthority() && GetWorld()) {
+    if (auto *GS = GetWorld()->GetGameState<ASkaldGameState>()) {
+      GS->MulticastOverviewMove(TerritoryName, TargetTerritory->TerritoryName, Troops);
+    }
+  }
 
   if (AWorldMap *Map = Cast<AWorldMap>(GetOwner())) {
     Map->SelectTerritory(TargetTerritory);
@@ -414,7 +419,7 @@ void ATerritory::RefreshAppearance() {
 }
 
 void ATerritory::ShowDeploymentFloat(int32 UnitsAdded) {
-  if (UnitsAdded <= 0 || !DeploymentFloatComponent ||
+  if (bUsingOverviewTag || UnitsAdded <= 0 || !DeploymentFloatComponent ||
       GetNetMode() == NM_DedicatedServer) {
     return;
   }
@@ -455,6 +460,12 @@ void ATerritory::UpdateTerritoryColor() {
   UpdateSelectionVisuals(IsSelectionVisibleToLocalPlayer());
 }
 
+void ATerritory::SetOverviewTagActive(bool bActive) {
+  if (bUsingOverviewTag == bActive) return;
+  bUsingOverviewTag = bActive;
+  UpdateLabel();
+}
+
 void ATerritory::UpdateLabel() {
   if (!LabelComponent) {
     return;
@@ -467,7 +478,7 @@ void ATerritory::UpdateLabel() {
                                 : TEXT("Neutral");
   const FString Text = FString::Printf(TEXT("%s\nOwner: %s\nUnits: %d"),
                                        *TerritoryName, *OwnerName, ArmyUnits);
-  LabelComponent->SetText(FText::FromString(Text));
+  LabelComponent->SetText(bUsingOverviewTag ? FText::GetEmpty() : FText::FromString(Text));
 }
 
 void ATerritory::UpdateSelectionDecalTransform() {

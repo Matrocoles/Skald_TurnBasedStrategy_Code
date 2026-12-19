@@ -297,6 +297,22 @@ bool USkaldBattleLevelManager::RequestBattleLevel(
   return true;
 }
 
+void USkaldBattleLevelManager::ResetForMatchExit() {
+  // The old world is leaving. Do not let its asynchronous unload complete
+  // in the next session or request another return trip to the overview.
+  UnregisterWorldDelegates();
+  UnregisterStreamingTicker();
+  if (auto *Dice = ActiveDiceStreamingLevel.Get()) {
+    Dice->SetShouldBeVisible(false);
+  }
+  ActiveDiceStreamingLevel.Reset();
+  if (auto *Battle = ActiveStreamingLevel.Get()) {
+    Battle->SetShouldBeVisible(false);
+    Battle->SetShouldBeLoaded(false);
+  }
+  HandleLevelUnloaded(false);
+}
+
 void USkaldBattleLevelManager::ReleaseBattleLevel() {
   if (!ActiveStreamingLevel.IsValid()) {
     UnregisterWorldDelegates();

@@ -273,6 +273,7 @@ void USkaldMainHUDWidget::NativeConstruct() {
 
   ApplyDiceResolutionPanelLayoutInternal(DefaultDiceResolutionPanelLayout);
 
+  BuildOverviewLayout();
   ConfigureBroadcastText();
 
   SyncPhaseButtons(false);
@@ -305,9 +306,17 @@ void USkaldMainHUDWidget::NativeTick(const FGeometry &MyGeometry,
                                      float InDeltaTime) {
   Super::NativeTick(MyGeometry, InDeltaTime);
   UpdateActiveFloaters(InDeltaTime);
+  if (OverviewLayer) TickOverview(MyGeometry.GetLocalSize(), InDeltaTime);
 }
 
 void USkaldMainHUDWidget::NativeDestruct() {
+  ReleaseOverviewTags();
+  InspectedTerritory.Reset();
+  if (EventRows) EventRows->ClearChildren();
+  if (EventFrame) EventFrame->SetVisibility(ESlateVisibility::Collapsed);
+  if (OverviewCard) OverviewCard->SetVisibility(ESlateVisibility::Collapsed);
+  if (StatusLine) StatusLine->SetVisibility(ESlateVisibility::Collapsed);
+  LastOrderKey.Reset();
   CompleteRetreatSelection();
   bRetreatRequestPending = false;
   bHasActivePreparePrompt = false;
@@ -387,7 +396,7 @@ void USkaldMainHUDWidget::NativeDestruct() {
 }
 
 void USkaldMainHUDWidget::ConfigureBroadcastText() {
-  if (bBroadcastTextConfigured || !EndingTurnText) {
+  if (OverviewLayer || bBroadcastTextConfigured || !EndingTurnText) {
     return;
   }
 
@@ -418,6 +427,7 @@ void USkaldMainHUDWidget::ApplyBroadcastStyle(bool bIsPlayerMessage) {
     return;
   }
 
+  if (OverviewLayer) return;
   const FLinearColor PlayerColor = ResolveLocalPlayerColor();
   FLinearColor MessageColor = PlayerColor;
   if (!bIsPlayerMessage) {
@@ -598,8 +608,10 @@ bool USkaldMainHUDWidget::EnsureOverviewCard() {
   }
   OverviewCard = WidgetTree->ConstructWidget<UBorder>();
   OverviewCard->SetPadding(FMargin(26.f, 18.f));
-  if (auto *Texture = FImageUtils::ImportFileAsTexture2D(
-          FPaths::ProjectContentDir() / TEXT("SkaldHUD/Frame.jpg"))) {
+  if (!OverviewTexture) {
+    OverviewTexture = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir() / TEXT("SkaldHUD/Frame.jpg"));
+  }
+  if (auto *Texture = OverviewTexture) {
     FSlateBrush Frame;
     Frame.SetResourceObject(Texture);
     Frame.DrawAs = ESlateBrushDrawType::Box;
@@ -694,6 +706,7 @@ void USkaldMainHUDWidget::UpdateTerritoryInfo(const FString &TerritoryName,
   if (bSelectingRetreatDestination) {
     return;
   }
+  InspectedTerritory.Reset();
   BP_SetTerritoryPanel(TerritoryName, OwnerName, ArmyCount);
   // Never hide a designer container that also owns the deployment control.
   bool bContainsDeploy = false;
@@ -723,9 +736,9 @@ void USkaldMainHUDWidget::UpdateTerritoryInfo(const FString &TerritoryName,
   if (bUseCard) {
     ChoiceBounds->SetVisibility(ESlateVisibility::Collapsed);
     OverviewTitle->SetText(FText::FromString(TerritoryName));
-    OverviewOwner->SetText(FText::Format(NSLOCTEXT("SkaldHUD", "OverviewOwner", "Owner  ·  {0}"),
+    OverviewOwner->SetText(FText::Format(NSLOCTEXT("SkaldHUD", "OverviewOwner", "Owner   {0}"),
         FText::FromString(OwnerName)));
-    OverviewArmy->SetText(FText::Format(NSLOCTEXT("SkaldHUD", "OverviewArmy", "Troops  ·  {0}"),
+    OverviewArmy->SetText(FText::Format(NSLOCTEXT("SkaldHUD", "OverviewArmy", "Troops   {0}"),
         FText::AsNumber(ArmyCount)));
     OverviewArmy->SetVisibility(ESlateVisibility::HitTestInvisible);
     OverviewCard->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -779,6 +792,7 @@ void USkaldMainHUDWidget::ClearTerritoryInfo() {
   if (OverviewCard && !bSelectingRetreatDestination) {
     OverviewCard->SetVisibility(ESlateVisibility::Collapsed);
   }
+  InspectedTerritory.Reset();
   BP_ClearTerritoryPanel();
 
   if (TerritoryPanelpng) {
@@ -822,6 +836,10 @@ void USkaldMainHUDWidget::RefreshFromState(
 }
 
 void USkaldMainHUDWidget::ShowTurnAnnouncement(const FString &PlayerName) {
+  if (OverviewLayer) {
+    ShowTurnMessage(IsLocalPlayersTurn());
+    return;
+  }
   BP_ShowTurnAnnouncement(PlayerName);
   if (GEngine) {
     const FString Message = FString::Printf(TEXT("%s's Turn"), *PlayerName);
@@ -831,6 +849,10 @@ void USkaldMainHUDWidget::ShowTurnAnnouncement(const FString &PlayerName) {
 
 void USkaldMainHUDWidget::RebuildPlayerList(
     const TArray<FS_PlayerData> &Players) {
+  if (OverviewLayer) {
+    RefreshOverviewOrder();
+    return;
+  }
   if (!PlayerListBox) {
     return;
   }
@@ -1822,7 +1844,12 @@ void USkaldMainHUDWidget::ShowStatusMessage(const FText &Message,
     }
   }
 
-  BP_ShowStatusMessage(Message, DisplayDuration);
+  if (StatusLine) {
+    StatusLine->SetText(Message);
+    StatusLine->SetVisibility(ESlateVisibility::HitTestInvisible);
+  } else {
+    BP_ShowStatusMessage(Message, DisplayDuration);
+  }
 }
 
 void USkaldMainHUDWidget::HideStatusMessage() {
@@ -1834,7 +1861,8 @@ void USkaldMainHUDWidget::HideStatusMessage() {
   CachedStatusMessageDuration = 0.f;
   bStatusMessageVisible = false;
 
-  BP_HideStatusMessage();
+  if (StatusLine) StatusLine->SetVisibility(ESlateVisibility::Collapsed);
+  else BP_HideStatusMessage();
 }
 
 void USkaldMainHUDWidget::ClearTerritoryHighlights() {
@@ -2537,6 +2565,7 @@ void USkaldMainHUDWidget::HandlePlayersUpdated() {
       Data.PlayerName =
           PS->GetResolvedPlayerName(TEXT("SkaldMainHUDWidget::RefreshPlayers"));
       Data.IsAI = PS->bIsAI;
+      Data.IsEliminated = PS->IsEliminated;
       Data.Faction = PS->Faction;
       Players.Add(Data);
     }

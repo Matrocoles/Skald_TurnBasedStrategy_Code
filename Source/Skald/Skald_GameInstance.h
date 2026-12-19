@@ -452,6 +452,7 @@ private:
   void ResetSessionState();
 
   TWeakObjectPtr<UWorld> PendingResumeWorld;
+  FTimerHandle PendingWorldInitHandle;
   FTimerHandle PendingResumeDelayHandle;
   FTimerHandle PendingResumeRetryHandle;
 

@@ -37,6 +37,7 @@ public:
 
   /** Unload any active streamed battle level. */
   void ReleaseBattleLevel();
+  void ResetForMatchExit();
   bool SetDiceBoardActive(UWorld* World, bool bShouldBeActive);
   bool IsDiceBoardActive() const { return ActiveDiceStreamingLevel.IsValid(); }
 

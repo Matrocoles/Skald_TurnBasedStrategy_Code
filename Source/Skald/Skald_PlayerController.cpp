@@ -4624,22 +4624,8 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
     Source->RefreshAppearance();
     Target->RefreshAppearance();
 
-    if (TurnManager)
-    {
-        for (ASkaldPlayerController* Controller : TurnManager->GetControllers())
-        {
-            if (USkaldMainHUDWidget* HUD =
-                Controller ? Controller->GetHUDWidget() : nullptr)
-            {
-                const FString OwnerName =
-                    ResolvePlayerName(Target->OwningPlayer,
-                        TEXT("ServerHandleAttack_Update"));
-                HUD->UpdateTerritoryInfo(Target->TerritoryName,
-                    OwnerName,
-                    Target->ArmyUnits);
-            }
-        }
-    }
+    // Refresh only an existing inspection of the changed territory.
+    // The overview tracks source and target independently on each client.
 }
 
 // ============================================================
@@ -4801,21 +4787,9 @@ void ASkaldPlayerController::ServerHandleMove_Implementation(int32 FromID,
 
   ClientHandleMoveOutcome(true, FromID, ToID, SuccessMessage);
 
-  if (TurnManager) {
-    for (ASkaldPlayerController *Controller : TurnManager->GetControllers()) {
-      if (USkaldMainHUDWidget *HUD =
-              Controller ? Controller->GetHUDWidget() : nullptr) {
-        const FString SourceOwner =
-            ResolvePlayerName(Source->OwningPlayer, TEXT("ServerHandleMove_Source"));
-        HUD->UpdateTerritoryInfo(Source->TerritoryName, SourceOwner,
-                                 Source->ArmyUnits);
-        const FString TargetOwner =
-            ResolvePlayerName(Target->OwningPlayer, TEXT("ServerHandleMove_Target"));
-        HUD->UpdateTerritoryInfo(Target->TerritoryName, TargetOwner,
-                                 Target->ArmyUnits);
-      }
-    }
-  }
+  // Territory replication refreshes each viewer's own selection. A remote
+  // movement must never replace the host's inspection card.
+
 }
 
 void ASkaldPlayerController::ServerBuildSiege_Implementation(
@@ -4989,8 +4963,7 @@ void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
     if (ATerritory *Inspected = VisualOnlySelectedTerritory.Get()) {
       Inspected->SetLocalVisualSelection(true);
       if (MainHUD) {
-        MainHUD->UpdateTerritoryInfo(Inspected->TerritoryName,
-            ResolvePlayerName(Inspected->OwningPlayer, TEXT("OverviewInspection")), Inspected->ArmyUnits);
+        MainHUD->InspectOverviewTerritory(Inspected);
       }
     } else if (MainHUD) {
       MainHUD->ClearTerritoryInfo();
@@ -5551,10 +5524,7 @@ void ASkaldPlayerController::HandleTerritorySelected(ATerritory *Terr) {
     return;
   }
 
-  const FString OwnerName = ResolvePlayerName(Terr->OwningPlayer,
-                                              TEXT("HandleTerritorySelected"));
-  MainHUD->UpdateTerritoryInfo(Terr->TerritoryName, OwnerName,
-                               Terr->ArmyUnits);
+  MainHUD->InspectOverviewTerritory(Terr);
   MainHUD->OnTerritoryClickedUI(Terr);
 }
 
@@ -6285,10 +6255,7 @@ void ASkaldPlayerController::HandleWorldStateChanged() {
   if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>();
       PS && !MainHUD->IsPickingRetreatDestination()) {
     if (ATerritory *Terr = IsMyTurn() ? PS->SelectedTerritory.Get() : VisualOnlySelectedTerritory.Get()) {
-      const FString OwnerName = ResolvePlayerName(
-          Terr->OwningPlayer, TEXT("HandleWorldStateChanged"));
-      MainHUD->UpdateTerritoryInfo(Terr->TerritoryName, OwnerName,
-                                         Terr->ArmyUnits);
+      MainHUD->InspectOverviewTerritory(Terr);
     }
   }
 

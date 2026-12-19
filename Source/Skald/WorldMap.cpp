@@ -1,4 +1,5 @@
 #include "WorldMap.h"
+#include "Skald_GameState.h"
 #include "Algo/RandomShuffle.h"
 #include "Algo/Reverse.h"
 #include "Components/ActorComponent.h"
@@ -780,6 +781,11 @@ bool AWorldMap::MoveBetween(ATerritory *From, ATerritory *To, int32 Troops) {
 
   From->RefreshAppearance();
   To->RefreshAppearance();
+  if (HasAuthority()) {
+    if (auto *GS = GetWorld()->GetGameState<ASkaldGameState>()) {
+      GS->MulticastOverviewMove(From->TerritoryName, To->TerritoryName, Troops);
+    }
+  }
 
   SelectTerritory(To);
 
