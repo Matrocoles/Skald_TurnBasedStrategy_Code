@@ -251,12 +251,18 @@ void UBattleHUDWidget::NativeConstruct() {
 FReply UBattleHUDWidget::NativeOnMouseButtonDown(
     const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) {
   if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton) {
-    // Keep RMB available for the battle camera drag-rotate binding.  The HUD
-    // spans the viewport, so explicitly leave right-clicks unhandled instead
-    // of allowing this root widget to take pointer focus/capture.
+    if (BattleSurface.IsValid() && BattleSurface->IsHovered() && CanUseBattlePointer()) {
+      StopRangePreview();
+      bOrbitPressed = true;
+      bOrbitStarted = false;
+      OrbitLast = InMouseEvent.GetScreenSpacePosition();
+      GetOwningPlayer()->SetShowMouseCursor(true);
+      return FReply::Handled().CaptureMouse(TakeWidget());
+    }
     return FReply::Unhandled();
   }
 
+  if (bOrbitPressed) return FReply::Handled();
   if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton &&
       !IsInitiativePromptActive() && !IsManualAttackRollPromptActive() &&
       !IsManualDiceResolutionActive() && !IsCombatPresentationActive()) {
@@ -275,6 +281,9 @@ void UBattleHUDWidget::NativeTick(const FGeometry &MyGeometry,
   Super::NativeTick(MyGeometry, InDeltaTime);
   UpdateCombatFloaters(InDeltaTime);
   if (CompactFriendlySheet.IsValid()) {
+    // Follow the pawn every frame, independently of the stat refresh.
+    UpdateTargetMarker(!bBoundFighterIsFriendly && BoundFighter == DisplayedEnemyStatFighter.Get()
+                           ? BoundFighter : nullptr);
     CompactRefreshTime -= InDeltaTime;
     if (CompactRefreshTime <= 0.f) {
       CompactRefreshTime = 0.05f;
@@ -284,6 +293,8 @@ void UBattleHUDWidget::NativeTick(const FGeometry &MyGeometry,
 }
 
 void UBattleHUDWidget::NativeDestruct() {
+  bOrbitPressed = false;
+  StopRangePreview();
   if (DiceResolutionPanel) {
     DiceResolutionPanel->OnResolutionComplete.RemoveDynamic(
         this, &UBattleHUDWidget::HandleDicePanelResolved);
@@ -358,6 +369,7 @@ void UBattleHUDWidget::NativeDestruct() {
   HideAbilityTriggeredText();
 
   CloseCompactSheet();
+  if (OpponentRoster.IsValid()) OpponentRoster->SetVisibility(ESlateVisibility::Collapsed);
   if (CompactRoster.IsValid()) {
     CompactRoster->SetVisibility(ESlateVisibility::Collapsed);
   }
@@ -536,6 +548,8 @@ void UBattleHUDWidget::SetHighlightedLockedInFighter(AFighterPawn *Fighter) {
     if (ULockedInFighterEntryWidget *Entry = Pair.Value) {
       const bool bIsSelected = (Pair.Key.Get() == Fighter && Fighter != nullptr);
       Entry->SetIsSelected(bIsSelected);
+      if (bIsSelected && CompactRoster.IsValid() && ScrollBox_LockedInFightersList)
+        ScrollBox_LockedInFightersList->ScrollWidgetIntoView(Entry, false);
     }
   }
 }
@@ -548,6 +562,8 @@ void UBattleHUDWidget::SetHighlightedEnemyLockedInFighter(AFighterPawn *Fighter)
     if (ULockedInFighterEntryWidget *Entry = Pair.Value) {
       const bool bIsSelected = (Pair.Key.Get() == Fighter && Fighter != nullptr);
       Entry->SetIsSelected(bIsSelected);
+      if (bIsSelected && OpponentRoster.IsValid() && ScrollBox_EnemyLockedInFightersList)
+        ScrollBox_EnemyLockedInFightersList->ScrollWidgetIntoView(Entry, false);
     }
   }
 }
@@ -617,7 +633,10 @@ void UBattleHUDWidget::SetActiveEnemyLockedInFighter(AFighterPawn *Fighter) {
     }
   }
 
-  if (Fighter) {
+  if (CompactEnemySheet.IsValid() && HighlightedEnemyLockedInFighter.IsValid() &&
+      !bDiceResolutionActive && !bManualAttackRollPromptActive) {
+    UpdateEnemyStatPanel(HighlightedEnemyLockedInFighter.Get());
+  } else if (Fighter) {
     UpdateEnemyStatPanel(Fighter);
   } else if (!bDiceResolutionActive) {
     ClearEnemyStatPanel();
@@ -743,6 +762,7 @@ UBattleHUDWidget::FindOrCreateLockedInEntry(AFighterPawn *Fighter) {
       CreateWidget<ULockedInFighterEntryWidget>(GetOwningPlayer(),
                                                 LockedInFighterEntryClass);
   if (NewEntry) {
+    if (CompactRoster.IsValid()) NewEntry->BuildCompactRow(false);
     NewEntry->OnEntryClicked.AddDynamic(
         this, &UBattleHUDWidget::HandleLockedInEntryClicked);
     NewEntry->OnEntryRemoved.AddDynamic(
@@ -778,6 +798,7 @@ UBattleHUDWidget::FindOrCreateEnemyLockedInEntry(AFighterPawn *Fighter) {
       CreateWidget<ULockedInFighterEntryWidget>(GetOwningPlayer(),
                                                 LockedInFighterEntryClass);
   if (NewEntry) {
+    if (OpponentRoster.IsValid()) NewEntry->BuildCompactRow(true);
     NewEntry->OnEntryClicked.AddDynamic(
         this, &UBattleHUDWidget::HandleEnemyLockedInEntryClicked);
     NewEntry->OnEntryRemoved.AddDynamic(
@@ -970,8 +991,16 @@ void UBattleHUDWidget::BindToFighter(AFighterPawn *Fighter) {
 
   const bool bShouldDisplayAsFriendly = IsFriendlyCandidate(Fighter);
 
+  if (CompactFriendlySheet.IsValid() && BoundFighter != Fighter) {
+    StopRangePreview();
+    CloseCompactSheet();
+  }
   BoundFighter = Fighter;
   bBoundFighterIsFriendly = bShouldDisplayAsFriendly;
+  if (CompactEnemySheet.IsValid() && Fighter && !bBoundFighterIsFriendly &&
+      !bDiceResolutionActive && !bManualAttackRollPromptActive) {
+    UpdateEnemyStatPanel(Fighter);
+  }
 
   if (UWorld *World = GetWorld()) {
     World->GetTimerManager().ClearTimer(AbilityTriggerHideTimer);
@@ -1013,7 +1042,10 @@ void UBattleHUDWidget::BindToFighter(AFighterPawn *Fighter) {
 }
 
 void UBattleHUDWidget::HandleMovePressed() {
+  StopRangePreview();
   OnMovePressed.Broadcast();
+  // The controller owns committed highlights. A second HUD toggle would erase them.
+  if (UsesBattlePointer()) return;
   bAttackSelected = false;
   bDisengageSelected = false;
   if (!BoundFighter || BoundFighter->IsEngaged()) {
@@ -1031,7 +1063,10 @@ void UBattleHUDWidget::HandleMovePressed() {
 }
 
 void UBattleHUDWidget::HandleDisengagePressed() {
+  StopRangePreview();
   OnDisengagePressed.Broadcast();
+  // The controller owns committed highlights. A second HUD toggle would erase them.
+  if (UsesBattlePointer()) return;
   bMoveSelected = false;
   bAttackSelected = false;
   if (!BoundFighter || !BoundFighter->IsEngaged()) {
@@ -1052,7 +1087,10 @@ void UBattleHUDWidget::HandleDisengagePressed() {
 }
 
 void UBattleHUDWidget::HandleAttackPressed() {
+  StopRangePreview();
   OnAttackPressed.Broadcast();
+  // The controller owns committed highlights. A second HUD toggle would erase them.
+  if (UsesBattlePointer()) return;
   bMoveSelected = false;
   bDisengageSelected = false;
   if (!BoundFighter) {

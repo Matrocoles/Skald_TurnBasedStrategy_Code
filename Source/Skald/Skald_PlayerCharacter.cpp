@@ -1,4 +1,5 @@
 #include "Skald_PlayerCharacter.h"
+#include "UI/BattleHUDWidget.h"
 #include "Abilities/SkaldAbilityTypes.h"
 #include "Skald.h"
 #include "SkaldLogging.h"
@@ -202,6 +203,16 @@ void ASkald_PlayerCharacter::ApplyBattleMouseDragInput()
                 return;
         }
 
+        // The compact HUD handles the pointer in Slate, including release.
+        if (const auto* PC = Cast<ASkaldPlayerController>(PlayerController))
+        {
+                const UBattleHUDWidget* HUD = PC->GetBattleInteractionHUD();
+                if (HUD && HUD->IsVisible() && HUD->IsInViewport() && HUD->UsesBattlePointer())
+                {
+                        bBattleRightMouseDragActive = false;
+                        return;
+                }
+        }
         float MouseX = 0.f;
         float MouseY = 0.f;
         if (!PlayerController->GetMousePosition(MouseX, MouseY))
@@ -221,7 +232,12 @@ void ASkald_PlayerCharacter::ApplyBattleMouseDragInput()
         const FVector2D MouseDelta = CurrentMousePosition - LastBattleRightMousePosition;
         LastBattleRightMousePosition = CurrentMousePosition;
 
-        if (MouseDelta.IsNearlyZero())
+        OrbitBattleCamera(MouseDelta);
+}
+
+void ASkald_PlayerCharacter::OrbitBattleCamera(const FVector2D& MouseDelta)
+{
+        if (!bBattleCameraActive || bCameraTransitionActive || MouseDelta.IsNearlyZero())
         {
                 return;
         }
@@ -910,6 +926,12 @@ void ASkald_PlayerCharacter::FocusCameraOnActor(AActor* FocusActor)
                 return;
         }
 
+        // Reconciliation often re-sends the same focus. Respect manual orbit.
+        if (bBattleCameraLocked && LockedBattleActor.Get() == FocusActor &&
+            bHasManuallyRotatedWhileLocked)
+        {
+                return;
+        }
         LockedBattleActor = FocusActor;
         bBattleCameraLocked = true;
         bHasManuallyRotatedWhileLocked = false;
@@ -930,7 +952,7 @@ void ASkald_PlayerCharacter::FocusCameraOnActor(AActor* FocusActor)
 
 void ASkald_PlayerCharacter::ClearCameraFocus()
 {
-        ClearBattleCameraLock();
+        if (bBattleCameraLocked) ClearBattleCameraLock();
 }
 
 float ASkald_PlayerCharacter::GetCurrentBattleCameraZoom() const

@@ -754,6 +754,14 @@ public:
   UFUNCTION()
   void HandleWorldStateChanged();
 
+  bool IsBattlePointerBlocked() const;
+  int32 PreviewAbilityRange(AFighterPawn *Source, ESkaldAbilitySlot Slot,
+                            FName AbilityId, UGridOverlayComponent *Grid) const;
+  bool HasCommittedBattleCommand() const {
+    return CurrentCommandMode != EBattleCommandMode::None;
+  }
+  UBattleHUDWidget *GetBattleInteractionHUD() const { return BattleHudWidget.Get(); }
+
   /** Getter for the active Battle HUD widget. */
   UFUNCTION(BlueprintCallable, Category = "UI")
   UBattleHUDWidget* GetBattleHUD() const { return BattleHUD; }

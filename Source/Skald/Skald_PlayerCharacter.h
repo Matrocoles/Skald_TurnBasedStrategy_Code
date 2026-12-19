@@ -28,7 +28,7 @@ public:
         /** Enable or disable the tactical battle camera behaviour. */
         void SetBattleCameraActive(bool bActive);
 
-        /** True if the dynamic battle camera is currently active. */
+        void OrbitBattleCamera(const FVector2D& Delta);
         bool IsBattleCameraActive() const { return bBattleCameraActive; }
 
         /** Lock the camera onto the supplied actor (used for active fighters). */
