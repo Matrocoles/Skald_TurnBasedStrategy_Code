@@ -637,6 +637,10 @@ private:
   TWeakObjectPtr<UWidget> OpponentSummary;
   TWeakObjectPtr<UTextBlock> OpponentDetails;
   TWeakObjectPtr<UTextBlock> HoverDescription;
+  TWeakObjectPtr<UWidget> CommandHintPanel;
+  TWeakObjectPtr<UTextBlock> CommandHintText;
+  TWeakObjectPtr<UWidget> StatRail;
+  TWeakObjectPtr<UTextBlock> QuickStats;
   TWeakObjectPtr<AFighterPawn> PreviewPawn;
   enum class ERangePreview : uint8 { None, Attack, Move, Disengage, Ability };
   FName PreviewAbilityId = NAME_None;

@@ -4957,6 +4957,7 @@ void ASkaldPlayerController::ServerDeployUnits_Implementation(int32 TerritoryID,
 }
 
 void ASkaldPlayerController::HandleOverviewTerritoryPress(ATerritory *Territory) {
+  if (MainHUD && MainHUD->HasTroopDialog()) return;
   // The mesh click delegate and controller trace can fire for the same press.
   if (!IsLocalController() || !IsValid(Territory) || LastOverviewPressFrame == GFrameCounter ||
       bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap) ||
@@ -6831,42 +6832,9 @@ void ASkaldPlayerController::HandleBattleHudWorldClick() {
   HandleGridClick();
 }
 
-void ASkaldPlayerController::HandleGridClick() {
-  if (!IsLocalController())
-    return;
-
-  DetectBattleMap();
-  const bool bBattleMapActive =
-      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap);
-
-  if (bBattleMapActive && !bHandlingBattleHudForwardedClick &&
-      IsCursorOverInteractableSlateWidget()) {
-    return;
-  }
-
-  // Non-battle map handling
-  FHitResult Hit;
-  if (!bBattleMapActive) {
-    if (!HasResolvedLocalPlayerId()) {
-      UE_LOG(LogSkald, Verbose,
-             TEXT("HandleGridClick ignoring world map click until the controller finishes registration."));
-      return;
-    }
-
-    GetHitResultUnderCursor(ECC_Visibility, /*bTraceComplex*/ true, Hit);
-    if (ATerritory *Terr = Cast<ATerritory>(Hit.GetActor())) {
-      HandleOverviewTerritoryPress(Terr);
-    }
-    return;
-  }
-
-  ApplyBattleInteractionInputState(TEXT("HandleGridClickBattle"));
-
-  UGridOverlayComponent *Grid = FindGridOverlay();
-  if (!Grid) {
-    return;
-  }
-
+// Hover and click use exactly the same fighter, footprint and terrain hits.
+bool ASkaldPlayerController::PickBattleCell(UGridOverlayComponent *Grid, FHitResult &Hit,
+    FIntPoint &Cell, AFighterPawn *&CellFighter) const {
   // Terrain/grid clicks can arrive while the viewport is in Game+UI mode and no
   // visible actor blocks the cursor trace. Trace the whole cursor ray so fighter
   // capsules on streamed battle sublevels win over terrain, while stale
@@ -6876,8 +6844,7 @@ void ASkaldPlayerController::HandleGridClick() {
   FVector MouseWorldLocation = FVector::ZeroVector;
   FVector MouseWorldDirection = FVector::ZeroVector;
   if (!DeprojectMousePositionToWorld(MouseWorldLocation, MouseWorldDirection)) {
-    ApplyBattleInteractionInputState(TEXT("HandleGridClickTraceFailed"));
-    return;
+    return false;
   }
 
   FVector TraceStart = MouseWorldLocation;
@@ -6928,16 +6895,14 @@ void ASkaldPlayerController::HandleGridClick() {
 
   if (!bHasUsableBattleHit) {
     if (FMath::IsNearlyZero(MouseWorldDirection.Z)) {
-      ApplyBattleInteractionInputState(TEXT("HandleGridClickTraceFailed"));
-      return;
+      return false;
     }
 
     const float GridPlaneZ = Grid->GetOrigin().Z;
     const float DistanceAlongRay =
         (GridPlaneZ - MouseWorldLocation.Z) / MouseWorldDirection.Z;
     if (DistanceAlongRay < 0.f) {
-      ApplyBattleInteractionInputState(TEXT("HandleGridClickBehindCamera"));
-      return;
+      return false;
     }
 
     WorldLocation = MouseWorldLocation + MouseWorldDirection * DistanceAlongRay;
@@ -6947,14 +6912,155 @@ void ASkaldPlayerController::HandleGridClick() {
     Hit.ImpactPoint = WorldLocation;
   }
 
-  FIntPoint Cell = DirectHitFighter ? DirectHitFighter->GetCurrentCell()
-                                   : Grid->WorldToGrid(WorldLocation);
+  Cell = DirectHitFighter ? DirectHitFighter->GetCurrentCell()
+                          : Grid->WorldToGrid(WorldLocation);
   if (!Grid->IsCellInBounds(Cell)) {
+    return false;
+  }
+
+  CellFighter = DirectHitFighter ? DirectHitFighter
+                                 : FindFighterAtCell(Cell);
+  return true;
+}
+
+AFighterPawn *ASkaldPlayerController::PickEnemy(UGridOverlayComponent *Grid,
+    const FHitResult &Hit, AFighterPawn *CellFighter) const {
+  const auto IsValidEnemyTarget = [&](AFighterPawn *Candidate) {
+    return Candidate && Candidate != LockedActiveFighter &&
+           Candidate->IsAlive() && !IsFriendlyFighter(Candidate);
+  };
+
+  AFighterPawn *TargetPawn = CellFighter;
+
+  if (!IsValidEnemyTarget(TargetPawn)) {
+    TargetPawn = nullptr;
+
+    FVector AttackTraceStart = Hit.TraceStart;
+    FVector AttackTraceEnd = Hit.TraceEnd;
+
+    if (AttackTraceStart == AttackTraceEnd) {
+      FVector AttackMouseWorldLocation = FVector::ZeroVector;
+      FVector AttackMouseWorldDirection = FVector::ZeroVector;
+      if (DeprojectMousePositionToWorld(AttackMouseWorldLocation,
+                                        AttackMouseWorldDirection)) {
+        if (APlayerCameraManager *CameraManager = PlayerCameraManager) {
+          AttackTraceStart = CameraManager->GetCameraLocation();
+        } else {
+          AttackTraceStart = AttackMouseWorldLocation;
+        }
+        AttackTraceEnd = AttackTraceStart + AttackMouseWorldDirection * 100000.f;
+      }
+    }
+
+    if (UWorld *World = GetWorld()) {
+      TArray<FHitResult> AdditionalHits;
+      FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(HandleGridClickAttack),
+                                        /*bTraceComplex*/ false);
+      if (LockedActiveFighter) {
+        QueryParams.AddIgnoredActor(LockedActiveFighter);
+      }
+
+      if (World->LineTraceMultiByChannel(AdditionalHits, AttackTraceStart,
+                                         AttackTraceEnd, ECC_Visibility,
+                                         QueryParams)) {
+        for (const FHitResult &CandidateHit : AdditionalHits) {
+          AFighterPawn *CandidatePawn =
+              Cast<AFighterPawn>(CandidateHit.GetActor());
+          if (!IsValidEnemyTarget(CandidatePawn)) {
+            continue;
+          }
+
+          const FIntPoint CandidateCell = CandidatePawn->GetCurrentCell();
+          if (!Grid->IsCellInBounds(CandidateCell)) {
+            continue;
+          }
+
+          TargetPawn = CandidatePawn;
+          break;
+        }
+      }
+    }
+  }
+
+  return IsValidEnemyTarget(TargetPawn) ? TargetPawn : nullptr;
+}
+
+FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
+  if (!IsLocalController() || IsBattlePointerBlocked() || (DiceView && DiceView->IsVisible())) return {};
+  if (CurrentCommandMode == EBattleCommandMode::Attack) {
+    AFighterPawn *Source = LockedActiveFighter;
+    if (!bOverBoard || !IsValid(Source) || !Source->IsAlive() || !IsFriendlyFighter(Source)) return {};
+    UGridOverlayComponent *Grid = FindGridOverlay();
+    FHitResult Hit;
+    FIntPoint Cell;
+    AFighterPawn *Candidate = nullptr;
+    if (!Grid || !PickBattleCell(Grid, Hit, Cell, Candidate)) return {};
+    AFighterPawn *Enemy = PickEnemy(Grid, Hit, Candidate);
+    if (!Enemy) return {};
+    return FString::Printf(TEXT("STR %d    vs    %s    DEF %d"),
+        Source->Stats.Strength, *Enemy->GetFighterId().ToString(), Enemy->Stats.Defence);
+  }
+
+  if (HasCommittedBattleCommand() || LockedActiveFighter || !CachedGameInstance) return {};
+  UGridBattleManager *Manager = CachedGameInstance->GridBattleManager;
+  if (!Manager || Manager->GetActiveFighter() || Manager->IsAwaitingInitiativeRoll() ||
+      Manager->GetInitiativeWinner() == ESkaldFaction::None ||
+      !(Manager->IsAttackerTurn() ? bControlsAttackerSide : bControlsDefenderSide)) return {};
+  if (SelectedFighter && IsFriendlyFighter(SelectedFighter) &&
+      Manager->CanActivateFighter(SelectedFighter)) {
+    return TEXT("YOUR TURN     Choose Activate to command this fighter");
+  }
+  for (AFighterPawn *Unit : Manager->GetInitiativeOrderSnapshot()) {
+    if (IsValid(Unit) && IsFriendlyFighter(Unit) && Unit->IsAlive() &&
+        !Unit->HasActivatedThisRound() && Manager->CanActivateFighter(Unit)) {
+      return TEXT("YOUR TURN     Select a ready ally on the grid or in Rosters");
+    }
+  }
+  return {};
+}
+
+void ASkaldPlayerController::HandleGridClick() {
+  if (!IsLocalController())
+    return;
+
+  DetectBattleMap();
+  const bool bBattleMapActive =
+      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap);
+
+  if (bBattleMapActive && !bHandlingBattleHudForwardedClick &&
+      IsCursorOverInteractableSlateWidget()) {
     return;
   }
 
-  AFighterPawn *CellFighter = DirectHitFighter ? DirectHitFighter
-                                               : FindFighterAtCell(Cell);
+  // Non-battle map handling
+  FHitResult Hit;
+  if (!bBattleMapActive) {
+    if (!HasResolvedLocalPlayerId()) {
+      UE_LOG(LogSkald, Verbose,
+             TEXT("HandleGridClick ignoring world map click until the controller finishes registration."));
+      return;
+    }
+
+    GetHitResultUnderCursor(ECC_Visibility, /*bTraceComplex*/ true, Hit);
+    if (ATerritory *Terr = Cast<ATerritory>(Hit.GetActor())) {
+      HandleOverviewTerritoryPress(Terr);
+    }
+    return;
+  }
+
+  ApplyBattleInteractionInputState(TEXT("HandleGridClickBattle"));
+
+  UGridOverlayComponent *Grid = FindGridOverlay();
+  if (!Grid) {
+    return;
+  }
+
+  FIntPoint Cell;
+  AFighterPawn *CellFighter = nullptr;
+  if (!PickBattleCell(Grid, Hit, Cell, CellFighter)) {
+    ApplyBattleInteractionInputState(TEXT("HandleGridClickTraceFailed"));
+    return;
+  }
 
   switch (CurrentCommandMode) {
   case EBattleCommandMode::Move: {
@@ -7199,66 +7305,7 @@ void ASkaldPlayerController::HandleGridClick() {
       CancelCommandMode();
       break;
     }
-    const auto IsValidEnemyTarget = [&](AFighterPawn *Candidate) {
-      return Candidate && Candidate != LockedActiveFighter &&
-             Candidate->IsAlive() && !IsFriendlyFighter(Candidate);
-    };
-
-    AFighterPawn *TargetPawn = CellFighter;
-    FIntPoint TargetCell = Cell;
-
-    if (!IsValidEnemyTarget(TargetPawn)) {
-      TargetPawn = nullptr;
-
-      FVector AttackTraceStart = Hit.TraceStart;
-      FVector AttackTraceEnd = Hit.TraceEnd;
-
-      if (AttackTraceStart == AttackTraceEnd) {
-        FVector AttackMouseWorldLocation = FVector::ZeroVector;
-        FVector AttackMouseWorldDirection = FVector::ZeroVector;
-        if (DeprojectMousePositionToWorld(AttackMouseWorldLocation,
-                                          AttackMouseWorldDirection)) {
-          if (APlayerCameraManager *CameraManager = PlayerCameraManager) {
-            AttackTraceStart = CameraManager->GetCameraLocation();
-          } else {
-            AttackTraceStart = AttackMouseWorldLocation;
-          }
-          AttackTraceEnd = AttackTraceStart + AttackMouseWorldDirection * 100000.f;
-        }
-      }
-
-      if (UWorld *World = GetWorld()) {
-        TArray<FHitResult> AdditionalHits;
-        FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(HandleGridClickAttack),
-                                          /*bTraceComplex*/ false);
-        if (LockedActiveFighter) {
-          QueryParams.AddIgnoredActor(LockedActiveFighter);
-        }
-
-        if (World->LineTraceMultiByChannel(AdditionalHits, AttackTraceStart,
-                                           AttackTraceEnd, ECC_Visibility,
-                                           QueryParams)) {
-          for (const FHitResult &CandidateHit : AdditionalHits) {
-            AFighterPawn *CandidatePawn =
-                Cast<AFighterPawn>(CandidateHit.GetActor());
-            if (!IsValidEnemyTarget(CandidatePawn)) {
-              continue;
-            }
-
-            const FIntPoint CandidateCell = CandidatePawn->GetCurrentCell();
-            if (!Grid->IsCellInBounds(CandidateCell)) {
-              continue;
-            }
-
-            TargetPawn = CandidatePawn;
-            TargetCell = CandidateCell;
-            break;
-          }
-        }
-      }
-    }
-
-    if (IsValidEnemyTarget(TargetPawn)) {
+    if (AFighterPawn *TargetPawn = PickEnemy(Grid, Hit, CellFighter)) {
       CellFighter = TargetPawn;
       LockedActiveFighter->PerformAttack(TargetPawn);
     }
@@ -8588,7 +8635,11 @@ void ASkaldPlayerController::UpdateBattlePlayersTurnDisplay() {
                                  NSLOCTEXT("Skald", "BattlePlayersTurnLabel",
                                            "{0}'s Turn"),
                                  FText::FromString(PlayerName));
-  BattleHudWidget->SetPlayersTurnLabel(Label);
+  const bool bLocalSide = (GI->GridBattleManager || (CachedGameState &&
+      CachedGameState->GetReplicatedBattleRound() > 0) || LockedActiveFighter) &&
+      (bAttackerTurn ? bControlsAttackerSide : bControlsDefenderSide);
+  BattleHudWidget->SetPlayersTurnLabel(bLocalSide
+      ? NSLOCTEXT("Skald","TacticalLocalTurn","YOUR TURN") : Label);
 }
 
 void ASkaldPlayerController::PlayAttackFeedback(

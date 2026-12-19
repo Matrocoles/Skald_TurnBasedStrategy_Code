@@ -48,6 +48,7 @@ void LogHUDWidgetCreationContext(const USkaldMainHUDWidget* Widget, const TCHAR*
 #include "Skald_TurnManager.h"
 #include "Territory.h"
 #include "UI/ConfirmAttackWidget.h"
+#include "Components/SpinBox.h"
 #include "UI/PrepareForBattleWidget.h"
 #include "UI/DeployWidget.h"
 #include "UI/CombatFloaterPoolSubsystem.h"
@@ -2176,8 +2177,13 @@ void USkaldMainHUDWidget::PickRetreatDestination(int32 TerritoryID) {
   OnRetreatDestinationChosen.Broadcast(TerritoryID);
 }
 
+bool USkaldMainHUDWidget::HasTroopDialog() const {
+  return (IsValid(ActiveConfirmWidget) && ActiveConfirmWidget->IsInViewport()) ||
+         (IsValid(ActiveDeployWidget) && ActiveDeployWidget->IsInViewport());
+}
+
 void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
-  if (!Territory) {
+  if (!Territory || HasTroopDialog()) {
     return;
   }
 
@@ -2272,10 +2278,13 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
             if (ATerritory *Source =
                     WorldMap->GetTerritoryById(SelectedSourceID)) {
               MaxUnits = Source->ArmyUnits - 1;
+              ActiveConfirmWidget->Route = Source->TerritoryName + TEXT("  to  ") + Territory->TerritoryName;
             }
           }
+          ActiveConfirmWidget->RequiredTroops = Territory->bIsCapital
+              ? SkaldConstants::CapitalAttackArmyRequirement : 1;
           ActiveConfirmWidget->Setup(MaxUnits);
-          ActiveConfirmWidget->AddToViewport();
+          ActiveConfirmWidget->AddToViewport(80);
           if (ActiveConfirmWidget->ApproveButton) {
             ActiveConfirmWidget->ApproveButton->OnClicked.AddDynamic(
                 this, &USkaldMainHUDWidget::HandleAttackApproved);
@@ -2464,7 +2473,7 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
     }
 
     ActiveDeployWidget->SetupTransfer(Source, Target, this, MaxMovable);
-    ActiveDeployWidget->AddToViewport();
+    ActiveDeployWidget->AddToViewport(80);
     if (APlayerController *FocusPC = GetOwningPlayer()) {
       FocusWidgetUIOnly(FocusPC, ActiveDeployWidget);
     }
@@ -2694,7 +2703,9 @@ void USkaldMainHUDWidget::HandleAttackApproved() {
 
   const int32 SourceID = SelectedSourceID;
   const int32 TargetID = SelectedTargetID;
-  int32 ArmyCount = ActiveConfirmWidget->ArmyCount;
+  int32 ArmyCount = ActiveConfirmWidget->ArmySelector
+      ? FMath::RoundToInt(ActiveConfirmWidget->ArmySelector->GetValue())
+      : ActiveConfirmWidget->ArmyCount;
   bool bTargetIsCapital = false;
   int32 MaxAvailableUnits = 0;
 
@@ -2713,9 +2724,6 @@ void USkaldMainHUDWidget::HandleAttackApproved() {
       }
 
       ArmyCount = FMath::Clamp(ArmyCount, 1, MaxAvailableUnits);
-      if (ActiveConfirmWidget) {
-        ActiveConfirmWidget->Setup(MaxAvailableUnits);
-      }
     }
     if (ATerritory *Target = WorldMap->GetTerritoryById(TargetID)) {
       bTargetIsCapital = Target->bIsCapital;
@@ -2852,7 +2860,7 @@ void USkaldMainHUDWidget::HandleDeployClicked() {
       CreateWidget<UDeployWidget>(GetOwningPlayer(), DeployWidgetClass);
   if (ActiveDeployWidget) {
     ActiveDeployWidget->SetupDeployment(Territory, PS, this, MaxDeployable);
-    ActiveDeployWidget->AddToViewport();
+    ActiveDeployWidget->AddToViewport(80);
     if (APlayerController *FocusPC = GetOwningPlayer()) {
       FocusWidgetUIOnly(FocusPC, ActiveDeployWidget);
     }

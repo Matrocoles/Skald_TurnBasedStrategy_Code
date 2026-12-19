@@ -17,6 +17,8 @@
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
 #include "FighterPawn.h"
+#include "Skald_PlayerController.h"
+#include "Styling/CoreStyle.h"
 #include "HAL/IConsoleManager.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
@@ -321,11 +323,25 @@ void UBattleHUDWidget::BuildCompactLayout() {
   L.StyleText(AbilityTriggeredText, 18);
   L.Fit(Notices, AbilityTriggeredText, 0, 80, 770, 40);
 
+  auto *Hint = L.Panel(Notices, 42, 39, 686, 44);
+  CommandHintPanel = Hint;
+  CommandHintText = L.Text(TEXT(""),18);
+  CommandHintText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",18));
+  CommandHintText->SetColorAndOpacity(FSlateColor(FLinearColor(1,.81f,.42f)));
+  L.Fit(Hint, CommandHintText.Get(), 28, 3, 630, 38);
+  Hint->SetVisibility(Gone);
+
   auto *Commands = L.Make<UCanvasPanel>();
   Commands->SetVisibility(Children);
-  L.Place(Board, Commands, 0, 0, 976, 180);
+  L.Place(Board, Commands, 0, 0, 976, 224);
   AnchorControl(Commands, .5f, 1, -48, -6);
   auto *Dock = L.Panel(Commands, 0, 68, 880, 112);
+  auto *Rail = L.Panel(Commands, 0, 180, 880, 44);
+  StatRail = Rail;
+  QuickStats = L.Text(TEXT(""),16);
+  QuickStats->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",16));
+  L.Fit(Rail, QuickStats.Get(), 32, 4, 816, 36);
+  Rail->SetVisibility(Gone);
   HoverDescription = L.Text(TEXT(""), 16);
   L.Fit(Notices, HoverDescription.Get(), 0, 80, 770, 40);
   HoverDescription->SetVisibility(Gone);
@@ -377,11 +393,11 @@ void UBattleHUDWidget::BuildCompactLayout() {
   L.Command(Dock, DisengageButton, TEXT("Disengage"), 418, 15, 142, 82, false, 3);
   L.Command(Dock, AttackButton, TEXT("Attack"), 570, 15, 142, 82, true, 1);
   L.Command(Dock, EndTurnButton, TEXT("End Turn"), 722, 15, 142, 82, false, 2);
-  L.Command(Commands, ActivateButton, TEXT("Activate"), 0, 0, 156, 60);
+  L.Command(Commands, ActivateButton, TEXT("Activate"), 0, 0, 156, 60, true);
   L.Command(Board, RollInitiativeButton, TEXT("Roll Initiative"), 0, 0, 216, 60);
   L.Command(Board, AttackRollButton, TEXT("Roll Attack"), 0, 0, 216, 60, true);
-  AnchorControl(RollInitiativeButton, .5f, 1, 0, -196);
-  AnchorControl(AttackRollButton, .5f, 1, 0, -196);
+  AnchorControl(RollInitiativeButton, .5f, 1, 0, -240);
+  AnchorControl(AttackRollButton, .5f, 1, 0, -240);
 
   auto Ability = [&](UButton *Button, UImage *Icon, UTextBlock *Label, int32 X) {
     if (!Button) return;
@@ -552,6 +568,23 @@ void UBattleHUDWidget::SyncCompactLayout() {
   auto Write = [](UTextBlock *Field, const FString &Value) {
     if (Field->GetText().ToString() != Value) Field->SetText(FText::FromString(Value));
   };
+  const bool bHasUnit = IsValid(Unit) && Unit->IsAlive();
+  StatRail->SetVisibility(bHasUnit ? Passive : Gone);
+  if (bHasUnit) {
+    const auto &Values = Unit->Stats;
+    Write(QuickStats.Get(), FString::Printf(
+        TEXT("STR %d     DEF %d     Move %d     Range %d     Dice %d     Damage %d     Crit %d"),
+        Values.Strength, Values.Defence, Values.Movement, Values.AttackRange,
+        Values.AttackDice, Values.AttackDamage, Values.AttackDamage + Values.CriticalBonusDamage));
+  }
+  FString Hint;
+  if (!bOrbitPressed && CanUseBattlePointer()) {
+    if (auto *PC = Cast<ASkaldPlayerController>(GetOwningPlayer())) {
+      Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered());
+    }
+  }
+  CommandHintPanel->SetVisibility(Hint.IsEmpty() ? Gone : Passive);
+  if (!Hint.IsEmpty()) Write(CommandHintText.Get(), Hint);
   UTextBlock *NameSource = bInspectEnemy ? EnemyFighterNameText : FighterNameText;
   Write(CompactName.Get(), !Unit ? FString() : NameSource && !NameSource->GetText().IsEmpty()
       ? NameSource->GetText().ToString() : Unit->GetFighterId().ToString());

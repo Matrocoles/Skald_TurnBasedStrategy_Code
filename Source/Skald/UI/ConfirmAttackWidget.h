@@ -17,6 +17,11 @@ class SKALD_API UConfirmAttackWidget : public UUserWidget {
   GENERATED_BODY()
 
 public:
+  virtual TSharedRef<SWidget> RebuildWidget() override;
+  bool bBuiltDialog = false;
+  int32 SendLimit = 1;
+  int32 RequiredTroops = 1;
+  FString Route;
   virtual void NativeConstruct() override;
 
   /** Configure selector for maximum army size available. */

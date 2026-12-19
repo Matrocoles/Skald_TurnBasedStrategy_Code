@@ -766,6 +766,7 @@ public:
   void HandleWorldStateChanged();
 
   bool IsBattlePointerBlocked() const;
+  FString GetBattleCommandHint(bool bOverBoard) const;
   int32 PreviewAbilityRange(AFighterPawn *Source, ESkaldAbilitySlot Slot,
                             FName AbilityId, UGridOverlayComponent *Grid) const;
   bool HasCommittedBattleCommand() const {
@@ -1185,6 +1186,10 @@ private:
   virtual void InitializeFighterSelectionIfNeeded();
 
   void CancelCommandMode();
+  bool PickBattleCell(UGridOverlayComponent *Grid, FHitResult &Hit, FIntPoint &Cell,
+                      AFighterPawn *&CellFighter) const;
+  AFighterPawn *PickEnemy(UGridOverlayComponent *Grid, const FHitResult &Hit,
+                          AFighterPawn *CellFighter) const;
   void HighlightClickedCell(UGridOverlayComponent *Grid, const FIntPoint &Cell);
   void SetSelectedFighter(AFighterPawn *Fighter, bool bForce = false);
   void ClearSelectedFighter();

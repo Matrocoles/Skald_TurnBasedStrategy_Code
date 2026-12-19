@@ -24,13 +24,13 @@ TSharedRef<SWidget> UPhysicalDiceView::RebuildWidget() {
     Scale->SetStretch(EStretch::ScaleToFit);
     Scale->SetStretchDirection(EStretchDirection::DownOnly);
     auto *Place = Root->AddChildToCanvas(Scale);
-    Place->SetAnchors(FAnchors(.685f, .17f, .99f, .74f));
+    Place->SetAnchors(FAnchors(.19f, .12f, .81f, .84f));
     Place->SetOffsets(FMargin(0));
     auto *Frame = WidgetTree->ConstructWidget<UBorder>();
     auto *Cell = CastChecked<UScaleBoxSlot>(Scale->AddChild(Frame));
-    Cell->SetHorizontalAlignment(HAlign_Right);
+    Cell->SetHorizontalAlignment(HAlign_Center);
     Cell->SetVerticalAlignment(VAlign_Center);
-    Frame->SetPadding(FMargin(19, 13));
+    Frame->SetPadding(FMargin(26, 19));
     if (auto *Art = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir() / TEXT("SkaldHUD/Frame.jpg"))) {
       FSlateBrush Brush;
       Brush.SetResourceObject(Art);
@@ -46,18 +46,18 @@ TSharedRef<SWidget> UPhysicalDiceView::RebuildWidget() {
       Text->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", Size));
       Text->SetColorAndOpacity(FSlateColor(Ink));
       Text->SetJustification(ETextJustify::Center);
-      Text->SetWrapTextAt(316.f);
+      Text->SetWrapTextAt(572.f);
       Column->AddChild(Text);
       return Text;
     };
-    Heading = Label(16, FLinearColor(1.f,.72f,.32f));
+    Heading = Label(20, FLinearColor(1.f,.72f,.32f));
     auto *Area = WidgetTree->ConstructWidget<USizeBox>();
-    Area->SetWidthOverride(320);
-    Area->SetHeightOverride(240);
+    Area->SetWidthOverride(576);
+    Area->SetHeightOverride(432);
     Column->AddChild(Area);
     Picture = WidgetTree->ConstructWidget<UImage>();
     Area->SetContent(Picture);
-    Readout = Label(17, FLinearColor(1.f,.94f,.82f));
+    Readout = Label(21, FLinearColor(1.f,.94f,.82f));
   }
   return Super::RebuildWidget();
 }
@@ -70,11 +70,11 @@ void UPhysicalDiceView::BeginRoll(const FGuid &Id, const TArray<AActor*> &Actors
     Target = NewObject<UTextureRenderTarget2D>(this);
     Target->RenderTargetFormat = RTF_RGBA8;
     Target->ClearColor = FLinearColor::Black;
-    Target->InitAutoFormat(640, 480);
+    Target->InitAutoFormat(960, 720);
     Target->UpdateResourceImmediate(true);
     FSlateBrush Brush;
     Brush.SetResourceObject(Target);
-    Brush.ImageSize = FVector2D(320,240);
+    Brush.ImageSize = FVector2D(576,432);
     Picture->SetBrush(Brush);
   }
   Picture->GetParent()->SetVisibility(ESlateVisibility::HitTestInvisible);

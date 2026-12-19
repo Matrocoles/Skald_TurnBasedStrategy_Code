@@ -9,7 +9,7 @@ void UConfirmAttackWidget::NativeConstruct() {
   if (ArmySelector) {
     ArmySelector->SetMinValue(1.f);
     ArmySelector->SetDelta(1.f);
-    ArmySelector->SetValue(1.f);
+    ArmySelector->SetValue(ArmyCount);
     ArmySelector->OnValueChanged.AddDynamic(
         this, &UConfirmAttackWidget::HandleValueChanged);
   }
@@ -20,11 +20,13 @@ void UConfirmAttackWidget::NativeConstruct() {
 }
 
 void UConfirmAttackWidget::Setup(int32 MaxUnits) {
+  SendLimit = MaxUnits;
+  MaxUnits = FMath::Max(1, MaxUnits);
+  ArmyCount = FMath::Clamp(ArmyCount, FMath::Min(RequiredTroops,MaxUnits), MaxUnits);
   if (ArmySelector) {
     ArmySelector->SetMaxValue(static_cast<double>(MaxUnits));
-    ArmySelector->SetValue(FMath::Clamp(ArmyCount, 1, MaxUnits));
+    ArmySelector->SetValue(ArmyCount);
   }
-  ArmyCount = FMath::Clamp(ArmyCount, 1, MaxUnits);
 }
 
 void UConfirmAttackWidget::HandleValueChanged(float NewValue) {
