@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "CampaignTurn.h"
 #include "SkaldTypes.generated.h"
 
 class UTexture2D;
@@ -35,7 +36,13 @@ enum class ETurnPhase : uint8
     Movement      UMETA(DisplayName = "Movement"),
     EndTurn       UMETA(DisplayName = "EndTurn"),
     Revolt        UMETA(DisplayName = "Revolt"),
+    EndActions    UMETA(DisplayName = "End-of-Turn Actions"),
 };
+
+inline bool IsFortificationPhase(ETurnPhase Phase)
+{
+    return Phase == ETurnPhase::Movement || Phase == ETurnPhase::EndActions;
+}
 
 /** Factions a player or fighter can belong to. */
 UENUM(BlueprintType)
@@ -403,6 +410,19 @@ struct SKALD_API FGridBattleResolution
 };
 
 USTRUCT()
+struct SKALD_API FSkaldEndAction
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    int32 TerritoryID = 0;
+    // Positive for Fortification arrivals, zero for Engineering or Search.
+    UPROPERTY(SaveGame)
+    int32 Points = 0;
+    UPROPERTY(SaveGame)
+    bool bEngineering = false;
+};
+
+USTRUCT()
 struct SKALD_API FSkaldCampaignSeat
 {
     GENERATED_BODY()
@@ -415,6 +435,15 @@ struct SKALD_API FSkaldCampaignSeat
     int32 Unplaced = 0;
     UPROPERTY(SaveGame)
     TArray<int32> AttackTargets;
+    UPROPERTY(SaveGame)
+    bool bOpensRound = false;
+    UPROPERTY(SaveGame)
+    TArray<FSkaldEndAction> EndActions;
+
+    int32 Fortifiable(int32 Site, int32 Mobile) const
+    {
+        return Version == 1 ? SkaldCampaign::Available(EndActions, Site, Mobile) : Mobile;
+    }
 };
 
 USTRUCT(BlueprintType)

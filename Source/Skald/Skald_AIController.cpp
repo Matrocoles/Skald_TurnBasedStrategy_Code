@@ -426,6 +426,7 @@ void ASkaldAIController::ProcessCurrentPhase() {
   if (bPendingPhaseAdvance) {
     bPendingPhaseAdvance = false;
     TurnManager->AdvancePhase();
+    if (TurnManager->GetActiveController() != this) return;
   }
 
   if (bAwaitingBattleTransition) {
@@ -447,6 +448,10 @@ void ASkaldAIController::ProcessCurrentPhase() {
   }
 
   if (DecisionIterationCount >= MaxAIIterations) {
+    if (Phase == ETurnPhase::Attack) {
+      auto *Seat = GetPlayerState<ASkaldPlayerState>();
+      if (Seat && Seat->Campaign.Version == 1) TurnManager->AdvancePhase();
+    }
     UE_LOG(LogSkald, Warning,
            TEXT("AI decision hit iteration limit (%d)"), MaxAIIterations);
     EndTurn();
@@ -560,6 +565,12 @@ void ASkaldAIController::ProcessCurrentPhase() {
   } else if (Phase == ETurnPhase::Engineering ||
              Phase == ETurnPhase::Treasure) {
     SchedulePhaseAdvance(EnemyTurnStepDelay);
+    return;
+  } else if (Phase == ETurnPhase::EndActions) {
+    if (ExecuteStrategicMovement(WorldMap, PS) && SkaldCampaign::Remaining(PS->Campaign.EndActions.Num()))
+      ScheduleNextDecisionStep(EnemyTurnStepDelay);
+    else
+      EndTurn();
     return;
   } else if (Phase == ETurnPhase::Movement) {
     ExecuteStrategicMovement(WorldMap, PS);
@@ -1439,7 +1450,7 @@ bool ASkaldAIController::ExecuteStrategicMovement(AWorldMap *WorldMap,
     }
 
     const int32 SourceReserve = ComputeSourceReserve(Source);
-    const int32 MaxMovable = FMath::Min(Source->MobilePoints(), Source->ArmyUnits - SourceReserve);
+    const int32 MaxMovable = FMath::Min(InPlayerState->Campaign.Fortifiable(Source->TerritoryID, Source->MobilePoints()), Source->ArmyUnits - SourceReserve);
     if (MaxMovable <= 0) {
       continue;
     }

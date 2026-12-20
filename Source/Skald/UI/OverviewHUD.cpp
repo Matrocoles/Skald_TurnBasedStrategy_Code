@@ -236,7 +236,10 @@ void USkaldMainHUDWidget::RefreshOverviewOrder() {
   const FString Phase = StaticEnum<ETurnPhase>()->GetDisplayNameTextByValue(int64(CurrentPhase)).ToString();
   const FString Who = Current ? Current->PlayerName : FString(TEXT("Waiting for players"));
   const int32 DisplayTurn = GameState ? GameState->OverviewTurnNumber : TurnNumber;
-  const FString Title = FString::Printf(TEXT("Turn %d    |    %s    |    %s"), DisplayTurn, *Phase, *Who);
+  const auto *ActiveSeat = GameState ? GameState->GetCurrentPlayer() : nullptr;
+  const FString Title = ActiveSeat && ActiveSeat->Campaign.Version == 1 && ActiveSeat->Campaign.Turn > 0
+      ? FString::Printf(TEXT("Round %d    |    %s    |    %s"), ActiveSeat->Campaign.Turn, *Phase, *Who)
+      : FString::Printf(TEXT("Turn %d    |    %s    |    %s"), DisplayTurn, *Phase, *Who);
   FString Key = FString::Printf(TEXT("%d/%d/%d/%d/"), Active, LocalPlayerID, Ordered, bAwaitingStrategicInitiative) + Title;
   for (int32 Id : Ids) {
     const auto *P = FindPlayerDataById(Id);
@@ -339,7 +342,18 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
       if (auto *LocalState = PC->GetPlayerState<ASkaldPlayerState>()) {
         if (LocalState->Campaign.Version == 1) {
           const auto &Seat = LocalState->Campaign;
-          const FString Label = LocalState->bTabletopSetup ? FString(TEXT("Total War")) :
+          const bool Actions = CurrentPhase == ETurnPhase::EndActions;
+          const int32 Left = SkaldCampaign::Remaining(Seat.EndActions.Num());
+          if (MoveButton && MoveButton->IsVisible() && IsFortificationPhase(CurrentPhase)) {
+            MoveButton->SetIsEnabled(!Actions || Left > 0);
+            if (auto *Caption = Cast<UTextBlock>(MoveButton->GetContent())) {
+              const FString Name = Actions ? TEXT("Fortify") : TEXT("Move");
+              if (Caption->GetText().ToString() != Name) Caption->SetText(FText::FromString(Name));
+            }
+          }
+          const FString Label = Actions && CurrentPlayerID == LocalState->GetStablePlayerId() ?
+              FString::Printf(TEXT("Actions left   %d / %d"), Left, SkaldCampaign::BaseActions) :
+              LocalState->bTabletopSetup ? FString(TEXT("Total War")) :
               (Seat.Turn == 1 && CurrentPhase == ETurnPhase::Attack ?
                 FString::Printf(TEXT("Targets   %d / 2"), Seat.AttackTargets.Num()) :
                 FString::Printf(TEXT("Campaign turns   %d"), Seat.Turn));

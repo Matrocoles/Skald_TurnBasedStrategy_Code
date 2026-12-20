@@ -4221,7 +4221,7 @@ void ASkaldPlayerController::EndTurn() {
     return;
   }
 
-  TurnManager->AdvanceTurn();
+  ServerEndTurn_Implementation();
 }
 
 void ASkaldPlayerController::ServerEndTurn_Implementation() {
@@ -4247,6 +4247,7 @@ void ASkaldPlayerController::ServerEndTurn_Implementation() {
       GS->GetCurrentPlayer() &&
       GS->GetCurrentPlayer()->GetStablePlayerId() == PlayerId;
 
+  if (PS->Campaign.Version == 1 && TurnManager->GetActiveController() != this) return;
   if (!bOwnsTurnViaActiveId && !bOwnsTurnViaIndex) {
     UE_LOG(LogSkald, Warning,
            TEXT("[TurnState] ServerEndTurn rejected for %s: PlayerId=%d ActivePlayerId=%d IndexOwner=%s"),
@@ -4328,6 +4329,7 @@ void ASkaldPlayerController::HandleEndPhaseInternal() {
       }
       const bool bOwnsTurnViaIndex =
           MyIndex != INDEX_NONE && GS->CurrentTurnIndex == MyIndex;
+      if (PS->Campaign.Version == 1 && TurnManager->GetActiveController() != this) return;
       if (!bOwnsTurnViaActiveId && !bOwnsTurnViaIndex) {
         const FString IndexOwner =
             GS->GetCurrentPlayer()
@@ -4368,6 +4370,8 @@ void ASkaldPlayerController::HandleEndPhaseInternal() {
     }
   }
 
+  // A duplicate End Attack request must not discard the entire action window.
+  if (Phase == ETurnPhase::EndActions) return;
   TurnManager->EndCurrentPhase();
 }
 
@@ -4508,7 +4512,7 @@ bool ASkaldPlayerController::ValidateMoveRequest(
     return false;
   }
 
-  const int32 MaxMovable = OutSource->MobilePoints();
+  const int32 MaxMovable = PS->Campaign.Fortifiable(FromID, OutSource->MobilePoints());
   if (Troops <= 0 || Troops > MaxMovable) {
     OutError = TEXT("Invalid troop count for movement");
     return false;
@@ -4784,7 +4788,7 @@ void ASkaldPlayerController::HandleMoveRequested(int32 FromID, int32 ToID,
         Troops);
 
     const auto ResetSelectionForRetry = [this]() {
-        if (MainHUD && MainHUD->CurrentPhase == ETurnPhase::Movement) {
+        if (MainHUD && IsFortificationPhase(MainHUD->CurrentPhase)) {
             MainHUD->ResetMoveSelectionAfterInvalidAttempt();
         }
         };
@@ -4796,8 +4800,8 @@ void ASkaldPlayerController::HandleMoveRequested(int32 FromID, int32 ToID,
     }
 
     const bool bInMovementPhase =
-        (TurnManager && TurnManager->GetCurrentPhase() == ETurnPhase::Movement) ||
-        (MainHUD && MainHUD->CurrentPhase == ETurnPhase::Movement);
+        (TurnManager && IsFortificationPhase(TurnManager->GetCurrentPhase())) ||
+        (MainHUD && IsFortificationPhase(MainHUD->CurrentPhase));
     if (!bInMovementPhase) {
         NotifyActionError(TEXT("Troops can only move during the movement phase"));
         ResetSelectionForRetry();
@@ -4838,7 +4842,7 @@ void ASkaldPlayerController::ServerHandleMove_Implementation(int32 FromID,
     return;
   }
 
-  if (TurnManager->GetCurrentPhase() != ETurnPhase::Movement) {
+  if (!IsFortificationPhase(TurnManager->GetCurrentPhase())) {
     Error = TEXT("Troops can only move during the movement phase");
     ClientHandleMoveOutcome(false, FromID, ToID, Error);
     return;
@@ -4874,7 +4878,9 @@ void ASkaldPlayerController::ServerHandleMove_Implementation(int32 FromID,
   TurnManager->RecordMovementAction(PlayerID);
   const int32 RemainingMoves = TurnManager->GetMovementActionsRemaining(PlayerID);
   FString SuccessMessage;
-  if (RemainingMoves > 0) {
+  if (TurnManager->GetCurrentPhase() == ETurnPhase::EndActions) {
+    SuccessMessage = FString::Printf(TEXT("Fortified. Actions left: %d"), RemainingMoves);
+  } else if (RemainingMoves > 0) {
     SuccessMessage =
         FString::Printf(TEXT("Troops moved. %d movement%s remaining this phase."),
                         RemainingMoves,
@@ -5392,9 +5398,9 @@ void ASkaldPlayerController::HandleEndMovementRequested(bool bConfirmed) {
     return;
   }
 
-  if ((TurnManager && TurnManager->GetCurrentPhase() != ETurnPhase::Movement) ||
+  if ((TurnManager && !IsFortificationPhase(TurnManager->GetCurrentPhase())) ||
       (!TurnManager && MainHUD &&
-       MainHUD->CurrentPhase != ETurnPhase::Movement)) {
+       !IsFortificationPhase(MainHUD->CurrentPhase))) {
     NotifyActionError(TEXT("You are not in the movement phase"));
     return;
   }
@@ -5533,7 +5539,8 @@ void ASkaldPlayerController::HandleMovementPhaseLocal() {
   if (MainHUD) {
     MainHUD->CancelAttackSelection();
     MainHUD->CancelMoveSelection();
-    MainHUD->UpdateInitiativeText(TEXT("Movement Phase"));
+    MainHUD->UpdateInitiativeText(MainHUD->CurrentPhase == ETurnPhase::EndActions
+        ? TEXT("End-of-Turn Actions") : TEXT("Movement Phase"));
   }
 }
 
@@ -5603,6 +5610,7 @@ void ASkaldPlayerController::ClientHandlePhaseChanged_Implementation(
   case ETurnPhase::Treasure:
     HandleTreasurePhaseLocal();
     break;
+  case ETurnPhase::EndActions:
   case ETurnPhase::Movement:
     HandleMovementPhaseLocal();
     break;
@@ -5916,6 +5924,7 @@ void ASkaldPlayerController::HandleReplicatedPhaseChange(
   case ETurnPhase::Treasure:
     HandleTreasurePhaseLocal();
     break;
+  case ETurnPhase::EndActions:
   case ETurnPhase::Movement:
     HandleMovementPhaseLocal();
     break;

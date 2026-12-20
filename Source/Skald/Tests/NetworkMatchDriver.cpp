@@ -931,7 +931,8 @@ struct FNetworkMatchDriver
             NextResumeRequest = FPlatformTime::Seconds() + 1.0;
             PC.EndPhase();
         }
-        if (!bLoggedResume && Turns.GetCurrentPhase() == ETurnPhase::Engineering)
+        if (!bLoggedResume && (Turns.GetCurrentPhase() == ETurnPhase::Engineering ||
+            Turns.GetCurrentPhase() == ETurnPhase::EndActions))
         {
             bLoggedResume = true;
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TurnResumed Active=%d"), State.ActivePlayerId);
@@ -1395,7 +1396,8 @@ struct FNetworkMatchDriver
                         }
                     }
                 }
-                if (Phase == ETurnPhase::Movement && Turns->GetMovementActionsRemaining(Player->GetStablePlayerId()) > 0)
+                if ((Phase == ETurnPhase::Movement && Turns->GetMovementActionsRemaining(Player->GetStablePlayerId()) > 0) ||
+                    (Phase == ETurnPhase::EndActions && SkaldCampaign::Remaining(Player->Campaign.EndActions.Num())))
                 {
                     // Move one army action from an interior garrison to a friendly border.
                     for (const ATerritory* Source : Map->Territories)
@@ -1425,7 +1427,7 @@ struct FNetworkMatchDriver
                 }
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] StrategicPhaseRequested Player=%d Phase=%d"),
                     Player->GetStablePlayerId(), static_cast<int32>(Phase));
-                if (Phase == ETurnPhase::Revolt)
+                if (Phase == ETurnPhase::Revolt || Phase == ETurnPhase::EndActions)
                 {
                     PC.ServerEndTurn();
                 }

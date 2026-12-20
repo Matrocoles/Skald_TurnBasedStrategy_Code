@@ -504,7 +504,7 @@ void USkaldMainHUDWidget::HandleEndPhaseClicked() {
     return;
   }
 
-  if (CurrentPhase == ETurnPhase::Movement) {
+  if (IsFortificationPhase(CurrentPhase)) {
     OnEndMovementRequested.Broadcast(true);
     return;
   }
@@ -563,11 +563,14 @@ void USkaldMainHUDWidget::UpdatePhaseBanner(ETurnPhase InPhase) {
           NSLOCTEXT("SkaldHUD", "ArmyPlacementOwnedTerritoryPrompt",
                     "Select an owned territory to deploy troops."));
       ShowSelectionPromptMessage(Prompt);
-    } else if (CurrentPhase == ETurnPhase::Movement) {
+    } else if (CurrentPhase == ETurnPhase::EndActions) {
+      ShowSelectionPromptMessage(NSLOCTEXT("SkaldHUD", "FortifyPrompt",
+          "Fortify connected territories or end your turn. Each troop can move once."));
+    } else if (IsFortificationPhase(CurrentPhase)) {
       const FText Prompt = ResolveSelectionPromptText(
           SkaldSelectionPromptKeys::MovementPrompt,
           NSLOCTEXT("SkaldHUD", "MovementPrompt",
-                    "Press Move, then select an owned territory."));
+                    "Select a source and destination you control."));
       ShowSelectionPromptMessage(Prompt);
     } else if (CurrentPhase == ETurnPhase::Attack) {
       const FText Prompt = ResolveSelectionPromptText(
@@ -2135,11 +2138,11 @@ void USkaldMainHUDWidget::CancelMoveSelection() {
   bSelectingForMove = false;
   SelectedSourceID = -1;
   SelectedTargetID = -1;
-  if (CurrentPhase == ETurnPhase::Movement) {
+  if (IsFortificationPhase(CurrentPhase)) {
     const FText Prompt = ResolveSelectionPromptText(
         SkaldSelectionPromptKeys::CancelMovePrompt,
         NSLOCTEXT("SkaldHUD", "CancelMovePrompt",
-                  "Press Move, then select an owned territory."));
+                  "Select a source and destination you control."));
     ShowSelectionPromptMessage(Prompt);
   } else {
     ShowSelectionPromptMessage(FText::GetEmpty(), false);
@@ -2150,7 +2153,7 @@ void USkaldMainHUDWidget::ResetMoveSelectionAfterInvalidAttempt() {
   ClearTerritoryHighlights();
   SelectedSourceID = -1;
   SelectedTargetID = -1;
-  if (CurrentPhase == ETurnPhase::Movement) {
+  if (IsFortificationPhase(CurrentPhase)) {
     bSelectingForMove = true;
     bSelectingForAttack = false;
     const FText Prompt = ResolveSelectionPromptText(
@@ -2325,11 +2328,11 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
     }
 
     if (SelectedSourceID == -1 || Territory->TerritoryID == SelectedSourceID) {
-      if (Territory->MobilePoints() <= 0) {
+      if (!LocalPS || LocalPS->Campaign.Fortifiable(Territory->TerritoryID, Territory->MobilePoints()) <= 0) {
         const FText Error = ResolveSelectionPromptText(
             SkaldSelectionPromptKeys::MoveNeedMoreTroops,
             NSLOCTEXT("SkaldHUD", "MoveNeedMoreTroops",
-                      "Need more than one unit to move troops."));
+                      "No mobile troops available here."));
         ShowSelectionErrorMessage(Error);
         return;
       }
@@ -2424,7 +2427,7 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
       return;
     }
 
-    const int32 MaxMovable = Source->MobilePoints();
+    const int32 MaxMovable = LocalPS ? LocalPS->Campaign.Fortifiable(Source->TerritoryID, Source->MobilePoints()) : 0;
     if (MaxMovable <= 0) {
       const FText Error = ResolveSelectionPromptText(
           SkaldSelectionPromptKeys::MoveNoTroopsAvailable,
@@ -2668,7 +2671,7 @@ void USkaldMainHUDWidget::SyncPhaseButtons(bool bIsMyTurn) {
   SetButtonState(AttackButton, bShowAttackButton, bShowAttackButton);
 
   const bool bShowMoveButton =
-      bIsMyTurn && CurrentPhase == ETurnPhase::Movement;
+      bIsMyTurn && IsFortificationPhase(CurrentPhase);
   SetButtonState(MoveButton, bShowMoveButton, bShowMoveButton);
 
   const bool bShowDeployButton =
@@ -2687,12 +2690,13 @@ void USkaldMainHUDWidget::SyncPhaseButtons(bool bIsMyTurn) {
     }
   }
 
+  const bool bCanFinishTurn = CurrentPhase == ETurnPhase::EndTurn || CurrentPhase == ETurnPhase::EndActions;
   const bool bShowEndPhaseButton =
-      bIsMyTurn && !bHasPendingBattle && CurrentPhase != ETurnPhase::EndTurn;
+      bIsMyTurn && !bHasPendingBattle && !bCanFinishTurn;
   SetButtonState(EndPhaseButton, bShowEndPhaseButton, bShowEndPhaseButton);
 
   const bool bShowEndTurnButton =
-      bIsMyTurn && CurrentPhase == ETurnPhase::EndTurn;
+      bIsMyTurn && !bHasPendingBattle && bCanFinishTurn;
   SetButtonState(EndTurnButton, bShowEndTurnButton, bShowEndTurnButton);
 }
 

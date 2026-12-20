@@ -49,7 +49,7 @@ bool IsSupportedPhaseTransition(const ETurnPhase From, const ETurnPhase To) {
   case ETurnPhase::Reinforcement:
     return To == ETurnPhase::Attack;
   case ETurnPhase::Attack:
-    return To == ETurnPhase::Engineering;
+    return To == ETurnPhase::Engineering || To == ETurnPhase::EndActions;
   case ETurnPhase::Engineering:
     return To == ETurnPhase::Treasure;
   case ETurnPhase::Treasure:
@@ -985,6 +985,21 @@ void ATurnManager::StartArmyPlacementPhase() {
   BroadcastCurrentPhase();
 }
 
+void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller) {
+  if (!PS || PS->Campaign.Version != 1) {
+    ApplyReinforcementsAndResources(PS, Caller);
+    return;
+  }
+  SkaldCampaign::BeginTurn(PS->Campaign, [this, PS, Caller](SkaldCampaign::OpeningStep Step) {
+    StrategicRoundNumber = PS->Campaign.Turn;
+    UE_LOG(LogSkald, Verbose, TEXT("[Campaign] Round=%d Player=%d OpeningStep=%d"),
+           StrategicRoundNumber, PS->GetStablePlayerId(), int32(Step));
+    // Only reinforcement has an implemented resolver in U02.1.
+    if (Step == SkaldCampaign::OpeningStep::Reinforcement)
+      ApplyReinforcementsAndResources(PS, Caller);
+  });
+}
+
 void ATurnManager::ApplyReinforcementsAndResources(ASkaldPlayerState *PS,
                                                    const TCHAR *Caller) {
   if (!PS) {
@@ -1022,9 +1037,7 @@ void ATurnManager::ApplyReinforcementsAndResources(ASkaldPlayerState *PS,
   }
   if (PS->Campaign.Version == 1) {
     auto &Seat = PS->Campaign;
-    const bool First = Seat.Turn == 0;
-    ++Seat.Turn;
-    Seat.AttackTargets.Reset();
+    const bool First = Seat.Turn == 1;
     Seat.Unplaced = Control.Award(First);
     PS->DeployableUnits = Seat.Unplaced;
     PS->ForceNetUpdate();
@@ -1165,6 +1178,9 @@ bool ATurnManager::TryResumeSavedTurnState(USkaldGameInstance *GameInstance) {
 
   CurrentIndex = TargetIndex;
   CurrentPhase = GI->SavedTurnPhase;
+  if (auto *PS = Controller->GetPlayerState<ASkaldPlayerState>()) {
+    if (PS->Campaign.Version == 1) StrategicRoundNumber = FMath::Max(1, PS->Campaign.Turn);
+  }
   GI->bResumeTurns = false;
   GI->SavedTurnPlayerId = 0;
   GI->SavedTurnIndex = TargetIndex;
@@ -1238,7 +1254,7 @@ void ATurnManager::StartTurns(ASkaldPlayerController *StartingController) {
   }
 
   ASkaldPlayerState *PS = CurrentController->GetPlayerState<ASkaldPlayerState>();
-  ApplyReinforcementsAndResources(PS, TEXT("StartTurns"));
+  OpenStrategicTurn(PS, TEXT("StartTurns"));
 
   CurrentPhase = ETurnPhase::Reinforcement;
 
@@ -1269,13 +1285,11 @@ void ATurnManager::AdvanceTurn() {
       Controllers.IsValidIndex(CurrentIndex) ? Controllers[CurrentIndex].Get()
                                              : nullptr;
 
-  if (PreviousController && CurrentPhase == ETurnPhase::Reinforcement) {
-    auto *CurrentSeat = PreviousController->GetPlayerState<ASkaldPlayerState>();
-    if (CurrentSeat && CurrentSeat->Campaign.Version == 1 &&
-        !CurrentSeat->IsEliminated && CurrentSeat->DeployableUnits > 0) {
-      if (!CurrentSeat->bIsAI) PreviousController->ClientOpeningMessage(TEXT("Deploy remaining reinforcements first."));
-      return;
-    }
+  if (PreviousController) {
+    const auto *PS = PreviousController->GetPlayerState<ASkaldPlayerState>();
+    if (PS && PS->Campaign.Version == 1 && !PS->IsEliminated &&
+        (!CanAcceptStrategicCommand() ||
+         (CurrentPhase != ETurnPhase::EndActions && CurrentPhase != ETurnPhase::EndTurn))) return;
   }
   const int32 PreviousIndex = CurrentIndex;
 
@@ -1331,7 +1345,7 @@ void ATurnManager::AdvanceTurn() {
         CurrentController->GetPlayerState<ASkaldPlayerState>();
     ResetMovementActionsForActivePlayer();
     if (PS && PS->Campaign.Version == 1) SyncGameStateTurnIndex();
-    ApplyReinforcementsAndResources(PS, TEXT("AdvanceTurn"));
+    OpenStrategicTurn(PS, TEXT("AdvanceTurn"));
 
     CurrentPhase = ETurnPhase::Reinforcement;
 
@@ -1374,6 +1388,11 @@ bool ATurnManager::CanPerformMovementAction(int32 PlayerID,
     return false;
   }
 
+  if (CurrentPhase == ETurnPhase::EndActions) {
+    if (CanAcceptStrategicCommand() && GetMovementActionsRemaining(PlayerID) > 0) return true;
+    if (OutError) *OutError = TEXT("No end-of-turn actions available.");
+    return false;
+  }
   const int32 Used = MovementActionsTaken.FindRef(PlayerID);
   if (Used >= MaxMovementActionsPerMovementPhase) {
     if (OutError) {
@@ -1387,6 +1406,7 @@ bool ATurnManager::CanPerformMovementAction(int32 PlayerID,
 }
 
 void ATurnManager::RecordMovementAction(int32 PlayerID) {
+  if (CurrentPhase == ETurnPhase::EndActions) return; // recorded atomically by MoveBetween
   if (PlayerID <= 0) {
     return;
   }
@@ -1396,6 +1416,12 @@ void ATurnManager::RecordMovementAction(int32 PlayerID) {
 }
 
 int32 ATurnManager::GetMovementActionsRemaining(int32 PlayerID) const {
+  if (CurrentPhase == ETurnPhase::EndActions) {
+    const auto *PC = GetActiveController();
+    const auto *PS = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
+    return PS && PS->Campaign.Version == 1 && PS->GetStablePlayerId() == PlayerID
+        ? SkaldCampaign::Remaining(PS->Campaign.EndActions.Num()) : 0;
+  }
   if (PlayerID <= 0) {
     return 0;
   }
@@ -4375,7 +4401,8 @@ void ATurnManager::BeginAttackPhase() {
     return;
   }
 
-  if (CurrentPhase == ETurnPhase::Reinforcement) {
+  if (CurrentPhase != ETurnPhase::Reinforcement) return;
+  {
     if (Controllers.IsValidIndex(CurrentIndex) && Controllers[CurrentIndex].IsValid()) {
       auto *Seat = Controllers[CurrentIndex]->GetPlayerState<ASkaldPlayerState>();
       if (Seat && Seat->Campaign.Version == 1 && Seat->DeployableUnits > 0) {
@@ -4400,6 +4427,10 @@ void ATurnManager::AdvancePhase() {
     return;
   }
 
+  const auto *Active = GetActiveController();
+  const auto *Player = Active ? Active->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  const bool Tabletop = Player && Player->Campaign.Version == 1;
+  if (Tabletop && !CanAcceptStrategicCommand()) return;
   const ETurnPhase PreviousPhase = CurrentPhase;
   if (CurrentPhase == ETurnPhase::Reinforcement) {
     BeginAttackPhase();
@@ -4409,8 +4440,11 @@ void ATurnManager::AdvancePhase() {
   switch (CurrentPhase) {
   case ETurnPhase::Attack:
     CapitalsEngineeredThisTurn.Reset();
-    CurrentPhase = ETurnPhase::Engineering;
+    CurrentPhase = Tabletop ? ETurnPhase::EndActions : ETurnPhase::Engineering;
     break;
+  case ETurnPhase::EndActions:
+    AdvanceTurn();
+    return;
   case ETurnPhase::Engineering:
     CurrentPhase = ETurnPhase::Treasure;
     break;

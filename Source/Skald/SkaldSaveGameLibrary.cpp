@@ -129,7 +129,15 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
   }
   const bool bHasOrder = !Flow.TurnOrder.IsEmpty();
   const ETurnPhase Phase = bHasOrder ? Flow.CurrentPhase : Save.SavedTurnPhase;
-  if (Phase > ETurnPhase::Revolt) {
+  for (const auto& Player : Save.Players) {
+    const auto& Seat = Player.Campaign;
+    if (Seat.Version != 1) continue;
+    if (Seat.Turn < 0 || Seat.Turn == MAX_int32 || Seat.EndActions.Num() > SkaldCampaign::BaseActions) return false;
+    for (const auto& Action : Seat.EndActions) {
+      if (!TerritoryIds.Contains(Action.TerritoryID) || Action.Points <= 0 || Action.bEngineering) return false;
+    }
+  }
+  if (Phase > ETurnPhase::EndActions) {
     return false;
   }
   TSet<int32> TurnIds;
@@ -145,6 +153,10 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     }
     const int32 ActiveId = bHasOrder ? Flow.TurnOrder[Flow.ActiveTurnIndex].PlayerId
                                     : Save.SavedTurnPlayerID;
+    if (Phase == ETurnPhase::EndActions) {
+      for (const auto& Player : Save.Players)
+        if (Player.PlayerID == ActiveId && (Player.Campaign.Version != 1 || Player.Campaign.Turn < 1)) return false;
+    }
     if (!EligibleIds.Contains(ActiveId)) {
       return false;
     }

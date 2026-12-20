@@ -174,6 +174,8 @@ public:
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Turn")
   int32 GetCurrentControllerIndex() const { return CurrentIndex; }
   ASkaldPlayerController *GetActiveController() const;
+  /** Resolve the player ID for the active controller, or INDEX_NONE when unavailable. */
+  int32 GetActivePlayerId() const;
   bool CanAcceptStrategicCommand() const;
   bool TryRecordCapitalEngineering(int32 TerritoryID);
 
@@ -346,8 +348,6 @@ protected:
   /** Clear the movement action counter for the active player. */
   void ResetMovementActionsForActivePlayer();
 
-  /** Resolve the player ID for the active controller, or INDEX_NONE when unavailable. */
-  int32 GetActivePlayerId() const;
 
   /** Reset any pending acknowledgements for battle results. */
   void ClearBattleResultAcknowledgements();
@@ -399,6 +399,7 @@ protected:
    * Calculate and apply reinforcements and resource gains for the specified
    * player state based on owned territories.
    */
+  void OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller);
   void ApplyReinforcementsAndResources(ASkaldPlayerState *PS,
                                        const TCHAR *Caller);
 

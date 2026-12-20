@@ -19,6 +19,7 @@
 #include "SkaldLogging.h"
 #include "Skald_GameInstance.h"
 #include "Skald_GameMode.h"
+#include "Skald_TurnManager.h"
 #include "Skald_PlayerState.h"
 #include "GameFramework/PlayerController.h"
 #include "Math/NumericLimits.h"
@@ -802,6 +803,24 @@ bool AWorldMap::MoveBetween(ATerritory *From, ATerritory *To, int32 Troops) {
     return false;
   }
 
+  if (From == To || To->ArmyUnits > MAX_int32 - Troops) return false;
+  ASkaldPlayerState *OwnerState = From->OwningPlayer;
+  if (OwnerState && OwnerState->Campaign.Version == 1) {
+    auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>();
+    auto *Turns = Mode ? Mode->GetTurnManager() : nullptr;
+    if (!Turns || !IsFortificationPhase(Turns->GetCurrentPhase()) ||
+        !Turns->CanAcceptStrategicCommand() || Turns->GetActivePlayerId() != OwnerState->GetStablePlayerId() ||
+        !Turns->CanPerformMovementAction(OwnerState->GetStablePlayerId())) return false;
+    if (Turns->GetCurrentPhase() == ETurnPhase::EndActions) {
+      auto &Seat = OwnerState->Campaign;
+      if (Troops > Seat.Fortifiable(From->TerritoryID, From->MobilePoints())) return false;
+      // Commit before selection/appearance delegates can issue another request.
+      auto &Action = Seat.EndActions.AddDefaulted_GetRef();
+      Action.TerritoryID = To->TerritoryID;
+      Action.Points = Troops;
+      OwnerState->ForceNetUpdate();
+    }
+  }
   From->ArmyUnits -= Troops;
   To->ArmyUnits += Troops;
 

@@ -171,6 +171,7 @@ void ASkaldGameMode::ChooseFirst(ASkaldPlayerController *Caller, bool bCampaign,
   for (auto *PC : Players) {
     auto *PS = PC->GetPlayerState<ASkaldPlayerState>();
     PS->bTabletopSetup = false;
+    PS->Campaign.bOpensRound = PC == First;
     PS->ForceNetUpdate();
     if (!PS->bIsAI) PC->ClientOpeningMessage(PC == First ? TEXT("You take the first campaign turn") : TEXT("Opponent goes first"));
   }
