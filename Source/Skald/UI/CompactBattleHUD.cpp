@@ -364,12 +364,26 @@ void UBattleHUDWidget::BuildCompactLayout() {
   HoverDescription->SetVisibility(Gone);
   auto *Summary = L.Make<UCanvasPanel>();
   L.Place(Dock, Summary, 418, 14, 292, 84);
-  L.Rule(Summary, 0, 0, 292, 38, FLinearColor(.24f,.012f,.006f));
-  L.Fit(Summary, L.Text(TEXT("SELECTED OPPONENT"), 16), 8, 2, 276, 34);
-  OpponentDetails = L.Text(TEXT(""), 15);
-  L.Fit(Summary, OpponentDetails.Get(), 4, 43, 284, 36);
+  auto TacticalField = [&](UCanvasPanel *Parent, int32 Size, float X, float Y, float Width, FLinearColor Ink) {
+    auto *Label = L.Text(TEXT(""), Size);
+    Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", Size));
+    Label->SetColorAndOpacity(FSlateColor(Ink));
+    L.Fit(Parent, Label, X, Y, Width, 36);
+    return Label;
+  };
+  const FLinearColor Gold(1.f,.73f,.32f), Ivory(1.f,.94f,.80f);
+  L.Rule(Summary, 9, 41, 274, 1);
+  TacticalTitle = TacticalField(Summary, 16, 4, 3, 284, Gold);
+  TacticalDetail = TacticalField(Summary, 15, 4, 44, 284, Ivory);
   Summary->SetVisibility(Gone);
-  OpponentSummary = Summary;
+  TacticalSummary = Summary;
+  auto *Badge = L.Make<UCanvasPanel>();
+  L.Place(Dock, Badge, 722, 15, 138, 82);
+  L.Rule(Badge, 0, 7, 1, 68);
+  BadgeLabel = TacticalField(Badge, 13, 7, 1, 126, Gold);
+  BadgeValue = TacticalField(Badge, 20, 7, 36, 126, Ivory);
+  Badge->SetVisibility(Gone);
+  TacticalBadge = Badge;
   auto MakePortrait = [&](UButton *Button, TWeakObjectPtr<UImage> &Image,
                           const TCHAR *Hint) {
     L.Skin(Button);
@@ -532,13 +546,16 @@ void UBattleHUDWidget::SyncCompactLayout() {
   const bool bInspectEnemy = Opponent && Opponent == BoundFighter &&
                              !bBoundFighterIsFriendly && Opponent->IsAlive();
   AFighterPawn *Unit = bInspectEnemy ? Opponent : Friendly;
-  OpponentSummary->SetVisibility(bInspectEnemy ? Passive : Gone);
-  if (bInspectEnemy) {
-    const FString Details = FString::Printf(TEXT("Range %d    Move %d    DEF %d"),
-        Unit->Stats.AttackRange, Unit->Stats.Movement, Unit->Stats.Defence);
-    if (OpponentDetails->GetText().ToString() != Details)
-      OpponentDetails->SetText(FText::FromString(Details));
-  }
+  // Preserve the live command slots. Inspection and idle states use the
+  // same space for tactical information instead of repeating the stat rail.
+  auto Visible = [](const UWidget *Control) {
+    return Control && Control->GetVisibility() != Gone &&
+           Control->GetVisibility() != ESlateVisibility::Hidden;
+  };
+  const bool bInspect = IsValid(Unit) && Unit->IsAlive() &&
+      !Visible(MoveButton) && !Visible(DisengageButton) && !Visible(AttackButton);
+  TacticalSummary->SetVisibility(bInspect ? Passive : Gone);
+  TacticalBadge->SetVisibility(bInspect && !Visible(EndTurnButton) ? Passive : Gone);
 
   auto SyncPortrait = [](UButton *Button, UImage *Dest, UImage *Source, AFighterPawn *Pawn) {
     Button->SetVisibility(Pawn ? ESlateVisibility::Visible : Gone);
@@ -600,6 +617,46 @@ void UBattleHUDWidget::SyncCompactLayout() {
   const bool bHasUnit = IsValid(Unit) && Unit->IsAlive();
   StatRail->SetVisibility(bHasUnit ? Passive : Gone);
   if (bHasUnit) {
+    if (bInspect) {
+      AFighterPawn *Source = ActiveLockedInFighter.Get();
+      const bool bMatch = bInspectEnemy && IsValid(Source) && Source->IsAlive() &&
+          Source->bIsAttacker != Unit->bIsAttacker && Source->Stats.AttackDice > 0;
+      const bool bActive = Unit == Source || Unit == ActiveEnemyLockedInFighter.Get();
+      const bool bSpent = !bActive && Unit->HasActivatedThisRound();
+      FString Title = bInspectEnemy ? TEXT("ENEMY") : TEXT("ALLY");
+      Title += bActive ? TEXT("    /    ACTIVE") : bSpent ? TEXT("    /    SPENT") : TEXT("    /    READY");
+      TacticalTitle->SetColorAndOpacity(FSlateColor(bInspectEnemy ?
+          FLinearColor(1.f,.49f,.32f) : FLinearColor(.49f,.80f,1.f)));
+      FString Detail = Unit->GetBattleEffectSummary();
+      FString BadgeText = TEXT("CRITICAL");
+      FString Value = FString::Printf(TEXT("%d+"), FMath::Clamp(Unit->GetCriticalHitThreshold(),1,6));
+      if (bMatch) {
+        const int32 Distance = Source->GetFootprintDistanceToFighter(Unit);
+        const int32 Hit = AFighterPawn::HitTarget(Source->Stats, Unit->Stats, Source->GetCriticalHitThreshold());
+        auto *Grid = FindGridOverlay();
+        const bool bTooFar = Distance > Source->Stats.AttackRange;
+        const bool bBlocked = !bTooFar && Grid &&
+            !Source->HasLineOfSightToFighter(Unit, Source->Stats.AttackRange, Grid);
+        BadgeText = bTooFar ? TEXT("TOO FAR") : bBlocked ? TEXT("SIGHT") : TEXT("HIT / DIE");
+        Value = bTooFar ? FString::Printf(TEXT("%d tiles"), Distance) :
+            bBlocked ? FString(TEXT("Blocked")) :
+            FString::Printf(TEXT("%d+   %d%%"), Hit, FMath::RoundToInt((7-Hit)*100.f/6.f));
+        if (Visible(EndTurnButton)) Title = FString(TEXT("ENEMY    /    ")) + BadgeText + TEXT("  ") + Value;
+        if (Detail.IsEmpty()) Detail = FString::Printf(TEXT("%s    /    %d tiles"),
+            *Source->GetFighterId().ToString(), Distance);
+      }
+      if (Detail.IsEmpty()) {
+        if (Unit->IsEngaged()) Detail = TEXT("Engaged in melee");
+        else if (Unit->IsAwaitingPhysicalAttackRoll()) Detail = TEXT("Attack roll pending");
+        else if (bSpent) Detail = TEXT("Acts again next round");
+        else if (!bInspectEnemy && Visible(ActivateButton)) Detail = TEXT("Activate to give orders");
+        else Detail = Unit->Stats.AttackRange > 1 ? TEXT("Ranged    /    Unengaged") : TEXT("Melee    /    Unengaged");
+      }
+      Write(TacticalTitle.Get(), Title);
+      Write(TacticalDetail.Get(), Detail);
+      Write(BadgeLabel.Get(), BadgeText);
+      Write(BadgeValue.Get(), Value);
+    }
     const auto &Values = Unit->Stats;
     const int32 Stats[] = {int32(Values.Strength), int32(Values.Defence), int32(Values.Movement),
                            int32(Values.AttackRange), int32(Values.AttackDice), int32(Values.AttackDamage),

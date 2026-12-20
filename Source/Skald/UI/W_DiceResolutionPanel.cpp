@@ -64,9 +64,9 @@ static UUniformGridSlot* AddToUniformGridWithPadding(
 
 namespace
 {
-constexpr float FirstRevealDelaySeconds = 0.48f;
-constexpr float SubsequentRevealDelaySeconds = 0.4f;
-constexpr float CompletionDelaySeconds = 0.4f;
+constexpr float FirstRevealDelaySeconds = 0.32f;
+constexpr float SubsequentRevealDelaySeconds = 0.28f;
+constexpr float CompletionDelaySeconds = 0.30f;
 constexpr float DiceOutcomeImageSize = 112.f;
 
 struct FCanvasPanelSlotSnapshot

@@ -2090,7 +2090,9 @@ bool ASkaldGameMode::StartStrategicInitiativeRoll(
     if (RollId.IsValid()) {
       if (UWorld *World = GetWorld()) {
         ASkaldPlayerController::BroadcastPhysicalDiceRoll(
-            World, RollId, PlayerDice, EnemyDice, true, PlayerTint, EnemyTint);
+            World, RollId, PlayerDice, EnemyDice, true, PlayerTint, EnemyTint,
+            0, StrategicInitiativeRound, PlayerState->PlayerDisplayName.IsEmpty()
+                ? PlayerState->GetPlayerName() : PlayerState->PlayerDisplayName);
       }
       PendingStrategicInitiativeRolls.Add(RollId, PlayerState);
       return true;

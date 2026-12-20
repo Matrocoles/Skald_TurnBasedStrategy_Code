@@ -21,6 +21,7 @@ protected:
 private:
   struct FDie {
     TWeakObjectPtr<AActor> Body;
+    FColor Enamel = FColor(255,238,195);
     FQuat Spin = FQuat::Identity;
     FQuat Finish = FQuat::Identity;
     FVector Drift = FVector::ZeroVector;

@@ -210,11 +210,7 @@ void UGridBattleManager::InitBattle(const TArray<FFighter>& Attackers, const TAr
     bTeamsAssigned = false;
     bBattleConcluded = false;
     bBattleConclusionBroadcasted = false;
-    bAwaitingInitiativeRoll = false;
-    if (!bInitiativeRollAwaitingResults)
-    {
-        bInitiativeRollUsingPhysicalDice = false;
-    }
+    ResetInitiativeTimers();
 
     LastInitiativeRollAttacker = 0;
     LastInitiativeRollDefender = 0;
@@ -422,7 +418,7 @@ bool UGridBattleManager::RollInitiative()
         return true;
     }
 
-    bInitiativeTieRerollPending = false;
+    if (bInitiativeTieRerollPending || bInitiativeRollAwaitingResults) return false;
 
     if (!bAttackerInitiativeRollRequested || !bDefenderInitiativeRollRequested)
     {
@@ -551,61 +547,11 @@ bool UGridBattleManager::RollInitiative()
         }
     }
 
-    if (!bAttackerRollProvided || !bDefenderRollProvided)
-    {
-        int32 Attempts = 0;
-        const int32 MaxAttempts = 100;
-
-        while (Attempts < MaxAttempts && (!bAttackerRollProvided || !bDefenderRollProvided))
-        {
-            if (!bAttackerRollProvided && AttackerRoll <= 0)
-            {
-                AttackerRoll = Rng.RandRange(1, InitiativeDiceSides);
-            }
-
-            if (!bDefenderRollProvided && DefenderRoll <= 0)
-            {
-                DefenderRoll = Rng.RandRange(1, InitiativeDiceSides);
-            }
-
-            if (AttackerRoll != DefenderRoll)
-            {
-                break;
-            }
-
-            if (!bAttackerRollProvided)
-            {
-                AttackerRoll = 0;
-            }
-
-            if (!bDefenderRollProvided)
-            {
-                DefenderRoll = 0;
-            }
-
-            ++Attempts;
-        }
-
-        if (!bAttackerRollProvided && AttackerRoll <= 0)
-        {
-            AttackerRoll = Rng.RandRange(1, InitiativeDiceSides);
-        }
-
-        if (!bDefenderRollProvided && DefenderRoll <= 0)
-        {
-            DefenderRoll = Rng.RandRange(1, InitiativeDiceSides);
-        }
-    }
-
     const bool bAttackerHasEmpireDiscipline = TeamHasLivingFaction(AttackerTeam, ESkaldFaction::Empire);
     const bool bDefenderHasEmpireDiscipline = TeamHasLivingFaction(DefenderTeam, ESkaldFaction::Empire);
     ApplyInitiativeAdjustments(AttackerRoll, DefenderRoll, bAttackerRollProvided, bDefenderRollProvided, bAttackerHasEmpireDiscipline, bDefenderHasEmpireDiscipline);
 
-    if (bInitiativeTieRerollPending)
-    {
-        bInitiativeTieRerollPending = false;
-        return false;
-    }
+    if (BeginInitiativeTieReroll(AttackerRoll, DefenderRoll)) return !bInitiativeTieRerollPending;
 
     CompleteInitiativeRoll(AttackerRoll, DefenderRoll);
     return true;
@@ -625,88 +571,62 @@ void UGridBattleManager::ApplyInitiativeAdjustments(int32& AttackerRoll, int32& 
         DefenderRoll = FMath::Max(DefenderRoll, Reroll);
     }
 
-    if (AttackerRoll == DefenderRoll)
+}
+
+void UGridBattleManager::ResetInitiativeTimers()
+{
+    bInitiativeTieRerollPending = bAwaitingInitiativeRoll = false;
+    bInitiativeRollAwaitingResults = bInitiativeRollUsingPhysicalDice = false;
+    ActiveInitiativeRollId.Invalidate();
+    if (UWorld* World = GetWorld())
     {
-        if (BeginOverviewInitiativeTieReroll(AttackerRoll, DefenderRoll))
-        {
-            return;
-        }
-        else if (bAttackerRollProvided && !bDefenderRollProvided)
-        {
-            DefenderRoll = (DefenderRoll % InitiativeDiceSides) + 1;
-        }
-        else if (!bAttackerRollProvided && bDefenderRollProvided)
-        {
-            AttackerRoll = (AttackerRoll % InitiativeDiceSides) + 1;
-        }
-        else
-        {
-            AttackerRoll = InitiativeDiceSides;
-            if (DefenderRoll == AttackerRoll)
-            {
-                DefenderRoll = FMath::Max(1, AttackerRoll - 1);
-            }
-        }
+        auto& Timers = World->GetTimerManager();
+        Timers.ClearTimer(InitiativeWinnerAnnouncementTimer);
+        Timers.ClearTimer(InitiativePresentationTimer);
+        Timers.ClearTimer(InitiativeAIRollTimer);
     }
 }
 
-bool UGridBattleManager::ShouldRerollInitiativeOnTie() const
+bool UGridBattleManager::BeginInitiativeTieReroll(int32 AttackerRoll, int32 DefenderRoll)
 {
-    if (const UWorld* World = GetWorld())
-    {
-        if (const USkaldGameInstance* GameInstance = Cast<USkaldGameInstance>(World->GetGameInstance()))
-        {
-            return !GameInstance->bIsInBattleMap;
-        }
-    }
-
-    return false;
-}
-
-bool UGridBattleManager::BeginOverviewInitiativeTieReroll(int32 AttackerRoll, int32 DefenderRoll)
-{
-    if (!ShouldRerollInitiativeOnTie())
-    {
-        return false;
-    }
-
-    bInitiativeTieRerollPending = true;
-
-    UE_LOG(LogSkaldBattle, Log,
-        TEXT("[Battle] Initiative tie detected: Attacker=%d, Defender=%d — awaiting overview reroll."), AttackerRoll,
-        DefenderRoll);
-
+    if (AttackerRoll != DefenderRoll || bBattleConcluded) return false;
+    ResetInitiativeTimers();
     PendingInitiativeRollAttacker.Reset();
     PendingInitiativeRollDefender.Reset();
-
-    bAttackerInitiativeRollRequested = false;
-    bDefenderInitiativeRollRequested = false;
-
-    bInitiativeRollAwaitingResults = false;
-    bInitiativeRollUsingPhysicalDice = false;
-    PendingInitiativePlayerDice = 0;
-    PendingInitiativeEnemyDice = 0;
-
-    ActiveInitiativeRollId.Invalidate();
-
-    bAwaitingInitiativeRoll = true;
+    bAttackerInitiativeRollRequested = bDefenderInitiativeRollRequested = false;
+    PendingInitiativePlayerDice = PendingInitiativeEnemyDice = 0;
+    bAwaitingInitiativeRoll = bInitiativeTieRerollPending = true;
 
     if (UWorld* World = GetWorld())
     {
-        FTimerManager& TimerManager = World->GetTimerManager();
-        TimerManager.ClearTimer(InitiativeWinnerAnnouncementTimer);
-        TimerManager.ClearTimer(InitiativePresentationTimer);
-        TimerManager.ClearTimer(InitiativeAIRollTimer);
+        auto& Timers = World->GetTimerManager();
+        // Do not add a new roll inside the dice manager's completion broadcast.
+        Timers.SetTimer(InitiativeAIRollTimer, this, &UGridBattleManager::RetryDraw, .95f, false);
+        if (World->GetNetMode() != NM_Client)
+        {
+            for (auto It = World->GetPlayerControllerIterator(); It; ++It)
+                if (auto* PC = Cast<ASkaldPlayerController>(*It)) PC->ClientInitiativeDraw(AttackerRoll);
+        }
     }
-
-    OnInitiativePhaseStarted.Broadcast(CurrentRound);
-
-    UE_LOG(LogSkaldBattle, Log,
-        TEXT("[Battle] Prompting players to reroll overview initiative using the dice arena."));
-
-    ScheduleAIRollIfNeeded();
-
+    else
+    {
+        // Headless simulations have no timer or physical arena.
+        bAwaitingInitiativeRoll = bInitiativeTieRerollPending = false;
+        do {
+            AttackerRoll = Rng.RandRange(1, InitiativeDiceSides);
+            DefenderRoll = Rng.RandRange(1, InitiativeDiceSides);
+        } while (AttackerRoll == DefenderRoll);
+        CompleteInitiativeRoll(AttackerRoll, DefenderRoll);
+    }
     return true;
+}
+
+void UGridBattleManager::RetryDraw()
+{
+    if (!bInitiativeTieRerollPending || bBattleConcluded || !bAwaitingInitiativeRoll) return;
+    bInitiativeTieRerollPending = false;
+    bAttackerInitiativeRollRequested = bDefenderInitiativeRollRequested = true;
+    ResolveInitiativeRollInternal();
 }
 
 void UGridBattleManager::CompleteInitiativeRoll(int32 AttackerRoll, int32 DefenderRoll)
@@ -721,7 +641,7 @@ void UGridBattleManager::CompleteInitiativeRoll(int32 AttackerRoll, int32 Defend
     LastInitiativeRollAttacker = AttackerRoll;
     LastInitiativeRollDefender = DefenderRoll;
 
-    if (AttackerRoll >= DefenderRoll)
+    if (AttackerRoll > DefenderRoll || (AttackerRoll == 0 && DefenderRoll == 0))
     {
         bIsAttackerTurn = true;
         InitiativeWinnerFaction = AttackerTeam.Num() > 0 ? AttackerTeam[0].Faction : ESkaldFaction::None;
@@ -825,7 +745,7 @@ void UGridBattleManager::HandleDiceRollCompleted(const FGuid& RollId, const TArr
         UE_LOG(LogSkaldBattle, Log,
             TEXT("[Battle] Using physical dice arena results for initiative: Attacker=%d Defender=%d"), AttackerRoll, DefenderRoll);
 
-        if (AttackerRoll == DefenderRoll && BeginOverviewInitiativeTieReroll(AttackerRoll, DefenderRoll))
+        if (AttackerRoll == DefenderRoll && BeginInitiativeTieReroll(AttackerRoll, DefenderRoll))
         {
             return;
         }
@@ -848,17 +768,13 @@ void UGridBattleManager::HandleDiceRollCompleted(const FGuid& RollId, const TArr
         ApplyInitiativeAdjustments(AttackerRoll, DefenderRoll, bAttackerRollProvided, bDefenderRollProvided,
             bAttackerHasEmpireDiscipline, bDefenderHasEmpireDiscipline);
 
-        if (bInitiativeTieRerollPending)
-        {
-            bInitiativeTieRerollPending = false;
-            return;
-        }
+        if (BeginInitiativeTieReroll(AttackerRoll, DefenderRoll)) return;
     }
 
     float CleanupDelay = 0.f;
     if (USkaldDiceManager* Manager = ResolveDiceManager())
     {
-        CleanupDelay = Manager->GetCleanupDelay();
+        CleanupDelay = FMath::Min(.22f, Manager->GetCleanupDelay());
     }
 
     if (UWorld* World = GetWorld())
@@ -910,14 +826,9 @@ void UGridBattleManager::StartRound()
     const int32 LivingDefenders = CountFighters(InitiativeOrder, false);
     UE_LOG(LogSkaldBattle, Log, TEXT("[Battle] Starting round %d (Attackers=%d, Defenders=%d)"), CurrentRound, LivingAttackers, LivingDefenders);
 
+    ResetInitiativeTimers();
     ActiveFighter = nullptr;
     CurrentTurn = 0;
-
-    if (UWorld* World = GetWorld())
-    {
-        World->GetTimerManager().ClearTimer(InitiativePresentationTimer);
-        World->GetTimerManager().ClearTimer(InitiativeAIRollTimer);
-    }
 
     bAttackerInitiativeRollRequested = false;
     bDefenderInitiativeRollRequested = false;
@@ -940,7 +851,7 @@ void UGridBattleManager::StartRound()
 
 void UGridBattleManager::ConfirmInitiativeRoll(int32 AttackerRoll, int32 DefenderRoll)
 {
-    if (!bAwaitingInitiativeRoll || bBattleConcluded)
+    if (!bAwaitingInitiativeRoll || bBattleConcluded || bInitiativeTieRerollPending)
     {
         return;
     }
@@ -1915,6 +1826,7 @@ void UGridBattleManager::EndBattle()
         return;
     }
     bBattleConcluded = true;
+    ResetInitiativeTimers();
 
     AttackerSurvivorUnitCount = 0;
     DefenderSurvivorUnitCount = 0;

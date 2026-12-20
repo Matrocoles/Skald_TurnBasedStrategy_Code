@@ -81,6 +81,7 @@ void ASkaldDiceD6::SetShouldSnapToDesired(bool bEnable)
 
 void ASkaldDiceD6::ApplyTint(const FLinearColor& Tint, FName TintParameterName)
 {
+    PresentationTint = Tint;
     if (!DiceMesh)
     {
         return;
@@ -251,7 +252,10 @@ void ASkaldDiceD6::UpdateSettleState(float DeltaSeconds)
         SettleTimer = 0.f;
     }
 
-    if (SettleTimer >= HoldTime)
+    // Once Chaos has put the body to sleep, extra stationary frames add
+    // latency without changing the face. Keep the full hold for moving dice.
+    const bool bResting = SettleTimer >= .10f && !DiceMesh->IsAnyRigidBodyAwake();
+    if (bResting || SettleTimer >= HoldTime)
     {
         bSettled = true;
         int32 PhysicalValue = ResolveFaceValue();

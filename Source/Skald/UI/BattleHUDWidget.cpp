@@ -938,7 +938,7 @@ void UBattleHUDWidget::ShowInitiativePrompt(const FText &PromptText) {
     World->GetTimerManager().ClearTimer(InitiativeRollButtonDelayTimer);
     World->GetTimerManager().SetTimer(
         InitiativeRollButtonDelayTimer, this,
-        &UBattleHUDWidget::RevealInitiativeRollButton, 1.0f, false);
+        &UBattleHUDWidget::RevealInitiativeRollButton, .35f, false);
   }
 }
 

@@ -609,6 +609,8 @@ public:
 
   /** Determine the roll value required for this fighter to score a critical hit. */
   int32 GetCriticalHitThreshold() const;
+  static int32 HitTarget(const FFighterStats &Attack, const FFighterStats &Guard, int32 Critical);
+  FString GetBattleEffectSummary() const;
 
   /** Maximum health for this fighter. */
   int32 GetMaxHealth() const { return MaxHealth; }

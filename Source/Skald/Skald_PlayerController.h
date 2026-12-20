@@ -947,13 +947,18 @@ public:
                                    const TArray<int32> &PlayerResults,
                                    const TArray<int32> &EnemyResults,
                                    bool bForInitiative, FLinearColor PlayerColor,
-                                   FLinearColor EnemyColor);
+                                   FLinearColor EnemyColor, int32 HitTarget,
+                                   int32 StrategicRound, const FString &Roller);
+
+  UFUNCTION(Client, Reliable)
+  void ClientInitiativeDraw(int32 Face);
 
   static void BroadcastPhysicalDiceRoll(UWorld *World, const FGuid &RollId,
                                         int32 PlayerDice, int32 EnemyDice,
                                         bool bForInitiative,
                                         FLinearColor PlayerColor,
-                                        FLinearColor EnemyColor);
+                                        FLinearColor EnemyColor, int32 HitTarget = 0,
+                                        int32 StrategicRound = 0, const FString &Roller = FString());
 
   /** Phase change handlers. */
   UFUNCTION(BlueprintCallable, Category = "Turn")

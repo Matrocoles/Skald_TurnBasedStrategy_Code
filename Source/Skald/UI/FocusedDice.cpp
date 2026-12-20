@@ -47,10 +47,10 @@ struct FMesh {
       Point(Center+P,Rim);
     Fan(Base,8);
   }
-  void Face(FVector2f Center, FVector2f X, FVector2f Y, int32 Value, float Light) {
+  void Face(FVector2f Center, FVector2f X, FVector2f Y, int32 Value, FColor Enamel, float Light) {
     Tile(Center,X,Y,FColor(179,127,60),FColor(67,39,15),0.f);
-    auto Bone = [Light](float V) {
-      return FColor(uint8(255*Light*V),uint8(238*Light*V),uint8(195*Light*V));
+    auto Bone = [Light,Enamel](float V) {
+      return FColor(uint8(Enamel.R*Light*V),uint8(Enamel.G*Light*V),uint8(Enamel.B*Light*V));
     };
     Tile(Center,X*.95f,Y*.95f,Bone(1.f),Bone(.75f),.14f);
     Tile(Center,X*.87f,Y*.87f,Bone(1.f),Bone(.92f),.10f);
@@ -81,6 +81,12 @@ void UFocusedDice::Track(const TArray<AActor*> &Actors, FVector Extent) {
     auto &D = Dice.AddDefaulted_GetRef();
     D.Body = Actors[I];
     if (auto *Die = Cast<ASkaldDiceD6>(Actors[I])) {
+      const auto Tint = Die->GetPresentationTint();
+      if (Tint.A > 0.f) {
+        // Lift dark faction colours so black pips remain distinct.
+        D.Enamel = (FLinearColor(.34f,.30f,.23f) + Tint * .65f).ToFColorSRGB();
+        D.Enamel.A = 255;
+      }
       int32 Values[6] = {};
       int32 Mask = 0;
       for (int32 F=0; F<6; ++F) {
@@ -108,11 +114,14 @@ void UFocusedDice::Confirm(const TArray<int32> &Values) {
 }
 
 void UFocusedDice::Advance(float Seconds) {
+  if (RevealAge >= .22f) return;
   if (RevealAge>=0.f) RevealAge += Seconds;
   else for (auto &D : Dice) {
     if (auto *Die = D.Body.Get()) {
-      D.Spin = Die->GetActorQuat();
-      D.Drift = ((Die->GetActorLocation()-Origin)/Half).BoundToCube(1.0);
+      const double Blend = Seconds > 0.f ? 1.0 - FMath::Exp(-38.0 * Seconds) : 1.0;
+      D.Spin = FQuat::Slerp(D.Spin, Die->GetActorQuat(), Blend).GetNormalized();
+      const FVector TargetDrift = ((Die->GetActorLocation()-Origin)/Half).BoundToCube(1.0);
+      D.Drift += (TargetDrift - D.Drift) * Blend;
     }
   }
   InvalidateLayoutAndVolatility();
@@ -139,10 +148,10 @@ int32 UFocusedDice::NativePaint(const FPaintArgs &Args, const FGeometry &Geometr
   const int32 Cols = N<=3 ? N : FMath::Min(N,FMath::CeilToInt(FMath::Sqrt(N*1.45f)));
   const int32 Rows = FMath::DivideAndRoundUp(N,Cols);
   const float W=Size.X/Cols, H=Size.Y/Rows;
-  const float Ease=FMath::SmoothStep(0.f,.18f,RevealAge);
+  const float Ease=FMath::SmoothStep(0.f,.14f,RevealAge);
   // Wait for alignment before growing. During rotation a projected cube can
   // span sqrt(3) times its edge, plus drift on either side.
-  const float Grow=FMath::SmoothStep(.18f,.28f,RevealAge);
+  const float Grow=FMath::SmoothStep(.14f,.22f,RevealAge);
   const float R=FMath::Min(W,H)*(.234f+.106f*Grow);
   for (int32 I=0; I<N; ++I) {
     const auto &D=Dice[I];
@@ -160,7 +169,7 @@ int32 UFocusedDice::NativePaint(const FPaintArgs &Args, const FGeometry &Geometr
       if (Normal.Z<=.0001) continue;
       const FVector2f X=Project(Q.RotateVector(SkaldPips::Axis((F/2+1)%3*2)));
       const FVector2f Y=Project(Q.RotateVector(SkaldPips::Axis((F/2+2)%3*2)));
-      Mesh.Face(Center+Project(Normal),X,Y,D.Faces[F],
+      Mesh.Face(Center+Project(Normal),X,Y,D.Faces[F],D.Enamel,
           FMath::Clamp(float(.47+.53*Normal.Z-.12*Normal.Y),.33f,1.f));
     }
     Draw(Mesh);

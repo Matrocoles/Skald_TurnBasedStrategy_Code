@@ -27,6 +27,7 @@ public:
     FGuid GetOwningRollId() const { return OwningRollId; }
     void SetDesiredFaceValue(int32 InDesiredValue);
     void SetShouldSnapToDesired(bool bEnable);
+    FLinearColor GetPresentationTint() const { return PresentationTint; }
     void ApplyTint(const FLinearColor& Tint, FName TintParameterName);
     void LaunchDie(const FVector& Position, const FRotator& Rotation, const FVector& LinearImpulse, const FVector& AngularImpulse);
     void ForceFaceValue(int32 TargetValue, bool bBroadcastResult = true);
@@ -63,6 +64,7 @@ protected:
     FGuid OwningRollId;
 
 private:
+    FLinearColor PresentationTint = FLinearColor::Transparent;
     void UpdateSettleState(float DeltaSeconds);
     int32 ResolveFaceValue() const;
     FVector GetFaceWorldNormal(const FSkaldDiceFaceMapping& Mapping) const;

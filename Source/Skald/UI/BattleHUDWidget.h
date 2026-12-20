@@ -634,8 +634,12 @@ private:
   TWeakObjectPtr<UTextBlock> TargetLabel;
   void UpdateTargetMarker(AFighterPawn *Target);
   TWeakObjectPtr<UWidget> OpponentRoster;
-  TWeakObjectPtr<UWidget> OpponentSummary;
-  TWeakObjectPtr<UTextBlock> OpponentDetails;
+  TWeakObjectPtr<UWidget> TacticalSummary;
+  TWeakObjectPtr<UTextBlock> TacticalTitle;
+  TWeakObjectPtr<UTextBlock> TacticalDetail;
+  TWeakObjectPtr<UWidget> TacticalBadge;
+  TWeakObjectPtr<UTextBlock> BadgeLabel;
+  TWeakObjectPtr<UTextBlock> BadgeValue;
   TWeakObjectPtr<UTextBlock> HoverDescription;
   TWeakObjectPtr<UWidget> CommandHintPanel;
   TWeakObjectPtr<UTextBlock> CommandHintText;

@@ -50,12 +50,12 @@ constexpr float ActivationWidgetScale = 0.1f;
 constexpr float WidgetMirrorSeparation = 0.5f;
 constexpr float AutoHealthHoldFallbackDelay = 2.f;
 // Delay applied before the first queued attack roll resolves so dice feedback
-// appears in sync with the slower UI/VFX reveal cadence after the player
+// appears just after the dice turn face up when the player
 // commits to an attack.
-constexpr float QueuedAttackFirstRollDelaySeconds = 0.48f;
+constexpr float QueuedAttackFirstRollDelaySeconds = 0.32f;
 // Consistent pacing between any additional dice in the same queued attack to
 // mirror the UI reveal spacing.
-constexpr float QueuedAttackAdditionalRollDelaySeconds = 0.4f;
+constexpr float QueuedAttackAdditionalRollDelaySeconds = 0.28f;
 constexpr float VisualAvoidanceFloorNormalThreshold = 0.65f;
 constexpr int32 DisengageMaxDistance = 3;
 constexpr float AIDiceRollOverviewDelaySeconds = 0.7f;
@@ -1710,6 +1710,24 @@ FString AFighterPawn::BuildDeltaFragment(const FSkaldAbilityStatDelta &Delta,
   return Tokens.Num() > 0 ? FString::Join(Tokens, TEXT(" ")) : FString();
 }
 
+FString AFighterPawn::GetBattleEffectSummary() const {
+  // These are the replicated lines used by the floating status widgets.
+  TArray<FText> Buffs, Debuffs;
+  BuildDebuffStatusLines(Debuffs);
+  BuildBuffStatusLines(Buffs);
+  TArray<FString> Effects;
+  for (const auto &Line : Debuffs) Effects.Add(Line.ToString());
+  for (const auto &Line : Buffs) Effects.Add(Line.ToString());
+  if (Effects.IsEmpty()) return {};
+  return Effects.Num() == 1 ? Effects[0] :
+      FString::Printf(TEXT("%s    +%d more"), *Effects[0], Effects.Num()-1);
+}
+
+int32 AFighterPawn::HitTarget(const FFighterStats &Attack, const FFighterStats &Guard, int32 Critical) {
+  const int32 Normal = Attack.Strength > Guard.Defence ? 3 : Attack.Strength < Guard.Defence ? 5 : 4;
+  return FMath::Min(Normal, Critical > 0 ? Critical : 6);
+}
+
 FIntPoint AFighterPawn::GetCurrentCell() const { return CurrentCell; }
 
 int32 AFighterPawn::GetFootprintSideLength() const {
@@ -2900,7 +2918,8 @@ void AFighterPawn::ExecuteManualAttackRoll() {
   if (UWorld *World = GetWorld()) {
     ASkaldPlayerController::BroadcastPhysicalDiceRoll(
         World, RollId, DiceToRoll, 0, false, FactionColor,
-        FLinearColor::Transparent);
+        FLinearColor::Transparent, HitTarget(bHasPendingAttackSnapshot ? PendingAttackAttackerSnapshot : Stats,
+            bHasPendingAttackSnapshot ? PendingAttackDefenderSnapshot : Target->Stats, GetCriticalHitThreshold()));
   }
 
   PendingAttackRollId = RollId;
@@ -3629,11 +3648,7 @@ void AFighterPawn::ApplyPhysicalRollResults(
                                    ? Result.StartingHealth
                                    : FMath::Max(0, DefenderStats.Health);
 
-  const int32 RequiredRoll = AttackerStats.Strength > DefenderStats.Defence
-                                 ? 3
-                                 : (AttackerStats.Strength < DefenderStats.Defence
-                                        ? 5
-                                        : 4);
+  const int32 RequiredRoll = HitTarget(AttackerStats, DefenderStats, EffectiveCriticalThreshold);
 
   const int32 DiceCount = Result.DiceOutcomes.Num();
   const int32 ValuesToApply =

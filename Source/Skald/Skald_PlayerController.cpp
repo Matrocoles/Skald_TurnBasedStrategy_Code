@@ -231,7 +231,8 @@ bool HasUsableLocalViewport(const ASkaldPlayerController* Controller) {
 
 void ASkaldPlayerController::BroadcastPhysicalDiceRoll(
     UWorld *World, const FGuid &RollId, int32 PlayerDice, int32 EnemyDice,
-    bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor) {
+    bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor,
+    int32 HitTarget, int32 StrategicRound, const FString &Roller) {
   if (!World || World->GetNetMode() == NM_Client || !RollId.IsValid()) {
     return;
   }
@@ -287,7 +288,8 @@ void ASkaldPlayerController::BroadcastPhysicalDiceRoll(
         PC->RelayedRolls.Add(RollId);
       }
       PC->ClientStartPhysicalDiceRoll(RollId, PlayerResults, EnemyResults,
-                                      bForInitiative, PlayerColor, EnemyColor);
+                                      bForInitiative, PlayerColor, EnemyColor,
+                                      HitTarget, StrategicRound, Roller);
     }
   }
 }
@@ -5256,7 +5258,8 @@ void ASkaldPlayerController::ClientApplyPendingBattleState_Implementation(
 void ASkaldPlayerController::ClientStartPhysicalDiceRoll_Implementation(
     const FGuid &RollId, const TArray<int32> &PlayerResults,
     const TArray<int32> &EnemyResults, bool bForInitiative,
-    FLinearColor PlayerColor, FLinearColor EnemyColor) {
+    FLinearColor PlayerColor, FLinearColor EnemyColor, int32 HitTarget,
+    int32 StrategicRound, const FString &Roller) {
   if (!RollId.IsValid()) {
     return;
   }
@@ -5266,7 +5269,10 @@ void ASkaldPlayerController::ClientStartPhysicalDiceRoll_Implementation(
     CacheStrategicInitiativeRollId(RollId);
   }
 
+  // The host has already received OnDiceRollStarted. Clients receive it
+  // synchronously from PlayScriptedRoll before attaching the same metadata.
   if (bIsAuthority) {
+    if (DiceView) DiceView->Describe(RollId, HitTarget, StrategicRound, Roller);
     return;
   }
 
@@ -5278,6 +5284,7 @@ void ASkaldPlayerController::ClientStartPhysicalDiceRoll_Implementation(
         PlayerResults, EnemyResults, bForInitiative, -1.f, PlayerColor,
         EnemyColor, RollId);
     if (!LocalRollId.IsValid()) RemoteRolls.Remove(RollId);
+    else if (DiceView) DiceView->Describe(RollId, HitTarget, StrategicRound, Roller);
     ensure(!LocalRollId.IsValid() || LocalRollId == RollId);
   }
 }
@@ -6998,8 +7005,9 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     if (!Grid || !PickBattleCell(Grid, Hit, Cell, Candidate)) return {};
     AFighterPawn *Enemy = PickEnemy(Grid, Hit, Candidate);
     if (!Enemy) return {};
-    return FString::Printf(TEXT("STR %d    vs    %s    DEF %d"),
-        Source->Stats.Strength, *Enemy->GetFighterId().ToString(), Enemy->Stats.Defence);
+    return FString::Printf(TEXT("STR %d    vs    %s    DEF %d      Hit on %d+"),
+        Source->Stats.Strength, *Enemy->GetFighterId().ToString(), Enemy->Stats.Defence,
+        AFighterPawn::HitTarget(Source->Stats, Enemy->Stats, Source->GetCriticalHitThreshold()));
   }
 
   if (HasCommittedBattleCommand() || LockedActiveFighter || !CachedGameInstance) return {};
@@ -7634,6 +7642,17 @@ void ASkaldPlayerController::HandleReplicatedBattleRound(
   UpdateBattlePlayersTurnDisplay();
 }
 
+void ASkaldPlayerController::ClientInitiativeDraw_Implementation(int32 Face) {
+  if (!IsLocalController()) return;
+  if (BattleHudWidget) BattleHudWidget->HideInitiativePrompt();
+  if (!bAutoPresentInitiativeRolls) return;
+  if (!DiceView) DiceView = CreateWidget<UPhysicalDiceView>(this);
+  if (DiceView) {
+    if (!DiceView->IsInViewport()) DiceView->AddToPlayerScreen(42);
+    DiceView->ShowDraw(Face);
+  }
+}
+
 void ASkaldPlayerController::HandleInitiativePhaseStarted(int32 RoundNumber) {
   if (!BattleHudWidget) {
     return;
@@ -7839,6 +7858,8 @@ void ASkaldPlayerController::ShowPendingStrategicInitiativeResult() {
 
 void ASkaldPlayerController::ClientPromptStrategicInitiative_Implementation(
     int32 RoundNumber, int32 RollValue, bool bWonInitiative) {
+  if (DiceView) DiceView->ResetContest();
+  EnsureDiceManagerBindings();
   // Reset at the start of every new strategic initiative round
   bInitiativeRollPresentationShown = false;
 
@@ -9242,7 +9263,7 @@ void ASkaldPlayerController::HandlePhysicalDiceRollCompleted(
 
     float CleanupDelay = 0.f;
     if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
-      CleanupDelay = DiceManager->GetCleanupDelay();
+      CleanupDelay = FMath::Min(.22f, DiceManager->GetCleanupDelay());
     }
 
     if (UWorld *World = GetWorld()) {
@@ -9278,7 +9299,7 @@ void ASkaldPlayerController::HandlePhysicalDiceRollCompleted(
 
   float CleanupDelay = 0.f;
   if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
-    CleanupDelay = DiceManager->GetCleanupDelay();
+    CleanupDelay = FMath::Min(.22f, DiceManager->GetCleanupDelay());
   }
 
   if (UWorld *World = GetWorld()) {
@@ -9738,6 +9759,10 @@ FGuid ASkaldPlayerController::TriggerAttackDicePresentation(
   FGuid RollId = DiceManager->PlayScriptedRoll(PlayerResults, EnemyResults, false,
                                                -1.f, PlayerTint, EnemyTint);
 
+  if (DiceView && Attacker && Defender && RollId.IsValid()) {
+    DiceView->Describe(RollId, AFighterPawn::HitTarget(Attacker->Stats, Defender->Stats,
+        Attacker->GetCriticalHitThreshold()), 0, FString());
+  }
   if (DiceOverlayWidget) {
     DiceOverlayWidget->SetOverlayMode(ESkaldDiceOverlayMode::Attack);
   }

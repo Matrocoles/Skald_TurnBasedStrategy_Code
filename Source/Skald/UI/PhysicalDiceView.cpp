@@ -6,6 +6,9 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Components/ScaleBox.h"
 #include "Components/ScaleBoxSlot.h"
 #include "Components/SceneCaptureComponent2D.h"
@@ -68,7 +71,9 @@ void UPhysicalDiceView::BeginRoll(const FGuid &Id, const TArray<AActor*> &Actors
                                   FVector Extent, bool bInitiative) {
   if (!Picture || Actors.Num() < 2 || !IsValid(Actors[0])) return;
   ReleaseCapture();
+  bContest = false;
   bConfirmed = false;
+  if (!bInitiative || Actors.Num() > 2) ResetContest();
   const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings();
   bFocus = !Prefs || Prefs->bFocusedDice;
   if (bFocus && !CloseUp) CloseUp = CreateWidget<UFocusedDice>(GetOwningPlayer());
@@ -114,24 +119,107 @@ void UPhysicalDiceView::BeginRoll(const FGuid &Id, const TArray<AActor*> &Actors
   Capture->OrthoWidth = 2.2 * FMath::Max(Extent.X, Extent.Y) * 4.0 / 3.0;
   Capture->RegisterComponent();
   CaptureTray();
-  FrameDelay = 1.f / 30.f;
+  FrameDelay = 1.f / 45.f;
   Lifetime = 15.f;
   SetVisibility(ESlateVisibility::HitTestInvisible);
+}
+
+void UPhysicalDiceView::ResetContest() {
+  if (bContest) Stop();
+  Seats.Reset();
+  ContestRound = 0;
+  if (Contest) Contest->ClearChildren();
+  bContest = false;
+}
+
+void UPhysicalDiceView::Describe(const FGuid &Id, int32 HitTarget, int32 StrategicRound,
+                                 const FString &Roller) {
+  if (Id != CurrentRoll || !Heading || Seats.Contains(Id)) return;
+  if (HitTarget > 0) {
+    Heading->SetText(FText::FromString(FString::Printf(TEXT("ATTACK ROLL     |     HIT ON %d+"), HitTarget)));
+    return;
+  }
+  if (StrategicRound <= 0) return;
+
+  // Independent arenas cannot share one scene capture. Even in full tray
+  // mode use one live projection per player for opening initiative only.
+  if (!bFocus) {
+    if (!Capture || !Capture->GetOwner() || TrackedDice.IsEmpty()) return;
+    if (!CloseUp) CloseUp = CreateWidget<UFocusedDice>(GetOwningPlayer());
+    if (!CloseUp) return;
+    TArray<AActor*> Actors = {Capture->GetOwner(), TrackedDice[0].Get()};
+    CloseUp->Track(Actors, TrayExtent);
+    ReleaseCapture();
+    bFocus = true;
+  }
+  if (ContestRound != StrategicRound) ResetContest();
+  ContestRound = StrategicRound;
+  if (!Contest) Contest = WidgetTree->ConstructWidget<UHorizontalBox>();
+  Area->SetHeightOverride(238);
+  Area->SetContent(Contest.Get());
+  bContest = true;
+  auto *Column = WidgetTree->ConstructWidget<UVerticalBox>();
+  auto *SlotInRow = Contest->AddChildToHorizontalBox(Column);
+  SlotInRow->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+  SlotInRow->SetPadding(FMargin(2,0));
+  Column->AddChildToVerticalBox(CloseUp.Get())->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+  auto *Scale = WidgetTree->ConstructWidget<UScaleBox>();
+  Scale->SetStretch(EStretch::ScaleToFit);
+  Scale->SetStretchDirection(EStretchDirection::DownOnly);
+  auto *Label = WidgetTree->ConstructWidget<UTextBlock>();
+  Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",16));
+  Label->SetColorAndOpacity(FSlateColor(FLinearColor(1.f,.83f,.51f)));
+  auto *Cell = CastChecked<UScaleBoxSlot>(Scale->AddChild(Label));
+  Cell->SetHorizontalAlignment(HAlign_Center);
+  Cell->SetVerticalAlignment(VAlign_Center);
+  auto *Caption = WidgetTree->ConstructWidget<USizeBox>();
+  Caption->SetHeightOverride(36);
+  Caption->SetContent(Scale);
+  Column->AddChild(Caption);
+  FSeat &Seat = Seats.Add(Id);
+  Seat.Die = CloseUp.Get();
+  Seat.Label = Label;
+  Seat.Name = Roller.IsEmpty() ? FString::Printf(TEXT("Player %d"), Seats.Num()) : Roller.Left(18);
+  Label->SetText(FText::FromString(Seat.Name));
+  CloseUp = nullptr; // The column owns this die until the next contest.
+  Heading->SetText(FText::FromString(StrategicRound == 1 ? TEXT("TURN ORDER") : TEXT("TURN ORDER    |    REROLL")));
+  Readout->SetText(FText::FromString(TEXT("Highest roll goes first")));
+}
+
+void UPhysicalDiceView::ShowDraw(int32 Face) {
+  if (!Heading || bContest) return;
+  if (!CurrentRoll.IsValid()) {
+    Area->SetVisibility(ESlateVisibility::Collapsed);
+    Readout->SetText(FText::GetEmpty());
+    SetVisibility(ESlateVisibility::HitTestInvisible);
+    Lifetime = .95f;
+  }
+  Heading->SetText(FText::FromString(FString::Printf(TEXT("TIE   %d  /  %d     |     ROLLING AGAIN"), Face, Face)));
 }
 
 void UPhysicalDiceView::NativeTick(const FGeometry &Geometry, float Seconds) {
   Super::NativeTick(Geometry, Seconds);
   Lifetime -= Seconds;
   if (Lifetime <= 0.f) { Stop(); return; }
-  if (bFocus) { CloseUp->Advance(Seconds); return; }
+  if (bContest) {
+    for (auto &Entry : Seats)
+      if (auto *Die = Entry.Value.Die.Get()) Die->Advance(Seconds);
+    return;
+  }
+  if (bFocus && CloseUp) { CloseUp->Advance(Seconds); return; }
   FrameDelay -= Seconds;
   if (IsValid(Capture.Get()) && FrameDelay <= 0.f) {
     CaptureTray();
-    FrameDelay = 1.f / 30.f;
+    FrameDelay = 1.f / 45.f;
   }
 }
 
 void UPhysicalDiceView::AwaitConfirmation(const FGuid &Id) {
+  if (bContest) {
+    if (auto *Seat = Seats.Find(Id); Seat && !Seat->Value && Seat->Die.IsValid())
+      Seat->Die->SetVisibility(ESlateVisibility::Hidden);
+    return;
+  }
   if (CurrentRoll != Id || bConfirmed) return;
   ReleaseCapture();
   Area->SetVisibility(ESlateVisibility::Collapsed);
@@ -139,11 +227,23 @@ void UPhysicalDiceView::AwaitConfirmation(const FGuid &Id) {
 }
 
 void UPhysicalDiceView::Reveal(const FGuid &Id, const TArray<int32> &Values, bool bServerConfirmation) {
+  if (bContest) {
+    auto *Seat = Seats.Find(Id);
+    if (!Seat || Seat->Value || Values.IsEmpty() || !Seat->Die.IsValid() || !Seat->Label.IsValid()) return;
+    Seat->Value = Values[0];
+    Seat->Die->SetVisibility(ESlateVisibility::HitTestInvisible);
+    Seat->Die->Confirm(Values);
+    Seat->Label->SetText(FText::FromString(FString::Printf(TEXT("%s   %d"), *Seat->Name, Seat->Value)));
+    for (const auto &Entry : Seats) if (!Entry.Value.Value) return;
+    const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings();
+    Lifetime = Prefs ? FMath::Clamp(Prefs->FaceHold,.6f,3.f) : 1.45f;
+    return;
+  }
   if (CurrentRoll != Id || bConfirmed || !Readout) return;
   bConfirmed = true;
   // Replays have independent physics. Never freeze a speculative face next to
   // a different confirmed value.
-  if (bFocus && !Values.IsEmpty()) {
+  if (bFocus && CloseUp && !Values.IsEmpty()) {
     CloseUp->Confirm(Values);
     Area->SetVisibility(ESlateVisibility::HitTestInvisible);
   } else if (bServerConfirmation || !IsValid(Capture.Get())) {
@@ -191,6 +291,7 @@ void UPhysicalDiceView::ReleaseCapture() {
 }
 
 void UPhysicalDiceView::Stop() {
+  bContest = false;
   CurrentRoll.Invalidate();
   ReleaseCapture();
   SetVisibility(ESlateVisibility::Collapsed);
