@@ -237,7 +237,15 @@ def main():
     parser.add_argument("--pkt-lag", type=int, default=0, help="Simulated latency in milliseconds.")
     parser.add_argument("--pkt-loss", type=int, default=0, help="Simulated packet loss percentage.")
     parser.add_argument("--pkt-jitter", type=int, default=0, help="Simulated packet jitter in milliseconds.")
+    parser.add_argument("--tabletop", action="store_true",
+                        help="Require the full 42-site opening and verify the authoritative trace.")
+    parser.add_argument("--reverse-choices", action="store_true",
+                        help="Choose opponent for deployment and self for campaign in a tabletop test.")
     args = parser.parse_args()
+    if args.reverse_choices and not args.tabletop:
+        parser.error("--reverse-choices requires --tabletop")
+    if args.tabletop and (args.rules_only or args.package_exe):
+        parser.error("--tabletop requires a network editor scenario")
     if args.capture_overview and (not args.placement_only or args.rules_only or args.package_exe):
         parser.error("--capture-overview requires --placement-only.")
     if args.capture_dice and (not args.observe_sync or args.capture_overview or args.rules_only or args.package_exe):
@@ -354,6 +362,7 @@ def main():
                  "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning",
                  f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
+                 *(["-SkaldReverseChoices"] if args.reverse_choices else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
                  *(["-SkaldObserveSync"] if args.observe_sync else []),
                  *(["-SkaldDiceFairness"] if args.dice_fairness and role == "Host" else []),
@@ -447,6 +456,24 @@ def main():
                     raise RuntimeError(f"{checkpoint} disagreed between host and client: {values}")
             checkpoints[checkpoint] = True
             print(f"Passed {checkpoint}", flush=True)
+        if args.tabletop or find_marker(host_log, r"SKALD_OPEN deal "):
+            if __package__:
+                from .verify_tabletop_opening import verify
+            else:
+                from verify_tabletop_opening import verify
+            with host_log.open(encoding="utf-8-sig", errors="replace") as source:
+                batches, opener = verify(source, reverse=args.reverse_choices)
+            seat_ids = []
+            for peer in (host_log, client_log):
+                match = find_marker(peer, r"\[NetworkMatch\] TerritoryIds ([0-9,]+)")
+                if not match:
+                    raise RuntimeError("Missing replicated territory identifiers")
+                seat_ids.append([int(value) for value in match.group(1).split(",")])
+            if seat_ids[0] != seat_ids[1] or len(set(seat_ids[0])) != 42 or len(seat_ids[0]) != 42:
+                raise RuntimeError("Tabletop territory IDs differ or are incomplete")
+            observation["tabletop"] = dict(batches=batches, opener=opener,
+                                            reverse_choices=args.reverse_choices)
+            print(f"Verified tabletop opening with {batches} batches and player {opener} first.")
         if args.capture_dice:
             captures = [report_dir / f"{role}-Dice-{kind}.png" for role in ("Host", "Client") for kind in ("Initiative", "Attack")]
             missing = [path.name for path in captures if not path.is_file()]

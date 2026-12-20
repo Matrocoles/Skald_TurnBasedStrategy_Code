@@ -978,6 +978,8 @@ void ASkaldGameMode::PopulateAIPlayers() {
       State->SetPlayerId(Snapshot->PlayerID);
     }
     State->Resources = Snapshot->Resources;
+    State->Campaign = Snapshot->Campaign;
+    if (State->Campaign.Version == 1) State->DeployableUnits = State->Campaign.Unplaced;
     State->IsEliminated = Snapshot->IsEliminated;
   };
 
@@ -2701,6 +2703,7 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     Data.DisplayName = PlayerSave.PlayerName;
     Data.Faction = PlayerSave.Faction;
     Data.Resources = PlayerSave.Resources;
+    Data.Campaign = PlayerSave.Campaign;
     Data.IsEliminated = PlayerSave.IsEliminated;
     Data.IsHuman = !bIsAIPlayer;
     Data.IsAI = bIsAIPlayer;
@@ -2732,6 +2735,7 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     if (PlayerSave.DeployableUnits >= 0) {
       PlayerState->DeployableUnits = PlayerSave.DeployableUnits;
     }
+    PlayerState->Campaign = PlayerSave.Campaign;
     PlayerState->IsEliminated = PlayerSave.IsEliminated;
     PlayerState->bIsAI = bIsAIPlayer;
 
@@ -2800,6 +2804,8 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
       if (PlayerSave.DeployableUnits >= 0) {
         AIState->DeployableUnits = PlayerSave.DeployableUnits;
       }
+      AIState->Campaign = PlayerSave.Campaign;
+
       AIState->IsEliminated = PlayerSave.IsEliminated;
 
       if (TurnManager) {
@@ -4294,12 +4300,14 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
     PlayerSave.PlayerName = Data.PlayerName;
     PlayerSave.Faction = Data.Faction;
     PlayerSave.Resources = Data.Resources;
+    PlayerSave.Campaign = Data.Campaign;
     PlayerSave.CapitalTerritoryIDs = Data.CapitalTerritoryIDs;
     PlayerSave.IsEliminated = Data.IsEliminated;
     if (const ASkaldGameState* GS = GetGameState<ASkaldGameState>()) {
       if (const ASkaldPlayerState* PS = GS->GetPlayerById(Data.PlayerID)) {
         PlayerSave.Resources = PS->Resources;
         PlayerSave.DeployableUnits = PS->DeployableUnits;
+        PlayerSave.Campaign = PS->Campaign;
         PlayerSave.IsEliminated = PS->IsEliminated;
       }
     }

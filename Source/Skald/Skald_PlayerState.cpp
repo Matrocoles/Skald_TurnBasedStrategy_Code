@@ -87,6 +87,7 @@ void ASkaldPlayerState::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ASkaldPlayerState, bIsAI);
   DOREPLIFETIME(ASkaldPlayerState, DeployableUnits);
   DOREPLIFETIME(ASkaldPlayerState, bTabletopSetup);
+  DOREPLIFETIME(ASkaldPlayerState, Campaign);
   DOREPLIFETIME(ASkaldPlayerState, InitiativeRoll);
   DOREPLIFETIME(ASkaldPlayerState, Resources);
   DOREPLIFETIME(ASkaldPlayerState, bHasLockedIn);
@@ -224,6 +225,7 @@ void ASkaldPlayerState::CopyMatchStateTo(ASkaldPlayerState &Target) const {
   Target.bIsActiveBattlePlayer = bIsActiveBattlePlayer;
   Target.bIsAI = bIsAI;
   Target.DeployableUnits = DeployableUnits;
+  Target.Campaign = Campaign;
   Target.InitiativeRoll = InitiativeRoll;
   Target.Resources = Resources;
   Target.bHasLockedIn = bHasLockedIn;

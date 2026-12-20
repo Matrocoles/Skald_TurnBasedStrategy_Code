@@ -402,10 +402,28 @@ struct SKALD_API FGridBattleResolution
     int32 TargetArmyRemaining = 0;
 };
 
+USTRUCT()
+struct SKALD_API FSkaldCampaignSeat
+{
+    GENERATED_BODY()
+    // Zero is reserved for legacy saves. Each seat has its own first turn.
+    UPROPERTY(SaveGame)
+    int32 Version = 0;
+    UPROPERTY(SaveGame)
+    int32 Turn = 0;
+    UPROPERTY(SaveGame)
+    int32 Unplaced = 0;
+    UPROPERTY(SaveGame)
+    TArray<int32> AttackTargets;
+};
+
 USTRUCT(BlueprintType)
 struct SKALD_API FS_PlayerData
 {
     GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    FSkaldCampaignSeat Campaign;
+
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     int32 PlayerID = 0;
@@ -541,6 +559,9 @@ USTRUCT(BlueprintType)
 struct SKALD_API FPlayerSaveStruct
 {
     GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    FSkaldCampaignSeat Campaign;
+
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     int32 PlayerID = 0;

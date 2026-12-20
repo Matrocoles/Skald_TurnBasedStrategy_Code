@@ -41,6 +41,8 @@ public:
 
   UPROPERTY(Replicated)
   bool bTabletopSetup = false;
+  UPROPERTY(Replicated)
+  FSkaldCampaignSeat Campaign;
 
   /** Initiative roll determining turn order. */
   UPROPERTY(BlueprintReadWrite, Replicated, Category = "PlayerState")

@@ -38,6 +38,9 @@
 #include "UI/PrepareForBattleWidget.h"
 #include "UObject/UnrealType.h"
 #include "WorldMap.h"
+#include "UI/OpeningChoiceWidget.h"
+#include "CampaignDeployment.h"
+#include "TotalWarRules.h"
 
 namespace
 {
@@ -78,6 +81,11 @@ struct FNetworkMatchDriver
     int32 ExpectedDeployableUnits = INDEX_NONE;
     int32 ExpectedGarrison = 0;
     bool bFinishedPlacement = false;
+    int32 LastChoice = 0;
+    int32 LastBatchReserve = INDEX_NONE;
+    int32 LastGrant = INDEX_NONE;
+    int32 LastGrantTurn = INDEX_NONE;
+    double NextGrantAttempt = 0;
     FString OverviewCapturePath;
     FString DiceCapturePrefix;
     TWeakObjectPtr<USettingsWidget> SettingsCaptureWidget;
@@ -1000,6 +1008,18 @@ struct FNetworkMatchDriver
             AttacksThisTurn = 0;
             bRequestedAttack = false;
         }
+        if (PC.OpeningChoice)
+        {
+            const bool CampaignChoice = PC.OpeningChoice->bCampaign;
+            const int32 Contest = CampaignChoice ? 2 : 1;
+            if (LastChoice != Contest)
+            {
+                LastChoice = Contest;
+                const bool Reverse = FParse::Param(FCommandLine::Get(), TEXT("SkaldReverseChoices"));
+                PC.ServerChooseFirst(CampaignChoice, CampaignChoice == Reverse);
+            }
+            return;
+        }
         if (Player->InitiativeRoll <= 0)
         {
             PC.ServerConfirmStrategicInitiativeRollReady();
@@ -1051,7 +1071,7 @@ struct FNetworkMatchDriver
                                 RetreatTargetId = Target->TerritoryID;
                                 RetreatAttackerId = Ready.AttackerPlayerID;
                                 RetreatDestinationId = Adjacent->TerritoryID;
-                                ExpectedRetreatDestinationArmy = Adjacent->ArmyUnits + Target->ArmyUnits;
+                                ExpectedRetreatDestinationArmy = Adjacent->ArmyUnits + Target->ArmyUnits - Target->GarrisonPoints();
                                 PC.ServerRequestRetreat();
                                 PC.ServerConfirmRetreatDestination(Adjacent->TerritoryID);
                                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RetreatRequested From=%d To=%d"),
@@ -1109,6 +1129,16 @@ struct FNetworkMatchDriver
             TickReturn(PC, *State, *Turns);
             return;
         }
+        // Both peers must report completion, including the non-active seat.
+        if (!bFinishedPlacement && Turns && Player->Campaign.Version == 1 &&
+            !Player->bTabletopSetup && PC.OpeningRollPurpose == 2 && bValidatedTerritoryIds &&
+            Turns->GetCurrentPhase() != ETurnPhase::ArmyPlacement && State->ActivePlayerId > 0)
+        {
+            bFinishedPlacement = true;
+            LogTraffic(TEXT("PlacementEnded"), *World);
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] PlacementEnded PlayerId=%d Roll=%d Territory=%d Garrison=%d"),
+                Player->GetStablePlayerId(), Player->InitiativeRoll, DeploymentTerritoryId, ExpectedGarrison);
+        }
         if (!Turns || State->ActivePlayerId != Player->GetStablePlayerId())
         {
             return;
@@ -1118,6 +1148,70 @@ struct FNetworkMatchDriver
             if (!Map->IsWorldActive() || Map->Territories.IsEmpty())
             {
                 continue;
+            }
+            if (Player->Campaign.Version == 1 && !bFinishedPlacement)
+            {
+                if (!Player->bTabletopSetup || Turns->GetCurrentPhase() != ETurnPhase::ArmyPlacement ||
+                    Player->DeployableUnits <= 0 || Player->DeployableUnits == LastBatchReserve) return;
+                TArray<int32> Ids;
+                ATerritory* Rally = nullptr;
+                int32 Owned = 0;
+                for (ATerritory* Site : Map->Territories)
+                {
+                    if (!IsValid(Site) || !Site->bAtlasRules || Site->TerritoryID <= 0 ||
+                        Ids.Contains(Site->TerritoryID) || !Site->OwningPlayer) return;
+                    Ids.Add(Site->TerritoryID);
+                    if (Site->OwningPlayer != Player) continue;
+                    ++Owned;
+                    if (!Rally || Site->ArmyUnits < Rally->ArmyUnits) Rally = Site;
+                }
+                if (!Rally || Owned != 21 || Ids.Num() != 42) return;
+                if (!bValidatedTerritoryIds)
+                {
+                    Ids.Sort();
+                    const FString List = FString::JoinBy(Ids,TEXT(","),[](int32 Id){return FString::FromInt(Id);});
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TerritoryIds %s"), *List);
+                    bValidatedTerritoryIds = true;
+                }
+                if (!OverviewCapturePath.IsEmpty())
+                {
+                    if (!OverviewCaptureRequestedAt)
+                    {
+                        PC.RequestSelectTerritory(Rally);
+                        OverviewCaptureRequestedAt = FPlatformTime::Seconds();
+                    }
+                    if (!bOverviewScreenshotRequested && FPlatformTime::Seconds()-OverviewCaptureRequestedAt >= 1.0)
+                    {
+                        FScreenshotRequest::RequestScreenshot(OverviewCapturePath,true,false);
+                        bOverviewScreenshotRequested = true;
+                    }
+                    if (!IFileManager::Get().FileExists(*OverviewCapturePath)) return;
+                }
+                DeploymentTerritoryId = Rally->TerritoryID;
+                LastBatchReserve = Player->DeployableUnits;
+                const int32 BatchAmount = SkaldTotalWar::BatchLimit(LastBatchReserve);
+                ExpectedGarrison = Rally->ArmyUnits + BatchAmount;
+                PC.ServerDeployUnits(DeploymentTerritoryId,BatchAmount);
+                return;
+            }
+            if (Player->Campaign.Version == 1 && Turns->GetCurrentPhase() == ETurnPhase::Reinforcement)
+            {
+                if (Player->Campaign.Turn < 1 || Player->Campaign.Unplaced != Player->DeployableUnits) return;
+                if (Player->DeployableUnits > 0)
+                {
+                    if (LastGrantTurn == Player->Campaign.Turn && LastGrant == Player->DeployableUnits &&
+                        FPlatformTime::Seconds() < NextGrantAttempt) return;
+                    ATerritory* Capital = nullptr;
+                    for (ATerritory* Site : Map->Territories)
+                        if (IsValid(Site) && Site->bIsCapital && Site->OwningPlayer == Player &&
+                            (!Capital || Site->ArmyUnits < Capital->ArmyUnits)) Capital = Site;
+                    if (!Capital) return;
+                    LastGrant = Player->DeployableUnits;
+                    LastGrantTurn = Player->Campaign.Turn;
+                    NextGrantAttempt = FPlatformTime::Seconds() + 3.;
+                    PC.ServerDeployUnits(Capital->TerritoryID,SkaldCampaign::DeploymentLimit(*Map,Player,Capital));
+                    return;
+                }
             }
             if (Turns->GetCurrentPhase() == ETurnPhase::ArmyPlacement && !bFinishedPlacement)
             {
@@ -1229,14 +1323,16 @@ struct FNetworkMatchDriver
                     int32 BestScore = MIN_int32;
                     for (ATerritory* Source : Map->Territories)
                     {
-                        if (!Source || Source->OwningPlayer != Player || Source->ArmyUnits < 2)
+                        if (!Source || Source->OwningPlayer != Player || Source->MobilePoints() <= 0)
                         {
                             continue;
                         }
                         for (ATerritory* Target : Source->AdjacentTerritories)
                         {
                             if (!Target || !Target->OwningPlayer || Target->OwningPlayer == Player ||
-                                !SkaldHelpers::MeetsCapitalAttackRequirement(Target->bIsCapital, Source->ArmyUnits - 1))
+                                (Player->Campaign.Version == 1 && !SkaldCampaign::CanTarget(Player->Campaign.Turn,
+                                Player->Campaign.AttackTargets.Num(), Player->Campaign.AttackTargets.Contains(Target->TerritoryID))) ||
+                            !SkaldHelpers::MeetsCapitalAttackRequirement(Target->bIsCapital, Source->MobilePoints()))
                             {
                                 continue;
                             }
@@ -1264,7 +1360,7 @@ struct FNetworkMatchDriver
                         ++AttacksThisTurn;
                         NextAttackRequest = FPlatformTime::Seconds() + 3.0;
                         PC.ServerHandleAttack(BestSource->TerritoryID, BestTarget->TerritoryID,
-                            BestSource->ArmyUnits - 1, false);
+                            BestSource->MobilePoints(), false);
                         return;
                     }
                 }
@@ -1304,7 +1400,7 @@ struct FNetworkMatchDriver
                     // Move one army action from an interior garrison to a friendly border.
                     for (const ATerritory* Source : Map->Territories)
                     {
-                        if (!Source || Source->OwningPlayer != Player || Source->ArmyUnits < 2 ||
+                        if (!Source || Source->OwningPlayer != Player || Source->MobilePoints() <= 0 ||
                             Source->AdjacentTerritories.ContainsByPredicate([Player](const ATerritory* Neighbor) {
                                 return Neighbor && Neighbor->OwningPlayer && Neighbor->OwningPlayer != Player;
                             }))
@@ -1320,7 +1416,7 @@ struct FNetworkMatchDriver
                             });
                         if (Destination && *Destination)
                         {
-                            PC.ServerHandleMove(Source->TerritoryID, (*Destination)->TerritoryID, Source->ArmyUnits - 1);
+                            PC.ServerHandleMove(Source->TerritoryID, (*Destination)->TerritoryID, Source->MobilePoints());
                             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] StrategicMoveRequested Player=%d From=%d To=%d"),
                                 Player->GetStablePlayerId(), Source->TerritoryID, (*Destination)->TerritoryID);
                             break;
@@ -1351,19 +1447,21 @@ struct FNetworkMatchDriver
             {
                 for (ATerritory* Source : Map->Territories)
                 {
-                    if (!Source || Source->TerritoryID <= 0 || Source->OwningPlayer != Player || Source->ArmyUnits < 2)
+                    if (!Source || Source->TerritoryID <= 0 || Source->OwningPlayer != Player || Source->MobilePoints() <= 0)
                     {
                         continue;
                     }
                     for (ATerritory* Target : Source->AdjacentTerritories)
                     {
                         if (!Target || Target->TerritoryID <= 0 || !Target->OwningPlayer || Target->OwningPlayer == Player ||
-                            !SkaldHelpers::MeetsCapitalAttackRequirement(Target->bIsCapital, Source->ArmyUnits - 1))
+                            (Player->Campaign.Version == 1 && !SkaldCampaign::CanTarget(Player->Campaign.Turn,
+                                Player->Campaign.AttackTargets.Num(), Player->Campaign.AttackTargets.Contains(Target->TerritoryID))) ||
+                            !SkaldHelpers::MeetsCapitalAttackRequirement(Target->bIsCapital, Source->MobilePoints()))
                         {
                             continue;
                         }
                         bRequestedAttack = true;
-                        PC.ServerHandleAttack(Source->TerritoryID, Target->TerritoryID, Source->ArmyUnits - 1, false);
+                        PC.ServerHandleAttack(Source->TerritoryID, Target->TerritoryID, Source->MobilePoints(), false);
                         UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AttackRequested From=%d To=%d"),
                             Source->TerritoryID, Target->TerritoryID);
                         return;

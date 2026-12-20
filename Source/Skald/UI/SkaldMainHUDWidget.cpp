@@ -1,4 +1,5 @@
 #include "UI/SkaldMainHUDWidget.h"
+#include "CampaignDeployment.h"
 #include "Components/Button.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -2831,6 +2832,14 @@ void USkaldMainHUDWidget::HandleDeployClicked() {
   }
 
   int32 MaxDeployable = PS->DeployableUnits;
+  if (!bIsArmyPlacement && PS->Campaign.Version == 1) {
+    auto *Map = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(GetWorld(),AWorldMap::StaticClass()));
+    MaxDeployable = SkaldCampaign::DeploymentLimit(Map,PS,Territory);
+    if (!MaxDeployable) {
+      ShowErrorMessage(TEXT("Choose a capital with fewer than 10 garrison points."));
+      return;
+    }
+  }
   if (bIsArmyPlacement && PS->bTabletopSetup) {
     MaxDeployable = FMath::Min(MaxDeployable, 5);
   } else if (bIsArmyPlacement) {
