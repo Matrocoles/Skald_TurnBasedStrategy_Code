@@ -10,6 +10,7 @@
 #include "Containers/Map.h"
 #include "UObject/WeakObjectPtr.h"
 #include "Skald_GameMode.generated.h"
+class ATerritory;
 class ATurnManager;
 class ASkaldAIController;
 class ASkaldGameState;
@@ -62,6 +63,18 @@ public:
 
   /** Advance army placement to the next controller. */
   void AdvanceArmyPlacement();
+
+  // Fresh duels only. Existing saves and larger matches use their own flow.
+  UPROPERTY(EditDefaultsOnly, Category="Campaign")
+  bool bUseTabletopDuel = true;
+
+  // Optional local data-table spelling to printed territory name.
+  UPROPERTY(EditDefaultsOnly, Category="Campaign")
+  TMap<FString,FString> TabletopTerritoryAliases;
+
+  bool InTabletopOpening() const { return Opening != EOpening::None; }
+  void ChooseFirst(ASkaldPlayerController *Caller, bool bCampaign, bool bSelf);
+  bool PlaceBatch(ASkaldPlayerController *Caller, ATerritory *Territory, int32 Amount);
 
   /** Populate a save game object with the current match state. */
   UFUNCTION(BlueprintCallable, Category = "SaveGame")
@@ -220,6 +233,18 @@ private:
 
   /** Index of the controller currently placing armies. */
   int32 PlacementIndex = 0;
+
+  enum class EOpening : uint8 { None, Deal, DeploymentRoll, DeploymentChoice, Placement, CampaignRoll, CampaignChoice, InvalidMap, Interrupted };
+  EOpening Opening = EOpening::None;
+  TWeakObjectPtr<ASkaldPlayerController> ChoosingPlayer;
+  TWeakObjectPtr<ASkaldPlayerController> PlacingPlayer;
+  FTimerHandle OpeningTimer;
+  bool DealTabletop();
+  void ResolveOpeningChoice();
+  void PromptOpeningChoice();
+  void BeginBatch(ASkaldPlayerController *Player);
+  void PlaceComputerBatch();
+  void FinishBatches();
 
   /** Controller that opened army placement with the highest initiative roll. */
   TWeakObjectPtr<ASkaldPlayerController> ArmyPlacementLeader;

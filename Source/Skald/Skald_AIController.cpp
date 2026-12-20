@@ -446,6 +446,7 @@ void ASkaldAIController::ProcessCurrentPhase() {
     return;
   }
 
+  if (PS->bTabletopSetup) return;
   if (bAnimatingArmyPlacement) {
     return;
   }
@@ -1135,11 +1136,12 @@ bool ASkaldAIController::EvaluateBestStrategicAttack(
 
   for (ATerritory *Source : CachedStrategicContext.OwnedTerritories) {
     if (!Source || Source->OwningPlayer != InPlayerState ||
-        Source->ArmyUnits <= 1) {
+        Source->MobilePoints() <= 0) {
       continue;
     }
 
-    const int32 SourceUnits = Source->ArmyUnits;
+    // DetermineArmyToSend reserves one unit internally.
+    const int32 SourceUnits = Source->MobilePoints() + 1;
     const int32 SourceEnemyPressure =
         CachedStrategicContext.EnemyPressure.FindRef(Source);
     const bool bSourceBorder =
@@ -1394,12 +1396,12 @@ bool ASkaldAIController::ExecuteStrategicMovement(AWorldMap *WorldMap,
 
   for (ATerritory *Source : CachedStrategicContext.OwnedTerritories) {
     if (!Source || Source->OwningPlayer != InPlayerState ||
-        Source->ArmyUnits <= 1) {
+        Source->MobilePoints() <= 0) {
       continue;
     }
 
     const int32 SourceReserve = ComputeSourceReserve(Source);
-    const int32 MaxMovable = Source->ArmyUnits - SourceReserve;
+    const int32 MaxMovable = FMath::Min(Source->MobilePoints(), Source->ArmyUnits - SourceReserve);
     if (MaxMovable <= 0) {
       continue;
     }

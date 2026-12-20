@@ -39,6 +39,9 @@ public:
             Category = "PlayerState")
   int32 DeployableUnits;
 
+  UPROPERTY(Replicated)
+  bool bTabletopSetup = false;
+
   /** Initiative roll determining turn order. */
   UPROPERTY(BlueprintReadWrite, Replicated, Category = "PlayerState")
   int32 InitiativeRoll;

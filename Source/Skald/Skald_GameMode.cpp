@@ -185,6 +185,9 @@ void ASkaldGameMode::InitGame(const FString &Map, const FString &Options,
   // the overview map from loading its territory snapshot.
   TurnManager = nullptr;
   WorldMap = nullptr;
+  Opening = EOpening::None;
+  PlacingPlayer.Reset();
+  ChoosingPlayer.Reset();
   bTurnsStarted = false;
   bWorldInitialized = false;
   bAIPlayersSpawned = false;
@@ -201,6 +204,7 @@ void ASkaldGameMode::InitGame(const FString &Map, const FString &Options,
 
   if (UWorld *World = GetWorld()) {
     FTimerManager &TimerManager = World->GetTimerManager();
+    TimerManager.ClearTimer(OpeningTimer);
     TimerManager.ClearTimer(RetryInitTimerHandle);
     TimerManager.ClearTimer(WorldMapRetryHandle);
     TimerManager.ClearTimer(StartGameTimerHandle);
@@ -338,6 +342,21 @@ void ASkaldGameMode::Logout(AController *Exiting) {
   bool bHasValidPlayerState = false;
   if (PC) {
     PendingControllers.Remove(PC);
+    if (InTabletopOpening() && TurnManager && TurnManager->GetControllers().Contains(PC)) {
+      Opening = EOpening::Interrupted;
+      ChoosingPlayer.Reset();
+      PlacingPlayer.Reset();
+      GetWorldTimerManager().ClearTimer(OpeningTimer);
+      GetWorldTimerManager().ClearTimer(StrategicInitiativeAIRollHandle);
+      bAwaitingStrategicInitiativeInput = false;
+      if (auto *Dice = ResolveDiceManager()) Dice->SetHoldInitiativeDice(false);
+      for (auto *Other : TurnManager->GetControllers()) {
+        if (Other != PC && !IsAIControllerIdentity(Other)) {
+          Other->ClientClearStrategicInitiativeOverlay();
+          Other->ClientOpeningMessage(TEXT("Opponent left during setup. Return to the menu to start a new duel."));
+        }
+      }
+    }
     if (ASkaldPlayerState *PS = PC->GetPlayerState<ASkaldPlayerState>()) {
       PlayerID = PS->GetPlayerId();
       bHasValidPlayerState = true;
@@ -1522,6 +1541,7 @@ void ASkaldGameMode::TryInitializeWorldAndStart() {
     return;
   }
 
+  if (InTabletopOpening()) return;
   if (bWorldInitialized && bTurnsStarted) {
     HandleWorldInitializationComplete();
     GetWorldTimerManager().ClearTimer(RetryInitTimerHandle);
@@ -1833,6 +1853,26 @@ void ASkaldGameMode::TryInitializeWorldAndStart() {
         FString::Printf(TEXT("Waiting for lobby data: missing %s"), *Reason));
   }
 
+  if (!bWorldInitialized && bReadyToStart && bUseTabletopDuel && GS->PlayerArray.Num() == 2 &&
+      CurrentControllerCount == 2 && !bStrategicInitiativePromptIssued) {
+    if (TurnManager->GetControllers().Num() != 2 || PendingControllers.Num() > 0) {
+      ScheduleRetryInit();
+      return;
+    }
+    Opening = EOpening::Deal;
+    if (!InitializeWorld()) {
+      if (Opening == EOpening::Deal) {
+        Opening = EOpening::None;
+        ScheduleRetryInit();
+      }
+      return;
+    }
+    bWorldInitialized = true;
+    Opening = EOpening::DeploymentRoll;
+    BeginStrategicInitiativePhase();
+    return;
+  }
+
   if (!bWorldInitialized && bReadyToStart) {
     if (!bStrategicInitiativePromptIssued && !bAwaitingStrategicInitiativeInput) {
       BeginStrategicInitiativePhase();
@@ -1945,7 +1985,8 @@ void ASkaldGameMode::BeginStrategicInitiativePhase() {
       if (!bIsAI) {
         PC->ClientPromptStrategicInitiative(StrategicInitiativeRound,
                                             /*RollValue*/ 0,
-                                            /*bWonInitiative*/ false);
+                                            /*bWonInitiative*/ false, Opening == EOpening::DeploymentRoll ? 1 :
+                                            Opening == EOpening::CampaignRoll ? 2 : 0);
       }
     }
   }
@@ -2037,7 +2078,8 @@ void ASkaldGameMode::ConfirmStrategicInitiativeRoll(
     return;
   }
 
-  if (PS->InitiativeRoll <= 0 && !IsStrategicInitiativeRollPending(PS)) {
+  if (!PendingStrategicInitiativePlayers.Contains(PS) || IsStrategicInitiativeRollPending(PS)) return;
+  if (PS->InitiativeRoll <= 0) {
     if (StartStrategicInitiativeRoll(PS, /*bUsePlayerTint*/ true)) {
       ScheduleNextStrategicInitiativeAIRoll();
       return;
@@ -2246,7 +2288,8 @@ void ASkaldGameMode::ResolveStrategicInitiativePhase() {
       if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(PS->GetOwner())) {
         PC->ClientPromptStrategicInitiative(StrategicInitiativeRound,
                                             /*RollValue*/ 0,
-                                            /*bWonInitiative*/ false);
+                                            /*bWonInitiative*/ false, Opening == EOpening::DeploymentRoll ? 1 :
+                                            Opening == EOpening::CampaignRoll ? 2 : 0);
       }
     }
 
@@ -2270,6 +2313,10 @@ void ASkaldGameMode::ResolveStrategicInitiativePhase() {
     DiceManager->SetHoldInitiativeDice(false);
   }
 
+  if (Opening == EOpening::DeploymentRoll || Opening == EOpening::CampaignRoll) {
+    ResolveOpeningChoice();
+    return;
+  }
   const bool bInitialized = InitializeWorld();
   PendingStrategicInitiativePlayers.Empty();
   PendingStrategicInitiativeResolutionPlayers.Empty();
@@ -2326,7 +2373,7 @@ void ASkaldGameMode::NotifyStrategicInitiativeRoll(
                                                       bWonInitiative);
   } else {
     Controller->ClientPromptStrategicInitiative(DisplayRound, RollValue,
-                                               bWonInitiative);
+                                               bWonInitiative, 0);
   }
 }
 
@@ -2757,6 +2804,7 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
 
     Territory->OwningPlayer = TerritoryOwner;
     Territory->ArmyUnits = TerrData.ArmyUnits;
+    Territory->bAtlasRules = TerrData.bAtlasRules;
     Territory->bIsCapital = TerrData.IsCapital;
     Territory->bHasTreasure = TerrData.HasTreasure;
     WriteIntProperty(Territory, TEXT("TreasureAttachedUnitID"),
@@ -3200,6 +3248,7 @@ int32 ASkaldGameMode::ConsumeSiege(int32 TerritoryID) {
 }
 
 void ASkaldGameMode::AdvanceArmyPlacement() {
+  if (InTabletopOpening()) return;
   if (!TurnManager || !WorldMap) {
     return;
   }
@@ -3708,6 +3757,7 @@ bool ASkaldGameMode::InitializeWorld() {
   }
 
   // Shuffle territories before assignment
+  if (Opening == EOpening::Deal) return DealTabletop();
   Algo::RandomShuffle(WorldMap->Territories);
 
   // Roll initiative and sort players accordingly. Preserve existing rolls so
@@ -4089,6 +4139,7 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
       TerrData.IsCapital = Territory->bIsCapital;
       TerrData.CapitalOwner = TerrData.OwnerPlayerID;
       TerrData.ArmyUnits = Territory->ArmyUnits;
+    TerrData.bAtlasRules = Territory->bAtlasRules;
       TerrData.ContinentID = Territory->ContinentID;
       TerrData.Location = Territory->GetActorLocation();
       TerrData.HasTreasure = Territory->bHasTreasure;

@@ -86,6 +86,7 @@ void ASkaldPlayerState::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ASkaldPlayerState, bIsActiveBattlePlayer);
   DOREPLIFETIME(ASkaldPlayerState, bIsAI);
   DOREPLIFETIME(ASkaldPlayerState, DeployableUnits);
+  DOREPLIFETIME(ASkaldPlayerState, bTabletopSetup);
   DOREPLIFETIME(ASkaldPlayerState, InitiativeRoll);
   DOREPLIFETIME(ASkaldPlayerState, Resources);
   DOREPLIFETIME(ASkaldPlayerState, bHasLockedIn);

@@ -913,6 +913,15 @@ bool ATurnManager::AttemptResumeSavedTurnState() {
   return TryResumeSavedTurnState();
 }
 
+void ATurnManager::SelectBatchPlayer(ASkaldPlayerController *Player) {
+  if (!HasAuthority() || CurrentPhase != ETurnPhase::ArmyPlacement) return;
+  const int32 Index = Controllers.IndexOfByPredicate([Player](const auto &Entry){ return Entry.Get() == Player; });
+  if (Index == INDEX_NONE) return;
+  CurrentIndex = Index;
+  SyncGameStateTurnIndex();
+  ForceNetUpdate();
+}
+
 void ATurnManager::StartArmyPlacementPhase() {
   if (ShouldSuspendOverworldTurnFlow()) {
     return;
@@ -1183,6 +1192,7 @@ void ATurnManager::StartTurns(ASkaldPlayerController *StartingController) {
 
   CurrentPhase = ETurnPhase::Reinforcement;
 
+  bHasTurnsStarted = true;
   // Mirror the replicated phase change path locally so the listen server host
   // refreshes HUD, camera, and turn ownership from replicated state rather
   // than host-only UI calls. Remote clients will respond via
@@ -1191,7 +1201,6 @@ void ATurnManager::StartTurns(ASkaldPlayerController *StartingController) {
 
   SyncGameStateTurnIndex();
   CurrentController->StartTurn();
-  bHasTurnsStarted = true;
   if (ASkaldGameMode *GM = GetWorld()->GetAuthGameMode<ASkaldGameMode>()) {
     GM->CheckVictoryConditions();
   }
@@ -1200,6 +1209,8 @@ void ATurnManager::StartTurns(ASkaldPlayerController *StartingController) {
 }
 
 void ATurnManager::AdvanceTurn() {
+  if (auto *Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ASkaldGameMode>() : nullptr)
+    if (Mode->InTabletopOpening()) return;
   if (ShouldSuspendOverworldTurnFlow()) {
     return;
   }
@@ -1849,7 +1860,7 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
     }
   }
 
-  const int32 DefenderArmy = FMath::Max(0, DefendingTerritory->ArmyUnits);
+  const int32 DefenderArmy = FMath::Max(0, DefendingTerritory->ArmyUnits - DefendingTerritory->GarrisonPoints());
   const int32 AttackerArmySent =
       FMath::Max(0, ActiveRetreatContext.BattlePayload.ArmyCountSent);
 
@@ -1858,7 +1869,7 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   DefendingTerritory->ArmyUnits = 0;
 
   if (AttackerSource) {
-    int32 ArmyToMove = AttackerArmySent;
+    int32 ArmyToMove = AttackerSource->bAtlasRules ? FMath::Min(AttackerArmySent, AttackerSource->MobilePoints()) : AttackerArmySent;
     if (ArmyToMove > AttackerSource->ArmyUnits) {
       UE_LOG(LogSkaldReady, Warning,
              TEXT("Retreat army adjustment: attacker source only has %d units but %d were committed."),
@@ -3871,7 +3882,7 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   if (AttackerCommitted <= 0) {
     AttackerCommitted = AttackerBudget;
   }
-  AttackerCommitted = FMath::Clamp(AttackerCommitted, 0, FMath::Min(AttackerBudget, InitialSourceArmy));
+  AttackerCommitted = FMath::Clamp(AttackerCommitted, 0, FMath::Min(AttackerBudget, Source->bAtlasRules ? Source->MobilePoints() : InitialSourceArmy));
 
   const int32 DefenderBudget =
       Battle.DefenderArmyCount > 0 ? Battle.DefenderArmyCount : InitialTargetArmy;
@@ -4078,6 +4089,7 @@ bool ATurnManager::CaptureWorldSnapshot(
       Snapshot.IsCapital = Territory->bIsCapital;
       Snapshot.CapitalOwner = Snapshot.OwnerPlayerID;
     Snapshot.ArmyUnits = Territory->ArmyUnits;
+    Snapshot.bAtlasRules = Territory->bAtlasRules;
     Snapshot.ContinentID = Territory->ContinentID;
     Snapshot.Location = Territory->GetActorLocation();
     Snapshot.HasTreasure = Territory->bHasTreasure;
@@ -4266,6 +4278,8 @@ void ATurnManager::AdvancePhase() {
 }
 
 void ATurnManager::EndCurrentPhase() {
+  if (auto *Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ASkaldGameMode>() : nullptr)
+    if (Mode->InTabletopOpening()) return;
   const bool bArmyPlacement = CurrentPhase == ETurnPhase::ArmyPlacement;
   bool bBlockAdvance = false;
   ASkaldPlayerState *ActivePS = nullptr;

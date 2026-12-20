@@ -767,7 +767,7 @@ bool AWorldMap::MoveBetween(ATerritory *From, ATerritory *To, int32 Troops) {
     return false;
   }
 
-  if (Troops <= 0 || Troops >= From->ArmyUnits) {
+  if (Troops <= 0 || Troops > From->MobilePoints()) {
     return false;
   }
 
@@ -811,6 +811,7 @@ bool AWorldMap::AreTerritoriesAdjacent(const ATerritory *A,
   if (A->IsAdjacentTo(B) || B->IsAdjacentTo(A)) {
     return true;
   }
+  if (A->bAtlasRules || B->bAtlasRules) return false;
   const float Dist =
       FVector::Dist(A->GetActorLocation(), B->GetActorLocation());
   return Dist <= AdjacencyDistance;
@@ -834,7 +835,7 @@ bool AWorldMap::IsOwnedBy(const ATerritory *Territory,
 }
 
 int32 AWorldMap::AutoPlaceUnitsForAI(ASkaldPlayerState *PlayerState) {
-  if (!PlayerState || PlayerState->DeployableUnits <= 0) {
+  if (!PlayerState || PlayerState->bTabletopSetup || PlayerState->DeployableUnits <= 0) {
     return 0;
   }
 
@@ -906,7 +907,7 @@ int32 AWorldMap::AutoPlaceUnitsForAI(ASkaldPlayerState *PlayerState) {
 
 int32 AWorldMap::DistributeUnplacedArmyPlacementUnits(
     ASkaldPlayerState *PlayerState) {
-  if (!PlayerState || PlayerState->DeployableUnits <= 0) {
+  if (!PlayerState || PlayerState->bTabletopSetup || PlayerState->DeployableUnits <= 0) {
     return 0;
   }
 

@@ -500,6 +500,9 @@ struct SKALD_API FS_Territory
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     int32 ArmyUnits = 0;
 
+    UPROPERTY(BlueprintReadWrite, SaveGame)
+    bool bAtlasRules = false;
+
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     TArray<int32> AdjacentIDs;
 

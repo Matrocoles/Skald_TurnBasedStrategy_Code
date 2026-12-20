@@ -1744,8 +1744,7 @@ void ASkaldPlayerController::InitializeHUDWidget() {
       this, &ASkaldPlayerController::HandleStrategicInitiativeRollRequested);
 
   if (bAwaitingStrategicInitiativeRoll) {
-    const FText PromptText = NSLOCTEXT("Skald", "StrategicInitiativePrompt",
-                                       "Roll for initiative");
+    const FText PromptText = OpeningPrompt();
     MainHUD->ShowStrategicInitiativePrompt(PromptText);
   } else if (PendingStrategicInitiativeRoll > 0) {
     ShowPendingStrategicInitiativeResult();
@@ -4310,6 +4309,10 @@ void ASkaldPlayerController::HandleEndPhaseInternal() {
   ETurnPhase Phase = TurnManager->GetCurrentPhase();
   if (Phase == ETurnPhase::ArmyPlacement) {
     if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>()) {
+      if (PS->bTabletopSetup) {
+        NotifyActionError(TEXT("Confirm a deployment of 1 to 5 points to pass the turn."));
+        return;
+      }
       if (HasAuthority() && PS->DeployableUnits > 0) {
         const int32 Distributed = TurnManager->DistributeArmyPlacementUnits(PS);
         if (Distributed > 0) {
@@ -4411,7 +4414,7 @@ bool ASkaldPlayerController::ValidateAttack(int32 FromID, int32 ToID,
     return false;
   }
 
-  if (ArmySent <= 0 || ArmySent >= Source->ArmyUnits) {
+  if (ArmySent <= 0 || ArmySent > Source->MobilePoints()) {
     if (OutError) {
       *OutError = TEXT("Invalid army count for attack");
     }
@@ -4458,7 +4461,7 @@ bool ASkaldPlayerController::ValidateMoveRequest(
     return false;
   }
 
-  const int32 MaxMovable = OutSource->ArmyUnits - 1;
+  const int32 MaxMovable = OutSource->MobilePoints();
   if (Troops <= 0 || Troops > MaxMovable) {
     OutError = TEXT("Invalid troop count for movement");
     return false;
@@ -4903,6 +4906,13 @@ void ASkaldPlayerController::ServerDeployUnits_Implementation(int32 TerritoryID,
            TEXT("ServerDeployUnits: Player %d does not own territory %d"),
            PS->GetPlayerId(), TerritoryID);
     NotifyActionError(TEXT("You do not own this territory"));
+    return;
+  }
+
+  if (PS->bTabletopSetup) {
+    auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>();
+    if (!bIsArmyPlacementPhase || !Mode || !Mode->PlaceBatch(this, Terr, Amount))
+      NotifyActionError(TEXT("Place up to five remaining points on your turn."));
     return;
   }
 
@@ -7857,7 +7867,8 @@ void ASkaldPlayerController::ShowPendingStrategicInitiativeResult() {
 }
 
 void ASkaldPlayerController::ClientPromptStrategicInitiative_Implementation(
-    int32 RoundNumber, int32 RollValue, bool bWonInitiative) {
+    int32 RoundNumber, int32 RollValue, bool bWonInitiative, int32 Purpose) {
+  OpeningRollPurpose = Purpose;
   if (DiceView) DiceView->ResetContest();
   EnsureDiceManagerBindings();
   // Reset at the start of every new strategic initiative round
@@ -7884,8 +7895,7 @@ void ASkaldPlayerController::ClientPromptStrategicInitiative_Implementation(
   }
 
   if (MainHUD) {
-    const FText PromptText = NSLOCTEXT("Skald", "StrategicInitiativePrompt",
-                                       "Roll for initiative");
+    const FText PromptText = OpeningPrompt();
     MainHUD->ShowStrategicInitiativePrompt(PromptText);
     MainHUD->SetAwaitingStrategicInitiative(true);
   }
@@ -7928,7 +7938,9 @@ void ASkaldPlayerController::ClientDisplayStrategicInitiativeResult_Implementati
 }
 
 void ASkaldPlayerController::ClientClearStrategicInitiativeOverlay_Implementation() {
+  bAwaitingStrategicInitiativeRoll = false;
   ShowMainHUD();
+  if (MainHUD) MainHUD->HideStrategicInitiativePrompt();
 
   if (MainHUD) {
     MainHUD->SetAwaitingStrategicInitiative(false);

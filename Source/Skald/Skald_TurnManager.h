@@ -57,6 +57,7 @@ public:
   /** Begin the pre-game army placement phase. */
   UFUNCTION(BlueprintCallable, Category = "Turn")
   void StartArmyPlacementPhase();
+  void SelectBatchPlayer(ASkaldPlayerController *Player);
 
   UFUNCTION(BlueprintCallable, Category = "Turn")
   void StartTurns(ASkaldPlayerController *StartingController = nullptr);

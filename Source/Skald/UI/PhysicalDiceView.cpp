@@ -1,4 +1,5 @@
 #include "UI/PhysicalDiceView.h"
+#include "Skald_PlayerController.h"
 #include "Skald_GameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
 #include "UI/FocusedDice.h"
@@ -182,8 +183,12 @@ void UPhysicalDiceView::Describe(const FGuid &Id, int32 HitTarget, int32 Strateg
   Seat.Name = Roller.IsEmpty() ? FString::Printf(TEXT("Player %d"), Seats.Num()) : Roller.Left(18);
   Label->SetText(FText::FromString(Seat.Name));
   CloseUp = nullptr; // The column owns this die until the next contest.
-  Heading->SetText(FText::FromString(StrategicRound == 1 ? TEXT("TURN ORDER") : TEXT("TURN ORDER    |    REROLL")));
-  Readout->SetText(FText::FromString(TEXT("Highest roll goes first")));
+  const auto *PC = Cast<ASkaldPlayerController>(GetOwningPlayer());
+  const int32 Purpose = PC ? PC->OpeningRollPurpose : 0;
+  FString Title = Purpose == 1 ? TEXT("DEPLOYMENT ORDER") : TEXT("TURN ORDER");
+  if (StrategicRound > 1) Title += TEXT("    |    REROLL");
+  Heading->SetText(FText::FromString(Title));
+  Readout->SetText(FText::FromString(Purpose ? TEXT("High roll chooses who starts") : TEXT("Highest roll goes first")));
 }
 
 void UPhysicalDiceView::ShowDraw(int32 Face) {

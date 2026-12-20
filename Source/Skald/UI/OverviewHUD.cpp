@@ -314,6 +314,17 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
   const bool Poll = OverviewPoll <= 0.f;
   if (Poll) {
     if (InspectedTerritory.IsStale()) ClearTerritoryInfo();
+    if (auto *Local = PC->GetPlayerState<ASkaldPlayerState>()) {
+      if (Local->bTabletopSetup && CurrentPhase == ETurnPhase::ArmyPlacement) {
+        if (EndPhaseButton) EndPhaseButton->SetVisibility(Hidden);
+        if (EndTurnButton) EndTurnButton->SetVisibility(Hidden);
+      }
+      auto *Site = InspectedTerritory.Get();
+      if (Site && Site->bAtlasRules && Site->bIsCapital && !Local->bTabletopSetup && OverviewArmy) {
+        OverviewArmy->SetText(FText::FromString(FString::Printf(TEXT("%d mobile   /   %d garrison"),
+            Site->MobilePoints(), Site->GarrisonPoints())));
+      }
+    }
     OverviewPoll = .12f;
     RefreshOverviewOrder();
     if (ResourcesText) {

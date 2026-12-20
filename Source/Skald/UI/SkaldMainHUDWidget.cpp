@@ -560,7 +560,7 @@ void USkaldMainHUDWidget::UpdatePhaseBanner(ETurnPhase InPhase) {
       const FText Prompt = ResolveSelectionPromptText(
           SkaldSelectionPromptKeys::ArmyPlacementOwnedTerritoryPrompt,
           NSLOCTEXT("SkaldHUD", "ArmyPlacementOwnedTerritoryPrompt",
-                    "Select an owned territory. You may deploy up to 10 troops per territory."));
+                    "Select an owned territory to deploy troops."));
       ShowSelectionPromptMessage(Prompt);
     } else if (CurrentPhase == ETurnPhase::Movement) {
       const FText Prompt = ResolveSelectionPromptText(
@@ -2236,7 +2236,7 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
     }
 
     if (SelectedSourceID == -1) {
-      if (bOwnedByLocal && Territory->ArmyUnits > 1) {
+      if (bOwnedByLocal && Territory->MobilePoints() > 0) {
         SelectedSourceID = Territory->TerritoryID;
         Territory->Select();
         const FText Prompt = ResolveSelectionPromptText(
@@ -2283,7 +2283,7 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
                       GetWorld(), AWorldMap::StaticClass()))) {
             if (ATerritory *Source =
                     WorldMap->GetTerritoryById(SelectedSourceID)) {
-              MaxUnits = Source->ArmyUnits - 1;
+              MaxUnits = Source->MobilePoints();
               ActiveConfirmWidget->Route = Source->TerritoryName + TEXT("  to  ") + Territory->TerritoryName;
             }
           }
@@ -2328,7 +2328,7 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
     }
 
     if (SelectedSourceID == -1 || Territory->TerritoryID == SelectedSourceID) {
-      if (Territory->ArmyUnits <= 1) {
+      if (Territory->MobilePoints() <= 0) {
         const FText Error = ResolveSelectionPromptText(
             SkaldSelectionPromptKeys::MoveNeedMoreTroops,
             NSLOCTEXT("SkaldHUD", "MoveNeedMoreTroops",
@@ -2427,7 +2427,7 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
       return;
     }
 
-    const int32 MaxMovable = Source->ArmyUnits - 1;
+    const int32 MaxMovable = Source->MobilePoints();
     if (MaxMovable <= 0) {
       const FText Error = ResolveSelectionPromptText(
           SkaldSelectionPromptKeys::MoveNoTroopsAvailable,
@@ -2718,7 +2718,7 @@ void USkaldMainHUDWidget::HandleAttackApproved() {
   if (AWorldMap *WorldMap = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(
           GetWorld(), AWorldMap::StaticClass()))) {
     if (ATerritory *Source = WorldMap->GetTerritoryById(SourceID)) {
-      MaxAvailableUnits = Source->ArmyUnits - 1;
+      MaxAvailableUnits = Source->MobilePoints();
       if (MaxAvailableUnits < 0) {
         MaxAvailableUnits = 0;
       }
@@ -2838,7 +2838,9 @@ void USkaldMainHUDWidget::HandleDeployClicked() {
   }
 
   int32 MaxDeployable = PS->DeployableUnits;
-  if (bIsArmyPlacement) {
+  if (bIsArmyPlacement && PS->bTabletopSetup) {
+    MaxDeployable = FMath::Min(MaxDeployable, 5);
+  } else if (bIsArmyPlacement) {
     const int32 TerritoryId = Territory->TerritoryID;
     const int32 AlreadyPlaced =
         PS->GetArmyPlacementDeploymentForTerritory(TerritoryId);
@@ -2926,7 +2928,7 @@ void USkaldMainHUDWidget::HandleDeploymentCancelled() {
     const FText Prompt = ResolveSelectionPromptText(
         SkaldSelectionPromptKeys::ArmyPlacementOwnedTerritoryPrompt,
         NSLOCTEXT("SkaldHUD", "ArmyPlacementOwnedTerritoryPrompt",
-                  "Select an owned territory. You may deploy up to 10 troops per territory."));
+                  "Select an owned territory to deploy troops."));
     ShowSelectionPromptMessage(Prompt);
   }
 }

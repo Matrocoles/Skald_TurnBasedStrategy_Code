@@ -829,7 +829,17 @@ public:
 
   UFUNCTION(Client, Reliable)
   void ClientPromptStrategicInitiative(int32 RoundNumber, int32 RollValue,
-                                       bool bWonInitiative);
+                                       bool bWonInitiative, int32 Purpose);
+  UFUNCTION(Client, Reliable)
+  void ClientOpeningChoice(bool bCampaign, bool bWinner, const FString &WinnerName);
+  UFUNCTION(Client, Reliable)
+  void ClientOpeningMessage(const FString &Message);
+  UFUNCTION(Server, Reliable)
+  void ServerChooseFirst(bool bCampaign, bool bSelf);
+  UPROPERTY(Transient)
+  TObjectPtr<class UOpeningChoiceWidget> OpeningChoice;
+  int32 OpeningRollPurpose = 0;
+  FText OpeningPrompt() const;
 
   UFUNCTION(Server, Reliable)
   void ServerConfirmStrategicInitiativeRollReady();

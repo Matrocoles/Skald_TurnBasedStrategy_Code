@@ -74,6 +74,15 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Territory", ReplicatedUsing = OnRep_ArmyUnits)
     int32 ArmyUnits = 0;
 
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="Territory")
+    bool bAtlasRules = false;
+
+    UFUNCTION(BlueprintPure, Category="Territory")
+    int32 MobilePoints() const;
+
+    UFUNCTION(BlueprintPure, Category="Territory")
+    int32 GarrisonPoints() const;
+
     void SetOverviewTagActive(bool bActive);
     bool bUsingOverviewTag = false;
 

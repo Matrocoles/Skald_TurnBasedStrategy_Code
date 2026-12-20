@@ -1,4 +1,5 @@
 #include "Territory.h"
+#include "TotalWarRules.h"
 #include "InputCoreTypes.h"
 #include "Components/DecalComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -222,6 +223,7 @@ void ATerritory::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ATerritory, ContinentID);
   DOREPLIFETIME(ATerritory, AdjacentTerritories);
   DOREPLIFETIME(ATerritory, ArmyUnits);
+  DOREPLIFETIME(ATerritory, bAtlasRules);
   DOREPLIFETIME(ATerritory, BuiltSiegeID);
   DOREPLIFETIME(ATerritory, bHasTreasure);
 }
@@ -283,8 +285,18 @@ bool ATerritory::IsAdjacentTo(const ATerritory *Other) const {
   return AdjacentTerritories.Contains(Other);
 }
 
+// OT-3-2 requires immediate refill from regular points. Without named
+// warrior reservations the first ten surviving points are always immobile.
+int32 ATerritory::GarrisonPoints() const {
+  return bAtlasRules && bIsCapital ? FMath::Clamp(ArmyUnits, 0, SkaldTotalWar::Garrison) : 0;
+}
+
+int32 ATerritory::MobilePoints() const {
+  return SkaldTotalWar::Mobile(ArmyUnits, bAtlasRules && bIsCapital);
+}
+
 bool ATerritory::MoveTo(ATerritory *TargetTerritory, int32 Troops) {
-  if (!TargetTerritory || Troops <= 0 || Troops >= ArmyUnits) {
+  if (!TargetTerritory || Troops <= 0 || Troops > MobilePoints()) {
     return false;
   }
 
