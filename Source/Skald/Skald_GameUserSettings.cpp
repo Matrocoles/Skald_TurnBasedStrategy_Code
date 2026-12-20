@@ -3,6 +3,14 @@
 #include "Engine/World.h"
 #include "AudioDevice.h"
 
+void USkaldGameUserSettings::LoadSettings(bool bForceReload) {
+  Super::LoadSettings(bForceReload);
+  // Upgrade only the previous default. A later explicit choice of 1.45s sticks.
+  if (!bAppliedDicePacing && FMath::IsNearlyEqual(FaceHold, 1.45f, .0001f))
+    FaceHold = 1.10f;
+  bAppliedDicePacing = true;
+}
+
 void USkaldGameUserSettings::ApplyAudio(UWorld *World) const {
   if (!World || World->GetNetMode() == NM_DedicatedServer) return;
   auto Device = World->GetAudioDevice();
@@ -41,7 +49,7 @@ void USkaldGameUserSettings::SetToDefaults()
   MasterGain = CameraPan = CameraOrbit = CameraZoom = CameraShakeScale = 1.f;
   bInvertPitch = false;
   bFocusedDice = true;
-  FaceHold = 1.45f;
+  FaceHold = 1.10f;
 
   EnemyTurnStepDelay = DefaultEnemyTurnStepDelay;
   BattleActionDelay = DefaultBattleActionDelay;

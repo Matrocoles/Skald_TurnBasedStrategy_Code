@@ -49,8 +49,12 @@ public:
   UPROPERTY(Config)
   bool bFocusedDice = true;
   UPROPERTY(Config)
-  float FaceHold = 1.45f;
+  float FaceHold = 1.10f;
 
+  UPROPERTY(Config)
+  bool bAppliedDicePacing = false;
+
+  virtual void LoadSettings(bool bForceReload = false) override;
   void ApplyAudio(UWorld *World) const;
   void SetEnemyTurnStepDelay(float InDelay);
   void SetBattleActionDelay(float InDelay);

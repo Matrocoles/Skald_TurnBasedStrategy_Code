@@ -236,7 +236,7 @@ void UPhysicalDiceView::Reveal(const FGuid &Id, const TArray<int32> &Values, boo
     Seat->Label->SetText(FText::FromString(FString::Printf(TEXT("%s   %d"), *Seat->Name, Seat->Value)));
     for (const auto &Entry : Seats) if (!Entry.Value.Value) return;
     const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings();
-    Lifetime = Prefs ? FMath::Clamp(Prefs->FaceHold,.6f,3.f) : 1.45f;
+    Lifetime = Prefs ? FMath::Clamp(Prefs->FaceHold,.6f,3.f) : 1.10f;
     return;
   }
   if (CurrentRoll != Id || bConfirmed || !Readout) return;
@@ -259,7 +259,7 @@ void UPhysicalDiceView::Reveal(const FGuid &Id, const TArray<int32> &Values, boo
   }
   Readout->SetText(FText::FromString(Faces));
   const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings();
-  Lifetime = Prefs ? FMath::Clamp(Prefs->FaceHold,.6f,3.f) : 1.45f;
+  Lifetime = Prefs ? FMath::Clamp(Prefs->FaceHold,.6f,3.f) : 1.10f;
 }
 
 void UPhysicalDiceView::CaptureTray() {

@@ -106,7 +106,7 @@ private:
         int32 Shadows = 3, Textures = 3, Effects = 3, Edges = 3, Distance = 3, Post = 3, Foliage = 3;
         int32 Invert = 0, Focus = 1;
         float Gain = 1.f, Orbit = 1.f, Pan = 1.f, Zoom = 1.f, Shake = 1.f;
-        float Hold = 1.45f, Campaign = 5.f, Battle = 1.f;
+        float Hold = 1.10f, Campaign = 5.f, Battle = 1.f;
         bool bApplyPreset = false;
     } Edit;
     TArray<FIntPoint> Modes;

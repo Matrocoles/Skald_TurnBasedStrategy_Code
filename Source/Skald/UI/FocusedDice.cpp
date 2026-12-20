@@ -114,12 +114,27 @@ void UFocusedDice::Confirm(const TArray<int32> &Values) {
 }
 
 void UFocusedDice::Advance(float Seconds) {
-  if (RevealAge >= .22f) return;
+  if (RevealAge >= .18f) return;
   if (RevealAge>=0.f) RevealAge += Seconds;
   else for (auto &D : Dice) {
     if (auto *Die = D.Body.Get()) {
       const double Blend = Seconds > 0.f ? 1.0 - FMath::Exp(-38.0 * Seconds) : 1.0;
-      D.Spin = FQuat::Slerp(D.Spin, Die->GetActorQuat(), Blend).GetNormalized();
+      const FQuat Body = Die->GetActorQuat();
+      if (Seconds <= 0.f || Seconds > .10f) {
+        D.DisplayTarget = Body;
+      } else {
+        // Amplify only the visible tumble. Ease back onto the live face as
+        // angular speed drops, before Confirm takes over the final pose.
+        const FQuat Delta = (Body * D.PreviousBody.Inverse()).GetNormalized();
+        const double Speed = Body.AngularDistance(D.PreviousBody) / Seconds;
+        const double Tumble = FMath::SmoothStep(1.0, 5.0, Speed);
+        const FQuat Extra = FQuat::Slerp(FQuat::Identity, Delta, .15 * Tumble);
+        const FQuat Predicted = (Extra * Delta * D.DisplayTarget).GetNormalized();
+        const double Return = 1.0 - FMath::Exp(-18.0 * Seconds * (1.0 - Tumble));
+        D.DisplayTarget = FQuat::Slerp(Predicted, Body, Return).GetNormalized();
+      }
+      D.PreviousBody = Body;
+      D.Spin = FQuat::Slerp(D.Spin, D.DisplayTarget, Blend).GetNormalized();
       const FVector TargetDrift = ((Die->GetActorLocation()-Origin)/Half).BoundToCube(1.0);
       D.Drift += (TargetDrift - D.Drift) * Blend;
     }
@@ -148,10 +163,10 @@ int32 UFocusedDice::NativePaint(const FPaintArgs &Args, const FGeometry &Geometr
   const int32 Cols = N<=3 ? N : FMath::Min(N,FMath::CeilToInt(FMath::Sqrt(N*1.45f)));
   const int32 Rows = FMath::DivideAndRoundUp(N,Cols);
   const float W=Size.X/Cols, H=Size.Y/Rows;
-  const float Ease=FMath::SmoothStep(0.f,.14f,RevealAge);
+  const float Ease=FMath::SmoothStep(0.f,.115f,RevealAge);
   // Wait for alignment before growing. During rotation a projected cube can
   // span sqrt(3) times its edge, plus drift on either side.
-  const float Grow=FMath::SmoothStep(.14f,.22f,RevealAge);
+  const float Grow=FMath::SmoothStep(.115f,.18f,RevealAge);
   const float R=FMath::Min(W,H)*(.234f+.106f*Grow);
   for (int32 I=0; I<N; ++I) {
     const auto &D=Dice[I];
