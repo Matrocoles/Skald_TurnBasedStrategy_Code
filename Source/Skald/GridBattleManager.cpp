@@ -1886,6 +1886,7 @@ void UGridBattleManager::EndBattle()
     DefenderSurvivorUnitCount = 0;
     AttackerSurvivorArmyCost = 0;
     DefenderSurvivorArmyCost = 0;
+    int32 GuardSurvivors = 0;
 
     for (AFighterPawn* Fighter : InitiativeOrder)
     {
@@ -1900,7 +1901,22 @@ void UGridBattleManager::EndBattle()
             {
                 ++DefenderSurvivorUnitCount;
                 DefenderSurvivorArmyCost += Fighter->Stats.ArmyCost;
+                if (Fighter->bCapitalGarrison) GuardSurvivors += Fighter->Stats.ArmyCost;
             }
+        }
+    }
+
+    if (const auto* Campaign = GetWorld() ? GetWorld()->GetGameInstance<USkaldGameInstance>() : nullptr)
+    {
+        const auto& Uprising = Campaign->PendingBattle;
+        if (Uprising.bRevolt && Uprising.RevoltGarrison > 0)
+        {
+            // The overview derives the refilled garrison from the combined survivors.
+            const int32 GuardLost = Uprising.RevoltGarrison - GuardSurvivors;
+            const int32 RegularLeft = DefenderSurvivorArmyCost - GuardSurvivors;
+            UE_LOG(LogTemp, Display, TEXT("[RevoltPools] GuardLost=%d RegularLost=%d GuardLeft=%d RegularLeft=%d"),
+                GuardLost, Uprising.DefenderArmyCount - Uprising.RevoltGarrison - RegularLeft,
+                GuardSurvivors, RegularLeft);
         }
     }
 

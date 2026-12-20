@@ -54,8 +54,34 @@ int main() {
     neutral.bNeutral=false;
     EndNeutralTurn(neutral,units,INT_MAX);
     assert(units==6);
+    // Compare the assignment with every possible subset for 3,125 five-fighter rosters.
+    for (int code=0; code<3125; ++code) {
+        List<Fighter> roster;
+        int value=code;
+        for (int i=0;i<5;++i) { roster.Add({{1+value%5}}); value/=5; }
+        bool possible[11]={};
+        for (int mask=0;mask<32;++mask) {
+            int sum=0;
+            for (int i=0;i<5;++i) if (mask & (1<<i)) sum+=roster[i].Stats.ArmyCost;
+            if (sum<=10) possible[sum]=true;
+        }
+        for (int guard=0;guard<=10;++guard) {
+            List<int> picks;
+            assert(AssignGarrison(roster,guard,picks)==possible[guard]);
+            int used=0, cost=0;
+            for (int i:picks) {
+                assert(i>=0 && i<5 && !(used & (1<<i)));
+                used|=1<<i;
+                cost+=roster[i].Stats.ArmyCost;
+            }
+            assert(cost==(possible[guard]?guard:0));
+        }
+    }
     List<Fighter> defs;
     defs.Add({{4}}); defs.Add({{3}});
+    List<int> split;
+    assert(!FieldArmy(defs,12,10,split) && split.empty());
+    assert(FieldArmy(defs,14,10,split));
     List<int> selected;
     assert(!FullRoster(defs,5,selected) && selected.empty());
     assert(FullRoster(defs,6,selected) && selected.size()==2 && selected[0]==1 && selected[1]==1);

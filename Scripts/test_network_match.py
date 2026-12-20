@@ -10,6 +10,79 @@ import time
 from pathlib import Path
 
 
+def verify_continuity(host, client):
+    """Require two played battles and a settled capture. A fair loss isn't conquest evidence."""
+    def require(condition, reason):
+        if not condition:
+            raise RuntimeError(reason)
+
+    def events(log, label):
+        return re.findall(r"\[NetworkMatch\] " + label + r" ([^\r\n]+)", log)
+
+    def one(log, label):
+        rows = events(log, label)
+        require(len(rows) == 1, f"Expected one {label} on each peer")
+        return rows[0]
+
+    def fields(line):
+        return {k: int(v) for k, v in re.findall(r"(\w+)=(-?\d+)\b", line)}
+
+    def trace(log):
+        require(not re.search(r"\[NetworkMatch\] (ForcedBattleEnd|TacticalStall)", log),
+                "Forced or stalled tactical battle")
+        faction = fields(one(log, "MatchIdentity"))["Faction"]
+        segments = log.split("[NetworkMatch] NaturalStart ")
+        require(len(segments) == 3, "Expected exactly two natural battles")
+        result = []
+        for section in segments[1:]:
+            battle = fields(section.splitlines()[0])
+            end = fields(one(section, "RevoltBattleReturned"))
+            require(end["Faction"] == faction, "Campaign faction was not restored")
+            combat = section.split("[NetworkMatch] RevoltBattleReturned")[0]
+            rolls = {}
+            for token, faces in re.findall(r"\[NetworkMatch\] Dice RollId=(\S+) Values=([1-6](?:,[1-6])*)", combat):
+                require(rolls.setdefault(token, faces) == faces, "Conflicting die faces")
+            require(rolls and events(combat, "BattleRound") and events(combat, "BattleReturned"),
+                    "Missing tactical evidence")
+            result.append((battle, rolls, end["Phase"]))
+        return result, one(log, "NeutralPublicState"), one(log, "NeutralFinal")
+
+    battles, snapshot, final = trace(host)
+    require((battles, snapshot, final) == trace(client), "Natural battle traces or final state differ")
+    seed = fields(one(host, "RevoltSeed"))
+    for idx in (1, 2):
+        require(any(events(raw.split("[NetworkMatch] NaturalStart ")[idx].split(
+            "[NetworkMatch] RevoltBattleReturned")[0], "TacticalAttackStarted") for raw in (host, client)),
+            f"No confirmed tactical attack in battle {idx}")
+    first, second = [row[0] for row in battles]
+    require(first["Revolt"] == 1 and first["Neutral"] == 0 and
+            first["From"] == first["To"] == seed["Capital"] and first["Sent"] == 5 and first["Defence"] == 10,
+            "Missing capital revolt")
+    require(second["Revolt"] == 0 and second["Neutral"] == 1 and second["To"] == seed["Regular"]
+            and second["From"] != second["To"] and second["Sent"] > 0 and second["Defence"] == 3,
+            "Missing populated neutral assault")
+    require(not battles[0][1].keys() & battles[1][1].keys(), "Reused dice across battles")
+    records = [fields(line) for line in re.findall(r"\[CampaignResolution\] ([^\r\n]+)", host)]
+    require(len(records) == 2, "Expected two authoritative resolutions")
+    for start, record in zip((first, second), records):
+        a, d = record["AttackLeft"], record["DefenceLeft"]
+        require(record["Site"] == start["To"] and record["Sent"] == start["Sent"] and
+                0 <= a <= start["Sent"] and 0 <= d <= start["Defence"] and
+                not (a and d) and record["Army"] == a + d, "Invalid survivor accounting")
+    revolt, assault = records
+    pools = re.findall(r"\[RevoltPools\] ([^\r\n]+)", host)
+    guard = revolt["DefenceLeft"]
+    require(len(pools) == 1 and fields(pools[0]) == dict(GuardLost=10-guard, RegularLost=0,
+            GuardLeft=guard, RegularLeft=0), "Capital garrison casualties disagree with survivors")
+    require(revolt["Owner"] == (seed["Owner"] if revolt["DefenceLeft"] else 0), "Wrong capital owner")
+    require(assault["AttackLeft"] > 0, "Neutral assault did not capture the site. Retain this run and retry for conquest coverage.")
+    expected = dict(Active=seed["Owner"], Turn=2, From=second["From"], Source=assault["Before"] - second["Sent"],
+                    To=seed["Regular"], Owner=seed["Owner"], Army=assault["AttackLeft"], Neutral=0, Due=3)
+    require(assault["Owner"] == seed["Owner"] and expected["Source"] >= 1 and fields(final) == expected,
+            "Capture, occupation, next revolt or turn restoration is incorrect")
+    return dict(rolls=[len(row[1]) for row in battles], capital=revolt, conquest=expected)
+
+
 class BudgetExceeded(RuntimeError):
     pass
 
@@ -207,7 +280,7 @@ def check_packaged_exit(executable, directory, budget, cycles):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine-root", type=Path, default=Path("D:/UE5.5.4"))
-    parser.add_argument("--timeout", type=int, help="Overall seconds after host startup (complete mode defaults to 2400, other modes to 150).")
+    parser.add_argument("--timeout", type=int, help="Overall seconds after host startup (complete and natural revolt modes default to 2400, other modes to 150).")
     parser.add_argument("--startup-timeout", type=int, default=90)
     parser.add_argument("--package-exe", type=Path,
                         help="Check a staged Skald game executable with DirectX 12 offscreen.")
@@ -243,7 +316,10 @@ def main():
                         help="Choose opponent for deployment and self for campaign in a tabletop test.")
     parser.add_argument("--campaign-turns", action="store_true", help="Validate two tabletop campaign rounds and fortification through real RPCs.")
     parser.add_argument("--revolts", action="store_true", help="Controlled tabletop revolt and neutral scenario with ordinary server commands.")
+    parser.add_argument("--natural-revolts", action="store_true",
+                        help="Play a capital rising and populated neutral conquest to completion with --tabletop.")
     args = parser.parse_args()
+    args.revolts |= args.natural_revolts
     if args.revolts:
         if not args.tabletop or args.campaign_turns or args.complete or args.five_battles or args.retreat_only or args.observe_sync or args.disconnect or args.rules_only or args.package_exe or args.capture_overview:
             parser.error("--revolts requires an independent --tabletop network scenario")
@@ -261,7 +337,7 @@ def main():
     if args.capture_dice and (not args.observe_sync or args.capture_overview or args.rules_only or args.package_exe):
         parser.error("--capture-dice requires --observe-sync.")
     args.complete |= args.five_battles
-    args.timeout = args.timeout if args.timeout is not None else (2400 if args.complete else 150)
+    args.timeout = args.timeout if args.timeout is not None else (2400 if args.complete or args.natural_revolts else 150)
     if min(args.timeout, args.startup_timeout, args.idle_timeout, args.package_cycles) <= 0:
         parser.error("execution budgets must be positive")
     if args.package_exe and (args.complete or args.rules_only or args.retreat_only or args.disconnect or
@@ -295,6 +371,8 @@ def main():
         stages.append("CampaignTurnsComplete")
     if args.revolts:
         stages.append("RevoltScenarioComplete")
+        if args.natural_revolts:
+            stages.append("NeutralScenarioComplete")
     if not args.placement_only:
         stages.append("BattlePreparation")
         if args.disconnect != "preparation":
@@ -378,6 +456,7 @@ def main():
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
                  *(["-SkaldReverseChoices"] if args.reverse_choices else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
+                 *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
                  *(["-SkaldRevoltScenario", "-ExecCmds=t.MaxFPS 60"] if args.revolts else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
                  *(["-SkaldObserveSync"] if args.observe_sync else []),
@@ -476,6 +555,8 @@ def main():
                 if values[0] != values[1]:
                     raise RuntimeError(f"{checkpoint} disagreed between host and client: {values}")
             checkpoints[checkpoint] = True
+            if args.natural_revolts and checkpoint == "RevoltScenarioComplete":
+                (report_dir / "OpenNeutralAttack").touch(exist_ok=False)
             print(f"Passed {checkpoint}", flush=True)
         if args.tabletop or find_marker(host_log, r"SKALD_OPEN deal "):
             if __package__:
@@ -518,6 +599,8 @@ def main():
             if not rolls[0] & rolls[1]:
                 raise RuntimeError("No common authoritative tactical dice outcome")
             observation["revolts"] = {"checks":3,"loyal":1,"rising":2,"matching_state":True,"final":final[0],"matching_rolls":len(rolls[0]&rolls[1])}
+            if args.natural_revolts:
+                observation["continuity"] = verify_continuity(*texts)
             print("Verified controlled revolt checks, tactical return, faction restoration and synchronized reinforcement.", flush=True)
         if args.campaign_turns:
             expected_players = set()

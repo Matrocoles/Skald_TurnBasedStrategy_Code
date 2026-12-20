@@ -350,6 +350,9 @@ public:
             Category = "Fighter")
   bool bIsAttacker = false;
 
+  UPROPERTY(BlueprintReadOnly, Replicated, Category = "Fighter")
+  bool bCapitalGarrison = false;
+
   /** Actions remaining for the current activation. */
   UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_ActionsRemaining,
             Category = "Fighter")

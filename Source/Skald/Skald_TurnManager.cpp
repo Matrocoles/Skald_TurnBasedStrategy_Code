@@ -1769,7 +1769,8 @@ void ATurnManager::RequestDefenderRetreat(
     return;
   }
 
-  if (PendingBattlePreparation.bRevolt && DefendingTerritory->GarrisonPoints() > 0) {
+  if ((PendingBattlePreparation.IsCapitalAttack && DefendingTerritory->bAtlasRules) ||
+      (PendingBattlePreparation.bRevolt && DefendingTerritory->bIsCapital && DefendingTerritory->MobilePoints() <= 0)) {
     RequestingController->ClientRetreatFailed(FText::FromString(TEXT("The garrison must fight. Ready for battle.")));
     return;
   }
@@ -1849,6 +1850,9 @@ void ATurnManager::RequestDefenderRetreat(
   };
 
   auto NotifyEnemyRetreated = [&](ASkaldPlayerController *Controller) {
+    // A partial evacuation reopens preparation. The ordinary retreat notice
+    // suppresses incoming ready prompts and incorrectly announces surrender.
+    if (ActiveRetreatContext.BattlePayload.bRevolt && DefendingTerritory->bIsCapital) return;
     DispatchToController(
         Controller,
         [](ASkaldPlayerController *LocalController) {
@@ -2032,8 +2036,37 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   }
 
   const int32 DefenderArmy = FMath::Max(0, DefendingTerritory->ArmyUnits - DefendingTerritory->GarrisonPoints());
-  if (ActiveRetreatContext.BattlePayload.bRevolt && DefendingTerritory->GarrisonPoints() > 0) {
-    RequestingController->ClientRetreatFailed(FText::FromString(TEXT("The capital garrison must fight.")));
+  if (ActiveRetreatContext.BattlePayload.bRevolt && DefendingTerritory->bIsCapital) {
+    // Volume II §5. Regulars leave together. The original uprising still fights the garrison.
+    FS_BattlePayload Remaining = ActiveRetreatContext.BattlePayload;
+    if (DefendingTerritory->OwningPlayer != RequestingState || DefenderArmy <= 0 ||
+        DefendingTerritory->GarrisonPoints() <= 0 || Remaining.DefenderArmyCount != DefendingTerritory->ArmyUnits ||
+        Destination == DefendingTerritory || !DefendingTerritory->AdjacentTerritories.Contains(Destination)) {
+      RequestingController->ClientRetreatFailed(FText::FromString(TEXT("Cannot withdraw these troops.")));
+      return;
+    }
+    Destination->ArmyUnits += DefenderArmy;
+    DefendingTerritory->ArmyUnits -= DefenderArmy;
+    Remaining.DefenderArmyCount = DefendingTerritory->ArmyUnits;
+    ClearActiveRetreatContext();
+    Destination->RefreshAppearance();
+    Destination->ForceNetUpdate();
+    DefendingTerritory->RefreshAppearance();
+    DefendingTerritory->ForceNetUpdate();
+    if (auto* Instance = GetGameInstance<USkaldGameInstance>()) Instance->CacheWorldMapSnapshot(GetWorld());
+    if (RequestingController->IsLocalController() || !RequestingController->GetNetConnection())
+      RequestingController->CompleteRetreatSelectionLocal();
+    else
+      RequestingController->ClientCompleteRetreat();
+    UE_LOG(LogSkaldReady, Display, TEXT("[CapitalWithdrawal] Site=%d Destination=%d Regulars=%d Garrison=%d Rebels=%d"),
+        Remaining.TargetTerritoryID, Destination->TerritoryID, DefenderArmy, Remaining.DefenderArmyCount, Remaining.ArmyCountSent);
+    const FString Notice = FString::Printf(TEXT("%s   /   %d regular points withdrew to %s.   %d garrison points remain."),
+        *DefendingTerritory->TerritoryName, DefenderArmy, *Destination->TerritoryName, Remaining.DefenderArmyCount);
+    for (auto* Viewer : GetControllers()) {
+      auto* Seat = Viewer ? Viewer->GetPlayerState<ASkaldPlayerState>() : nullptr;
+      if (Seat && !Seat->bIsAI) Viewer->ClientOpeningMessage(Notice);
+    }
+    BeginReadyPhase(Remaining, TEXT("CapitalRevoltWithdrawal"));
     return;
   }
   const int32 AttackerArmySent =
@@ -4181,6 +4214,15 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   Resolution.DefenderCommittedArmyCost = DefenderCommitted;
   Resolution.SourceArmyRemaining = Source->ArmyUnits;
   Resolution.TargetArmyRemaining = Target->ArmyUnits;
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+  if (Battle.bRevolt || Battle.bNeutralDefence) {
+    UE_LOG(LogSkaldReady, Display,
+        TEXT("[CampaignResolution] Site=%d Before=%d Sent=%d AttackLeft=%d DefenceLeft=%d Owner=%d Army=%d"),
+        Target->TerritoryID, InitialSourceArmy, AttackerCommitted, Resolution.AttackerSurvivorArmyCost,
+        Resolution.DefenderSurvivorArmyCost, Target->OwningPlayer ? Target->OwningPlayer->GetStablePlayerId() : 0,
+        Target->ArmyUnits);
+  }
+#endif
 
   Resolution.AttackerCasualties =
       FMath::Max(0, AttackerCommitted - Resolution.AttackerSurvivorArmyCost);

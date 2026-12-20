@@ -289,6 +289,7 @@ void AFighterPawn::GetLifetimeReplicatedProps(
   DOREPLIFETIME(AFighterPawn, Faction);
   DOREPLIFETIME(AFighterPawn, FighterPortrait);
   DOREPLIFETIME(AFighterPawn, bIsAttacker);
+  DOREPLIFETIME(AFighterPawn, bCapitalGarrison);
   DOREPLIFETIME(AFighterPawn, ActionsRemaining);
   DOREPLIFETIME(AFighterPawn, bHasActivatedThisRound);
   DOREPLIFETIME(AFighterPawn, bIsCurrentlyActive);

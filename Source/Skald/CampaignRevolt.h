@@ -1,4 +1,5 @@
 #pragma once
+#include "TotalWarRules.h"
 
 namespace SkaldRevolt {
 // Volume II §§3.5, 5, 7.2. Strength includes the capital garrison.
@@ -55,6 +56,37 @@ bool FullRoster(const DefinitionsType& Definitions, int Budget, ListType& Result
         Result.Add(I);
         Budget -= Definitions[I].Stats.ArmyCost;
     }
+    return true;
+}
+
+// Descending sums use each selected miniature at most once, including duplicate types.
+// Keep the earliest valid selection so server and UI can reproduce the assignment.
+template<class RosterType, class ListType>
+bool AssignGarrison(const RosterType& Roster, int Points, ListType& Indices) {
+    if (Points < 0 || Points > SkaldTotalWar::Garrison) return false;
+    int Choice[SkaldTotalWar::Garrison + 1] = {};
+    for (int I = 0; I < Roster.Num(); ++I) {
+        const int Cost = Roster[I].Stats.ArmyCost;
+        if (Cost <= 0) return false;
+        for (int Sum = Points; Sum >= Cost; --Sum)
+            if (!Choice[Sum] && (Sum == Cost || Choice[Sum-Cost])) Choice[Sum] = I+1;
+    }
+    if (Points && !Choice[Points]) return false;
+    while (Points) {
+        const int Index = Choice[Points]-1;
+        Indices.Add(Index);
+        Points -= Roster[Index].Stats.ArmyCost;
+    }
+    return true;
+}
+
+template<class DefinitionsType, class ListType>
+bool FieldArmy(const DefinitionsType& Definitions, int Budget, int Guard, ListType& Picks) {
+    if (Guard < 0 || Guard > SkaldTotalWar::Garrison || Guard > Budget || Budget <= 0) return false;
+    ListType Selected;
+    if (Guard && !FullRoster(Definitions, Guard, Selected)) return false;
+    if (Budget > Guard && !FullRoster(Definitions, Budget-Guard, Selected)) return false;
+    for (int Index : Selected) Picks.Add(Index);
     return true;
 }
 }

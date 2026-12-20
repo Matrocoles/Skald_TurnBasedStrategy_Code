@@ -170,6 +170,7 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
   if (!SkaldRevolt::FullRoster(Roster, Points, Selection)) return;
   FS_BattlePayload Battle;
   Battle.bRevolt = true;
+  Battle.RevoltGarrison = Site->GarrisonPoints();
   Battle.RevoltBoardDie = Local.BoardDie;
   Battle.FromTerritoryID = Battle.TargetTerritoryID = SiteId;
   Battle.AttackerPlayerID = Rival->GetStablePlayerId();

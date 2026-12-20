@@ -277,7 +277,8 @@ bool FSkaldRevoltAICommanderTest::RunTest(const FString&) {
   Enemy->TerritoryID = 3;
   Capital->OwningPlayer = Friend->OwningPlayer = Owner;
   Enemy->OwningPlayer = AI->GetPlayerState<ASkaldPlayerState>();
-  Capital->ArmyUnits = Enemy->ArmyUnits = 10;
+  Capital->ArmyUnits = 14;
+  Enemy->ArmyUnits = 10;
   Friend->ArmyUnits = 1;
   Capital->bIsCapital = Enemy->bIsCapital = true;
   Capital->bAtlasRules = Friend->bAtlasRules = Enemy->bAtlasRules = true;
@@ -297,11 +298,20 @@ bool FSkaldRevoltAICommanderTest::RunTest(const FString&) {
   TestTrue(TEXT("Revolt commanded by AI"), Battle.bRevolt && Battle.bAttackerIsAI);
   TestTrue(TEXT("No external siege"), !Battle.IsCapitalAttack);
   TestEqual(TEXT("Capital town board"), Battle.RevoltBoardDie, 0);
-  TestEqual(TEXT("Capital strength includes full garrison"), Battle.ArmyCountSent, 5);
-  TestEqual(TEXT("No defender deduction"), Capital->ArmyUnits, 10);
+  TestEqual(TEXT("Reserve whole garrison"), Battle.RevoltGarrison, 10);
+  TestEqual(TEXT("Capital strength includes full garrison"), Battle.ArmyCountSent, 7);
+  TestEqual(TEXT("No defender deduction"), Capital->ArmyUnits, 14);
   Human->ServerRequestRetreat();
   Human->ServerConfirmRetreatDestination(2);
-  TestTrue(TEXT("Capital garrison cannot evacuate wholesale"), Capital->OwningPlayer == Owner && Capital->ArmyUnits == 10 && Friend->ArmyUnits == 1);
+  TestEqual(TEXT("Only regulars move"), Friend->ArmyUnits, 5);
+  TestTrue(TEXT("Town still contested"), Turns->HasPendingBattlePreparation() && !Capital->Unrest.bNeutral);
+  const auto Remaining = Turns->GetPendingBattlePreparation();
+  TestTrue(TEXT("Original revolt retained"), Remaining.bRevolt && Remaining.ArmyCountSent == 7 &&
+      Remaining.DefenderArmyCount == 10 && Remaining.AttackerFaction == Battle.AttackerFaction);
+  Human->ServerRequestRetreat();
+  Human->ServerConfirmRetreatDestination(2);
+  TestTrue(TEXT("Garrison cannot leave on repeat request"), Capital->OwningPlayer == Owner &&
+      Capital->ArmyUnits == 10 && Friend->ArmyUnits == 5 && Turns->HasPendingBattlePreparation());
   TestEqual(TEXT("No grant while battle pending"), Owner->DeployableUnits, 0);
   return true;
 }

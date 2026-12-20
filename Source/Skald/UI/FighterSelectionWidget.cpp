@@ -1,4 +1,8 @@
 #include "UI/FighterSelectionWidget.h"
+#include "CampaignRevolt.h"
+#include "Engine/World.h"
+#include "Skald_GameState.h"
+#include "Skald_PlayerState.h"
 
 #include "Abilities/SkaldAbilityTypes.h"
 #include "Components/Button.h"
@@ -350,6 +354,29 @@ void UFighterSelectionWidget::HandleLockInClicked()
   {
     if (ASkaldPlayerController *SkaldPC = Cast<ASkaldPlayerController>(PC))
     {
+      const auto* State = GetWorld()->GetGameState<ASkaldGameState>();
+      const auto* Seat = SkaldPC->GetPlayerState<ASkaldPlayerState>();
+      if (State && Seat)
+      {
+        const auto& Battle = State->GetActiveBattlePayload();
+        const bool bDefender = Seat->GetStablePlayerId() == Battle.DefenderPlayerID;
+        if (Battle.bRevolt || Battle.bNeutralDefence)
+        {
+          TArray<int32> GuardIndices;
+          const int32 Required = bDefender ? Battle.DefenderArmyCount : Battle.ArmyCountSent;
+          const int32 Guard = bDefender ? Battle.RevoltGarrison : 0;
+          if (CurrentCost != Required || (Guard && !SkaldRevolt::AssignGarrison(SelectedFighters, Guard, GuardIndices)))
+          {
+            const FString Hint = CurrentCost != Required
+                ? FString::Printf(TEXT("Field all %d troop points"), Required)
+                : FString::Printf(TEXT("Choose whole fighters totaling %d for the garrison"), Guard);
+            if (CostDisplayText) CostDisplayText->SetText(FText::FromString(Hint));
+            if (!CostDisplayText && LockInButton) LockInButton->SetToolTipText(FText::FromString(Hint));
+            SetLockInButtonEnabled(true);
+            return;
+          }
+        }
+      }
       SkaldPC->Server_LockInSelection(SelectedFighters);
       bSubmitted = true;
     }

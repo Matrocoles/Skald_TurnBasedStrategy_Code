@@ -127,6 +127,9 @@ struct SKALD_API FS_BattlePayload
     bool bNeutralDefence = false;
     UPROPERTY()
     int32 RevoltBoardDie = 0;
+    /** Included in DefenderArmyCount. Zero outside a player capital uprising. */
+    UPROPERTY()
+    int32 RevoltGarrison = 0;
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     int32 AttackerPlayerID = 0;
@@ -215,6 +218,7 @@ inline uint32 GetTypeHash(const FS_BattlePayload& Payload)
         Hash = HashCombine(Hash, ::GetTypeHash(Payload.bRevolt));
         Hash = HashCombine(Hash, ::GetTypeHash(Payload.CampaignFaction));
         Hash = HashCombine(Hash, ::GetTypeHash(Payload.RevoltBoardDie));
+        Hash = HashCombine(Hash, ::GetTypeHash(Payload.RevoltGarrison));
     }
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.AttackerPlayerID));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.DefenderPlayerID));

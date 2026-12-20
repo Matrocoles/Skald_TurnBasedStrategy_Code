@@ -1746,13 +1746,17 @@ void ASkald_BattleGameMode::AutoCommitAIArmy(ASkaldPlayerState *PlayerState,
   const auto *CampaignGI = GetGameInstance<USkaldGameInstance>();
   if (CampaignGI && (CampaignGI->PendingBattle.bRevolt || CampaignGI->PendingBattle.bNeutralDefence)) {
     TArray<int32> Picks;
-    if (SkaldRevolt::FullRoster(Definitions, Budget, Picks)) {
+    const auto& Pending = CampaignGI->PendingBattle;
+    const int32 Guard = ResolveBattlePlayerId(PlayerState) == Pending.DefenderPlayerID ? Pending.RevoltGarrison : 0;
+    if (SkaldRevolt::FieldArmy(Definitions, Budget, Guard, Picks)) {
       PlayerState->PendingArmy.Reset();
       for (int32 Pick : Picks) PlayerState->PendingArmy.Add(Definitions[Pick]);
       PlayerState->PendingArmyBudget = Budget;
       PlayerState->bArmyLockedIn = true;
       return;
     }
+    UE_LOG(LogSkaldBattle, Error, TEXT("Cannot field complete campaign army Budget=%d Garrison=%d"), Budget, Guard);
+    return;
   }
 
   TArray<FFighterDefinition> Selection;
@@ -1815,7 +1819,14 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
 
   const int32 EffectiveEdge = FMath::Clamp(Edge, 1, GridWidth);
 
-  for (const FFighterDefinition &Def : Roster) {
+  TArray<int32> GuardIndices;
+  if (!bAsAttacker && GI->PendingBattle.RevoltGarrison > 0 &&
+      !SkaldRevolt::AssignGarrison(Roster, GI->PendingBattle.RevoltGarrison, GuardIndices)) {
+    UE_LOG(LogSkaldBattle, Error, TEXT("Invalid capital garrison at spawn"));
+    return;
+  }
+  for (int32 RosterIndex = 0; RosterIndex < Roster.Num(); ++RosterIndex) {
+    const FFighterDefinition& Def = Roster[RosterIndex];
     FIntPoint Cell = FIntPoint::ZeroValue;
 
     UClass *DesiredClass = AFighterPawn::StaticClass();
@@ -1944,6 +1955,7 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
       Pawn->SetAttackType(Def.AttackType);
       Pawn->AttackFX = Def.AttackFX;
       Pawn->bIsAttacker = bAsAttacker;
+      Pawn->bCapitalGarrison = GuardIndices.Contains(RosterIndex);
 
       Pawn->UpdateAbilityLoadout();
       BattleManager->RegisterFighter(Pawn, bAsAttacker);
@@ -2646,6 +2658,14 @@ bool ASkald_BattleGameMode::ValidateAndRecordSelection(
       && TotalCost != Budget) {
     OutReason = TEXT("Assign all troop points before locking in.");
     return false;
+  }
+  if (CampaignGI && CampaignGI->PendingBattle.RevoltGarrison > 0 &&
+      ResolveBattlePlayerId(PlayerState) == CampaignGI->PendingBattle.DefenderPlayerID) {
+    TArray<int32> GuardIndices;
+    if (!SkaldRevolt::AssignGarrison(ValidSelection, CampaignGI->PendingBattle.RevoltGarrison, GuardIndices)) {
+      OutReason = TEXT("Choose whole fighters that can fill the capital garrison exactly.");
+      return false;
+    }
   }
   PlayerState->PendingArmy = MoveTemp(ValidSelection);
   PlayerState->bArmyLockedIn = true;
