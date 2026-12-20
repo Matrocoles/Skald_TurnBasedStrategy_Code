@@ -36,6 +36,7 @@
 #include "UObject/UnrealType.h"
 #include "UObject/UObjectIterator.h"
 #include "WorldMap.h"
+#include "CampaignMapCompatibility.h"
 #include "Containers/Set.h"
 
 namespace {
@@ -942,6 +943,8 @@ void ASkaldGameMode::PopulateAIPlayers() {
       State->SetPlayerId(Snapshot->PlayerID);
     }
     State->Resources = Snapshot->Resources;
+    State->Campaign = Snapshot->Campaign;
+    if (State->Campaign.Version == 1) State->DeployableUnits = State->Campaign.Unplaced;
     State->IsEliminated = Snapshot->IsEliminated;
   };
 
@@ -2620,6 +2623,7 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     Data.DisplayName = PlayerSave.PlayerName;
     Data.Faction = PlayerSave.Faction;
     Data.Resources = PlayerSave.Resources;
+    Data.Campaign = PlayerSave.Campaign;
     Data.IsEliminated = PlayerSave.IsEliminated;
     Data.IsHuman = !bIsAIPlayer;
     Data.IsAI = bIsAIPlayer;
@@ -2647,6 +2651,8 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     PlayerState->SetPlayerName(PlayerSave.PlayerName);
     PlayerState->Faction = PlayerSave.Faction;
     PlayerState->Resources = PlayerSave.Resources;
+    PlayerState->Campaign = PlayerSave.Campaign;
+    if (PlayerState->Campaign.Version == 1) PlayerState->DeployableUnits = PlayerState->Campaign.Unplaced;
     PlayerState->IsEliminated = PlayerSave.IsEliminated;
     PlayerState->bIsAI = bIsAIPlayer;
 
@@ -2711,6 +2717,8 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
       AIState->SetPlayerName(PlayerSave.PlayerName);
       AIState->Faction = PlayerSave.Faction;
       AIState->Resources = PlayerSave.Resources;
+      AIState->Campaign = PlayerSave.Campaign;
+      if (AIState->Campaign.Version == 1) AIState->DeployableUnits = AIState->Campaign.Unplaced;
       AIState->IsEliminated = PlayerSave.IsEliminated;
 
       if (TurnManager) {
@@ -2777,6 +2785,8 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     }
   }
   if (WorldMap) {
+    if (LoadedGame->Territories.Num()==42 && LoadedGame->Territories[0].bAtlasRules)
+      SkaldCampaign::ExcludeIsland(WorldMap);
     TerritoryById.Reserve(WorldMap->Territories.Num());
     for (ATerritory *Territory : WorldMap->Territories) {
       if (!Territory) {
@@ -2805,6 +2815,7 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     Territory->OwningPlayer = TerritoryOwner;
     Territory->ArmyUnits = TerrData.ArmyUnits;
     Territory->bAtlasRules = TerrData.bAtlasRules;
+    if (TerrData.bAtlasRules) Territory->TerritoryName = TerrData.TerritoryName;
     Territory->bIsCapital = TerrData.IsCapital;
     Territory->bHasTreasure = TerrData.HasTreasure;
     WriteIntProperty(Territory, TEXT("TreasureAttachedUnitID"),
@@ -4111,6 +4122,16 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
     PlayerSave.PlayerName = Data.PlayerName;
     PlayerSave.Faction = Data.Faction;
     PlayerSave.Resources = Data.Resources;
+    PlayerSave.Campaign = Data.Campaign;
+    if (auto *LiveState = GetGameState<ASkaldGameState>()) {
+      for (APlayerState *Entry : LiveState->PlayerArray) {
+        auto *Seat = Cast<ASkaldPlayerState>(Entry);
+        if (Seat && Seat->GetPlayerId() == Data.PlayerID) {
+          PlayerSave.Campaign = Seat->Campaign;
+          break;
+        }
+      }
+    }
     PlayerSave.CapitalTerritoryIDs = Data.CapitalTerritoryIDs;
     PlayerSave.IsEliminated = Data.IsEliminated;
     SaveGameObject->Players.Add(PlayerSave);

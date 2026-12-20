@@ -87,6 +87,7 @@ void ASkaldPlayerState::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ASkaldPlayerState, bIsAI);
   DOREPLIFETIME(ASkaldPlayerState, DeployableUnits);
   DOREPLIFETIME(ASkaldPlayerState, bTabletopSetup);
+  DOREPLIFETIME(ASkaldPlayerState, Campaign);
   DOREPLIFETIME(ASkaldPlayerState, InitiativeRoll);
   DOREPLIFETIME(ASkaldPlayerState, Resources);
   DOREPLIFETIME(ASkaldPlayerState, bHasLockedIn);
@@ -206,6 +207,8 @@ void ASkaldPlayerState::CopyProperties(APlayerState *NewPlayerState) {
 
   if (ASkaldPlayerState *SkaldPS = Cast<ASkaldPlayerState>(NewPlayerState)) {
     SkaldPS->PlayerDisplayName = PlayerDisplayName;
+    SkaldPS->Campaign = Campaign;
+    if (Campaign.Version == 1) SkaldPS->DeployableUnits = Campaign.Unplaced;
     SkaldPS->Faction = Faction;
     SkaldPS->PendingArmy = PendingArmy;
     SkaldPS->PendingArmyBudget = PendingArmyBudget;

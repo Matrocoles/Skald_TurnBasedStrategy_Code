@@ -1,4 +1,5 @@
 #include "Skald_AIController.h"
+#include "CampaignDeployment.h"
 #include "AIController.h"
 #include "Algo/Sort.h"
 #include "Abilities/SkaldAbilityComponent.h"
@@ -1049,6 +1050,21 @@ void ASkaldAIController::FinalizeArmyPlacementSetupTurn() {
 
 void ASkaldAIController::ExecuteStrategicReinforcements(
     AWorldMap *WorldMap, ASkaldPlayerState *InPlayerState) {
+  if (WorldMap && InPlayerState && InPlayerState->Campaign.Version == 1) {
+    // Use the same server checks as a human. Fill deficits before free placements.
+    while (InPlayerState->DeployableUnits > 0) {
+      ATerritory *Best = nullptr;
+      for (ATerritory *Site : WorldMap->Territories) {
+        if (Site && Site->OwningPlayer == InPlayerState && Site->bIsCapital &&
+            (!Best || Site->ArmyUnits < Best->ArmyUnits)) Best = Site;
+      }
+      if (!Best) break;
+      const int32 Before = InPlayerState->DeployableUnits;
+      ServerDeployUnits(Best->TerritoryID, SkaldCampaign::DeploymentLimit(WorldMap,InPlayerState,Best));
+      if (Before == InPlayerState->DeployableUnits) break;
+    }
+    return;
+  }
   if (!WorldMap || !InPlayerState || InPlayerState->DeployableUnits <= 0 ||
       InPlayerState->Resources <= 0) {
     return;
@@ -1155,6 +1171,9 @@ bool ASkaldAIController::EvaluateBestStrategicAttack(
         continue;
       }
 
+      if (InPlayerState->Campaign.Version == 1 &&
+          !SkaldCampaign::CanTarget(InPlayerState->Campaign.Turn,InPlayerState->Campaign.AttackTargets.Num(),
+                                    InPlayerState->Campaign.AttackTargets.Contains(Neighbor->TerritoryID))) continue;
       const int32 TargetUnits = Neighbor->ArmyUnits;
       const int32 StrengthDelta = SourceUnits - TargetUnits;
       if (StrengthDelta <= 0) {

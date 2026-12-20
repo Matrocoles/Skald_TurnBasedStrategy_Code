@@ -35,6 +35,7 @@
 #include "Widgets/Text/STextBlock.h"
 #include "Territory.h"
 #include "WorldMap.h"
+#include "CampaignMapCompatibility.h"
 #include "SkaldDiceManager.h"
 #include "DiceRollConfig.h"
 
@@ -700,6 +701,8 @@ bool USkaldGameInstance::RestoreWorldFromSnapshot(UWorld *InWorldContext) {
   }
 
   TMap<int32, ATerritory *> TerritoryById;
+  if (SnapshotSource->Num()==42 && (*SnapshotSource)[0].bAtlasRules)
+    SkaldCampaign::ExcludeIsland(WorldMap);
   TerritoryById.Reserve(WorldMap->Territories.Num());
   for (ATerritory *Territory : WorldMap->Territories) {
     if (!IsValid(Territory)) {

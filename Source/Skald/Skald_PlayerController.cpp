@@ -1,4 +1,5 @@
 #include "Skald_PlayerController.h"
+#include "CampaignDeployment.h"
 #include "Skald_GameUserSettings.h"
 #include "Skald_AIController.h"
 
@@ -2613,6 +2614,9 @@ void ASkaldPlayerController::OnPossess(APawn *InPawn) {
 
 void ASkaldPlayerController::PlayerTick(float DeltaTime) {
   Super::PlayerTick(DeltaTime);
+#if !UE_BUILD_SHIPPING
+  TickOpeningProbe(DeltaTime);
+#endif
 
   if (!IsLocalController()) {
     return;
@@ -4386,6 +4390,11 @@ bool ASkaldPlayerController::ValidateAttack(int32 FromID, int32 ToID,
     return false;
   }
 
+  if (PS->Campaign.Version == 1 && !SkaldCampaign::CanTarget(PS->Campaign.Turn,
+      PS->Campaign.AttackTargets.Num(), PS->Campaign.AttackTargets.Contains(ToID))) {
+    if (OutError) *OutError = TEXT("First turn limit reached. Attack one of the two previously chosen territories.");
+    return false;
+  }
   if (Source == Target) {
     if (OutError) {
       *OutError = TEXT("Cannot attack the same territory");
@@ -4540,6 +4549,10 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
 
     ASkaldPlayerState* AttackerPS = Source->OwningPlayer;
     ASkaldPlayerState* DefenderPS = Target->OwningPlayer;
+    if (AttackerPS && AttackerPS->Campaign.Version == 1 && AttackerPS->Campaign.Turn == 1) {
+        AttackerPS->Campaign.AttackTargets.AddUnique(ToID);
+        AttackerPS->ForceNetUpdate();
+    }
 
     // === TurnManager-driven battle (grid / advanced flow) ===
     if (TurnManager)
@@ -4954,11 +4967,16 @@ void ASkaldPlayerController::ServerDeployUnits_Implementation(int32 TerritoryID,
     }
   }
 
+  if (PS->Campaign.Version == 1 && Amount > SkaldCampaign::DeploymentLimit(WorldMap,PS,Terr)) {
+    NotifyActionError(TEXT("Restore understrength capital garrisons before placing extra troops."));
+    return;
+  }
   Terr->ArmyUnits += Amount;
   Terr->RefreshAppearance();
   Terr->MulticastShowDeploymentFloat(Amount);
 
   PS->DeployableUnits -= Amount;
+  if (PS->Campaign.Version == 1) PS->Campaign.Unplaced = PS->DeployableUnits;
 
   if (bIsArmyPlacementPhase) {
     PS->AddArmyPlacementDeployment(TerritoryId, Amount);

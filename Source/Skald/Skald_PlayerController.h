@@ -839,6 +839,14 @@ public:
   UPROPERTY(Transient)
   TObjectPtr<class UOpeningChoiceWidget> OpeningChoice;
   int32 OpeningRollPurpose = 0;
+#if !UE_BUILD_SHIPPING
+  void TickOpeningProbe(float Seconds);
+  float ProbeDelay = 0.f;
+  int32 ProbePurpose = 0;
+  int32 ProbeRound = 0;
+  int32 ProbeRemaining = -1;
+  bool ProbeChoice = false;
+#endif
   FText OpeningPrompt() const;
 
   UFUNCTION(Server, Reliable)

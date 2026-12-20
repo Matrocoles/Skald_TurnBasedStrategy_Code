@@ -7,6 +7,7 @@
 #include "Skald_TurnManager.h"
 #include "Territory.h"
 #include "WorldMap.h"
+#include "CampaignMapCompatibility.h"
 #include "Algo/RandomShuffle.h"
 #include "Engine/World.h"
 
@@ -21,6 +22,10 @@ FString AtlasKey(const FString &Name) {
   if (Key == TEXT("hazelhallow")) return TEXT("hazelhollow");
   if (Key == TEXT("howlingviel")) return TEXT("howlingveil");
   if (Key == TEXT("timberrock")) return TEXT("timberock");
+  if (Key == TEXT("sugiria")) return TEXT("sugira");
+  if (Key == TEXT("vulkrum")) return TEXT("volkrum");
+  if (Key == TEXT("omenwhick")) return TEXT("omenwick");
+  if (Key == TEXT("volkridge")) return TEXT("volcridge");
   return Key;
 }
 }
@@ -40,6 +45,7 @@ bool ASkaldGameMode::DealTabletop() {
   TArray<FString> Problems;
   for (ATerritory *T : WorldMap->Territories) {
     if (!IsValid(T)) { Problems.Add(TEXT("Invalid actor")); continue; }
+    if (WorldMap->Territories.Num()==43 && SkaldCampaign::LegacyIsland(T)) continue;
     const FString *Alias = TabletopTerritoryAliases.Find(T->TerritoryName);
     const FString Key = AtlasKey(Alias ? *Alias : T->TerritoryName);
     if (Lookup.Contains(Key) || Ids.Contains(T->TerritoryID))
@@ -67,20 +73,26 @@ bool ASkaldGameMode::DealTabletop() {
         TEXT("Map setup stopped. Check the territory table and log. ") + Problems[0]);
     return false;
   }
+  SkaldCampaign::ExcludeIsland(WorldMap);
   for (auto *Side : Sides) {
     Side->bTabletopSetup = true;
-    Side->Resources = StartingResources;
+    Side->Campaign = FSkaldCampaignSeat{};
+    Side->Campaign.Version = 1;
+    Side->Resources = 0;
     Side->DeployableUnits = Reserve;
     Side->ResetArmyPlacementDeployments();
     Side->ForceNetUpdate();
     TurnManager->BroadcastResources(Side);
     for (auto &Data : PlayerDataArray) if (Data.PlayerID == Side->GetPlayerId()) {
-      Data.Resources = StartingResources;
+      Data.Resources = Side->Resources;
+      Data.Campaign = Side->Campaign;
       Data.CapitalTerritoryIDs.Reset();
       Data.TerritoriesOwned = Holdings;
       Data.TroopsCount = Holdings;
     }
   }
+  UE_LOG(LogTemp, Display, TEXT("SKALD_OPEN deal %d %d %d"), Board.Num(),
+         Sides[0]->GetStablePlayerId(), Sides[1]->GetStablePlayerId());
   Algo::RandomShuffle(CapitalsDeck);
   Algo::RandomShuffle(Others);
   CapitalsDeck.Append(Others);
@@ -145,6 +157,11 @@ void ASkaldGameMode::ChooseFirst(ASkaldPlayerController *Caller, bool bCampaign,
   if (Players.Num()!=2 || !Players.Contains(Caller)) return;
   for (auto *PC : Players) if (!PC->GetPlayerState<ASkaldPlayerState>()) return;
   auto *First = Players[SkaldTotalWar::FirstIndex(Players.IndexOfByKey(Caller), bSelf)];
+  UE_LOG(LogTemp, Display, TEXT("SKALD_OPEN choice %d %d %d %d %d"), int32(bCampaign),
+      Caller->GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId(),
+      First->GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId(),
+      Players[0]->GetPlayerState<ASkaldPlayerState>()->InitiativeRoll,
+      Players[1]->GetPlayerState<ASkaldPlayerState>()->InitiativeRoll);
   ChoosingPlayer.Reset();
   if (!bCampaign) {
     Opening = EOpening::Placement;
@@ -163,6 +180,10 @@ void ASkaldGameMode::ChooseFirst(ASkaldPlayerController *Caller, bool bCampaign,
   if (auto *GI = GetGameInstance<USkaldGameInstance>()) GI->CacheWorldMapSnapshot(GetWorld());
   bTurnsStarted = true;
   TurnManager->StartTurns(First);
+  if (auto *State = GetGameState<ASkaldGameState>()) {
+    if (TurnManager->HasTurnsStarted() && TurnManager->GetCurrentPhase() == ETurnPhase::Reinforcement)
+      UE_LOG(LogTemp,Display,TEXT("SKALD_OPEN start %d"), State->ActivePlayerId);
+  }
   HandleWorldInitializationComplete();
 }
 
@@ -208,6 +229,8 @@ bool ASkaldGameMode::PlaceBatch(ASkaldPlayerController *Caller, ATerritory *T, i
   PlacingPlayer.Reset();
   T->ArmyUnits += Amount;
   PS->DeployableUnits -= Amount;
+  UE_LOG(LogTemp, Display, TEXT("SKALD_OPEN batch %d %d %d %d"),
+         PS->GetStablePlayerId(),T->TerritoryID,Amount,PS->DeployableUnits);
   T->RefreshAppearance();
   T->MulticastShowDeploymentFloat(Amount);
   T->ForceNetUpdate();
@@ -236,5 +259,19 @@ void ASkaldGameMode::FinishBatches() {
   }
   for (auto &Data : PlayerDataArray) Data.TroopsCount = SkaldTotalWar::Regular +
       SkaldTotalWar::Capitals * SkaldTotalWar::Garrison;
+  for (auto *PC : TurnManager->GetControllers()) {
+    auto *Side = PC->GetPlayerState<ASkaldPlayerState>();
+    if (!Side) continue;
+    int32 Owned = 0, CapitalsHeld = 0, Total = 0, Guards = 0;
+    for (ATerritory *Site : WorldMap->Territories) {
+      if (!Site || Site->OwningPlayer != Side) continue;
+      ++Owned;
+      CapitalsHeld += Site->bIsCapital ? 1 : 0;
+      Total += Site->ArmyUnits;
+      Guards += Site->GarrisonPoints();
+    }
+    UE_LOG(LogTemp,Display,TEXT("SKALD_OPEN totals %d %d %d %d %d"),
+           Side->GetStablePlayerId(),Owned,CapitalsHeld,Total,Guards);
+  }
   BeginStrategicInitiativePhase();
 }

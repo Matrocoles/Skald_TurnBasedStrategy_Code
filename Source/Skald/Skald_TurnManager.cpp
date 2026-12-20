@@ -1,4 +1,5 @@
 #include "Skald_TurnManager.h"
+#include "CampaignDeployment.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
@@ -964,6 +965,7 @@ void ATurnManager::ApplyReinforcementsAndResources(ASkaldPlayerState *PS,
   }
   int32 Owned = 0;
   int32 ResourceGain = 0;
+  SkaldCampaign::Holdings Control;
   if (AWorldMap *WorldMap = ResolveWorldMap()) {
     if (WorldMap->Territories.Num() == 0) {
       UE_LOG(LogSkald, Error, TEXT("%s: WorldMap %s has no territories"),
@@ -979,6 +981,7 @@ void ATurnManager::ApplyReinforcementsAndResources(ASkaldPlayerState *PS,
         if (Terr && Terr->OwningPlayer == PS) {
           ++Owned;
           ResourceGain += Terr->Resources;
+          Control.Add(Terr->ContinentID,Terr->bIsCapital);
         }
       }
     }
@@ -989,6 +992,25 @@ void ATurnManager::ApplyReinforcementsAndResources(ASkaldPlayerState *PS,
           -1, 5.f, FColor::Red,
           FString::Printf(TEXT("%s: WorldMap missing"), Caller));
     }
+  }
+  if (PS->Campaign.Version == 1) {
+    auto &Seat = PS->Campaign;
+    const bool First = Seat.Turn == 0;
+    ++Seat.Turn;
+    Seat.AttackTargets.Reset();
+    Seat.Unplaced = Control.Award(First);
+    PS->DeployableUnits = Seat.Unplaced;
+    PS->ForceNetUpdate();
+    BroadcastDeployableUnits(PS);
+    if (!PS->bIsAI) {
+      if (auto *Recipient = Cast<ASkaldPlayerController>(PS->GetOwner())) {
+        Recipient->ClientOpeningMessage(Control.Capitals ?
+            FString::Printf(TEXT("Reinforcements    %d base  +  %d realm bonus    /    %d available"),
+              Control.Base(First),Control.Bonus(),Seat.Unplaced) :
+            FString(TEXT("No controlled capital. Reinforcements forfeited this turn.")));
+      }
+    }
+    return;
   }
   const int32 Reinforcements = FMath::CeilToInt(Owned / 3.0f);
   PS->DeployableUnits += Reinforcements;
@@ -1219,6 +1241,14 @@ void ATurnManager::AdvanceTurn() {
       Controllers.IsValidIndex(CurrentIndex) ? Controllers[CurrentIndex].Get()
                                              : nullptr;
 
+  if (PreviousController && CurrentPhase == ETurnPhase::Reinforcement) {
+    auto *CurrentSeat = PreviousController->GetPlayerState<ASkaldPlayerState>();
+    if (CurrentSeat && CurrentSeat->Campaign.Version == 1 &&
+        !CurrentSeat->IsEliminated && CurrentSeat->DeployableUnits > 0) {
+      if (!CurrentSeat->bIsAI) PreviousController->ClientOpeningMessage(TEXT("Deploy remaining reinforcements first."));
+      return;
+    }
+  }
   const int32 PreviousIndex = CurrentIndex;
 
   Controllers.RemoveAll([](const TWeakObjectPtr<ASkaldPlayerController> &Ptr) {
@@ -1268,6 +1298,7 @@ void ATurnManager::AdvanceTurn() {
     ASkaldPlayerState *PS =
         CurrentController->GetPlayerState<ASkaldPlayerState>();
     ResetMovementActionsForActivePlayer();
+    if (PS && PS->Campaign.Version == 1) SyncGameStateTurnIndex();
     ApplyReinforcementsAndResources(PS, TEXT("AdvanceTurn"));
 
     CurrentPhase = ETurnPhase::Reinforcement;
@@ -2659,6 +2690,7 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
           Snapshot.IsHuman = !SkaldPS->bIsAI;
           Snapshot.IsEliminated = SkaldPS->IsEliminated;
           Snapshot.Resources = SkaldPS->Resources;
+          Snapshot.Campaign = SkaldPS->Campaign;
           Snapshot.Faction = SkaldPS->Faction;
           TravelState.PlayerSnapshots.Add(MoveTemp(Snapshot));
         }
@@ -2708,6 +2740,7 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
         SnapshotPtr->IsHuman = !SkaldPS->bIsAI;
         SnapshotPtr->IsEliminated = SkaldPS->IsEliminated;
         SnapshotPtr->Resources = SkaldPS->Resources;
+        SnapshotPtr->Campaign = SkaldPS->Campaign;
         SnapshotPtr->Faction = SkaldPS->Faction;
       }
 
@@ -4227,6 +4260,15 @@ void ATurnManager::BeginAttackPhase() {
     return;
   }
 
+  if (CurrentPhase == ETurnPhase::Reinforcement) {
+    if (Controllers.IsValidIndex(CurrentIndex) && Controllers[CurrentIndex].IsValid()) {
+      auto *Seat = Controllers[CurrentIndex]->GetPlayerState<ASkaldPlayerState>();
+      if (Seat && Seat->Campaign.Version == 1 && Seat->DeployableUnits > 0) {
+        if (!Seat->bIsAI) Controllers[CurrentIndex]->ClientOpeningMessage(TEXT("Deploy all remaining troop points before attacking."));
+        return;
+      }
+    }
+  }
   // Enter the attack phase and notify all listeners so they can swap controls.
   const ETurnPhase PreviousPhase = CurrentPhase;
   CurrentPhase = ETurnPhase::Attack;
@@ -4264,6 +4306,14 @@ void ATurnManager::AdvancePhase() {
     CurrentPhase = ETurnPhase::EndTurn;
     break;
   case ETurnPhase::EndTurn:
+    if (Controllers.IsValidIndex(CurrentIndex) && Controllers[CurrentIndex].IsValid()) {
+      auto *Seat = Controllers[CurrentIndex]->GetPlayerState<ASkaldPlayerState>();
+      if (Seat && Seat->Campaign.Version == 1) {
+        // Revolts belong to the next opening, never to the outgoing seat.
+        AdvanceTurn();
+        return;
+      }
+    }
     CurrentPhase = ETurnPhase::Revolt;
     break;
   default:

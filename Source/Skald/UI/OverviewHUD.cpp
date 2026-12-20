@@ -329,8 +329,17 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
     RefreshOverviewOrder();
     if (ResourcesText) {
       if (auto *LocalState = PC->GetPlayerState<ASkaldPlayerState>()) {
-        const FString Amount = FString::Printf(TEXT("Resources: %d"), LocalState->Resources);
-        if (ResourcesText->GetText().ToString() != Amount) UpdateResources(LocalState->Resources);
+        if (LocalState->Campaign.Version == 1) {
+          const auto &Seat = LocalState->Campaign;
+          const FString Label = LocalState->bTabletopSetup ? FString(TEXT("Total War")) :
+              (Seat.Turn == 1 && CurrentPhase == ETurnPhase::Attack ?
+                FString::Printf(TEXT("Targets   %d / 2"), Seat.AttackTargets.Num()) :
+                FString::Printf(TEXT("Campaign turns   %d"), Seat.Turn));
+          if (ResourcesText->GetText().ToString() != Label) ResourcesText->SetText(FText::FromString(Label));
+        } else {
+          const FString Amount = FString::Printf(TEXT("Resources: %d"), LocalState->Resources);
+          if (ResourcesText->GetText().ToString() != Amount) UpdateResources(LocalState->Resources);
+        }
       }
     }
     if (TurnText && TurnText->IsVisible()) TurnText->SetVisibility(Hidden);
