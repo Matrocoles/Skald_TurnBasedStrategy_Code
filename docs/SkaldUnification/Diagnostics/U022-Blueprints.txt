@@ -1,0 +1,12 @@
+﻿[2026.12.20-18.57.39:563][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_GM generated=Skald_GM_C status=not exposed in Python
+[2026.12.20-18.57.39:584][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_GS generated=Skald_GS_C status=not exposed in Python
+[2026.12.20-18.57.39:604][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PC generated=Skald_PC_C status=not exposed in Python
+[2026.12.20-18.57.39:622][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PController generated=Skald_PController_C status=not exposed in Python
+[2026.12.20-18.57.39:638][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_TM generated=Skald_TM_C status=not exposed in Python
+[2026.12.20-18.57.39:653][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PlayerState generated=Skald_PlayerState_C status=not exposed in Python
+[2026.12.20-18.57.39:670][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_AiController generated=Skald_AiController_C status=not exposed in Python
+[2026.12.20-18.57.39:699][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_MainHUDBP generated=Skald_MainHUDBP_C status=not exposed in Python
+[2026.12.20-18.57.39:713][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_DeployWidget generated=Skald_DeployWidget_C status=not exposed in Python
+[2026.12.20-18.57.39:733][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_BattleHudWidget_SmallerUI generated=Skald_BattleHudWidget_SmallerUI_C status=not exposed in Python
+[2026.12.20-18.57.39:733][  0]LogPython: [U021Blueprint] Checked 10 Blueprints in memory; no packages saved.
+[2026.12.20-18.57.39:733][  0]LogInit: Display: Success - 0 error(s), 0 warning(s)

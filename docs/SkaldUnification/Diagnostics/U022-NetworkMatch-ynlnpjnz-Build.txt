@@ -1,0 +1,5 @@
+﻿[1/4] Compile [x64] CampaignRevoltTest.cpp
+[2/4] Link [x64] UnrealEditor-Skald.lib
+[3/4] Link [x64] UnrealEditor-Skald.dll
+Total time in Unreal Build Accelerator local executor: 5.41 seconds
+Total execution time: 11.17 seconds

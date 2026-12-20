@@ -53,6 +53,15 @@ struct FNetworkMatchDriver
     bool bRetreatOnly = false;
     bool bObserveSync = false;
     bool bCampaignTurns = false;
+    bool bRevoltScenario = false;
+    bool bRevoltSeeded = false;
+    bool bRevoltFinalLogged = false;
+    bool bRevoltReturned = false;
+    double RevoltFinalAt = 0.0;
+    double NextRevoltDiagnostic = 0.0;
+    int32 RevoltRegularSite = INDEX_NONE;
+    int32 RevoltCapitalSite = INDEX_NONE;
+    int32 RevoltLoyalSite = INDEX_NONE;
     int32 CampaignFinishedRound = 0;
     int32 FortifyStep = 0;
     int32 FortifySource = INDEX_NONE;
@@ -838,10 +847,13 @@ struct FNetworkMatchDriver
                 {
                     continue;
                 }
-                if (!Source || !Target || !Source->OwningPlayer || !Target->OwningPlayer)
+                if (!Source || !Target || (!Source->OwningPlayer && !Source->Unrest.bNeutral) ||
+                    (!Target->OwningPlayer && !Target->Unrest.bNeutral))
                 {
                     continue;
                 }
+                const int32 SourceOwner = Source->OwningPlayer ? Source->OwningPlayer->GetStablePlayerId() : 0;
+                const int32 TargetOwner = Target->OwningPlayer ? Target->OwningPlayer->GetStablePlayerId() : 0;
                 bReturned = true;
                 ReturnSamples = 0;
                 NextReturnSample = FPlatformTime::Seconds();
@@ -853,12 +865,12 @@ struct FNetworkMatchDriver
                     LogWorldCheckpoint(TEXT("BattleReconciliation"), State, **Map);
                 }
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleReturned Source=%d,%d,%d Target=%d,%d,%d Active=%d"),
-                    SourceTerritoryId, Source->OwningPlayer->GetStablePlayerId(), Source->ArmyUnits,
-                    TargetTerritoryId, Target->OwningPlayer->GetStablePlayerId(), Target->ArmyUnits, State.ActivePlayerId);
+                    SourceTerritoryId, SourceOwner, Source->ArmyUnits,
+                    TargetTerritoryId, TargetOwner, Target->ArmyUnits, State.ActivePlayerId);
                 UE_CLOG(bComplete && !WatchedBattle.IsEmpty(), LogTemp, Display,
                     TEXT("[NetworkMatch] BattleCommitted Id=%s Source=%d,%d,%d Target=%d,%d,%d Active=%d"),
-                    *WatchedBattle, SourceTerritoryId, Source->OwningPlayer->GetStablePlayerId(), Source->ArmyUnits,
-                    TargetTerritoryId, Target->OwningPlayer->GetStablePlayerId(), Target->ArmyUnits, State.ActivePlayerId);
+                    *WatchedBattle, SourceTerritoryId, SourceOwner, Source->ArmyUnits,
+                    TargetTerritoryId, TargetOwner, Target->ArmyUnits, State.ActivePlayerId);
                 break;
             }
         }
@@ -925,6 +937,17 @@ struct FNetworkMatchDriver
             }
             bAcknowledged = true;
             PC.ServerAcknowledgeBattleResults();
+        }
+        if (bRevoltScenario && !Turns.IsAwaitingBattleResultAcknowledgement())
+        {
+            bRevoltReturned = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltBattleReturned Faction=%d Phase=%d"),
+                static_cast<int32>(PC.GetPlayerState<ASkaldPlayerState>()->Faction), static_cast<int32>(Turns.GetCurrentPhase()));
+            bSawBattle = bLoggedRound = bLockedFighters = bReturned = bAcknowledged = false;
+            bSawPreparation = bIssuedTacticalAttack = false;
+            CompletedSmokeAttacks = 0;
+            TacticalAttacker.Reset();
+            return;
         }
         if (bComplete)
         {
@@ -1149,6 +1172,119 @@ struct FNetworkMatchDriver
         return true;
     }
 
+    // The authority seeds a controlled prior-conquest board after the ordinary
+    // opening. All subsequent revolt checks, choices and battles use public RPCs.
+    void SeedRevoltScenario(ASkaldGameState& State, ATurnManager& Turns, UWorld& World)
+    {
+        if (!bHost || bRevoltSeeded) return;
+        ASkaldPlayerState* Opener = nullptr;
+        for (ASkaldPlayerState* Seat : State.Players)
+            if (Seat && Seat->Campaign.bOpensRound) Opener = Seat;
+        if (!Opener || Opener->Campaign.Turn != 1) return;
+        for (TActorIterator<AWorldMap> Map(&World); Map; ++Map)
+        {
+            if (!Map->IsWorldActive() || Map->Territories.Num() != 42) continue;
+            ATerritory* Regular = nullptr;
+            ATerritory* Capital = nullptr;
+            ATerritory* Loyal = nullptr;
+            for (ATerritory* Site : Map->Territories)
+            {
+                if (!IsValid(Site) || Site->OwningPlayer != Opener) continue;
+                bool Friendly = false, Hostile = false;
+                for (ATerritory* Neighbor : Site->AdjacentTerritories)
+                {
+                    if (!IsValid(Neighbor)) continue;
+                    Friendly |= Neighbor->OwningPlayer == Opener;
+                    Hostile |= Neighbor->OwningPlayer != Opener;
+                }
+                if (!Site->bIsCapital && Friendly && Hostile && !Regular) Regular = Site;
+                if (Site->bIsCapital && Hostile && !Capital) Capital = Site;
+            }
+            for (ATerritory* Site : Map->Territories)
+                if (IsValid(Site) && Site->OwningPlayer == Opener && Site != Regular && Site != Capital)
+                { Loyal = Site; break; }
+            if (!Regular || !Capital || !Loyal) return;
+            Regular->ArmyUnits = 5;
+            Capital->ArmyUnits = 10;
+            for (ATerritory* Site : {Regular, Capital, Loyal})
+            {
+                Site->Unrest = FSkaldUnrest{};
+                Site->Unrest.DueTurn = 2;
+                Site->RefreshAppearance();
+                Site->ForceNetUpdate();
+                Turns.SetRevoltTestRoll(Site->TerritoryID, Site == Loyal ? 6 : 1, 3);
+            }
+            RevoltRegularSite = Regular->TerritoryID;
+            RevoltCapitalSite = Capital->TerritoryID;
+            RevoltLoyalSite = Loyal->TerritoryID;
+            bRevoltSeeded = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltSeed Owner=%d Regular=%d Capital=%d Loyal=%d"),
+                Opener->GetStablePlayerId(), RevoltRegularSite, RevoltCapitalSite, RevoltLoyalSite);
+            return;
+        }
+    }
+
+    bool ObserveRevoltScenario(ASkaldGameState& State, ATurnManager& Turns, UWorld& World)
+    {
+        if (!bRevoltScenario) return false;
+        SeedRevoltScenario(State, Turns, World);
+        const ASkaldPlayerState* Opener = nullptr;
+        for (const ASkaldPlayerState* Seat : State.Players)
+            if (Seat && Seat->Campaign.bOpensRound) Opener = Seat;
+        const bool bLogRevoltWait = FPlatformTime::Seconds() >= NextRevoltDiagnostic;
+        if (bLogRevoltWait) {
+            NextRevoltDiagnostic = FPlatformTime::Seconds() + 5.0;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltAwait Owner=%d Turn=%d Phase=%d Grant=%d Unplaced=%d Returned=%d"),
+                Opener ? Opener->GetStablePlayerId() : 0, Opener ? Opener->Campaign.Turn : 0,
+                int32(Turns.GetCurrentPhase()), Opener ? Opener->DeployableUnits : -1,
+                Opener ? Opener->Campaign.Unplaced : -1, bRevoltReturned);
+        }
+        if (!Opener || Opener->Campaign.Turn < 2 || Turns.GetCurrentPhase() != ETurnPhase::Reinforcement) return false;
+        if (!RevoltFinalAt) RevoltFinalAt = FPlatformTime::Seconds() + 2.0;
+        if (bRevoltFinalLogged || FPlatformTime::Seconds() < RevoltFinalAt) return true;
+        // No deployment is issued after the revolt phase; compare the actual grant.
+        for (TActorIterator<AWorldMap> Map(&World); Map; ++Map)
+        {
+            if (bLogRevoltWait) UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltAwaitMap Active=%d Count=%d"), Map->IsWorldActive(), Map->Territories.Num());
+            if (!Map->IsWorldActive() || Map->Territories.Num() != 42) continue;
+            SkaldCampaign::Holdings Control;
+            TArray<FString> Unrest;
+            int32 NeutralCount = 0;
+            int32 DueCount = 0;
+            for (const ATerritory* Site : Map->Territories)
+            {
+                if (!IsValid(Site)) {
+                    if (bLogRevoltWait) UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltAwaitInvalidSite"));
+                    return true;
+                }
+                if (Site->OwningPlayer == Opener)
+                {
+                    Control.Add(Site->ContinentID, Site->bIsCapital);
+                    if (Site->Unrest.DueTurn) ++DueCount;
+                }
+                if (Site->Unrest.bNeutral) ++NeutralCount;
+                Unrest.Add(FString::Printf(TEXT("%d:%d:%d:%d:%d:%d:%d:%d"), Site->TerritoryID,
+                    Site->OwningPlayer ? Site->OwningPlayer->GetStablePlayerId() : 0,
+                    Site->ArmyUnits, Site->Unrest.DueTurn, Site->Unrest.Die, Site->Unrest.bNeutral,
+                    static_cast<int32>(Site->Unrest.NeutralFaction), Site->Unrest.bNewNeutral));
+            }
+            if (bLogRevoltWait) UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltAwaitBoard Neutral=%d Due=%d Expected=%d Actual=%d"), NeutralCount, DueCount, Control.Award(false), Opener->DeployableUnits);
+            if (!NeutralCount || DueCount || Opener->DeployableUnits != Control.Award(false) ||
+                Opener->Campaign.Unplaced != Opener->DeployableUnits || !bRevoltReturned) return true;
+            Unrest.Sort();
+            FString Factions;
+            for (const ASkaldPlayerState* Seat : State.Players)
+                if (Seat) Factions += FString::Printf(TEXT("%d:%d,"), Seat->GetStablePlayerId(), static_cast<int32>(Seat->Faction));
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltFinal Owner=%d Grant=%d Neutral=%d Territories=%s"),
+                Opener->GetStablePlayerId(), Opener->DeployableUnits, NeutralCount, *FString::Join(Unrest, TEXT(",")));
+            LogWorldCheckpoint(TEXT("RevoltPublicState"), State, **Map);
+            bRevoltFinalLogged = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltScenarioComplete"));
+            return true;
+        }
+        return true;
+    }
+
     void TickMatch(ASkaldPlayerController& PC)
     {
         UWorld* World = PC.GetWorld();
@@ -1194,7 +1330,7 @@ struct FNetworkMatchDriver
             AttacksThisTurn = 0;
             bRequestedAttack = false;
         }
-        if (bComplete && PC.RevoltChoice && !PC.RevoltChoice->Choices.IsEmpty())
+        if ((bComplete || bRevoltScenario) && PC.RevoltChoice && !PC.RevoltChoice->Choices.IsEmpty())
         {
             if (FPlatformTime::Seconds() >= NextRevoltInput)
             {
@@ -1278,6 +1414,31 @@ struct FNetworkMatchDriver
                     }
                 }
             }
+            if (bRevoltScenario && PC.GetTurnManager())
+            {
+                const auto& Pending = PC.GetTurnManager()->GetPendingBattlePreparation();
+                if (Pending.TargetTerritoryID <= 0) return;
+                if (Pending.bRevolt && Ready.DefenderPlayerID == Player->GetStablePlayerId())
+                {
+                    for (TActorIterator<AWorldMap> Map(World); Map; ++Map)
+                    {
+                        const ATerritory* Site = Map->GetTerritoryById(Pending.TargetTerritoryID);
+                        if (!Site || Site->bIsCapital) continue;
+                        if (RetreatTargetId == Site->TerritoryID) return;
+                        for (const ATerritory* Other : Site->AdjacentTerritories)
+                        {
+                            if (Other && Other->OwningPlayer == Player)
+                            {
+                                RetreatTargetId = Site->TerritoryID;
+                                PC.ServerRequestRetreat();
+                                PC.ServerConfirmRetreatDestination(Other->TerritoryID);
+                                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltWithdrawalRequested Site=%d Destination=%d"), Site->TerritoryID, Other->TerritoryID);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
             if (!DiceCapturePrefix.IsEmpty() && FPlatformTime::Seconds() - PreparationObservedAt < 1.0)
             {
                 return;
@@ -1351,6 +1512,8 @@ struct FNetworkMatchDriver
         }
         if (bCampaignTurns && bFinishedPlacement && Turns &&
             ObserveCampaignTurns(PC, *State, *Player, *Turns, *World)) return;
+        if (bRevoltScenario && bFinishedPlacement && Turns &&
+            ObserveRevoltScenario(*State, *Turns, *World)) return;
         if (!Turns || State->ActivePlayerId != Player->GetStablePlayerId())
         {
             return;
@@ -1438,6 +1601,30 @@ struct FNetworkMatchDriver
             if (bCampaignTurns && bFinishedPlacement)
             {
                 TickCampaignActions(PC, *Player, *Turns, **Map);
+                return;
+            }
+            if (bRevoltScenario && bFinishedPlacement)
+            {
+                const auto Phase = Turns->GetCurrentPhase();
+                if (Phase == ETurnPhase::Revolt)
+                {
+                    if (FPlatformTime::Seconds() < NextRevoltInput) return;
+                    for (ATerritory* Site : Map->Territories)
+                    {
+                        if (Site && Site->OwningPlayer == Player && Site->Unrest.DueTurn > 0 &&
+                            Site->Unrest.DueTurn <= Player->Campaign.Turn && !Site->Unrest.Die)
+                        {
+                            NextRevoltInput = FPlatformTime::Seconds() + 1.0;
+                            PC.ServerResolveRevolt(Site->TerritoryID, Player->Campaign.Turn, ESkaldFaction::None);
+                            return;
+                        }
+                    }
+                }
+                else if (Player->Campaign.Turn == 1)
+                {
+                    if (Phase == ETurnPhase::EndActions) PC.EndTurn();
+                    else if (Phase == ETurnPhase::Attack || (Phase == ETurnPhase::Reinforcement && Player->DeployableUnits == 0)) PC.EndPhase();
+                }
                 return;
             }
             if (Turns->GetCurrentPhase() == ETurnPhase::ArmyPlacement && !bFinishedPlacement)
@@ -1725,6 +1912,8 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bHost = Role == TEXT("Host");
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
     Driver->bCampaignTurns = FParse::Param(FCommandLine::Get(), TEXT("SkaldCampaignTurns"));
+    Driver->bRevoltScenario = FParse::Param(FCommandLine::Get(), TEXT("SkaldRevoltScenario"));
+    Driver->bObserveSync |= Driver->bRevoltScenario;
     Driver->bComplete = FParse::Param(FCommandLine::Get(), TEXT("SkaldCompleteMatch"));
     Driver->bRetreatOnly = FParse::Param(FCommandLine::Get(), TEXT("SkaldRetreatOnly"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldOverviewCapture="), Driver->OverviewCapturePath);

@@ -429,6 +429,14 @@ using Skald::PropertyAccess::ReadBoolProperty;
 using Skald::PropertyAccess::ReadIntProperty;
 
 ATurnManager::ATurnManager() {
+  // These are the closest existing battle maps for the atlas board types.
+  // Village, fort defence and town have no dedicated canonical layouts yet.
+  RevoltMaps.Add(TEXT("Wilderness"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/DesertMaps/DesertMap_02.DesertMap_02"))));
+  RevoltMaps.Add(TEXT("RuinedTown"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Ruins/Ruins_01.Ruins_01"))));
+  RevoltMaps.Add(TEXT("Village"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01"))));
+  RevoltMaps.Add(TEXT("FortDefence"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Skald_BM_Desert_01.Skald_BM_Desert_01"))));
+  RevoltMaps.Add(TEXT("Town"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Ruins/Ruins_01.Ruins_01"))));
+
   PrimaryActorTick.bCanEverTick = false;
   bReplicates = true;
   // Turn state and battle-return RPCs must reach clients whose cameras are
@@ -4181,6 +4189,8 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
 
   Source->RefreshAppearance();
   Target->RefreshAppearance();
+  Source->ForceNetUpdate();
+  Target->ForceNetUpdate();
 
   bool bUpdatedSnapshot = false;
   if (GI) {
@@ -4240,6 +4250,8 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   // Send a self-contained report to each owning client after opening the
   // acknowledgement window. Do not rely on the battle manager still existing.
   FS_BattlePayload Report;
+  Report.bRevolt = Battle.bRevolt;
+  Report.bNeutralDefence = Battle.bNeutralDefence;
   Report.AttackerPlayerID = Battle.AttackerPlayerID;
   Report.DefenderPlayerID = Battle.DefenderPlayerID;
   Report.AttackerFaction = Battle.AttackerFaction;

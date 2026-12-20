@@ -103,6 +103,8 @@ public:
   UFUNCTION(BlueprintCallable, Category = "WorldMap")
   void RegisterTerritory(ATerritory *Territory);
 
+  void UnregisterTerritory(ATerritory *Territory);
+
   /** Get a territory by its identifier. */
   UFUNCTION(BlueprintCallable, Category = "WorldMap")
   ATerritory *GetTerritoryById(int32 TerritoryId) const;

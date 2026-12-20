@@ -180,6 +180,11 @@ public:
   void ChooseRevolt(ASkaldPlayerController *Caller, int32 Site, int32 Turn, ESkaldFaction Choice);
   void ScheduleRevolts();
   void ProcessRevolts();
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+  // Deterministic scenario inputs only; ordinary matches use the server's random roll.
+  void SetRevoltTestRoll(int32 SiteId, int32 Die, int32 BoardDie);
+  TMap<int32, FIntPoint> RevoltTestRolls;
+#endif
   FTimerHandle RevoltTimer;
   bool TryRecordCapitalEngineering(int32 TerritoryID);
 

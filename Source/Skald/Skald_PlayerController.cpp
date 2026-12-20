@@ -10405,10 +10405,18 @@ void ASkaldPlayerController::ClientPresentBattleReport_Implementation(
   Data.AttackerCommitted = Report.ArmyCountSent;
   Data.DefenderCommitted = Report.DefenderArmyCount;
   Data.Territory = FText::FromString(Report.DefenderTerritoryName);
-  Data.Disposition = FText::Format(bCaptured ?
-      NSLOCTEXT("Report", "Captured", "{0} captured the territory. Garrison   {1}") :
-      NSLOCTEXT("Report", "Held", "{0} retained the territory. Garrison   {1}"),
-      bCaptured ? A : D, FText::AsNumber(Garrison));
+  if (Report.bRevolt && (bCaptured || WinnerId == INDEX_NONE)) {
+    Data.Disposition = FText::Format(NSLOCTEXT("Report", "RevolutionaryNeutral",
+        "The territory became neutral. Troop points   {0}"), FText::AsNumber(Garrison));
+  } else if (Report.bNeutralDefence && !bCaptured) {
+    Data.Disposition = FText::Format(NSLOCTEXT("Report", "NeutralHeld",
+        "The territory remains neutral. Troop points   {0}"), FText::AsNumber(Garrison));
+  } else {
+    Data.Disposition = FText::Format(bCaptured ?
+        NSLOCTEXT("Report", "Captured", "{0} captured the territory. Garrison   {1}") :
+        NSLOCTEXT("Report", "Held", "{0} retained the territory. Garrison   {1}"),
+        bCaptured ? A : D, FText::AsNumber(Garrison));
+  }
   CachedBattleResultDisplayData = Data;
   PresentCachedReport();
 }

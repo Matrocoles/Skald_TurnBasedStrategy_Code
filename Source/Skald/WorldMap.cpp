@@ -524,7 +524,10 @@ bool AWorldMap::GenerateTerritoriesFromTable(bool bCanonicalAtlas) {
 }
 
 void AWorldMap::RegisterTerritory(ATerritory *Territory) {
-  if (Territory && !Territories.Contains(Territory)) {
+  Territories.RemoveAll([](const TObjectPtr<ATerritory>& Existing) {
+    return !IsValid(Existing.Get());
+  });
+  if (IsValid(Territory) && !Territories.Contains(Territory)) {
     static int32 GTerritoryRegTotal = 0;
     static int32 GTerritoryRegMissing = 0;
     static int32 GTerritoryRegDuplicates = 0;
@@ -565,6 +568,15 @@ void AWorldMap::RegisterTerritory(ATerritory *Territory) {
         TerritorySelectionDecalHeightOffset);
     Territories.Add(Territory);
   }
+}
+
+void AWorldMap::UnregisterTerritory(ATerritory *Territory) {
+  if (SelectedTerritory == Territory) {
+    SelectTerritory(nullptr, false);
+  }
+  Territories.RemoveAll([Territory](const TObjectPtr<ATerritory>& Existing) {
+    return Existing.Get() == Territory || !IsValid(Existing.Get());
+  });
 }
 
 bool AWorldMap::IsSelectingPlayerLocal(int32 SelectingPlayerId) const {

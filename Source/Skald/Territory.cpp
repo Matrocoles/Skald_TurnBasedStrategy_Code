@@ -284,10 +284,8 @@ void ATerritory::EndPlay(const EEndPlayReason::Type Reason) {
     MeshComponent->OnClicked.RemoveDynamic(this, &ATerritory::HandleClicked);
   }
 
-  if (AWorldMap *Map = Cast<AWorldMap>(GetOwner())) {
-    if (Map->SelectedTerritory == this) {
-      Map->SelectTerritory(nullptr, false);
-    }
+  if (AWorldMap *Map = Cast<AWorldMap>(GetOwner()); IsValid(Map)) {
+    Map->UnregisterTerritory(this);
   }
   Super::EndPlay(Reason);
 }

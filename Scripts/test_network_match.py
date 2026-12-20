@@ -242,7 +242,12 @@ def main():
     parser.add_argument("--reverse-choices", action="store_true",
                         help="Choose opponent for deployment and self for campaign in a tabletop test.")
     parser.add_argument("--campaign-turns", action="store_true", help="Validate two tabletop campaign rounds and fortification through real RPCs.")
+    parser.add_argument("--revolts", action="store_true", help="Controlled tabletop revolt and neutral scenario with ordinary server commands.")
     args = parser.parse_args()
+    if args.revolts:
+        if not args.tabletop or args.campaign_turns or args.complete or args.five_battles or args.retreat_only or args.observe_sync or args.disconnect or args.rules_only or args.package_exe or args.capture_overview:
+            parser.error("--revolts requires an independent --tabletop network scenario")
+        args.placement_only = True
     if args.campaign_turns:
         if not args.tabletop or args.complete or args.five_battles or args.retreat_only or args.observe_sync or args.disconnect or args.rules_only or args.package_exe:
             parser.error("--campaign-turns requires an independent --tabletop network scenario")
@@ -288,6 +293,8 @@ def main():
     stages = ["LobbyReady", "MatchIdentity", "TerritoryIds", "PlacementEnded"]
     if args.campaign_turns:
         stages.append("CampaignTurnsComplete")
+    if args.revolts:
+        stages.append("RevoltScenarioComplete")
     if not args.placement_only:
         stages.append("BattlePreparation")
         if args.disconnect != "preparation":
@@ -371,6 +378,7 @@ def main():
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
                  *(["-SkaldReverseChoices"] if args.reverse_choices else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
+                 *(["-SkaldRevoltScenario", "-ExecCmds=t.MaxFPS 60"] if args.revolts else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
                  *(["-SkaldObserveSync"] if args.observe_sync else []),
                  *(["-SkaldDiceFairness"] if args.dice_fairness and role == "Host" else []),
@@ -457,7 +465,12 @@ def main():
                 expected_processes = processes[:1] if args.disconnect else processes
                 wait_for(expected_processes, deadline, f"Required processes did not reach {checkpoint}.",
                          lambda: all(find_marker(log, pattern) for log in logs))
-            if checkpoint in ("TerritoryIds", "BattleRound", "BattleReturned", "TurnResumed", "BattleReportDisplayed"):
+            # BattleReturned marks the first visible overview frame. During
+            # streaming, ownership and the final army counts may still be in
+            # flight. The observation run compares settled public samples
+            # at PublicStateAgreement instead of comparing these first frames.
+            compare_initial_return = checkpoint == "BattleReturned" and not args.observe_sync
+            if compare_initial_return or checkpoint in ("TerritoryIds", "BattleRound", "TurnResumed", "BattleReportDisplayed"):
                 comparison = pattern + r" ([^\r\n]+)"
                 values = [find_marker(log, comparison).group(1) for log in logs]
                 if values[0] != values[1]:
@@ -482,6 +495,30 @@ def main():
             observation["tabletop"] = dict(batches=batches, opener=opener,
                                             reverse_choices=args.reverse_choices)
             print(f"Verified tabletop opening with {batches} batches and player {opener} first.")
+        if args.revolts:
+            texts = [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)]
+            host = texts[0]
+            if len(re.findall(r"\[RevoltFixture\] supplied Site=", host)) != 3:
+                raise RuntimeError("Expected three distinct controlled revolt checks")
+            if len(re.findall(r"\[Revolt\].* = .*LOYAL", host)) != 1 or len(re.findall(r"\[Revolt\].* = .*REVOLT", host)) != 2:
+                raise RuntimeError("Expected one loyal result and two successful checks")
+            final, public = [], []
+            for raw in texts:
+                match = re.search(r"\[NetworkMatch\] RevoltFinal ([^\r\n]+)", raw)
+                snapshot = re.search(r"\[NetworkMatch\] RevoltPublicState ([^\r\n]+)", raw)
+                identity = re.search(r"\[NetworkMatch\] MatchIdentity PlayerId=(\d+) Faction=(\d+)", raw)
+                returned = re.search(r"\[NetworkMatch\] RevoltBattleReturned Faction=(\d+) Phase=(\d+)", raw)
+                if not all((match, snapshot, identity, returned)) or returned.group(1) != identity.group(2):
+                    raise RuntimeError("Missing restored campaign faction or final revolt state")
+                final.append(match.group(1))
+                public.append(snapshot.group(1))
+            if final[0] != final[1] or public[0] != public[1]:
+                raise RuntimeError("Revolt outcomes or public state differ between peers")
+            rolls = [set(re.findall(r"\[NetworkMatch\] Dice RollId=(\S+) Values=([1-6](?:,[1-6])*)", raw)) for raw in texts]
+            if not rolls[0] & rolls[1]:
+                raise RuntimeError("No common authoritative tactical dice outcome")
+            observation["revolts"] = {"checks":3,"loyal":1,"rising":2,"matching_state":True,"final":final[0],"matching_rolls":len(rolls[0]&rolls[1])}
+            print("Verified controlled revolt checks, tactical return, faction restoration and synchronized reinforcement.", flush=True)
         if args.campaign_turns:
             expected_players = set()
             grants = {}

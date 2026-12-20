@@ -28,3 +28,7 @@ Original archives remain local in Saved/Diagnostics. Raw engine logs, generated 
 ## U02.1 evidence
 
 See [U02.1 validation](../U02-1-Validation.md). The U021-prefix files record the initial and final successful builds, the corrected test-driver compilation error and initial restore-fixture failure, final 70-test results, live opening scenarios, two-round campaign and movement traces, emulated tactical return, and targeted in-memory Blueprint compilation. The two post-fix DX12 EndActions HUD captures from the host and client remain local because the repository exceeded its Git LFS budget. Original images are in Saved/Diagnostics/NetworkMatch-i5nmggu4; copies and the unpublished evidence commit are preserved on codex/skald-u021-local-hud-evidence. Raw generated logs and binaries remain in Saved/Diagnostics locally.
+
+## U02.2 evidence
+
+See [U02.2 validation](../U02-2-Validation.md). U022-prefixed files contain filtered build summaries, automation fixture outcomes, failed cache checkpoint, both successful live revolt scenarios and local map inspection. Full logs and the exported FighterTable remain local.

@@ -1,0 +1,17 @@
+﻿[1/16] Compile [x64] CampaignRevolt.cpp
+[2/16] Compile [x64] CampaignRevoltTest.cpp
+[3/16] Compile [x64] Module.Skald.10.cpp
+[4/16] Compile [x64] Module.Skald.14.cpp
+[5/16] Compile [x64] Module.Skald.13.cpp
+[6/16] Compile [x64] Module.Skald.12.cpp
+[7/16] Compile [x64] Module.Skald.15.cpp
+[8/16] Compile [x64] Module.Skald.16.cpp
+[9/16] Compile [x64] Territory.cpp
+[10/16] Compile [x64] Skald_TurnManager.cpp
+[11/16] Compile [x64] NetworkMatchDriver.cpp
+[12/16] Compile [x64] WorldMap.cpp
+[13/16] Compile [x64] Skald_PlayerController.cpp
+[14/16] Link [x64] UnrealEditor-Skald.lib
+[15/16] Link [x64] UnrealEditor-Skald.dll
+Total time in Unreal Build Accelerator local executor: 36.14 seconds
+Total execution time: 44.28 seconds

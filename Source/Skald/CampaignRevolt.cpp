@@ -116,6 +116,13 @@ void ATurnManager::ProcessRevolts() {
   ScheduleRevolts();
 }
 
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+void ATurnManager::SetRevoltTestRoll(int32 SiteId, int32 Die, int32 BoardDie) {
+  if (HasAuthority() && SiteId > 0 && Die >= 1 && Die <= 6 && BoardDie >= 1 && BoardDie <= 6)
+    RevoltTestRolls.Add(SiteId, FIntPoint(Die, BoardDie));
+}
+#endif
+
 void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, int32 Turn, ESkaldFaction Choice) {
   if (!Caller || !CanAcceptStrategicCommand() || CurrentPhase != ETurnPhase::Revolt) return;
   auto *Leader = GetActiveController();
@@ -128,7 +135,16 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
     if (Caller != Leader) return;
     for (ATerritory *T : Map->Territories)
       if (RevoltDue(T, Seat) && T->Unrest.Die) return;
-    Local.Die = FMath::RandRange(1,6);
+    int32 BoardRoll = 0;
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+    if (FIntPoint* Input = RevoltTestRolls.Find(SiteId)) {
+      Local.Die = Input->X;
+      BoardRoll = Input->Y;
+      RevoltTestRolls.Remove(SiteId);
+      UE_LOG(LogTemp, Display, TEXT("[RevoltFixture] supplied Site=%d Die=%d Board=%d"), SiteId, Local.Die, BoardRoll);
+    }
+#endif
+    if (!Local.Die) Local.Die = FMath::RandRange(1,6);
     Local.Adjustment = RevoltAdjustment(Site, Map);
     const bool Rising = SkaldRevolt::Rises(Local.Die, Local.Adjustment);
     const FString Message = FString::Printf(TEXT("%s   /   D6 %d  %+d  =  %d    %s"),
@@ -140,7 +156,7 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
     }
     UE_LOG(LogTemp, Display, TEXT("[Revolt] %s"), *Message);
     if (!Rising) { Local = FSkaldUnrest{}; Local.bCleared = true; }
-    else Local.BoardDie = Site->bIsCapital ? 0 : FMath::RandRange(1,6);
+    else Local.BoardDie = Site->bIsCapital ? 0 : (BoardRoll ? BoardRoll : FMath::RandRange(1,6));
     Site->ForceNetUpdate();
     GetWorldTimerManager().SetTimer(RevoltTimer, this, &ATurnManager::ProcessRevolts, 1.6f, false);
     return;
