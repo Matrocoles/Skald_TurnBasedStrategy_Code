@@ -1,0 +1,70 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 8,
+  "entries": [
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 683
+      },
+      "Deed within a single completed battle": "Personally kill at least three enemy fighters",
+      "Title": "The Bloodhand"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 684
+      },
+      "Deed within a single completed battle": "Personally kill an enemy Beast",
+      "Title": "The Beastslayer"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 685
+      },
+      "Deed within a single completed battle": "Survive a victorious battle at exactly 1 HP (before recovery)",
+      "Title": "The Deathless"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 686
+      },
+      "Deed within a single completed battle": "Personally kill an enemy artifact carrier and finish the battle carrying at least one artifact that victim carried when killed",
+      "Title": "The Relic Hunter"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 687
+      },
+      "Deed within a single completed battle": "Personally kill an enemy already designated a Legendary Warrior",
+      "Title": "The Legendslayer"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 688
+      },
+      "Deed within a single completed battle": "Personally kill at least three enemy fighters in an external capital siege, across either or both phases",
+      "Title": "The Conqueror"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 689
+      },
+      "Deed within a single completed battle": "Survive a victorious battle against an opposing deployed force with at least twice the total printed Cost of one's own deployed force",
+      "Title": "The Defiant"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 690
+      },
+      "Deed within a single completed battle": "Personally kill at least two enemy fighters with legal reaction attacks",
+      "Title": "The Sentinel"
+    }
+  ]
+}

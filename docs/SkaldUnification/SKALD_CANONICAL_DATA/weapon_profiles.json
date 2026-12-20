@@ -1,0 +1,2707 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 44,
+  "entries": [
+    {
+      "fighter_id": "KIN-01",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 138
+          },
+          "Statistic": "Melee Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 139
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 140
+          },
+          "Statistic": "Melee Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 141
+          },
+          "Statistic": "Melee Wound",
+          "Value": "1/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 130
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 138
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 139
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 140
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 141
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-02",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 159
+          },
+          "Statistic": "Melee Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 160
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 161
+          },
+          "Statistic": "Melee Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 162
+          },
+          "Statistic": "Melee Wound",
+          "Value": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 151
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 3,
+          "attack_dice": 4,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 159
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 160
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 161
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 162
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-03",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 180
+          },
+          "Statistic": "Power",
+          "Bow": "3",
+          "Sword (melee)": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 181
+          },
+          "Statistic": "Attack dice",
+          "Bow": "2",
+          "Sword (melee)": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 182
+          },
+          "Statistic": "Range",
+          "Bow": "3–12 in",
+          "Sword (melee)": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 183
+          },
+          "Statistic": "Wound",
+          "Bow": "2/3",
+          "Sword (melee)": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 172
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Bow",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "3–12 in",
+          "range_max_inches": 12,
+          "range_min_inches": 3,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 180
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 181
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 182
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 183
+            }
+          ]
+        },
+        {
+          "printed_name": "Sword (melee)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 180
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 181
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 182
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 183
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-04",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 205
+          },
+          "Statistic": "Melee Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 206
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 207
+          },
+          "Statistic": "Melee Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 208
+          },
+          "Statistic": "Melee Wound",
+          "Value": "3/6"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 197
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 5,
+          "attack_dice": 2,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 6,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 205
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 206
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 207
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 208
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-05",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 226
+          },
+          "Statistic": "Melee Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 227
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 228
+          },
+          "Statistic": "Melee Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 229
+          },
+          "Statistic": "Melee Wound",
+          "Value": "2/4"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 218
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 4,
+          "attack_dice": 3,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 4,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 226
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 227
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 228
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 229
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-06",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 247
+          },
+          "Statistic": "Melee Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 248
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 249
+          },
+          "Statistic": "Melee Range",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 250
+          },
+          "Statistic": "Melee Wound",
+          "Value": "2/4"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 239
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "3 in",
+          "range_max_inches": 3,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 4,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 247
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 248
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 249
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 250
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-07",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 268
+          },
+          "Statistic": "Power",
+          "Spell": "5",
+          "Melee": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 269
+          },
+          "Statistic": "Attack dice",
+          "Spell": "2",
+          "Melee": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 270
+          },
+          "Statistic": "Range",
+          "Spell": "2–6 in",
+          "Melee": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 271
+          },
+          "Statistic": "Wound",
+          "Spell": "3/5",
+          "Melee": "2/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 260
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Spell",
+          "power": 5,
+          "attack_dice": 2,
+          "range_printed": "2–6 in",
+          "range_max_inches": 6,
+          "range_min_inches": 2,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 268
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 269
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 270
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 271
+            }
+          ]
+        },
+        {
+          "printed_name": "Melee",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 268
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 269
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 270
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 271
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-08",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 295
+          },
+          "Statistic": "Sword & shield Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 296
+          },
+          "Statistic": "Attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 297
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 298
+          },
+          "Statistic": "Wound",
+          "Value": "2/5"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 287
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Sword & shield",
+          "power": 4,
+          "attack_dice": 3,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 295
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 296
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 297
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 298
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-09",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 320
+          },
+          "Statistic": "Beak & talons Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 321
+          },
+          "Statistic": "Attack dice",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 322
+          },
+          "Statistic": "Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 323
+          },
+          "Statistic": "Wound",
+          "Value": "2/5"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 312
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Beak & talons",
+          "power": 5,
+          "attack_dice": 4,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 320
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 321
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 322
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 323
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-10",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 353
+          },
+          "Statistic": "Mace (melee) Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 354
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 355
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 356
+          },
+          "Statistic": "Wound",
+          "Value": "1/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 345
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Mace (melee)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 353
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 354
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 355
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 356
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "KIN-11",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 384
+          },
+          "Statistic": "Short sword (melee) Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 385
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 386
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 387
+          },
+          "Statistic": "Wound",
+          "Value": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 374
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Short sword (melee)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 384
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 385
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 386
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 387
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-01",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 509
+          },
+          "Statistic": "Melee Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 510
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 511
+          },
+          "Statistic": "Melee Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 512
+          },
+          "Statistic": "Melee Wound",
+          "Value": "1/4"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 501
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 4,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 509
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 510
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 511
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 512
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-02",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 530
+          },
+          "Statistic": "Melee Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 531
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 532
+          },
+          "Statistic": "Melee Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 533
+          },
+          "Statistic": "Melee Wound",
+          "Value": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 522
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 4,
+          "attack_dice": 4,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 530
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 531
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 532
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 533
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-03",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 551
+          },
+          "Statistic": "Power",
+          "Bow": "3",
+          "Melee": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 552
+          },
+          "Statistic": "Attack dice",
+          "Bow": "2",
+          "Melee": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 553
+          },
+          "Statistic": "Range",
+          "Bow": "3–12 in",
+          "Melee": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 554
+          },
+          "Statistic": "Wound",
+          "Bow": "2/3",
+          "Melee": "1/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 543
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Bow",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "3–12 in",
+          "range_max_inches": 12,
+          "range_min_inches": 3,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 551
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 552
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 553
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 554
+            }
+          ]
+        },
+        {
+          "printed_name": "Melee",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 551
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 552
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 553
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 554
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-04",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 576
+          },
+          "Statistic": "Melee Power",
+          "Value": "6"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 577
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 578
+          },
+          "Statistic": "Melee Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 579
+          },
+          "Statistic": "Melee Wound",
+          "Value": "3/7"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 568
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 6,
+          "attack_dice": 2,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 7,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 576
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 577
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 578
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 579
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-05",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 597
+          },
+          "Statistic": "Melee Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 598
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 599
+          },
+          "Statistic": "Melee Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 600
+          },
+          "Statistic": "Melee Wound",
+          "Value": "2/6"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 589
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 5,
+          "attack_dice": 3,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 6,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 597
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 598
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 599
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 600
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-06",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 618
+          },
+          "Statistic": "Melee Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 619
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 620
+          },
+          "Statistic": "Melee Range",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 621
+          },
+          "Statistic": "Melee Wound",
+          "Value": "2/5"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 610
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Melee",
+          "power": 5,
+          "attack_dice": 2,
+          "range_printed": "3 in",
+          "range_max_inches": 3,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 618
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 619
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 620
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 621
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-07",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 639
+          },
+          "Statistic": "Power",
+          "Spell": "5",
+          "Melee": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 640
+          },
+          "Statistic": "Attack dice",
+          "Spell": "2",
+          "Melee": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 641
+          },
+          "Statistic": "Range",
+          "Spell": "2–6 in",
+          "Melee": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 642
+          },
+          "Statistic": "Wound",
+          "Spell": "3/5",
+          "Melee": "2/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 631
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Spell",
+          "power": 5,
+          "attack_dice": 2,
+          "range_printed": "2–6 in",
+          "range_max_inches": 6,
+          "range_min_inches": 2,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 639
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 640
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 641
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 642
+            }
+          ]
+        },
+        {
+          "printed_name": "Melee",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 639
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 640
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 641
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 642
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-08",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 666
+          },
+          "Statistic": "Sword Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 667
+          },
+          "Statistic": "Attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 668
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 669
+          },
+          "Statistic": "Wound",
+          "Value": "2/5"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 658
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Sword",
+          "power": 5,
+          "attack_dice": 3,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 666
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 667
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 668
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 669
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-09",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 691
+          },
+          "Statistic": "Massive club & claws Power",
+          "Value": "6"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 692
+          },
+          "Statistic": "Attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 693
+          },
+          "Statistic": "Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 694
+          },
+          "Statistic": "Wound",
+          "Value": "4/7"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 683
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Massive club & claws",
+          "power": 6,
+          "attack_dice": 3,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 4,
+          "critical_wound_hp": 7,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 691
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 692
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 693
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 694
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-10",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 716
+          },
+          "Statistic": "Ritual blade (melee) Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 717
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 718
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 719
+          },
+          "Statistic": "Wound",
+          "Value": "2/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 708
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Ritual blade (melee)",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 716
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 717
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 718
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 719
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "IRN-11",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 747
+          },
+          "Statistic": "Drumsticks (clubs) (melee) Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 748
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 749
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 750
+          },
+          "Statistic": "Wound",
+          "Value": "1/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 737
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Drumsticks (clubs) (melee)",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 747
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 748
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 749
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 750
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-01",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 859
+          },
+          "Attack / weapon": "Axe (melee)",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 848
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Axe (melee)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 859
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-02",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 880
+          },
+          "Attack / weapon": "Dual axes (melee)",
+          "Power": "4",
+          "ATK dice": "3",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 869
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Dual axes (melee)",
+          "power": 4,
+          "attack_dice": 3,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 880
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-03",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 901
+          },
+          "Attack / weapon": "Crossbow (ranged)",
+          "Power": "4",
+          "ATK dice": "2",
+          "Range": "3–13 in",
+          "Wound (normal/critical)": "2/3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 902
+          },
+          "Attack / weapon": "Melee sidearm",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 890
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Crossbow (ranged)",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "3–13 in",
+          "range_max_inches": 13,
+          "range_min_inches": 3,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 901
+            }
+          ]
+        },
+        {
+          "printed_name": "Melee sidearm",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 902
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-04",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 923
+          },
+          "Attack / weapon": "Spear (melee)",
+          "Power": "4",
+          "ATK dice": "2",
+          "Range": "3 in",
+          "Wound (normal/critical)": "2/4"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 912
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Spear (melee)",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "3 in",
+          "range_max_inches": 3,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 4,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 923
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-05",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 944
+          },
+          "Attack / weapon": "Great axe (melee)",
+          "Power": "5",
+          "ATK dice": "3",
+          "Range": "2 in",
+          "Wound (normal/critical)": "2/5"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 933
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Great axe (melee)",
+          "power": 5,
+          "attack_dice": 3,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 944
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-06",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 965
+          },
+          "Attack / weapon": "Warhammer (melee)",
+          "Power": "6",
+          "ATK dice": "2",
+          "Range": "2 in",
+          "Wound (normal/critical)": "3/6"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 954
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Warhammer (melee)",
+          "power": 6,
+          "attack_dice": 2,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 6,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 965
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-07",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 986
+          },
+          "Attack / weapon": "Runic spell (ranged)",
+          "Power": "5",
+          "ATK dice": "2",
+          "Range": "2–6 in",
+          "Wound (normal/critical)": "3/5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 987
+          },
+          "Attack / weapon": "Melee weapon",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "2/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 975
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Runic spell (ranged)",
+          "power": 5,
+          "attack_dice": 2,
+          "range_printed": "2–6 in",
+          "range_max_inches": 6,
+          "range_min_inches": 2,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 986
+            }
+          ]
+        },
+        {
+          "printed_name": "Melee weapon",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 987
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-08",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1008
+          },
+          "Attack / weapon": "Warhammer (melee)",
+          "Power": "5",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "3/5"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 997
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Warhammer (melee)",
+          "power": 5,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1008
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-09",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1033
+          },
+          "Attack / weapon": "Great axe (melee)",
+          "Power": "6",
+          "ATK dice": "4",
+          "Range": "2 in",
+          "Wound (normal/critical)": "2/5"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1022
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Great axe (melee)",
+          "power": 6,
+          "attack_dice": 4,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1033
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-10",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1058
+          },
+          "Attack / weapon": "Runic hammer (melee only)",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1047
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Runic hammer (melee only)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1058
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "RUN-11",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1080
+          },
+          "Statistic": "Hand axe (melee) Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1081
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1082
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1083
+          },
+          "Statistic": "Wound",
+          "Value": "1/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1070
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Hand axe (melee)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1080
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1081
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1082
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1083
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-01",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1183
+          },
+          "Attack / weapon": "Sword (melee)",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1172
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Sword (melee)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1183
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-02",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1204
+          },
+          "Attack / weapon": "Twin swords (melee)",
+          "Power": "3",
+          "ATK dice": "4",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1193
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Twin swords (melee)",
+          "power": 3,
+          "attack_dice": 4,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1204
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-03",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1225
+          },
+          "Attack / weapon": "Longbow (ranged)",
+          "Power": "4",
+          "ATK dice": "2",
+          "Range": "3–15 in",
+          "Wound (normal/critical)": "2/3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1226
+          },
+          "Attack / weapon": "Melee blade",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1214
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Longbow (ranged)",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "3–15 in",
+          "range_max_inches": 15,
+          "range_min_inches": 3,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1225
+            }
+          ]
+        },
+        {
+          "printed_name": "Melee blade",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1226
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-04",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1247
+          },
+          "Attack / weapon": "Long spear (melee)",
+          "Power": "4",
+          "ATK dice": "2",
+          "Range": "3 in",
+          "Wound (normal/critical)": "2/4"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1236
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Long spear (melee)",
+          "power": 4,
+          "attack_dice": 2,
+          "range_printed": "3 in",
+          "range_max_inches": 3,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 4,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1247
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-05",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1268
+          },
+          "Attack / weapon": "Greatsword (melee)",
+          "Power": "4",
+          "ATK dice": "3",
+          "Range": "2 in",
+          "Wound (normal/critical)": "2/4"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1257
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Greatsword (melee)",
+          "power": 4,
+          "attack_dice": 3,
+          "range_printed": "2 in",
+          "range_max_inches": 2,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 4,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1268
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-06",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1289
+          },
+          "Attack / weapon": "Halberd (melee)",
+          "Power": "5",
+          "ATK dice": "3",
+          "Range": "3 in",
+          "Wound (normal/critical)": "2/5"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1278
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Halberd (melee)",
+          "power": 5,
+          "attack_dice": 3,
+          "range_printed": "3 in",
+          "range_max_inches": 3,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1289
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-07",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1310
+          },
+          "Attack / weapon": "Arcane spell (ranged)",
+          "Power": "5",
+          "ATK dice": "2",
+          "Range": "2–7 in",
+          "Wound (normal/critical)": "3/5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1311
+          },
+          "Attack / weapon": "Melee weapon",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "2/3"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1299
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Arcane spell (ranged)",
+          "power": 5,
+          "attack_dice": 2,
+          "range_printed": "2–7 in",
+          "range_max_inches": 7,
+          "range_min_inches": 2,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 5,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1310
+            }
+          ]
+        },
+        {
+          "printed_name": "Melee weapon",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 3,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1311
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-08",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1332
+          },
+          "Attack / weapon": "Spear & shield (melee)",
+          "Power": "4",
+          "ATK dice": "3",
+          "Range": "3 in",
+          "Wound (normal/critical)": "2/4"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1321
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Spear & shield (melee)",
+          "power": 4,
+          "attack_dice": 3,
+          "range_printed": "3 in",
+          "range_max_inches": 3,
+          "range_min_inches": null,
+          "normal_wound_hp": 2,
+          "critical_wound_hp": 4,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1332
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-09",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1357
+          },
+          "Attack / weapon": "Branches & roots (melee)",
+          "Power": "5",
+          "ATK dice": "3",
+          "Range": "3 in",
+          "Wound (normal/critical)": "3/6"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1346
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Branches & roots (melee)",
+          "power": 5,
+          "attack_dice": 3,
+          "range_printed": "3 in",
+          "range_max_inches": 3,
+          "range_min_inches": null,
+          "normal_wound_hp": 3,
+          "critical_wound_hp": 6,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1357
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-10",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1382
+          },
+          "Attack / weapon": "Staff (melee only)",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1371
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Staff (melee only)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1382
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "fighter_id": "OME-11",
+      "printed_weapon_rows": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1404
+          },
+          "Statistic": "Short blade (melee) Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1405
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1406
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1407
+          },
+          "Statistic": "Wound",
+          "Value": "1/2"
+        }
+      ],
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1394
+      },
+      "normalized_weapons": [
+        {
+          "printed_name": "Short blade (melee)",
+          "power": 3,
+          "attack_dice": 2,
+          "range_printed": "1 in",
+          "range_max_inches": 1,
+          "range_min_inches": null,
+          "normal_wound_hp": 1,
+          "critical_wound_hp": 2,
+          "sources": [
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1404
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1405
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1406
+            },
+            {
+              "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+              "line": 1407
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "normalized_weapon_count": 52
+}

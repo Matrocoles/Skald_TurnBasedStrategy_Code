@@ -1,0 +1,276 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 30,
+  "entries": [
+    {
+      "id": "FATE-01",
+      "name": "The Long Winter",
+      "effect": "All fighters suffer −1 MOV in tabletop battles, minimum modified MOV 1 in (Volume I §10.9).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 174
+      }
+    },
+    {
+      "id": "FATE-02",
+      "name": "The White Mist",
+      "effect": "Personal ranged and spell Attack maximum distances are capped at 6 in, subject to printed minimum and maximum ranges (Volume I §10.9).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 175
+      }
+    },
+    {
+      "id": "FATE-03",
+      "name": "The Great Tempest",
+      "effect": "Add one troop-point loss to each great-ocean attrition result, even a normal zero-loss result; cap at the army's remaining strength. Ordinary sea routes are unaffected.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 176
+      }
+    },
+    {
+      "id": "FATE-04",
+      "name": "The Great Harvest",
+      "effect": "Each player receives +2 reinforcement points this round.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 177
+      }
+    },
+    {
+      "id": "FATE-05",
+      "name": "The Great Famine",
+      "effect": "Reduce each player's ordinary base reinforcement allotment by 2, minimum zero; realm and artifact bonuses are unchanged.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 178
+      }
+    },
+    {
+      "id": "FATE-06",
+      "name": "The Endless Rain",
+      "effect": "Reduce personal bow and crossbow maximum Attack ranges by 3 in; minimum ranges remain unchanged (Volume I §10.9).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 179
+      }
+    },
+    {
+      "id": "FATE-07",
+      "name": "Seeds of Rebellion",
+      "effect": "Apply an additional −1 to every revolt check.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 185
+      }
+    },
+    {
+      "id": "FATE-08",
+      "name": "An Age of Loyalty",
+      "effect": "Apply an additional +1 to every revolt check.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 186
+      }
+    },
+    {
+      "id": "FATE-09",
+      "name": "The People's Defiance",
+      "effect": "Each newly formed revolutionary army has one additional troop point above its normal rounded-up half-strength calculation, without deducting that point from the territory owner.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 187
+      }
+    },
+    {
+      "id": "FATE-10",
+      "name": "Royal Amnesty",
+      "effect": "Once in their Revolt Phase, each player may reroll one D6 that resulted in revolt after modifiers, before forming the revolutionary army. Apply the same modifiers and accept the replacement result.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 188
+      }
+    },
+    {
+      "id": "FATE-11",
+      "name": "The Mercenary Guilds",
+      "effect": "At revelation, record which player controls strictly fewer territories (including capitals; exclude neutral territories). That player receives +2 reinforcement points this round if they control a capital at their Reinforcement Phase. A tie grants neither player points; later ownership changes do not change the recorded beneficiary.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 189
+      }
+    },
+    {
+      "id": "FATE-12",
+      "name": "The Uprising",
+      "effect": "At the start of each player's Revolt Phase, randomly select one owned non-capital territory without a pending revolt marker (uniformly using cards or numbered tokens). Add a temporary revolt marker and resolve one ordinary revolt check for it alongside the scheduled checks. If none is eligible, skip. The extra check occurs even if the territory previously cleared a revolt; remove its marker after resolution. Normal modifiers and outcomes apply.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 190
+      }
+    },
+    {
+      "id": "FATE-13",
+      "name": "Age of Invention",
+      "effect": "Each player gains one additional Engineering-only End-of-Turn Action, subject to the one-use-per-capital limit.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 196
+      }
+    },
+    {
+      "id": "FATE-14",
+      "name": "Forced March",
+      "effect": "Each player gains one additional Fortification-only End-of-Turn Action, with ordinary movement and once-per-point/token restrictions.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 197
+      }
+    },
+    {
+      "id": "FATE-15",
+      "name": "The Call to Arms",
+      "effect": "Each player receives +3 reinforcement points this round.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 198
+      }
+    },
+    {
+      "id": "FATE-16",
+      "name": "The Field Physicians",
+      "effect": "After each completed battle, each attacking warband may reroll one eligible surviving fighter's recovery D10, before applying its recovery. Accept the replacement even if lower. No recovery between siege phases.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 199
+      }
+    },
+    {
+      "id": "FATE-17",
+      "name": "The Warrior's Resolve",
+      "effect": "Each fighting side may reroll one failed ordinary Disengage die per battle, before concluding the action; accept the replacement. Other checks still must pass (Volume I §10.9).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 200
+      }
+    },
+    {
+      "id": "FATE-18",
+      "name": "An Age of Steel",
+      "effect": "Each player may construct one normal set of three scaling ladders at one eligible owned capital as an additional Engineering action. The chosen capital must not already have used Engineering that turn; construction consumes that capital's normal once-per-turn Engineering allowance but not one of the three normal End-of-Turn Actions.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 201
+      }
+    },
+    {
+      "id": "FATE-19",
+      "name": "Blood Moon",
+      "effect": "After a fighting side suffers its first fighter death in a battle, its controller may unlock one surviving participating friendly fighter's unique ability (Volume I §10.9).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 207
+      }
+    },
+    {
+      "id": "FATE-20",
+      "name": "Ancestral Awakening",
+      "effect": "Each fighting side may unlock one chosen deployed fighter's unique ability before deployment, after rosters are fixed (Volume I §10.9).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 208
+      }
+    },
+    {
+      "id": "FATE-21",
+      "name": "The Curse of Kings",
+      "effect": "All artifact combat bonuses and abilities are inactive (including Dominion, additional damage, rerolls, movement exceptions and self-healing); carrying, dropping, capture, transfer, discovery and cash-in rules are unchanged (Volume I §§10.9, 14).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 209
+      }
+    },
+    {
+      "id": "FATE-22",
+      "name": "Age of Discovery",
+      "effect": "Eligible Artifact Search succeeds on D4 results 3–4 instead of only 4. Rarity, unique pool, search limits, ownership and discovery-turn movement rules remain unchanged.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 210
+      }
+    },
+    {
+      "id": "FATE-23",
+      "name": "The Arcane Eclipse",
+      "effect": "Personal spell Attacks against fighters suffer −1 POW, minimum modified POW 1 (Volume I §10.9).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 211
+      }
+    },
+    {
+      "id": "FATE-24",
+      "name": "Whispers of the Fallen",
+      "effect": "Each fighting side may reroll one of its own battle-round priority dice per battle; accept the replacement (Volume I §10.9).",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 212
+      }
+    },
+    {
+      "id": "FATE-25",
+      "name": "Fortune Favours the Bold",
+      "effect": "Each player may reroll one ordinary random battlefield-selection D6 they personally roll during the campaign round, including when controlling neutral defenders or rolling for their own non-capital revolt. Accept the replacement. No reroll for automatic Harbour, Town or siege selection. Track usage per human player across both campaign turns.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 218
+      }
+    },
+    {
+      "id": "FATE-26",
+      "name": "The Hidden Hoard",
+      "effect": "Each player gains one additional Artifact Search-only End-of-Turn Action, subject to all eligibility, remaining ownership searches and same-phase restrictions. It spends one of the territory's normal searches. If the artifact pool is exhausted, the action is unavailable.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 219
+      }
+    },
+    {
+      "id": "FATE-27",
+      "name": "The King's Ransom",
+      "effect": "Artifacts legally cashed in this round are worth +1 troop point each: major +6, lesser +4. Placement and waiting period unchanged.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 220
+      }
+    },
+    {
+      "id": "FATE-28",
+      "name": "Safe Passage",
+      "effect": "Skip the great-ocean attrition D10 for crossings reaching their attrition step while this card is active; no points lost to that step. Travel still takes two own turns; escort, capacity and landing conditions are unchanged.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 221
+      }
+    },
+    {
+      "id": "FATE-29",
+      "name": "The Age of Prosperity",
+      "effect": "Each player gains one additional unrestricted End-of-Turn Action (Engineering, Artifact Search or Fortification); all ordinary eligibility and specific limits apply.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 222
+      }
+    },
+    {
+      "id": "FATE-30",
+      "name": "The Silent Age",
+      "effect": "No special effect.",
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 223
+      }
+    }
+  ]
+}

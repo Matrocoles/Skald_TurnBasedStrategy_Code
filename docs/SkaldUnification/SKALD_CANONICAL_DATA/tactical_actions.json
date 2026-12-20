@@ -1,0 +1,70 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 8,
+  "entries": [
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 117
+      },
+      "Action": "Move",
+      "Basic use": "Move up to fighter's Movement in inches, modified by terrain; may include a legal Jump or Flying movement"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 118
+      },
+      "Action": "Attack",
+      "Basic use": "Resolve a legal weapon profile and its number of attack dice"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 119
+      },
+      "Action": "Disengage",
+      "Basic use": "Spend an action and roll to break engagement"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 120
+      },
+      "Action": "Interact",
+      "Basic use": "E.g., spend one action while in base contact to pick up an artifact; normal doors open freely without an action, excluding castle gates"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 121
+      },
+      "Action": "Other listed abilities",
+      "Basic use": "Perform applicable actions when permitted by a fighter's rules"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 122
+      },
+      "Action": "Retreat off board",
+      "Basic use": "Spend one action to leave from any edge after reaching it, while unengaged (Section 9)"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 123
+      },
+      "Action": "Mend — healer only",
+      "Basic use": "Spend one action to heal another living friendly fighter within 3 in for 1D6 HP; rules in Section 4.1"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 124
+      },
+      "Action": "Inspire — Morale only",
+      "Basic use": "Spend one action to grant up to two other eligible allies within 3 in +1 attack die each on their next eligible full Attack this round; rules in §4.1.1"
+    }
+  ]
+}

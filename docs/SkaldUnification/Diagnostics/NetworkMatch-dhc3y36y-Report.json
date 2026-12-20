@@ -1,0 +1,40 @@
+{
+  "passed": false,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Test infrastructure failure",
+  "run_id": "NetworkMatch-dhc3y36y",
+  "runtime_seconds": 504.33205129997805,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 1200,
+    "idle": 120
+  },
+  "five_battles": true,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": true,
+  "disconnect": null,
+  "failure": "No meaningful host progression for 120.2s during overworld reconciliation. Missing: BattlesReconciled",
+  "checkpoints": {
+    "LobbyReady": true,
+    "PlacementEnded": true,
+    "BattlesReconciled": false
+  },
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 3000,
+      "exit_code": 1
+    },
+    {
+      "role": "Host",
+      "pid": 13972,
+      "exit_code": 1
+    }
+  ]
+}

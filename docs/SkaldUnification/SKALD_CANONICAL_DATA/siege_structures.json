@@ -1,0 +1,101 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 9,
+  "entries": [
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 814
+      },
+      "Machine": "Battering ram",
+      "HP": "25",
+      "ARM": "4",
+      "MOV per shared Move": "4 in",
+      "Crew": "2"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 815
+      },
+      "Machine": "Siege tower",
+      "HP": "40",
+      "ARM": "5",
+      "MOV per shared Move": "3 in",
+      "Crew": "2"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 816
+      },
+      "Machine": "Trebuchet",
+      "HP": "35",
+      "ARM": "5",
+      "MOV per shared Move": "2 in",
+      "Crew": "2"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 817
+      },
+      "Machine": "Ballista",
+      "HP": "20",
+      "ARM": "4",
+      "MOV per shared Move": "2 in",
+      "Crew": "2"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 821
+      },
+      "Weapon": "Ram Strike",
+      "POW": "7",
+      "ATK (D6)": "3",
+      "RNG": "Striking end contact",
+      "Wound": "5/10"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 822
+      },
+      "Weapon": "Bombardment",
+      "POW": "7",
+      "ATK (D6)": "1",
+      "RNG": "12–48 in",
+      "Wound": "6/12"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 823
+      },
+      "Weapon": "Siege Bolt",
+      "POW": "6",
+      "ATK (D6)": "1",
+      "RNG": "6–30 in",
+      "Wound": "5/10"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 848
+      },
+      "Gate": "Standard",
+      "HP": "45",
+      "ARM": "6"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 849
+      },
+      "Gate": "Reinforced",
+      "HP": "60",
+      "ARM": "7"
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 6,
+  "entries": [
+    {
+      "name": "Howling Veil",
+      "realm": "Shattered Range",
+      "capital": true,
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 792
+      }
+    },
+    {
+      "name": "Achre",
+      "realm": "Ivory Badlands",
+      "capital": true,
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 806
+      }
+    },
+    {
+      "name": "Sugira",
+      "realm": "Sunder Dunes",
+      "capital": true,
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 814
+      }
+    },
+    {
+      "name": "Volcridge",
+      "realm": "Frostpeak Plains",
+      "capital": true,
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 832
+      }
+    },
+    {
+      "name": "Dawnmere",
+      "realm": "Wynstorm Coast",
+      "capital": true,
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 836
+      }
+    },
+    {
+      "name": "Revel",
+      "realm": "Fallbrink",
+      "capital": true,
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 845
+      }
+    }
+  ]
+}

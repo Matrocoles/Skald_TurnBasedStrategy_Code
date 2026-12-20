@@ -1,0 +1,710 @@
+[
+  {
+    "Name": "T1",
+    "TerritoryID": 1,
+    "TerritoryName": "Thond",
+    "bIsCapital": false,
+    "ContinentID": 0,
+    "Location": "(X=-1730.000000,Y=-1750.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      43,
+      2
+    ]
+  },
+  {
+    "Name": "T2",
+    "TerritoryID": 2,
+    "TerritoryName": "Elmyre",
+    "bIsCapital": false,
+    "ContinentID": 0,
+    "Location": "(X=-1110.000000,Y=-1960.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      1,
+      3,
+      4
+    ]
+  },
+  {
+    "Name": "T3",
+    "TerritoryID": 3,
+    "TerritoryName": "Skarlstorm",
+    "bIsCapital": false,
+    "ContinentID": 0,
+    "Location": "(X=-900.000000,Y=-1440.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      1,
+      2,
+      4,
+      7,
+      8
+    ]
+  },
+  {
+    "Name": "T4",
+    "TerritoryID": 4,
+    "TerritoryName": "Direford",
+    "bIsCapital": false,
+    "ContinentID": 0,
+    "Location": "(X=-250.000000,Y=-1680.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      1,
+      2,
+      5,
+      6,
+      7
+    ]
+  },
+  {
+    "Name": "T5",
+    "TerritoryID": 5,
+    "TerritoryName": "Grimrest",
+    "bIsCapital": false,
+    "ContinentID": 0,
+    "Location": "(X=350.000000,Y=-1610.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      4,
+      6,
+      37
+    ]
+  },
+  {
+    "Name": "T6",
+    "TerritoryID": 6,
+    "TerritoryName": "Lakehold",
+    "bIsCapital": false,
+    "ContinentID": 0,
+    "Location": "(X=250.000000,Y=-1060.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      4,
+      5,
+      5,
+      33,
+      34,
+      37
+    ]
+  },
+  {
+    "Name": "T7",
+    "TerritoryID": 7,
+    "TerritoryName": "Argoth",
+    "bIsCapital": false,
+    "ContinentID": 0,
+    "Location": "(X=-630.000000,Y=-1040.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      3,
+      4,
+      6,
+      8,
+      9,
+      33,
+      34
+    ]
+  },
+  {
+    "Name": "T8",
+    "TerritoryID": 8,
+    "TerritoryName": "Chala",
+    "bIsCapital": false,
+    "ContinentID": 1,
+    "Location": "(X=-1550.000000,Y=-1080.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      3,
+      7,
+      8,
+      11
+    ]
+  },
+  {
+    "Name": "T9",
+    "TerritoryID": 9,
+    "TerritoryName": "Rylan",
+    "bIsCapital": false,
+    "ContinentID": 1,
+    "Location": "(X=-1190.000000,Y=-510.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      8,
+      10,
+      11,
+      20,
+      33,
+      7
+    ]
+  },
+  {
+    "Name": "T10",
+    "TerritoryID": 10,
+    "TerritoryName": "Uris",
+    "bIsCapital": false,
+    "ContinentID": 1,
+    "Location": "(X=-1740.000000,Y=-290.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      11,
+      15,
+      9,
+      19,
+      20
+    ]
+  },
+  {
+    "Name": "T11",
+    "TerritoryID": 11,
+    "TerritoryName": "Achre",
+    "bIsCapital": true,
+    "ContinentID": 1,
+    "Location": "(X=-2380.000000,Y=-750.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      8,
+      9,
+      10,
+      12,
+      13
+    ]
+  },
+  {
+    "Name": "T12",
+    "TerritoryID": 12,
+    "TerritoryName": "Erif",
+    "bIsCapital": false,
+    "ContinentID": 2,
+    "Location": "(X=-3110.000000,Y=-1010.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      11,
+      13,
+      42
+    ]
+  },
+  {
+    "Name": "T13",
+    "TerritoryID": 13,
+    "TerritoryName": "Nevar",
+    "bIsCapital": false,
+    "ContinentID": 1,
+    "Location": "(X=-3330.000000,Y=-550.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      12,
+      11,
+      14
+    ]
+  },
+  {
+    "Name": "T14",
+    "TerritoryID": 14,
+    "TerritoryName": "Frayton",
+    "bIsCapital": false,
+    "ContinentID": 0,
+    "Location": "(X=-3210.000000,Y=-150.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      13,
+      15,
+      16
+    ]
+  },
+  {
+    "Name": "T15",
+    "TerritoryID": 15,
+    "TerritoryName": "Past Fields",
+    "bIsCapital": false,
+    "ContinentID": 1,
+    "Location": "(X=-2480.000000,Y=20.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      16,
+      14,
+      10,
+      18,
+      19
+    ]
+  },
+  {
+    "Name": "T16",
+    "TerritoryID": 16,
+    "TerritoryName": "Spring Isle",
+    "bIsCapital": false,
+    "ContinentID": 1,
+    "Location": "(X=-3610.000000,Y=540.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      15,
+      14,
+      18,
+      17
+    ]
+  },
+  {
+    "Name": "T17",
+    "TerritoryID": 17,
+    "TerritoryName": "Sunder Isle",
+    "bIsCapital": false,
+    "ContinentID": 2,
+    "Location": "(X=-3280.000000,Y=1330.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      16,
+      18,
+      30
+    ]
+  },
+  {
+    "Name": "T18",
+    "TerritoryID": 18,
+    "TerritoryName": "Sugiria",
+    "bIsCapital": true,
+    "ContinentID": 2,
+    "Location": "(X=-2480.000000,Y=740.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      16,
+      15,
+      17,
+      19,
+      22,
+      21
+    ]
+  },
+  {
+    "Name": "T19",
+    "TerritoryID": 19,
+    "TerritoryName": "Blindshade",
+    "bIsCapital": false,
+    "ContinentID": 2,
+    "Location": "(X=-1520.000000,Y=480.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      15,
+      10,
+      18,
+      20,
+      22,
+      21,
+      0
+    ]
+  },
+  {
+    "Name": "T20",
+    "TerritoryID": 20,
+    "TerritoryName": "Whimswallow",
+    "bIsCapital": false,
+    "ContinentID": 2,
+    "Location": "(X=-830.000000,Y=220.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      10,
+      9,
+      19,
+      22,
+      26,
+      33,
+      25,
+      0
+    ]
+  },
+  {
+    "Name": "T21",
+    "TerritoryID": 21,
+    "TerritoryName": "Forgotten Coast",
+    "bIsCapital": false,
+    "ContinentID": 2,
+    "Location": "(X=-1740.000000,Y=1390.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      18,
+      19,
+      22
+    ]
+  },
+  {
+    "Name": "T22",
+    "TerritoryID": 22,
+    "TerritoryName": "Oria",
+    "bIsCapital": false,
+    "ContinentID": 2,
+    "Location": "(X=-1100.000000,Y=1030.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      21,
+      18,
+      19,
+      20,
+      25,
+      23
+    ]
+  },
+  {
+    "Name": "T23",
+    "TerritoryID": 23,
+    "TerritoryName": "Brell",
+    "bIsCapital": false,
+    "ContinentID": 3,
+    "Location": "(X=-270.000000,Y=1400.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      21,
+      22,
+      25,
+      24
+    ]
+  },
+  {
+    "Name": "T24",
+    "TerritoryID": 24,
+    "TerritoryName": "Revel",
+    "bIsCapital": true,
+    "ContinentID": 3,
+    "Location": "(X=250.000000,Y=1320.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      23,
+      25
+    ]
+  },
+  {
+    "Name": "T25",
+    "TerritoryID": 25,
+    "TerritoryName": "Velaria",
+    "bIsCapital": false,
+    "ContinentID": 3,
+    "Location": "(X=30.000000,Y=790.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      22,
+      20,
+      24,
+      23,
+      26,
+      27
+    ]
+  },
+  {
+    "Name": "T26",
+    "TerritoryID": 26,
+    "TerritoryName": "Essivar",
+    "bIsCapital": false,
+    "ContinentID": 3,
+    "Location": "(X=10.000000,Y=340.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      25,
+      20,
+      27,
+      33,
+      34,
+      35
+    ]
+  },
+  {
+    "Name": "T27",
+    "TerritoryID": 27,
+    "TerritoryName": "Caldemire",
+    "bIsCapital": false,
+    "ContinentID": 3,
+    "Location": "(X=980.000000,Y=580.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      25,
+      26,
+      28,
+      31,
+      35
+    ]
+  },
+  {
+    "Name": "T28",
+    "TerritoryID": 28,
+    "TerritoryName": "HazelHallow",
+    "bIsCapital": false,
+    "ContinentID": 4,
+    "Location": "(X=1550.000000,Y=980.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      25,
+      27,
+      31,
+      29
+    ]
+  },
+  {
+    "Name": "T29",
+    "TerritoryID": 29,
+    "TerritoryName": "Sirholde",
+    "bIsCapital": false,
+    "ContinentID": 4,
+    "Location": "(X=2250.000000,Y=1330.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      30,
+      28,
+      31
+    ]
+  },
+  {
+    "Name": "T30",
+    "TerritoryID": 30,
+    "TerritoryName": "Styr",
+    "bIsCapital": false,
+    "ContinentID": 4,
+    "Location": "(X=2830.000000,Y=1130.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      29,
+      31,
+      17
+    ]
+  },
+  {
+    "Name": "T31",
+    "TerritoryID": 31,
+    "TerritoryName": "Dawnmere",
+    "bIsCapital": true,
+    "ContinentID": 4,
+    "Location": "(X=1900.000000,Y=280.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      27,
+      28,
+      29,
+      30,
+      32,
+      35,
+      36
+    ]
+  },
+  {
+    "Name": "T32",
+    "TerritoryID": 32,
+    "TerritoryName": "Killbrooke",
+    "bIsCapital": false,
+    "ContinentID": 4,
+    "Location": "(X=2550.000000,Y=-40.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      31,
+      36,
+      41
+    ]
+  },
+  {
+    "Name": "T33",
+    "TerritoryID": 33,
+    "TerritoryName": "Broken Plains",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=-230.000000,Y=-290.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      7,
+      6,
+      9,
+      20,
+      26,
+      34
+    ]
+  },
+  {
+    "Name": "T34",
+    "TerritoryID": 34,
+    "TerritoryName": "Everlands",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=490.000000,Y=-430.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      6,
+      7,
+      26,
+      33,
+      35,
+      37
+    ]
+  },
+  {
+    "Name": "T35",
+    "TerritoryID": 35,
+    "TerritoryName": "Vigilmoore",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=1210.000000,Y=-190.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      26,
+      27,
+      31,
+      34,
+      36
+    ]
+  },
+  {
+    "Name": "T36",
+    "TerritoryID": 36,
+    "TerritoryName": "Vulkrum",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=1700.000000,Y=-790.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      31,
+      32,
+      35,
+      41,
+      38,
+      39,
+      37
+    ]
+  },
+  {
+    "Name": "T37",
+    "TerritoryID": 37,
+    "TerritoryName": "Timber Rock",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=1040.000000,Y=-1170.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      36,
+      34,
+      38,
+      5,
+      6
+    ]
+  },
+  {
+    "Name": "T38",
+    "TerritoryID": 38,
+    "TerritoryName": "Omenwhick",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=1810.000000,Y=-1560.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      36,
+      37,
+      39
+    ]
+  },
+  {
+    "Name": "T39",
+    "TerritoryID": 39,
+    "TerritoryName": "Armens Grasp",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=2200.000000,Y=-1290.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      38,
+      37,
+      40,
+      41,
+      36
+    ]
+  },
+  {
+    "Name": "T40",
+    "TerritoryID": 40,
+    "TerritoryName": "Volkridge",
+    "bIsCapital": true,
+    "ContinentID": 5,
+    "Location": "(X=2890.000000,Y=-1740.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      39,
+      42
+    ]
+  },
+  {
+    "Name": "T41",
+    "TerritoryID": 41,
+    "TerritoryName": "Bakas",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=2460.000000,Y=-770.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      32,
+      38,
+      40,
+      42
+    ]
+  },
+  {
+    "Name": "T42",
+    "TerritoryID": 42,
+    "TerritoryName": "Kesis",
+    "bIsCapital": false,
+    "ContinentID": 5,
+    "Location": "(X=3100.000000,Y=-930.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      12,
+      40,
+      41
+    ]
+  },
+  {
+    "Name": "NewRow",
+    "TerritoryID": 43,
+    "TerritoryName": "HowlingViel",
+    "bIsCapital": true,
+    "ContinentID": 0,
+    "Location": "(X=-2500.000000,Y=-1600.000000,Z=88.000000)",
+    "bUseDataTableLocation": true,
+    "bOverrideAdjacency": true,
+    "AdjacentTerritoryIDs": [
+      1
+    ]
+  }
+]

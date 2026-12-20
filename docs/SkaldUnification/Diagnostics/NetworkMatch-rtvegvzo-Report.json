@@ -1,0 +1,62 @@
+{
+  "passed": true,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-rtvegvzo",
+  "runtime_seconds": 137.26068959990516,
+  "budgets_seconds": {
+    "startup": 180,
+    "overall": 300,
+    "idle": 120
+  },
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": true,
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "BattlePreparation": true,
+    "FighterSelectionSubmitted": true,
+    "BattleLoaded": true,
+    "BattleRound": true,
+    "TacticalAttackStarted": true,
+    "BattleReturned": true,
+    "DiceAgreement": true,
+    "TurnResumed": true,
+    "BattleReportDisplayed": true,
+    "BattleReportClosed": true,
+    "PublicStateAgreement": true
+  },
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  },
+  "observation": {
+    "host_traffic": [
+      "Stage=PlacementEnded InBytes=23916 OutBytes=42531",
+      "Stage=BattleLoaded InBytes=56888 OutBytes=73104",
+      "Stage=BattleRound InBytes=112224 OutBytes=127930",
+      "Stage=BattleReturned InBytes=174135 OutBytes=198673"
+    ],
+    "client_traffic": [
+      "Stage=PlacementEnded InBytes=89352 OutBytes=13926",
+      "Stage=BattleLoaded InBytes=146982 OutBytes=29852",
+      "Stage=BattleRound InBytes=253514 OutBytes=56828",
+      "Stage=BattleReturned InBytes=399506 OutBytes=88090"
+    ],
+    "dice_captures": [
+      "Host-Dice-Initiative.png",
+      "Host-Dice-Attack.png",
+      "Client-Dice-Initiative.png",
+      "Client-Dice-Attack.png"
+    ]
+  }
+}

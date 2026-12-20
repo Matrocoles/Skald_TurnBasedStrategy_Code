@@ -1,0 +1,36 @@
+Selected lines from TabletopUnification_Rebuild.log
+Reflection code generated for SkaldEditor in 2.6471451 seconds
+Using Visual Studio 2022 14.38.33145 toolchain (C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130) and Windows 10.0.22621.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+License not activated:
+[1/29] Compile [x64] Module.Skald.8.cpp (0:05.06 at +0:00)
+[2/29] Compile [x64] DeployUnitsValidationTest.cpp (0:05.28 at +0:00)
+[3/29] Compile [x64] ChoosePlayerWidget.cpp (0:06.11 at +0:00)
+[4/29] Compile [x64] ArmyPlacementInitiativeTest.cpp (0:06.12 at +0:00)
+[5/29] Compile [x64] DeployUnitsReplicationTest.cpp (0:06.12 at +0:00)
+[6/29] Compile [x64] AIDecisionFlowTest.cpp (0:06.25 at +0:00)
+[7/29] Compile [x64] FullTurnFlowTest.cpp (0:06.85 at +0:00)
+[8/29] Compile [x64] Module.Skald.7.cpp (0:07.31 at +0:00)
+[9/29] Compile [x64] SkaldAutomationTestHelpers.cpp (0:03.40 at +0:06)
+[10/29] Compile [x64] RegisterPlayerRetryTest.cpp (0:04.87 at +0:05)
+[11/29] Compile [x64] SaveGameWidget.cpp (0:06.12 at +0:06)
+[12/29] Compile [x64] OpeningChoiceWidget.cpp (0:07.67 at +0:05)
+[13/29] Compile [x64] Skald_BattleLevelManager.cpp (0:05.96 at +0:07)
+[14/29] Compile [x64] Skald_AIController.cpp (0:11.03 at +0:06)
+[15/29] Compile [x64] SkaldMainHUDWidget.cpp (0:11.32 at +0:06)
+[16/29] Compile [x64] Skald_BattleGameMode.cpp (0:11.18 at +0:06)
+[17/29] Compile [x64] Skald_PlayerCharacter.cpp (0:07.53 at +0:12)
+[18/29] Compile [x64] Skald_GameInstance.cpp (0:10.86 at +0:09)
+[19/29] Compile [x64] TerminalMatchTest.cpp (0:05.75 at +0:17)
+[20/29] Compile [x64] StrategicCommandAuthorityTest.cpp (0:06.09 at +0:17)
+[21/29] Compile [x64] TerritorySelectionTest.cpp (0:06.34 at +0:18)
+[22/29] Compile [x64] Skald_TurnManager.cpp (0:13.04 at +0:13)
+[23/29] Compile [x64] TotalWarSetup.cpp (0:06.68 at +0:19)
+[24/29] Compile [x64] Skald_GameMode.cpp (0:17.51 at +0:10)
+[25/29] Compile [x64] WorldMap.cpp (0:07.79 at +0:20)
+[26/29] Compile [x64] Skald_PlayerController.cpp (0:17.14 at +0:12)
+[27/29] Link [x64] UnrealEditor-Skald.lib (0:00.50 at +0:29)
+[28/29] Link [x64] UnrealEditor-Skald.dll (0:02.40 at +0:29)
+[29/29] WriteMetadata SkaldEditor.target (0:00.31 at +0:32)
+    Rebuild All: 1 succeeded, 0 failed, 0 skipped
+   - License not activated
+Total execution time: 44.46 seconds

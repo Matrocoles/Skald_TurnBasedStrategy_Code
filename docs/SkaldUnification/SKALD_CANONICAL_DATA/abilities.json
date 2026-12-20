@@ -1,0 +1,618 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 68,
+  "entries": [
+    {
+      "id": "FAC-KIN-001",
+      "name": "Steadfast Discipline",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 82
+      },
+      "text": "**Availability:** Battle start. **Type:** Optional reroll. **Cost:** None. **Limit:** Once per fighter per round. After a failed personal melee hit roll, reroll one die, including bonus dice, Frenzy, Brace or secondary melee attacks. Accept final result; no die rerolled twice. No ranged, spell, Cover, Friendly Fire, Charge, Disengage, structural or machine reroll. Eligible criticals from rerolls can trigger Battle Flow within its cap.\n\n---"
+    },
+    {
+      "fighter_id": "KIN-01",
+      "heading": "Unique ability — Shield Wall (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 143
+      },
+      "text": "**Type:** Automatic continuous defence. **Additional action cost:** None. **Limit:** Continuous.\n\n**Trigger / declaration:** Within 1 in of another living, standing friendly Sword & Shield fighter, measured unobstructed base-to-base in 3D. Supporter may be engaged or locked.\n\n**Effect / duration / restrictions:** +1 Armour against melee and ranged attacks, including direct ranged artillery, not spells, Charge or falling damage. No additional bonus for multiple supporters. Other shield-bearing classes do not qualify. The recipient may be Knocked Down; the supporter may not."
+    },
+    {
+      "fighter_id": "KIN-02",
+      "heading": "Unique ability — Battle Flow (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 164
+      },
+      "text": "**Type:** Optional critical-triggered bonus dice. **Additional action cost:** None. **Limit:** At most two added dice per full Attack.\n\n**Trigger / declaration:** Each final critical hit in a full melee Attack, including artifact dice, rerolled dice and Battle Flow dice.\n\n**Effect / duration / restrictions:** Add one die against the original target per qualifying critical, up to two total Battle Flow dice. Resolve all dice before damage. The cap refreshes for each full Attack, not each hit. All final dice count for Precision."
+    },
+    {
+      "fighter_id": "KIN-03",
+      "heading": "Unique ability — Volley Shot (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 185
+      },
+      "text": "**Type:** Optional pre-roll modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Declare bow Attack before Friendly Fire or cover; no actual movement earlier in activation.\n\n**Effect / duration / restrictions:** Add one bow die (2 to 3 before other bonuses). Range remains 3–12 in. May move afterwards; Stand Up or Interact without movement does not disqualify. Spent on declaration even if redirected or stopped by cover. No melee bonus."
+    },
+    {
+      "fighter_id": "KIN-03",
+      "heading": "Melee engagement",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 193
+      },
+      "text": "An Archer engaged within **1 in** of an enemy can **only use its sword/melee profile**, not its bow, until the engagement ends."
+    },
+    {
+      "fighter_id": "KIN-04",
+      "heading": "Unique ability — Break Line (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 210
+      },
+      "text": "**Type:** Automatic post-Attack debuff. **Additional action cost:** None. **Limit:** Each eligible full melee Attack.\n\n**Trigger / declaration:** At least two final successful hits against the same enemy, including criticals, artifact dice and rerolls.\n\n**Effect / duration / restrictions:** After resolving the whole Attack, surviving target suffers −1 ARM until round end. Criticals count as one hit each. No retroactive change to hit rolls. Repeated Break Line effects do not stack; different named debuffs may combine."
+    },
+    {
+      "fighter_id": "KIN-05",
+      "heading": "Unique ability — Sweeping Cut (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 231
+      },
+      "text": "**Type:** Optional secondary melee attack. **Additional action cost:** None. **Limit:** Once per full melee Attack.\n\n**Trigger / declaration:** Complete a legal full melee Attack against an enemy, whether it hits, misses or fails cover; unlocked before that Attack.\n\n**Effect / duration / restrictions:** Resolve exactly one die against a different legal enemy within 1 in of the attacker using the melee profile and its own cover. May act after primary target dies. Steadfast Discipline may reroll if available; no extra dice or recursion. Resolve before next action."
+    },
+    {
+      "fighter_id": "KIN-06",
+      "heading": "Unique ability — Brace (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 252
+      },
+      "text": "**Type:** Optional entry reaction. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Standing, previously unengaged Spear fighter; enemy enters ordinary 1-in engagement through movement or legal landing, not deployment or the Spear’s own movement.\n\n**Effect / duration / restrictions:** Choose immediately whether to resolve one reaction die using spear POW 4 and Wound 2/4 before further movement or Charge impact. Declining preserves use; may react after own activation. Already engaged or Knocked Down cannot react. Steadfast Discipline and applicable Power modifiers permitted; no extra dice. Kill cancels incoming fighter’s remaining action."
+    },
+    {
+      "fighter_id": "KIN-07",
+      "heading": "Unique ability — Arcane Ward (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 273
+      },
+      "text": "**Type:** Optional total-damage defence. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** After calculating incoming positive damage, before deducting HP.\n\n**Effect / duration / restrictions:** Reduce one damage event by 1 HP, minimum zero. Eligible against melee, ranged, spells, reactions, artillery, Charge, splash, falling and accidental Friendly Fire. Not a voluntary HP cost. Multi-die attack against Mage is one event. May use while Knocked Down. Cannot retroactively undo damage or protect against unlocking event. Zero damage may satisfy Survive the Blow only for an eligible Attack."
+    },
+    {
+      "fighter_id": "KIN-07",
+      "heading": "Mage-specific notes",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 281
+      },
+      "text": "- Mage melee range is confirmed as **1 in**.\n- **Arcane Focus** is a feat available to **Mages only**; Mages can also complete any of the universal feats.\n- While engaged within 1 in, the Mage must use its **melee** attack profile rather than its ranged spell profile."
+    },
+    {
+      "fighter_id": "KIN-08",
+      "heading": "Inherent abilities — Mounted Momentum and Charge",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 300
+      },
+      "text": "Available from battle start. Once per battle round, after one normal Move action traveling at least 3 in, add one die to the next eligible melee Attack action during the same activation (Volume I §5.1.3). Use the Cavalry Charge impact thresholds in Volume I §13.5.2. Printed ATK, Charge damage and all other movement and impact restrictions remain unchanged."
+    },
+    {
+      "fighter_id": "KIN-08",
+      "heading": "Unique ability — Valiant Breakthrough (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 304
+      },
+      "text": "**Type:** Automatic movement-triggered damage modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** At least 3 in cumulative actual voluntary movement earlier in same activation, while unlocked (Volume I §10.7).\n\n**Effect / duration / restrictions:** Next eligible full melee Attack adds 1 HP to one normal hit (2 to 3); criticals unchanged. Spent even if no normal hit or failed cover. May combine with Mounted Momentum. No Charge, structure or reaction bonus."
+    },
+    {
+      "fighter_id": "KIN-09",
+      "heading": "Unique ability — Raking Dive (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 325
+      },
+      "text": "**Type:** Automatic movement-triggered dice modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** At least 4 in cumulative voluntary horizontal travel while unlocked in current activation; legal landing before attack.\n\n**Effect / duration / restrictions:** Next eligible full melee Attack gains one die (4 to 5 before artifacts). May distribute with Frenzy. Consumed even if cover fails; expires at activation end. No Charge, structural or reaction bonus; vertical travel does not count."
+    },
+    {
+      "fighter_id": "KIN-09",
+      "heading": "Inherent ability — Flying (available from battle start; Amendment #74)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 333
+      },
+      "text": "**Flying** is available to the Battle Gryphon **without unlocking a feat**. During a Move action, its **vertical ascent and descent do not count** toward its **8-in Movement allowance**; only horizontal travel counts toward the allowance. The Battle Gryphon must end **each activation securely supported on a platform or the battlefield floor**, with its whole base placed safely; it cannot end the activation airborne. It is currently the **only Flying fighter** in Skald.\n\n**Amendment #75:** The Gryphon may **fly over enemy-occupied spaces and obstacles and directly reach elevated siege positions**, provided it stays within its horizontal 8-in Move and can end the activation with its entire base securely supported. This does not create extra attack actions or immunity.\n\nFlying is **separate from feat-unlocked Raking Dive**. Raking Dive retains its requirement to move at least **4 in** in the activation before its eligible melee Attack action; uncounted vertical distance does not provide extra counted movement. Deploy on a legal supporting surface; land before Attack/Interact. Overflight alone does not trigger engagement-entry reactions; resolve eligible reactions when landing (Volume I §13.4). Ordinary occupied-space overflight and elevated siege access are **permitted**. Flying does not add any unlisted attack or immunity."
+    },
+    {
+      "fighter_id": "KIN-09",
+      "heading": "Inherent ability — Frenzy (available from battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 341
+      },
+      "text": "May allocate the available dice of a full melee Attack action among multiple legal enemy fighters, declared before rolling. Resolve using Volume I §5.1.2; no extra dice or actions are granted and the ability does not apply to Charge or structural attacks."
+    },
+    {
+      "fighter_id": "KIN-10",
+      "heading": "Shared action — Mend (available at battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 360
+      },
+      "text": "Use Volume I §4.1: one action, another living visible ally within 3 in, 1D6 HP capped at maximum, once per healer and recipient per round. Full-HP allies are eligible; no self-Mend, engaged or Knocked Down healer, ladder carrier/climber, resurrection or feat from Mend itself."
+    },
+    {
+      "fighter_id": "KIN-10",
+      "heading": "Unique ability — Sanctuary (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 364
+      },
+      "text": "**Type:** Automatic Mend modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Legal Mend of living ally at or below floor(maximum HP / 2) before healing roll.\n\n**Effect / duration / restrictions:** Restore 1D6 + 2 HP capped at maximum. All Mend restrictions apply; no extra action, range or feat. Healers cannot earn Arcane Focus.\n\n---"
+    },
+    {
+      "fighter_id": "KIN-11",
+      "heading": "Shared action — Inspire (available at battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 391
+      },
+      "text": "Use Volume I §4.1.1: spend one normal action to grant one or two other living friendly non-Morale fighters within 3 in +1 attack die each on their next eligible full personal Attack this round. Once per musician and recipient per round; no self-Inspire or other Morale recipient, no complete solid obstruction, no Inspire while engaged, Knocked Down, carrying/climbing a ladder or operating siege equipment. No extra action, aura, feat or campaign effect. May combine with eligible modifiers and persists after source death until ordinary expiry."
+    },
+    {
+      "fighter_id": "KIN-11",
+      "heading": "Unique ability — Courage of the Lion (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 395
+      },
+      "text": "**Type:** Optional Inspire-triggered support modifier. **Additional action cost:** None. **Limit:** Once per musician per round as part of Inspire; one enhanced recipient.\n\n**Trigger / declaration:** Declare legal Inspire with this unique ability already unlocked; select one of its recipients to receive the additional effect. The chosen recipient also receives ordinary Inspire.\n\n**Effect / duration / restrictions:** The selected ally gains +1 POW for its next eligible full personal melee Attack against an enemy fighter this round. Apply before hit rolls, including every target allocation of a Frenzy Attack. This bonus is consumed on declaration of that Attack even if cover prevents it. Ranged, spell, structural, secondary and reaction attacks and Charge impacts neither benefit nor consume it. The additional effect expires at round end if unused and is independent of the shared Inspire attack die. Apply all §4.1.1 restrictions, including the recipient limit and no stacking of repeated named effects. Neither Inspire nor this enhancement grants a feat by itself; Arcane Focus is Mage-only.\n\n---"
+    },
+    {
+      "id": "FAC-IRN-001",
+      "name": "Blood Fury",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 453
+      },
+      "text": "**Availability:** Battle start. **Type:** Automatic earning, optional bonus full Attack. **Cost:** None. **Limit:** Once per fighter per activation. A personal enemy kill during own activation (including melee, ranged, spell, Charge, Frenzy and damaging abilities such as Wild Magic) earns one full bonus Attack, usable after the entire triggering action or later that activation, even after second normal action. Must be alive and legally able to attack; unused bonus expires at activation end. Cannot substitute for another action or refresh limits. No kills from enemy-activation reactions, friendly damage, structures or artillery; kills from bonus Attack or its attached effects cannot generate another Blood Fury. Newly unlocked abilities may modify the bonus if independently eligible.\n\n---"
+    },
+    {
+      "fighter_id": "IRN-01",
+      "heading": "Unique ability — Bellowing Challenge (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 514
+      },
+      "text": "**Type:** Automatic defensive Power modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** First full enemy melee Attack targeting this fighter each round.\n\n**Effect / duration / restrictions:** −1 incoming POW for all dice allocated to this fighter; expires after Attack, even if misses or cover fails. Applies to Blood Fury and Frenzy allocations; not ranged, spell, reactions, secondary attacks or Charge. Available while Knocked Down."
+    },
+    {
+      "fighter_id": "IRN-02",
+      "heading": "Unique ability — Savage Strikes (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 535
+      },
+      "text": "**Type:** Automatic critical modifier. **Additional action cost:** None. **Limit:** Every eligible full melee Attack.\n\n**Trigger / declaration:** Roll final natural 5 or 6.\n\n**Effect / duration / restrictions:** Both results hit and are critical; printed Wound remains 1/2 (apply eligible artifact damage modifiers under Volume I §14). Applies to artifact dice and Blood Fury. Natural 5 does not earn Critical Strike; structural attacks use ordinary critical rules."
+    },
+    {
+      "fighter_id": "IRN-03",
+      "heading": "Unique ability — Gutter Shot (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 556
+      },
+      "text": "**Type:** Automatic bow Power modifier. **Additional action cost:** None. **Limit:** Every eligible bow Attack.\n\n**Trigger / declaration:** Actual target within 6 in, subject to printed bow range 3–12 in and Friendly Fire exceptions.\n\n**Effect / duration / restrictions:** +1 bow POW (3 to 4). Determine after redirection; no stationary requirement. May enhance Blood Fury bow Attack. No melee bonus."
+    },
+    {
+      "fighter_id": "IRN-03",
+      "heading": "Melee engagement",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 564
+      },
+      "text": "An Orc Archer engaged within **1 in** of an enemy **may only attack using its melee profile**; it cannot fire the bow while engaged."
+    },
+    {
+      "fighter_id": "IRN-04",
+      "heading": "Unique ability — Skull Splitter (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 581
+      },
+      "text": "**Type:** Automatic per-critical damage modifier. **Additional action cost:** None. **Limit:** Each eligible melee critical.\n\n**Trigger / declaration:** Final successful critical hit.\n\n**Effect / duration / restrictions:** +1 HP per critical (printed 7 to 8 before other eligible modifiers); printed normal Wound 3 unchanged by this ability. Artifact dice and Blood Fury qualify. Apply before defensive reductions. Structural attacks use printed 3/7."
+    },
+    {
+      "fighter_id": "IRN-05",
+      "heading": "Unique ability — Brutal Momentum (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 602
+      },
+      "text": "**Type:** Optional movement-triggered damage modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Complete a normal Move involving actual movement while unlocked; declare before next eligible full melee Attack rolls in same activation.\n\n**Effect / duration / restrictions:** +1 damage to one normal hit (2 to 3), critical 6 unchanged. No minimum distance; Disengage, free Moves, Charge or forced displacement do not qualify. Spent on declaration even if no normal hit or cover fails. Blood Fury eligible."
+    },
+    {
+      "fighter_id": "IRN-06",
+      "heading": "Unique ability — Skwer (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 623
+      },
+      "text": "**Type:** Optional entry reaction. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Same entry and prior-unengaged conditions as Brace; standing, unlocked before trigger.\n\n**Effect / duration / restrictions:** Choose immediately to roll exactly one melee die, POW 5, normal Wound 3 (printed 2 + 1), critical 5, before further movement or impact. Declining preserves use. Applicable Power modifiers permitted; no extra dice. A kill during enemy activation does not earn Blood Fury."
+    },
+    {
+      "fighter_id": "IRN-07",
+      "heading": "Unique ability — Wild Magic (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 644
+      },
+      "text": "**Type:** Automatic spell-critical splash. **Additional action cost:** None. **Limit:** Each eligible spell critical.\n\n**Trigger / declaration:** Final spell critical hit during full Attack, including Blood Fury.\n\n**Effect / duration / restrictions:** Each critical causes 1 HP splash to every other enemy within 1 in unobstructed 3D base-edge distance from actual target (including redirected ally as centre). Determine recipients before removing primary; primary excluded, other allies unaffected. Solid terrain blocks; no cover roll or hit roll for splash. Combine splash per recipient into one separate event, ignore Armour; no recursive splash. Eligible enemy HP loss/kills may earn First Blood, Kill Shot and Blood Fury (no chaining); Arcane Ward applies, not Ancestral Fortitude or Survive the Blow. No structural splash."
+    },
+    {
+      "fighter_id": "IRN-07",
+      "heading": "Mage-specific notes",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 652
+      },
+      "text": "- **Arcane Focus** is a feat available only to Mages, in addition to all common feats.\n- When engaged within **1 in**, an Orc Mage uses its **melee** profile instead of its ranged spell profile.\n- The Orc Mage **spell Power is 5** (Change #69); its melee Power remains **4**, with **2/3** Wound. All other spell and melee values are unchanged."
+    },
+    {
+      "fighter_id": "IRN-08",
+      "heading": "Inherent abilities — Mounted Momentum and Charge",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 671
+      },
+      "text": "Available from battle start. Once per battle round, after one normal Move action traveling at least 3 in, add one die to the next eligible melee Attack action during the same activation (Volume I §5.1.3). Use the Cavalry Charge impact thresholds in Volume I §13.5.2. Printed ATK, Charge damage and all other movement and impact restrictions remain unchanged."
+    },
+    {
+      "fighter_id": "IRN-08",
+      "heading": "Unique ability — Savage Pursuit (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 675
+      },
+      "text": "**Type:** Optional retained bonus Move. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Personally kill an enemy during own activation with ability already unlocked, including Charge or Blood Fury.\n\n**Effect / duration / restrictions:** Earn one free Move up to 3 in, usable after current action concludes or later in that activation when unengaged; expires at activation end. Normal terrain and reactions apply. Cannot substitute for Disengage, Charge, retreat or Attack, or qualify for Mounted Momentum. If still engaged, may wait until legally unengaged."
+    },
+    {
+      "fighter_id": "IRN-09",
+      "heading": "Unique ability — Regeneration (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 696
+      },
+      "text": "**Type:** Automatic activation-start healing. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Beginning of Troll’s activation, alive and unlocked.\n\n**Effect / duration / restrictions:** Restore 1 HP up to maximum 50, including while engaged, Knocked Down or on a legal ladder. Independent of Mend. No additional healing from bonus actions; no resurrection, troop restoration or phase-transition healing."
+    },
+    {
+      "fighter_id": "IRN-09",
+      "heading": "Inherent ability — Frenzy (available from battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 704
+      },
+      "text": "May allocate the available dice of a full melee Attack action among multiple legal enemy fighters, declared before rolling. Resolve using Volume I §5.1.2; no extra dice or actions are granted and the ability does not apply to Charge or structural attacks."
+    },
+    {
+      "fighter_id": "IRN-10",
+      "heading": "Shared action — Mend (available at battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 723
+      },
+      "text": "Use Volume I §4.1: one action, another living visible ally within 3 in, 1D6 HP capped at maximum, once per healer and recipient per round. Full-HP allies are eligible; no self-Mend, engaged or Knocked Down healer, ladder carrier/climber, resurrection or feat from Mend itself."
+    },
+    {
+      "fighter_id": "IRN-10",
+      "heading": "Unique ability — Blood Covenant (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 727
+      },
+      "text": "**Type:** Optional Mend modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Declare legal Mend; Shaman must have at least 3 HP.\n\n**Effect / duration / restrictions:** Pay 2 own HP before rolling, remaining at least 1 HP; restore 1D6 + 3 to recipient, capped at maximum. Sacrifice is a cost, not incoming damage, and cannot be reduced, redirected, prevented or earn feats. No refund for excess healing. All Mend restrictions and Mage-only Arcane Focus exclusion apply.\n\n---"
+    },
+    {
+      "fighter_id": "IRN-11",
+      "heading": "Shared action — Inspire (available at battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 754
+      },
+      "text": "Use Volume I §4.1.1: spend one normal action to grant one or two other living friendly non-Morale fighters within 3 in +1 attack die each on their next eligible full personal Attack this round. Once per musician and recipient per round; no self-Inspire or other Morale recipient, no complete solid obstruction, no Inspire while engaged, Knocked Down, carrying/climbing a ladder or operating siege equipment. No extra action, aura, feat or campaign effect. May combine with eligible modifiers and persists after source death until ordinary expiry."
+    },
+    {
+      "fighter_id": "IRN-11",
+      "heading": "Unique ability — Rhythm of Carnage (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 758
+      },
+      "text": "**Type:** Optional Inspire-triggered support modifier. **Additional action cost:** None. **Limit:** Once per musician per round as part of Inspire; one enhanced recipient.\n\n**Trigger / declaration:** Declare legal Inspire with this unique ability already unlocked; select one of its recipients to receive the additional effect. The chosen recipient also receives ordinary Inspire.\n\n**Effect / duration / restrictions:** The selected ally adds +1 HP damage to each of up to two successful normal hits on its next eligible full personal melee Attack against an enemy fighter this round, to a maximum +2 HP across that entire Attack, including all Frenzy allocations. Critical hits do not qualify. Apply before per-hit defences; resolve in declared target order, adding the bonus to the first two qualifying normal hits. No transfer to a resolved target. Consumed on declaration of the qualifying Attack, even if there are no normal hits or cover prevents it. Ranged, spell, structural, secondary and reaction attacks and Charge impacts neither benefit nor consume it. The additional effect expires at round end if unused and is independent of the shared Inspire attack die. Apply all §4.1.1 restrictions, including the recipient limit and no stacking of repeated named effects. Neither Inspire nor this enhancement grants a feat by itself; Arcane Focus is Mage-only.\n\n---"
+    },
+    {
+      "id": "FAC-RUN-001",
+      "name": "Ancestral Fortitude",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 820
+      },
+      "text": "**Availability:** Battle start. **Type:** Optional defensive reduction. **Cost:** None. **Limit:** Once per fighter per round. After per-hit modifiers and combined damage calculation, before HP deduction, reduce eligible incoming enemy weapon Attack damage by 1 HP, minimum 1. Includes direct artillery, enemy single-die reactions and secondary attacks as separate damage events. A total of 0 or 1 cannot consume this ability. Excludes Charge, splash, falling and friendly damage. May combine with other eligible defences (Volume I §10.5).\n\n---"
+    },
+    {
+      "fighter_id": "RUN-01",
+      "heading": "Unique ability — Iron Stance (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 861
+      },
+      "text": "**Type:** Automatic stationary defence. **Additional action cost:** None. **Limit:** Each qualifying completed activation.\n\n**Trigger / declaration:** Unlocked at activation start; complete activation with no actual movement, voluntary or forced.\n\n**Effect / duration / restrictions:** +1 ARM against next full Attack (melee, ranged, spell or direct artillery) before own next activation. Spent even if misses or cover fails. Engaged, Stand Up, Interact or failed Disengage without movement qualify. No secondary/reaction, Charge or splash consumption. Works while Knocked Down; combines with eligible defences."
+    },
+    {
+      "fighter_id": "RUN-02",
+      "heading": "Unique ability — Grudge Hew (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 882
+      },
+      "text": "**Type:** Automatic hit-triggered damage modifier. **Additional action cost:** None. **Limit:** Once per full Attack.\n\n**Trigger / declaration:** At least two final hits against same enemy including criticals and bonus dice.\n\n**Effect / duration / restrictions:** Add 1 HP to one normal hit; if only criticals, no bonus. Normal Wound 1 becomes 2 for that hit, critical 2 unchanged. Apply before defence; can trigger on each full Attack, not each hit. No structural bonus."
+    },
+    {
+      "fighter_id": "RUN-03",
+      "heading": "Unique ability — Anchored Shot (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 904
+      },
+      "text": "**Type:** Optional pre-roll damage modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Declare crossbow Attack before Friendly Fire/cover/hit rolls, with no actual movement earlier in activation.\n\n**Effect / duration / restrictions:** Add 1 damage to one normal hit (2 to 3), critical 3 unchanged. POW 4 and range 3–13 in unchanged. May move after shot; consumed on declaration even if redirected, no normal hit or failed cover. No melee bonus; engaged fighter uses sidearm."
+    },
+    {
+      "fighter_id": "RUN-04",
+      "heading": "Unique ability — Iron Hedge (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 925
+      },
+      "text": "**Type:** Optional movement-denial reaction. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Standing, unlocked, previously unengaged Spear; enemy voluntary movement enters 3-in weapon radius from outside, including eligible landing.\n\n**Effect / duration / restrictions:** Immediately end current Move (including free or Disengage movement), no damage. Declining preserves use; movement entirely within radius or forced displacement does not trigger. Other legal actions remain; interrupted Charge first Move loses remaining allowance but second committed Move remains, second interruption ends movement; impact only if all prerequisites met. Overflight alone does not trigger."
+    },
+    {
+      "fighter_id": "RUN-05",
+      "heading": "Unique ability — Cleave the Line (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 946
+      },
+      "text": "**Type:** Optional secondary melee attack. **Additional action cost:** None. **Limit:** Once per full Attack.\n\n**Trigger / declaration:** At least two final successful hits against primary enemy, including criticals and artifact dice.\n\n**Effect / duration / restrictions:** After primary damage resolve one die against a different enemy within 1 in of primary target and within legal 2-in axe reach; use primary’s last position if removed. Use melee profile, separate cover; no extra dice or recursion."
+    },
+    {
+      "fighter_id": "RUN-06",
+      "heading": "Unique ability — Hammerfall (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 967
+      },
+      "text": "**Type:** Automatic post-Attack debuff. **Additional action cost:** None. **Limit:** Each eligible full Attack.\n\n**Trigger / declaration:** At least two final hits against same enemy, including criticals and artifact dice.\n\n**Effect / duration / restrictions:** After Attack, surviving target suffers −1 POW for rest of round (minimum 1). No minimum damage required; affects all personal weapon profiles including reactions. No effect on printed structural eligibility/profile, machine attacks or Charge. Same effect does not stack; different named effects may combine."
+    },
+    {
+      "fighter_id": "RUN-07",
+      "heading": "Unique ability — Rune of Aegis (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 989
+      },
+      "text": "**Type:** Optional spell-triggered support. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Complete spell Attack with at least one final hit, including redirected hit or hit reduced to zero damage.\n\n**Effect / duration / restrictions:** Choose one other living ally within 3 in; +1 ARM against next full Attack including direct artillery until consumed or Mage’s next activation. No separate line-of-sight requirement; ally may be engaged or Knocked Down and may leave radius. Consumed even if Attack misses or cover fails. Reapplication replaces; source death expiry Volume I §10.6. No hit on failed cover."
+    },
+    {
+      "fighter_id": "RUN-08",
+      "heading": "Inherent abilities — Mounted Momentum and Charge",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1010
+      },
+      "text": "Available from battle start. Once per battle round, after one normal Move action traveling at least 3 in, add one die to the next eligible melee Attack action during the same activation (Volume I §5.1.3). Use the Cavalry Charge impact thresholds in Volume I §13.5.2. Printed ATK, Charge damage and all other movement and impact restrictions remain unchanged."
+    },
+    {
+      "fighter_id": "RUN-08",
+      "heading": "Unique ability — Tusked Impact (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1014
+      },
+      "text": "**Type:** Automatic movement-and-hit debuff. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** At least 3 in cumulative voluntary movement while unlocked in activation and at least one successful hit with full melee Attack.\n\n**Effect / duration / restrictions:** After qualifying Attack surviving target suffers −1 ARM until round end, minimum 1. No use consumed by misses or failed cover; no retroactive hit improvement or stacking with itself. May combine with Mounted Momentum and other named debuffs. No Charge impact effect."
+    },
+    {
+      "fighter_id": "RUN-09",
+      "heading": "Unique ability — Hornbreaker (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1035
+      },
+      "text": "**Type:** Automatic movement-triggered damage modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** At least 3 in cumulative voluntary movement while unlocked in current activation.\n\n**Effect / duration / restrictions:** Next eligible full melee Attack adds 2 HP to one normal hit (2 to 4; critical 5 unchanged). During Frenzy select one normal hit across whole Attack, may reserve for a later target but cannot alter already resolved damage. Spent even if no normal hits or all cover fails. No Charge, structures or reaction bonus."
+    },
+    {
+      "fighter_id": "RUN-09",
+      "heading": "Inherent ability — Frenzy (available from battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1043
+      },
+      "text": "May allocate the available dice of a full melee Attack action among multiple legal enemy fighters, declared before rolling. Resolve using Volume I §5.1.2; no extra dice or actions are granted and the ability does not apply to Charge or structural attacks."
+    },
+    {
+      "fighter_id": "RUN-10",
+      "heading": "Unique ability — Wardstone (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1060
+      },
+      "text": "**Type:** Optional Mend-triggered ward; automatic consumption. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Complete legal Mend, including on full-HP ally; choose whether to grant ward immediately.\n\n**Effect / duration / restrictions:** Recipient’s next successful individual weapon hit before Healer’s next activation loses 1 HP, minimum 1; normal hit first if several simultaneous hits, otherwise critical. Consumed even on 1-HP hit; misses and failed cover do not consume. Includes reaction, secondary, direct artillery and Friendly Fire hits; excludes Charge, falling and splash. No continued proximity required; reapplication replaces. Apply before combined damage reductions; source death expiry Volume I §10.6. All Mend limits apply.\n\n---"
+    },
+    {
+      "fighter_id": "RUN-11",
+      "heading": "Shared action — Inspire (available at battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1087
+      },
+      "text": "Use Volume I §4.1.1: spend one normal action to grant one or two other living friendly non-Morale fighters within 3 in +1 attack die each on their next eligible full personal Attack this round. Once per musician and recipient per round; no self-Inspire or other Morale recipient, no complete solid obstruction, no Inspire while engaged, Knocked Down, carrying/climbing a ladder or operating siege equipment. No extra action, aura, feat or campaign effect. May combine with eligible modifiers and persists after source death until ordinary expiry."
+    },
+    {
+      "fighter_id": "RUN-11",
+      "heading": "Unique ability — Call of the Ancestors (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1091
+      },
+      "text": "**Type:** Optional Inspire-triggered support modifier. **Additional action cost:** None. **Limit:** Once per musician per round as part of Inspire; one enhanced recipient.\n\n**Trigger / declaration:** Declare legal Inspire with this unique ability already unlocked; select one of its recipients to receive the additional effect. The chosen recipient also receives ordinary Inspire.\n\n**Effect / duration / restrictions:** The selected ally gains +1 ARM against its next full enemy Attack this round, including direct artillery. Apply to all dice directed at that recipient, including its allocated Frenzy group. The effect is consumed by the next eligible Attack even if it misses or fails its Cover Check. It does not protect against or get consumed by single-die secondary/reaction attacks, Charge, splash, falling or friendly damage. Apply before hit rolls; may combine with eligible Iron Stance, Rune of Aegis and other differently named defensive effects. It remains eligible while the recipient is Knocked Down. The additional effect expires at round end if unused and is independent of the shared Inspire attack die. Apply all §4.1.1 restrictions, including the recipient limit and no stacking of repeated named effects. Neither Inspire nor this enhancement grants a feat by itself; Arcane Focus is Mage-only.\n\n---"
+    },
+    {
+      "id": "FAC-OME-001",
+      "name": "Elven Precision",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1140
+      },
+      "text": "**Availability:** Battle start, including Ent. **Type:** Optional reroll. **Cost:** None. **Limit:** Once per fighter per round. Reroll one failed personal melee, ranged or spell hit die, including bonus dice, Frenzy, Counterthrust and secondary attacks. No movement prerequisite. Accept result; no die rerolled twice. No Cover, Friendly Fire, Charge, Disengage, structural or machine reroll."
+    },
+    {
+      "id": "FAC-OME-002",
+      "name": "Elven Agility",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1144
+      },
+      "text": "**Availability:** Battle start, all Omenwood except Ent. **Type:** Automatic continuous modifier. **Additional cost:** None. **Limit:** All eligible checks. Each Disengagement D6 succeeds on 3–6; all required checks must succeed. Includes Mounted Spearman special free Charge check; ordinary Disengage costs one action. Ent checks remain 4–6. No change to impact rolls, retreat, reactions or movement restrictions.\n\n---"
+    },
+    {
+      "fighter_id": "OME-01",
+      "heading": "Unique ability — Flowing Guard (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1185
+      },
+      "text": "**Type:** Automatic movement-triggered defence. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Complete one normal Move involving actual movement while unlocked.\n\n**Effect / duration / restrictions:** +1 ARM against next full melee Attack before own next activation; consumed even if misses or fails cover. No ranged, spell, Charge, reaction or secondary protection. No Disengage, forced movement or zero-distance Move qualification. Use spent when granted; remains while Knocked Down."
+    },
+    {
+      "fighter_id": "OME-02",
+      "heading": "Unique ability — Dancing Blades (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1206
+      },
+      "text": "**Type:** Automatic movement-triggered dice modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Any actual voluntary movement earlier in same activation while unlocked, including successful Disengage.\n\n**Effect / duration / restrictions:** Next full melee Attack gains one die (4 to 5), consumed even if cover fails; expires at activation end. Elven Precision and artifact dice may combine. No structural or single-die reaction bonus."
+    },
+    {
+      "fighter_id": "OME-03",
+      "heading": "Unique ability — Patient Aim (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1228
+      },
+      "text": "**Type:** Optional pre-roll Power modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Declare Longbow Attack before Friendly Fire, cover or hit rolls; no actual movement earlier in activation.\n\n**Effect / duration / restrictions:** +1 POW (4 to 5), range 3–15 in unchanged. May choose either stationary shot, move afterwards, and combine with Elven Precision. Spent when declared even if redirected or stopped by cover. No melee bonus."
+    },
+    {
+      "fighter_id": "OME-04",
+      "heading": "Unique ability — Counterthrust (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1249
+      },
+      "text": "**Type:** Optional defensive reaction. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Enemy full melee Attack reaches hit-roll stage and scores zero final hits against standing Spear; attacker within legal 3-in reach.\n\n**Effect / duration / restrictions:** After whole Attack (including all Frenzy targets) choose one reaction die against attacker if still legal; POW 4, Wound 2/4. Not triggered by failed cover, zero damage with hits, Charge, ranged/spell, or reaction/secondary dice. May use Elven Precision, no extra dice or recursion. May decline without spending; cannot react to unlocking Attack."
+    },
+    {
+      "fighter_id": "OME-05",
+      "heading": "Unique ability — Swift Cut (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1270
+      },
+      "text": "**Type:** Automatic movement-triggered damage modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Any actual voluntary movement earlier in activation while unlocked, including successful Disengage.\n\n**Effect / duration / restrictions:** Next full melee Attack adds 1 HP to one normal hit (2 to 3); critical unchanged. Consumed even if cover fails or no normal hits. No structural or reaction bonus."
+    },
+    {
+      "fighter_id": "OME-06",
+      "heading": "Unique ability — Reaping Arc (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1291
+      },
+      "text": "**Type:** Optional secondary melee attack. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Complete legal full melee Attack, even if misses or fails cover.\n\n**Effect / duration / restrictions:** Resolve one die against different enemy within 2 in of primary target (last position if removed) and within legal 3-in halberd reach. Use weapon profile and own cover; Elven Precision allowed, no additional dice or recursive trigger."
+    },
+    {
+      "fighter_id": "OME-07",
+      "heading": "Unique ability — Veil of Stars (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1313
+      },
+      "text": "**Type:** Optional spell-triggered support. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Complete spell Attack with at least one successful hit, including redirected hit.\n\n**Effect / duration / restrictions:** Choose one other living ally within 3 in; next ranged/spell or direct artillery Attack targeting that actual recipient requires exactly one Cover Check even if unobscured. Does not stack with existing cover or legalize fully concealed targets. No separate visibility to ally required; engaged/Knocked Down eligible, no continued proximity. Consumed even on failed cover; expires at Mage’s next activation, reapplication replaces, source death expiry Volume I §10.6. No melee, Charge or splash protection."
+    },
+    {
+      "fighter_id": "OME-08",
+      "heading": "Inherent abilities — Mounted Momentum and Charge",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1334
+      },
+      "text": "Available from battle start. Once per battle round, after one normal Move action traveling at least 3 in, add one die to the next eligible melee Attack action during the same activation (Volume I §5.1.3). Use the Cavalry Charge impact thresholds in Volume I §13.5.2. Printed ATK, Charge damage and all other movement and impact restrictions remain unchanged."
+    },
+    {
+      "fighter_id": "OME-08",
+      "heading": "Unique ability — Spear Dance (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1338
+      },
+      "text": "**Type:** Automatic movement-triggered dice modifier. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** At least 4 in cumulative voluntary movement while unlocked during activation, including successful Disengage.\n\n**Effect / duration / restrictions:** Next full spear Attack gains one die (3 to 4); with Mounted Momentum 5 before artifact. Consumed even if cover fails, expires at activation end. No Charge, structural or single-die reaction bonus."
+    },
+    {
+      "fighter_id": "OME-09",
+      "heading": "Unique ability — Grasping Roots (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1359
+      },
+      "text": "**Type:** Optional post-Attack movement debuff. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Complete successful full melee Attack; choose one surviving enemy hit (HP loss not required), after all Frenzy targets resolve.\n\n**Effect / duration / restrictions:** Reduce next eligible movement allowance by 2 in, minimum 1; expires after that movement or end of recipient’s next activation. Applies to normal Move, successful Disengage, first qualifying Charge Move, Savage Pursuit and horizontal Flying; not failed Disengage, forced movement or Stand Up. Does not change printed Charge threshold or Disengage odds; same named effect replaces, not stacks. Combine other modifiers before minimum and terrain costs."
+    },
+    {
+      "fighter_id": "OME-09",
+      "heading": "Inherent ability — Frenzy (available from battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1367
+      },
+      "text": "May allocate the available dice of a full melee Attack action among multiple legal enemy fighters, declared before rolling. Resolve using Volume I §5.1.2; no extra dice or actions are granted and the ability does not apply to Charge or structural attacks."
+    },
+    {
+      "fighter_id": "OME-10",
+      "heading": "Unique ability — Lifewind (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1384
+      },
+      "text": "**Type:** Automatic Mend-triggered support. **Additional action cost:** None. **Limit:** Once per round.\n\n**Trigger / declaration:** Complete legal Mend, including full-HP recipient.\n\n**Effect / duration / restrictions:** Recipient gains +2 in on next normal Move, including first committed Charge Move, before end of recipient’s next activation. Not Disengage, free Move, forced displacement or retreat. No change to printed Charge threshold; combines with MOV artifacts and Roots; repeated effects replace. Normal movement/terrain restrictions apply.\n\n---"
+    },
+    {
+      "fighter_id": "OME-11",
+      "heading": "Shared action — Inspire (available at battle start)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1411
+      },
+      "text": "Use Volume I §4.1.1: spend one normal action to grant one or two other living friendly non-Morale fighters within 3 in +1 attack die each on their next eligible full personal Attack this round. Once per musician and recipient per round; no self-Inspire or other Morale recipient, no complete solid obstruction, no Inspire while engaged, Knocked Down, carrying/climbing a ladder or operating siege equipment. No extra action, aura, feat or campaign effect. May combine with eligible modifiers and persists after source death until ordinary expiry."
+    },
+    {
+      "fighter_id": "OME-11",
+      "heading": "Unique ability — Song of the Hunt (feat-unlocked)",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1415
+      },
+      "text": "**Type:** Optional Inspire-triggered support modifier. **Additional action cost:** None. **Limit:** Once per musician per round as part of Inspire; one enhanced recipient.\n\n**Trigger / declaration:** Declare legal Inspire with this unique ability already unlocked; select one of its recipients to receive the additional effect. The chosen recipient also receives ordinary Inspire.\n\n**Effect / duration / restrictions:** The selected ally gains one optional failed-hit-die reroll during its next eligible full personal melee, ranged or spell Attack against an enemy fighter this round. It may combine with Elven Precision, but no die may be rerolled twice; accept the replacement result. This grants at most one extra reroll across all Frenzy allocations. The effect expires after that Attack even if no reroll is used or cover prevents hit rolls; Friendly Fire redirection does not preserve the effect. It does not apply to or get consumed by reactions, secondary attacks, Charge, structural attacks, machine attacks or non-hit checks. The additional effect expires at round end if unused and is independent of the shared Inspire attack die. Apply all §4.1.1 restrictions, including the recipient limit and no stacking of repeated named effects. Neither Inspire nor this enhancement grants a feat by itself; Arcane Focus is Mage-only.\n\n---"
+    }
+  ]
+}

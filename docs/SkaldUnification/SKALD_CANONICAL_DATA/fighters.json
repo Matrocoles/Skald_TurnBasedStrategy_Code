@@ -1,0 +1,3226 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 44,
+  "entries": [
+    {
+      "id": "KIN-01",
+      "name": "Human Sword & Shield",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 130
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 134
+          },
+          "Statistic": "Cost",
+          "Value": "1"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 135
+          },
+          "Statistic": "Maximum Health",
+          "Value": "15 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 136
+          },
+          "Statistic": "Armour",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 137
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 138
+          },
+          "Statistic": "Melee Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 139
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 140
+          },
+          "Statistic": "Melee Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 141
+          },
+          "Statistic": "Melee Wound",
+          "Value": "1/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 1,
+        "max_hp": 15,
+        "armour": 4,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "KIN-02",
+      "name": "Human Dual Wield",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 151
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 155
+          },
+          "Statistic": "Cost",
+          "Value": "1"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 156
+          },
+          "Statistic": "Maximum Health",
+          "Value": "15 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 157
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 158
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 159
+          },
+          "Statistic": "Melee Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 160
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 161
+          },
+          "Statistic": "Melee Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 162
+          },
+          "Statistic": "Melee Wound",
+          "Value": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 1,
+        "max_hp": 15,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "KIN-03",
+      "name": "Human Archer",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 172
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 176
+          },
+          "Statistic": "Fighter Cost",
+          "Bow": "2",
+          "Sword (melee)": "Same fighter"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 177
+          },
+          "Statistic": "Maximum Health",
+          "Bow": "10 HP",
+          "Sword (melee)": "10 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 178
+          },
+          "Statistic": "Armour",
+          "Bow": "3",
+          "Sword (melee)": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 179
+          },
+          "Statistic": "Movement",
+          "Bow": "4 in",
+          "Sword (melee)": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 180
+          },
+          "Statistic": "Power",
+          "Bow": "3",
+          "Sword (melee)": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 181
+          },
+          "Statistic": "Attack dice",
+          "Bow": "2",
+          "Sword (melee)": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 182
+          },
+          "Statistic": "Range",
+          "Bow": "3–12 in",
+          "Sword (melee)": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 183
+          },
+          "Statistic": "Wound",
+          "Bow": "2/3",
+          "Sword (melee)": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 10,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "KIN-04",
+      "name": "Human Two-Handed Mace",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 197
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 201
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 202
+          },
+          "Statistic": "Maximum Health",
+          "Value": "22 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 203
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 204
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 205
+          },
+          "Statistic": "Melee Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 206
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 207
+          },
+          "Statistic": "Melee Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 208
+          },
+          "Statistic": "Melee Wound",
+          "Value": "3/6"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 22,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "KIN-05",
+      "name": "Human Two-Handed Sword",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 218
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 222
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 223
+          },
+          "Statistic": "Maximum Health",
+          "Value": "22 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 224
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 225
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 226
+          },
+          "Statistic": "Melee Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 227
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 228
+          },
+          "Statistic": "Melee Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 229
+          },
+          "Statistic": "Melee Wound",
+          "Value": "2/4"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 22,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "KIN-06",
+      "name": "Human Two-Handed Spear",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 239
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 243
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 244
+          },
+          "Statistic": "Maximum Health",
+          "Value": "22 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 245
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 246
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 247
+          },
+          "Statistic": "Melee Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 248
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 249
+          },
+          "Statistic": "Melee Range",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 250
+          },
+          "Statistic": "Melee Wound",
+          "Value": "2/4"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 22,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "KIN-07",
+      "name": "Human Mage",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 260
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 264
+          },
+          "Statistic": "Fighter Cost",
+          "Spell": "3",
+          "Melee": "Same fighter"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 265
+          },
+          "Statistic": "Maximum Health",
+          "Spell": "18 HP",
+          "Melee": "18 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 266
+          },
+          "Statistic": "Armour",
+          "Spell": "3",
+          "Melee": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 267
+          },
+          "Statistic": "Movement",
+          "Spell": "4 in",
+          "Melee": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 268
+          },
+          "Statistic": "Power",
+          "Spell": "5",
+          "Melee": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 269
+          },
+          "Statistic": "Attack dice",
+          "Spell": "2",
+          "Melee": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 270
+          },
+          "Statistic": "Range",
+          "Spell": "2–6 in",
+          "Melee": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 271
+          },
+          "Statistic": "Wound",
+          "Spell": "3/5",
+          "Melee": "2/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 18,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "KIN-08",
+      "name": "Kingsworn Mounted Knight — Cavalry",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 287
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 291
+          },
+          "Statistic": "Cost",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 292
+          },
+          "Statistic": "Maximum Health",
+          "Value": "35 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 293
+          },
+          "Statistic": "Armour",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 294
+          },
+          "Statistic": "Movement",
+          "Value": "7 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 295
+          },
+          "Statistic": "Sword & shield Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 296
+          },
+          "Statistic": "Attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 297
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 298
+          },
+          "Statistic": "Wound",
+          "Value": "2/5"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 4,
+        "max_hp": 35,
+        "armour": 4,
+        "movement_inches": 7
+      }
+    },
+    {
+      "id": "KIN-09",
+      "name": "Kingsworn Battle Gryphon — Beast",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 312
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 316
+          },
+          "Statistic": "Cost",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 317
+          },
+          "Statistic": "Maximum Health",
+          "Value": "45 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 318
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 319
+          },
+          "Statistic": "Movement",
+          "Value": "8 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 320
+          },
+          "Statistic": "Beak & talons Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 321
+          },
+          "Statistic": "Attack dice",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 322
+          },
+          "Statistic": "Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 323
+          },
+          "Statistic": "Wound",
+          "Value": "2/5"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 5,
+        "max_hp": 45,
+        "armour": 3,
+        "movement_inches": 8
+      }
+    },
+    {
+      "id": "KIN-10",
+      "name": "Kingsworn Cleric — Healer",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 345
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 349
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 350
+          },
+          "Statistic": "Maximum Health",
+          "Value": "17 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 351
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 352
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 353
+          },
+          "Statistic": "Mace (melee) Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 354
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 355
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 356
+          },
+          "Statistic": "Wound",
+          "Value": "1/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 17,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "KIN-11",
+      "name": "Kingsworn War Piper — Morale",
+      "faction_id": "KIN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 374
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 380
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 381
+          },
+          "Statistic": "Maximum Health",
+          "Value": "17 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 382
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 383
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 384
+          },
+          "Statistic": "Short sword (melee) Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 385
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 386
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 387
+          },
+          "Statistic": "Wound",
+          "Value": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 17,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-01",
+      "name": "Orc Sword & Shield",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 501
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 505
+          },
+          "Statistic": "Cost",
+          "Value": "1"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 506
+          },
+          "Statistic": "Maximum Health",
+          "Value": "17 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 507
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 508
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 509
+          },
+          "Statistic": "Melee Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 510
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 511
+          },
+          "Statistic": "Melee Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 512
+          },
+          "Statistic": "Melee Wound",
+          "Value": "1/4"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 1,
+        "max_hp": 17,
+        "armour": 3,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-02",
+      "name": "Orc Dual Wield",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 522
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 526
+          },
+          "Statistic": "Cost",
+          "Value": "1"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 527
+          },
+          "Statistic": "Maximum Health",
+          "Value": "15 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 528
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 529
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 530
+          },
+          "Statistic": "Melee Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 531
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 532
+          },
+          "Statistic": "Melee Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 533
+          },
+          "Statistic": "Melee Wound",
+          "Value": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 1,
+        "max_hp": 15,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-03",
+      "name": "Orc Archer",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 543
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 547
+          },
+          "Statistic": "Fighter Cost",
+          "Bow": "2",
+          "Melee": "Same fighter"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 548
+          },
+          "Statistic": "Maximum Health",
+          "Bow": "11 HP",
+          "Melee": "11 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 549
+          },
+          "Statistic": "Armour",
+          "Bow": "2",
+          "Melee": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 550
+          },
+          "Statistic": "Movement",
+          "Bow": "4 in",
+          "Melee": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 551
+          },
+          "Statistic": "Power",
+          "Bow": "3",
+          "Melee": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 552
+          },
+          "Statistic": "Attack dice",
+          "Bow": "2",
+          "Melee": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 553
+          },
+          "Statistic": "Range",
+          "Bow": "3–12 in",
+          "Melee": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 554
+          },
+          "Statistic": "Wound",
+          "Bow": "2/3",
+          "Melee": "1/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 11,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-04",
+      "name": "Orc Two-Handed Axe",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 568
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 572
+          },
+          "Statistic": "Cost",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 573
+          },
+          "Statistic": "Maximum Health",
+          "Value": "30 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 574
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 575
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 576
+          },
+          "Statistic": "Melee Power",
+          "Value": "6"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 577
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 578
+          },
+          "Statistic": "Melee Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 579
+          },
+          "Statistic": "Melee Wound",
+          "Value": "3/7"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 30,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-05",
+      "name": "Orc Two-Handed Sword",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 589
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 593
+          },
+          "Statistic": "Cost",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 594
+          },
+          "Statistic": "Maximum Health",
+          "Value": "30 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 595
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 596
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 597
+          },
+          "Statistic": "Melee Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 598
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 599
+          },
+          "Statistic": "Melee Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 600
+          },
+          "Statistic": "Melee Wound",
+          "Value": "2/6"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 30,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-06",
+      "name": "Orc Longspear Brute",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 610
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 614
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 615
+          },
+          "Statistic": "Maximum Health",
+          "Value": "24 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 616
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 617
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 618
+          },
+          "Statistic": "Melee Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 619
+          },
+          "Statistic": "Melee attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 620
+          },
+          "Statistic": "Melee Range",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 621
+          },
+          "Statistic": "Melee Wound",
+          "Value": "2/5"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 24,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-07",
+      "name": "Orc Mage",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 631
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 635
+          },
+          "Statistic": "Fighter Cost",
+          "Spell": "3",
+          "Melee": "Same fighter"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 636
+          },
+          "Statistic": "Maximum Health",
+          "Spell": "20 HP",
+          "Melee": "20 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 637
+          },
+          "Statistic": "Armour",
+          "Spell": "2",
+          "Melee": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 638
+          },
+          "Statistic": "Movement",
+          "Spell": "4 in",
+          "Melee": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 639
+          },
+          "Statistic": "Power",
+          "Spell": "5",
+          "Melee": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 640
+          },
+          "Statistic": "Attack dice",
+          "Spell": "2",
+          "Melee": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 641
+          },
+          "Statistic": "Range",
+          "Spell": "2–6 in",
+          "Melee": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 642
+          },
+          "Statistic": "Wound",
+          "Spell": "3/5",
+          "Melee": "2/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 20,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-08",
+      "name": "Ironfist Warg Rider — Cavalry",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 658
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 662
+          },
+          "Statistic": "Cost",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 663
+          },
+          "Statistic": "Maximum Health",
+          "Value": "37 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 664
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 665
+          },
+          "Statistic": "Movement",
+          "Value": "8 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 666
+          },
+          "Statistic": "Sword Power",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 667
+          },
+          "Statistic": "Attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 668
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 669
+          },
+          "Statistic": "Wound",
+          "Value": "2/5"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 4,
+        "max_hp": 37,
+        "armour": 2,
+        "movement_inches": 8
+      }
+    },
+    {
+      "id": "IRN-09",
+      "name": "Ironfist Cave Troll — Beast",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 683
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 687
+          },
+          "Statistic": "Cost",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 688
+          },
+          "Statistic": "Maximum Health",
+          "Value": "50 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 689
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 690
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 691
+          },
+          "Statistic": "Massive club & claws Power",
+          "Value": "6"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 692
+          },
+          "Statistic": "Attack dice",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 693
+          },
+          "Statistic": "Range",
+          "Value": "2 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 694
+          },
+          "Statistic": "Wound",
+          "Value": "4/7"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 5,
+        "max_hp": 50,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-10",
+      "name": "Ironfist Blood Shaman — Healer",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 708
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 712
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 713
+          },
+          "Statistic": "Maximum Health",
+          "Value": "18 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 714
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 715
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 716
+          },
+          "Statistic": "Ritual blade (melee) Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 717
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 718
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 719
+          },
+          "Statistic": "Wound",
+          "Value": "2/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 18,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "IRN-11",
+      "name": "Ironfist War Drummer — Morale",
+      "faction_id": "IRN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 737
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 743
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 744
+          },
+          "Statistic": "Maximum Health",
+          "Value": "19 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 745
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 746
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 747
+          },
+          "Statistic": "Drumsticks (clubs) (melee) Power",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 748
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 749
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 750
+          },
+          "Statistic": "Wound",
+          "Value": "1/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 19,
+        "armour": 2,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "RUN-01",
+      "name": "Axe & Shield",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 848
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 852
+          },
+          "Statistic": "Cost",
+          "Value": "1"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 853
+          },
+          "Statistic": "Maximum Health",
+          "Value": "18 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 854
+          },
+          "Statistic": "Armour",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 855
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 859
+          },
+          "Attack / weapon": "Axe (melee)",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 1,
+        "max_hp": 18,
+        "armour": 4,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "RUN-02",
+      "name": "Dual Axe",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 869
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 873
+          },
+          "Statistic": "Cost",
+          "Value": "1"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 874
+          },
+          "Statistic": "Maximum Health",
+          "Value": "17 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 875
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 876
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 880
+          },
+          "Attack / weapon": "Dual axes (melee)",
+          "Power": "4",
+          "ATK dice": "3",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 1,
+        "max_hp": 17,
+        "armour": 3,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "RUN-03",
+      "name": "Crossbow",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 890
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 894
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 895
+          },
+          "Statistic": "Maximum Health",
+          "Value": "13 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 896
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 897
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 901
+          },
+          "Attack / weapon": "Crossbow (ranged)",
+          "Power": "4",
+          "ATK dice": "2",
+          "Range": "3–13 in",
+          "Wound (normal/critical)": "2/3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 902
+          },
+          "Attack / weapon": "Melee sidearm",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 13,
+        "armour": 3,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "RUN-04",
+      "name": "Two-Handed Spear",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 912
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 916
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 917
+          },
+          "Statistic": "Maximum Health",
+          "Value": "24 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 918
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 919
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 923
+          },
+          "Attack / weapon": "Spear (melee)",
+          "Power": "4",
+          "ATK dice": "2",
+          "Range": "3 in",
+          "Wound (normal/critical)": "2/4"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 24,
+        "armour": 3,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "RUN-05",
+      "name": "Two-Handed Axe",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 933
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 937
+          },
+          "Statistic": "Cost",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 938
+          },
+          "Statistic": "Maximum Health",
+          "Value": "27 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 939
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 940
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 944
+          },
+          "Attack / weapon": "Great axe (melee)",
+          "Power": "5",
+          "ATK dice": "3",
+          "Range": "2 in",
+          "Wound (normal/critical)": "2/5"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 27,
+        "armour": 3,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "RUN-06",
+      "name": "Two-Handed Warhammer",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 954
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 958
+          },
+          "Statistic": "Cost",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 959
+          },
+          "Statistic": "Maximum Health",
+          "Value": "30 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 960
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 961
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 965
+          },
+          "Attack / weapon": "Warhammer (melee)",
+          "Power": "6",
+          "ATK dice": "2",
+          "Range": "2 in",
+          "Wound (normal/critical)": "3/6"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 30,
+        "armour": 3,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "RUN-07",
+      "name": "Dwarven Mage",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 975
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 979
+          },
+          "Statistic": "Cost",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 980
+          },
+          "Statistic": "Maximum Health",
+          "Value": "19 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 981
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 982
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 986
+          },
+          "Attack / weapon": "Runic spell (ranged)",
+          "Power": "5",
+          "ATK dice": "2",
+          "Range": "2–6 in",
+          "Wound (normal/critical)": "3/5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 987
+          },
+          "Attack / weapon": "Melee weapon",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "2/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 19,
+        "armour": 3,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "RUN-08",
+      "name": "Battle Hog Rider — Cavalry",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 997
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1001
+          },
+          "Statistic": "Cost",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1002
+          },
+          "Statistic": "Maximum Health",
+          "Value": "40 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1003
+          },
+          "Statistic": "Armour",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1004
+          },
+          "Statistic": "Movement",
+          "Value": "6 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1008
+          },
+          "Attack / weapon": "Warhammer (melee)",
+          "Power": "5",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "3/5"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 4,
+        "max_hp": 40,
+        "armour": 4,
+        "movement_inches": 6
+      }
+    },
+    {
+      "id": "RUN-09",
+      "name": "Minotaur — Beast",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1022
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1026
+          },
+          "Statistic": "Cost",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1027
+          },
+          "Statistic": "Maximum Health",
+          "Value": "46 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1028
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1029
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1033
+          },
+          "Attack / weapon": "Great axe (melee)",
+          "Power": "6",
+          "ATK dice": "4",
+          "Range": "2 in",
+          "Wound (normal/critical)": "2/5"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 5,
+        "max_hp": 46,
+        "armour": 3,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "RUN-10",
+      "name": "Dwarven Healer — Healer",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1047
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1051
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1052
+          },
+          "Statistic": "Maximum Health",
+          "Value": "20 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1053
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1054
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1058
+          },
+          "Attack / weapon": "Runic hammer (melee only)",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 20,
+        "armour": 3,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "RUN-11",
+      "name": "Runebound Hornbearer — Morale",
+      "faction_id": "RUN",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1070
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1076
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1077
+          },
+          "Statistic": "Maximum Health",
+          "Value": "21 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1078
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1079
+          },
+          "Statistic": "Movement",
+          "Value": "3 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1080
+          },
+          "Statistic": "Hand axe (melee) Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1081
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1082
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1083
+          },
+          "Statistic": "Wound",
+          "Value": "1/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 21,
+        "armour": 3,
+        "movement_inches": 3
+      }
+    },
+    {
+      "id": "OME-01",
+      "name": "Sword & Shield",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1172
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1176
+          },
+          "Statistic": "Cost",
+          "Value": "1"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1177
+          },
+          "Statistic": "Maximum Health",
+          "Value": "14 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1178
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1179
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1183
+          },
+          "Attack / weapon": "Sword (melee)",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 1,
+        "max_hp": 14,
+        "armour": 3,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "OME-02",
+      "name": "Dual Sword",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1193
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1197
+          },
+          "Statistic": "Cost",
+          "Value": "1"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1198
+          },
+          "Statistic": "Maximum Health",
+          "Value": "13 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1199
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1200
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1204
+          },
+          "Attack / weapon": "Twin swords (melee)",
+          "Power": "3",
+          "ATK dice": "4",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 1,
+        "max_hp": 13,
+        "armour": 2,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "OME-03",
+      "name": "Elven Longbow",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1214
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1218
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1219
+          },
+          "Statistic": "Maximum Health",
+          "Value": "10 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1220
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1221
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1225
+          },
+          "Attack / weapon": "Longbow (ranged)",
+          "Power": "4",
+          "ATK dice": "2",
+          "Range": "3–15 in",
+          "Wound (normal/critical)": "2/3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1226
+          },
+          "Attack / weapon": "Melee blade",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 10,
+        "armour": 2,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "OME-04",
+      "name": "Two-Handed Spear",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1236
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1240
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1241
+          },
+          "Statistic": "Maximum Health",
+          "Value": "18 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1242
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1243
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1247
+          },
+          "Attack / weapon": "Long spear (melee)",
+          "Power": "4",
+          "ATK dice": "2",
+          "Range": "3 in",
+          "Wound (normal/critical)": "2/4"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 18,
+        "armour": 2,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "OME-05",
+      "name": "Two-Handed Sword",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1257
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1261
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1262
+          },
+          "Statistic": "Maximum Health",
+          "Value": "19 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1263
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1264
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1268
+          },
+          "Attack / weapon": "Greatsword (melee)",
+          "Power": "4",
+          "ATK dice": "3",
+          "Range": "2 in",
+          "Wound (normal/critical)": "2/4"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 19,
+        "armour": 2,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "OME-06",
+      "name": "Two-Handed Halberd",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1278
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1282
+          },
+          "Statistic": "Cost",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1283
+          },
+          "Statistic": "Maximum Health",
+          "Value": "21 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1284
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1285
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1289
+          },
+          "Attack / weapon": "Halberd (melee)",
+          "Power": "5",
+          "ATK dice": "3",
+          "Range": "3 in",
+          "Wound (normal/critical)": "2/5"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 21,
+        "armour": 2,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "OME-07",
+      "name": "Elven Mage",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1299
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1303
+          },
+          "Statistic": "Cost",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1304
+          },
+          "Statistic": "Maximum Health",
+          "Value": "16 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1305
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1306
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1310
+          },
+          "Attack / weapon": "Arcane spell (ranged)",
+          "Power": "5",
+          "ATK dice": "2",
+          "Range": "2–7 in",
+          "Wound (normal/critical)": "3/5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1311
+          },
+          "Attack / weapon": "Melee weapon",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "2/3"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 3,
+        "max_hp": 16,
+        "armour": 2,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "OME-08",
+      "name": "Mounted Spearman — Cavalry",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1321
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1325
+          },
+          "Statistic": "Cost",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1326
+          },
+          "Statistic": "Maximum Health",
+          "Value": "30 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1327
+          },
+          "Statistic": "Armour",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1328
+          },
+          "Statistic": "Movement",
+          "Value": "8 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1332
+          },
+          "Attack / weapon": "Spear & shield (melee)",
+          "Power": "4",
+          "ATK dice": "3",
+          "Range": "3 in",
+          "Wound (normal/critical)": "2/4"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 4,
+        "max_hp": 30,
+        "armour": 3,
+        "movement_inches": 8
+      }
+    },
+    {
+      "id": "OME-09",
+      "name": "Ent — Beast",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1346
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1350
+          },
+          "Statistic": "Cost",
+          "Value": "5"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1351
+          },
+          "Statistic": "Maximum Health",
+          "Value": "48 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1352
+          },
+          "Statistic": "Armour",
+          "Value": "4"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1353
+          },
+          "Statistic": "Movement",
+          "Value": "4 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1357
+          },
+          "Attack / weapon": "Branches & roots (melee)",
+          "Power": "5",
+          "ATK dice": "3",
+          "Range": "3 in",
+          "Wound (normal/critical)": "3/6"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 5,
+        "max_hp": 48,
+        "armour": 4,
+        "movement_inches": 4
+      }
+    },
+    {
+      "id": "OME-10",
+      "name": "Elven Healer — Healer",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1371
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1375
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1376
+          },
+          "Statistic": "Maximum Health",
+          "Value": "15 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1377
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1378
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1382
+          },
+          "Attack / weapon": "Staff (melee only)",
+          "Power": "3",
+          "ATK dice": "2",
+          "Range": "1 in",
+          "Wound (normal/critical)": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 15,
+        "armour": 2,
+        "movement_inches": 5
+      }
+    },
+    {
+      "id": "OME-11",
+      "name": "Omenwood Warsinger — Morale",
+      "faction_id": "OME",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1394
+      },
+      "printed_statistics": [
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1400
+          },
+          "Statistic": "Cost",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1401
+          },
+          "Statistic": "Maximum Health",
+          "Value": "15 HP"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1402
+          },
+          "Statistic": "Armour",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1403
+          },
+          "Statistic": "Movement",
+          "Value": "5 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1404
+          },
+          "Statistic": "Short blade (melee) Power",
+          "Value": "3"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1405
+          },
+          "Statistic": "Attack dice",
+          "Value": "2"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1406
+          },
+          "Statistic": "Range",
+          "Value": "1 in"
+        },
+        {
+          "source": {
+            "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+            "line": 1407
+          },
+          "Statistic": "Wound",
+          "Value": "1/2"
+        }
+      ],
+      "normalized_core_statistics": {
+        "cost": 2,
+        "max_hp": 15,
+        "armour": 2,
+        "movement_inches": 5
+      }
+    }
+  ]
+}

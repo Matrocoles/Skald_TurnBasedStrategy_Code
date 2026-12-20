@@ -1,0 +1,55 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 7,
+  "entries": [
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 146
+      },
+      "text": "1. **Opening of turn:** Resolve the scheduled second-turn Frayton–Killbrooke crossing attrition for armies of this player already at sea, before any landing battle (Section 7.7)."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 147
+      },
+      "text": "2. **Revolt Phase:** Resolve eligible revolt checks and resulting tabletop battles for the player's previous conquests."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 148
+      },
+      "text": "3. **Artifact cash-in decision:** After the entire Revolt Phase, cash in any artifacts that have completed their waiting period at an owned capital (Section 10.7)."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 149
+      },
+      "text": "4. **Reinforcement Phase:** Calculate and deploy ordinary, complete-realm and eligible artifact cash-in troop points; apply capital-garrison replacement obligations (Sections 3.2 and 6)."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 150
+      },
+      "text": "5. **Attack Phase:** Resolve legal territorial attacks, battles, and the arrival of armies completing ocean crossings."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 151
+      },
+      "text": "6. **End-of-Turn Actions:** Take **up to three actions in total** in any combination of Engineering, Artifact Search, and Fortification, including legal repeats; Engineering remains capped at one use per controlled capital that turn. The active Fate may expressly grant an additional restricted or unrestricted action (§4.1)."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 152
+      },
+      "text": "7. **End Turn:** Fully heal surviving fighters from that player's attacking warbands and end their roster lock, retaining Legendary Warrior identities and assigned Costs (§11.5). Give each eligible neutral army its automatic **+1** as specified by Section 3.5."
+    }
+  ]
+}

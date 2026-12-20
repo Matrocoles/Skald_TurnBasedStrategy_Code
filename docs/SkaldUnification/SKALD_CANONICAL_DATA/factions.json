@@ -1,0 +1,38 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 4,
+  "entries": [
+    {
+      "id": "KIN",
+      "name": "The Kingsworn",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 58
+      }
+    },
+    {
+      "id": "IRN",
+      "name": "The Ironfist Clans",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 429
+      }
+    },
+    {
+      "id": "RUN",
+      "name": "The Runebound Holds",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 794
+      }
+    },
+    {
+      "id": "OME",
+      "name": "The Omenwood Covenant",
+      "source": {
+        "document": "Skald_03_Faction_Codex_and_Fighter_Compendium(20261218-071344).md",
+        "line": 1114
+      }
+    }
+  ]
+}

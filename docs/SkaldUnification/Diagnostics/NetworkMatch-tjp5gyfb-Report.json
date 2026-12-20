@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-tjp5gyfb",
+  "runtime_seconds": 21.12347890017554,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 180,
+    "idle": 120
+  },
+  "five_battles": false,
+  "rules_only": true,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "failure": null,
+  "checkpoints": {},
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  },
+  "observation": {
+    "succeeded": 44,
+    "succeededWithWarnings": 23,
+    "failed": 0,
+    "notRun": 0,
+    "inProcess": 0
+  }
+}

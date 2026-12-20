@@ -1,0 +1,69 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 7,
+  "entries": [
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 489
+      },
+      "Item": "Scaling ladders",
+      "Quantity per build": "3 physical ladders, one Overtop token",
+      "Role / limit": "Mandatory for attack; no fixed cap"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 490
+      },
+      "Item": "Battering ram",
+      "Quantity per build": "1",
+      "Role / limit": "Attacking; max 2 per assault"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 491
+      },
+      "Item": "Siege tower",
+      "Quantity per build": "1",
+      "Role / limit": "Attacking; no fixed cap"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 492
+      },
+      "Item": "Trebuchet",
+      "Quantity per build": "1",
+      "Role / limit": "Attacking max 3 per assault; permanent defense max 2 per capital"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 493
+      },
+      "Item": "Ballista",
+      "Quantity per build": "1",
+      "Role / limit": "Permanent defense only; max 3 per capital"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 494
+      },
+      "Item": "Gate reinforcement",
+      "Quantity per build": "1 upgrade",
+      "Role / limit": "Permanent defense; max 1, nonstacking"
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 495
+      },
+      "Item": "Boat",
+      "Quantity per build": "1",
+      "Role / limit": "20 troop points capacity; no ownership cap"
+    }
+  ]
+}

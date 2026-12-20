@@ -1,0 +1,40 @@
+{
+  "passed": false,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Test infrastructure failure",
+  "run_id": "NetworkMatch-7vse1ydr",
+  "runtime_seconds": 150.0355610998813,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 1050,
+    "idle": 120
+  },
+  "five_battles": true,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": true,
+  "disconnect": null,
+  "failure": "Tactical progression watchdog: Battle=3380b635-45eb-d2ce-93a4-37899eaa60a9 Stage=2 Phase=2 Round=12 Player=256 Fighter=None Rolling=0 Elapsed=115.9 Idle=59.8 Decision=finish exhausted activation Confirmed=move Human_Archer_C_0 target=X=37 Y=21 ap=1 Unconfirmed= Units=Orc_Archer_C_0[19,24 hp=11 ap=0 move=4 rolling=0 moving=0];Human_Archer_C_0[37,21 hp=12 ap=0 move=4 rolling=0 moving=0] Missing: BattlesReconciled",
+  "checkpoints": {
+    "LobbyReady": true,
+    "PlacementEnded": true,
+    "BattlesReconciled": false
+  },
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 11160,
+      "exit_code": 1
+    },
+    {
+      "role": "Host",
+      "pid": 14152,
+      "exit_code": 1
+    }
+  ]
+}

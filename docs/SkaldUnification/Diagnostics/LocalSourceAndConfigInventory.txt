@@ -1,0 +1,118 @@
+ M Config/DefaultEditor.ini
+ M Config/DefaultGame.ini
+ M Skald.uproject
+ M Source/Skald/Abilities/SkaldAbilityComponent.cpp
+ M Source/Skald/Abilities/SkaldAbilityComponent.h
+ M Source/Skald/Abilities/SkaldAbilityTypes.cpp
+ M Source/Skald/ChoosePlayerWidget.h
+ M Source/Skald/FighterPawn.cpp
+ M Source/Skald/FighterPawn.h
+ M Source/Skald/GridBattleManager.cpp
+ M Source/Skald/GridBattleManager.h
+ M Source/Skald/LoadGameWidget.cpp
+ M Source/Skald/SaveGameWidget.cpp
+ M Source/Skald/SettingsWidget.cpp
+ M Source/Skald/SettingsWidget.h
+ M Source/Skald/SkaldSaveGame.h
+ M Source/Skald/SkaldSaveGameLibrary.cpp
+ M Source/Skald/SkaldSaveGameLibrary.h
+ M Source/Skald/SkaldTypes.h
+ M Source/Skald/Skald_AIController.cpp
+ M Source/Skald/Skald_AIController.h
+ M Source/Skald/Skald_BattleGameMode.cpp
+ M Source/Skald/Skald_BattleGameMode.h
+ M Source/Skald/Skald_BattleLevelManager.cpp
+ M Source/Skald/Skald_BattleLevelManager.h
+ M Source/Skald/Skald_GameInstance.cpp
+ M Source/Skald/Skald_GameInstance.h
+ M Source/Skald/Skald_GameMode.cpp
+ M Source/Skald/Skald_GameMode.h
+ M Source/Skald/Skald_GameState.cpp
+ M Source/Skald/Skald_GameState.h
+ M Source/Skald/Skald_GameUserSettings.cpp
+ M Source/Skald/Skald_GameUserSettings.h
+ M Source/Skald/Skald_PlayerCharacter.cpp
+ M Source/Skald/Skald_PlayerCharacter.h
+ M Source/Skald/Skald_PlayerController.cpp
+ M Source/Skald/Skald_PlayerController.h
+ M Source/Skald/Skald_PlayerState.cpp
+ M Source/Skald/Skald_PlayerState.h
+ M Source/Skald/Skald_TurnManager.cpp
+ M Source/Skald/Skald_TurnManager.h
+ M Source/Skald/StartGameWidget.cpp
+ M Source/Skald/StartGameWidget.h
+ M Source/Skald/Territory.cpp
+ M Source/Skald/Territory.h
+ M Source/Skald/Tests/AIDecisionFlowTest.cpp
+ M Source/Skald/Tests/ArmyPlacementInitiativeTest.cpp
+ M Source/Skald/Tests/BattleInitiativeSequenceTest.cpp
+ M Source/Skald/Tests/BattleResolutionSyncTest.cpp
+ M Source/Skald/Tests/DeploySelectionCachingTest.cpp
+ M Source/Skald/Tests/DeployUnitsReplicationTest.cpp
+ M Source/Skald/Tests/DeployUnitsValidationTest.cpp
+ M Source/Skald/Tests/FullTurnFlowTest.cpp
+ M Source/Skald/Tests/PassiveAbilityFunctionalityTest.cpp
+ M Source/Skald/Tests/RegisterPlayerRetryTest.cpp
+ M Source/Skald/Tests/ResolveAttackClampTest.cpp
+ M Source/Skald/Tests/SaveGameLibrarySchemaTest.cpp
+ M Source/Skald/Tests/SkaldAutomationTestHelpers.cpp
+ M Source/Skald/Tests/SkaldAutomationTestHelpers.h
+ M Source/Skald/Tests/SkaldGameModeAutomationAccessor.h
+ M Source/Skald/Tests/TerritorySelectionTest.cpp
+ M Source/Skald/Tests/TurnManagerTest.cpp
+ M Source/Skald/UI/BattleHUDWidget.cpp
+ M Source/Skald/UI/BattleHUDWidget.h
+ M Source/Skald/UI/BattleResultWidget.cpp
+ M Source/Skald/UI/BattleResultWidget.h
+ M Source/Skald/UI/CompactBattleHUD.cpp
+ M Source/Skald/UI/ConfirmAttackWidget.cpp
+ M Source/Skald/UI/ConfirmAttackWidget.h
+ M Source/Skald/UI/DeployWidget.cpp
+ M Source/Skald/UI/DeployWidget.h
+ M Source/Skald/UI/LockedInFighterEntryWidget.h
+ M Source/Skald/UI/PrepareForBattleWidget.cpp
+ M Source/Skald/UI/PrepareForBattleWidget.h
+ M Source/Skald/UI/SkaldMainHUDWidget.cpp
+ M Source/Skald/UI/SkaldMainHUDWidget.h
+ M Source/Skald/UI/W_DiceResolutionPanel.cpp
+ M Source/Skald/WorldMap.cpp
+ M Source/Skald/WorldMap.h
+ M Source/SkaldDice/Private/DiceRollArena.cpp
+ M Source/SkaldDice/Private/SkaldDiceD6.cpp
+ M Source/SkaldDice/Private/SkaldDiceManager.cpp
+ M Source/SkaldDice/Public/DiceRollArena.h
+ M Source/SkaldDice/Public/DiceRollConfig.h
+ M Source/SkaldDice/Public/SkaldDiceD6.h
+ M Source/SkaldDice/Public/SkaldDiceManager.h
+?? Scripts/__pycache__/test_network_match.cpython-313.pyc
+?? Scripts/test_network_match.py
+?? Source/Skald/SkaldGameplayQueryTypes.h
+?? Source/Skald/Tests/BattleFeedbackProbe.h
+?? Source/Skald/Tests/BattleFeedbackTest.cpp
+?? Source/Skald/Tests/BattleInitiativePresentationProbe.h
+?? Source/Skald/Tests/CommandDialogTest.cpp
+?? Source/Skald/Tests/DiceCameraReportTest.cpp
+?? Source/Skald/Tests/GroupedInitiativeTest.cpp
+?? Source/Skald/Tests/MatchSessionResetTest.cpp
+?? Source/Skald/Tests/NetworkMatchDiceProbe.h
+?? Source/Skald/Tests/NetworkMatchDriver.cpp
+?? Source/Skald/Tests/PhysicalDiceResolutionTest.cpp
+?? Source/Skald/Tests/SettingsPersistenceTest.cpp
+?? Source/Skald/Tests/StrategicCommandAuthorityTest.cpp
+?? Source/Skald/Tests/TerminalMatchTest.cpp
+?? Source/Skald/TotalWarRules.h
+?? Source/Skald/TotalWarSetup.cpp
+?? Source/Skald/UI/AttackFeedback.cpp
+?? Source/Skald/UI/AttackFeedback.h
+?? Source/Skald/UI/BattleHUDInteraction.cpp
+?? Source/Skald/UI/CommandAmount.cpp
+?? Source/Skald/UI/CommandAmount.h
+?? Source/Skald/UI/CommandDialogs.cpp
+?? Source/Skald/UI/FocusedDice.cpp
+?? Source/Skald/UI/FocusedDice.h
+?? Source/Skald/UI/OpeningChoiceWidget.cpp
+?? Source/Skald/UI/OpeningChoiceWidget.h
+?? Source/Skald/UI/OverviewHUD.cpp
+?? Source/Skald/UI/PhysicalDiceView.cpp
+?? Source/Skald/UI/PhysicalDiceView.h
+?? Tests/TotalWarOpening.cpp

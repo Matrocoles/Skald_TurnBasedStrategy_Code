@@ -1,0 +1,52 @@
+{
+  "passed": true,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-xzf9drex",
+  "runtime_seconds": 77.18231599987485,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 140,
+    "idle": 120
+  },
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": "results",
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "BattlePreparation": true,
+    "FighterSelectionSubmitted": true,
+    "BattleLoaded": true,
+    "BattleRound": true,
+    "TacticalAttackStarted": true,
+    "BattleReturned": true,
+    "DiceAgreement": true,
+    "DisconnectRequested": true,
+    "AbandonmentDefeat": true,
+    "AbandonmentVictory": true,
+    "MenuReturned": true
+  },
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 12580,
+      "exit_code": 0
+    },
+    {
+      "role": "Host",
+      "pid": 13348,
+      "exit_code": 1
+    }
+  ]
+}

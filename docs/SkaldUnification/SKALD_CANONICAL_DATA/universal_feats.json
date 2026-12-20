@@ -1,0 +1,69 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 7,
+  "entries": [
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 351
+      },
+      "Feat": "First Blood",
+      "Requirement": "Be the first eligible fighter in the entire battle to cause an enemy fighter to lose HP",
+      "Eligible fighters": "All"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 352
+      },
+      "Feat": "Kill Shot",
+      "Requirement": "Kill an enemy fighter",
+      "Eligible fighters": "All"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 353
+      },
+      "Feat": "Critical Strike",
+      "Requirement": "Roll a final natural 6 on an eligible personal weapon attack (including reactions/secondary attacks)",
+      "Eligible fighters": "All"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 354
+      },
+      "Feat": "Survive the Blow",
+      "Requirement": "Be attacked and suffer 0 damage, but not merely because the attack failed its Cover Check",
+      "Eligible fighters": "All"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 355
+      },
+      "Feat": "Hold the Line",
+      "Requirement": "Begin or end a battle round within 3 in of a capital-siege objective",
+      "Eligible fighters": "All"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 356
+      },
+      "Feat": "Precision",
+      "Requirement": "Every final die of an eligible full Attack hits, including allocated and added dice; no failed allocated Cover Check",
+      "Eligible fighters": "All"
+    },
+    {
+      "source": {
+        "document": "Skald_01_Tabletop_Rulebook(20261218-071344).md",
+        "line": 357
+      },
+      "Feat": "Arcane Focus",
+      "Requirement": "Hit an actual enemy with a spell at its printed maximum range",
+      "Eligible fighters": "Mages only"
+    }
+  ]
+}

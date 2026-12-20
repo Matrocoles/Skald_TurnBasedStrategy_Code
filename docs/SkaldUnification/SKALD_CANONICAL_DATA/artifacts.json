@@ -1,0 +1,119 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 10,
+  "entries": [
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 572
+      },
+      "#": "1",
+      "D6": "1–2",
+      "Artifact": "Crown of Frost's Dominion",
+      "Attribute category": "ATK",
+      "Tabletop carrier bonus": "+2 attack dice per eligible full Attack",
+      "Additional ability": "Dominion: once per round, one other friendly fighter within 3 in gains +1 attack die on an eligible full Attack."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 573
+      },
+      "#": "2",
+      "D6": "3–4",
+      "Artifact": "Sundering Blade",
+      "Attribute category": "POW",
+      "Tabletop carrier bonus": "+2 Power",
+      "Additional ability": "Sundering Strike: +1 HP damage per successful hit during a full personal Attack, including critical hits."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 574
+      },
+      "#": "3",
+      "D6": "5–6",
+      "Artifact": "Heart of Wynstorm",
+      "Attribute category": "ARM",
+      "Tabletop carrier bonus": "+2 Armour",
+      "Additional ability": "Unbreakable Heart: once per round, reduce total damage from one enemy full Attack by 2 HP, minimum 1 if damage would otherwise be inflicted."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 582
+      },
+      "#": "1",
+      "Artifact": "Gauntlets of the Shattered Peak",
+      "Attribute category": "ATK",
+      "Tabletop carrier bonus": "+1 attack die per eligible full Attack",
+      "Additional ability": "Once per round, reroll one failed melee attack die."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 583
+      },
+      "#": "2",
+      "Artifact": "Desert's Whisper",
+      "Attribute category": "ARM",
+      "Tabletop carrier bonus": "+1 Armour",
+      "Additional ability": "Additional +1 Armour against personal ranged and spell attacks."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 584
+      },
+      "#": "3",
+      "Artifact": "Fallbrink Pendant",
+      "Attribute category": "MOV",
+      "Tabletop carrier bonus": "+2 in Movement",
+      "Additional ability": "Ignore difficult-terrain movement penalties during one normal non-Charge Move per round."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 585
+      },
+      "#": "4",
+      "Artifact": "Frostmourne Ring",
+      "Attribute category": "POW",
+      "Tabletop carrier bonus": "+1 Power",
+      "Additional ability": "Once per round, add 2 HP damage to one successful hit during a full Attack."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 586
+      },
+      "#": "5",
+      "Artifact": "Breastplate of the Badlands",
+      "Attribute category": "ARM",
+      "Tabletop carrier bonus": "+1 Armour",
+      "Additional ability": "Once per round, reduce total damage from one incoming enemy melee Attack by 1 HP, minimum 1 if damage would otherwise be inflicted."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 587
+      },
+      "#": "6",
+      "Artifact": "Dune Walker's Boots",
+      "Attribute category": "MOV",
+      "Tabletop carrier bonus": "+2 in Movement",
+      "Additional ability": "Once per round, reroll one failed Disengagement die."
+    },
+    {
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 588
+      },
+      "#": "7",
+      "Artifact": "Amulet of Wynstorm's Bounty",
+      "Attribute category": "ATK",
+      "Tabletop carrier bonus": "+1 attack die per eligible full Attack",
+      "Additional ability": "Once per battle, recover 1D6 HP at the start of the carrier's activation without spending an action."
+    }
+  ]
+}

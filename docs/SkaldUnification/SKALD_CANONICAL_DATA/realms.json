@@ -1,0 +1,108 @@
+{
+  "status": "source_extracted_review_pending",
+  "count": 6,
+  "entries": [
+    {
+      "name": "Shattered Range",
+      "bonus_troops": 4,
+      "territories": [
+        "Howling Veil",
+        "Thond",
+        "Elmyre",
+        "Skarlstorm",
+        "Direford",
+        "Grimrest",
+        "Argoth",
+        "Lakehold"
+      ],
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 28
+      }
+    },
+    {
+      "name": "Ivory Badlands",
+      "bonus_troops": 4,
+      "territories": [
+        "Erif",
+        "Nevar",
+        "Frayton",
+        "Achre",
+        "Past Fields",
+        "Uris",
+        "Rylan",
+        "Chala"
+      ],
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 29
+      }
+    },
+    {
+      "name": "Sunder Dunes",
+      "bonus_troops": 3,
+      "territories": [
+        "Sugira",
+        "Blindshade",
+        "Whimswallow",
+        "Oria",
+        "Forgotten Coast",
+        "Sunder Isle"
+      ],
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 30
+      }
+    },
+    {
+      "name": "Wynstorm Coast",
+      "bonus_troops": 3,
+      "territories": [
+        "Dawnmere",
+        "Killbrooke",
+        "Hazel Hollow",
+        "Sirholde",
+        "Styr"
+      ],
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 31
+      }
+    },
+    {
+      "name": "Fallbrink",
+      "bonus_troops": 3,
+      "territories": [
+        "Brell",
+        "Revel",
+        "Essivar",
+        "Velaria",
+        "Caldemire"
+      ],
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 32
+      }
+    },
+    {
+      "name": "Frostpeak Plains",
+      "bonus_troops": 5,
+      "territories": [
+        "Broken Plains",
+        "Everlands",
+        "Timberock",
+        "Omenwick",
+        "Armen’s Grasp",
+        "Volkrum",
+        "Bakas",
+        "Kesis",
+        "Vigilmoore",
+        "Volcridge"
+      ],
+      "source": {
+        "document": "Skald_02_Overtop_Campaign_and_World_Atlas(20261218-071344).md",
+        "line": 33
+      }
+    }
+  ]
+}

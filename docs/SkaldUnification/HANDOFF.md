@@ -1,0 +1,128 @@
+﻿# SKALD development handoff
+
+Updated 20 December 2026. Start here when resuming development in ChatGPT or Codex.
+
+## Current development status
+
+SKALD: The Conquest of Realms is a medieval fantasy territorial strategy game with tactical battles and server-authoritative physical dice. The approved goal is one tabletop ruleset with a digital implementation in Unreal Engine 5.5.4. The current local editor build succeeds, and the first tabletop Total War opening has been integrated. Full tabletop parity and complete-match certification remain open.
+
+### Repository and provenance
+
+- Repository: Matrocoles/Skald_TurnBasedStrategy_Code.
+- Current development branch: codex/skald-compact-battle-hud.
+- Source baseline before this documentation commit: 0319b5514383ba017b24f2d17e117566b4cd33bb.
+- Most recent integrated upstream source: origin/codex/skald-tabletop-unification at bad5e5f7b352f8eaeeb9a3fc68e88e0356295ff4, applied over the previous initiative-and-tactics changes (fcb5472).
+- Earlier integrations, in order: HUD readability (025fa6f6), battle selection/camera (1d484747), overview controls (f4cc269b), overview polish/reset (ea83a771), dice camera/results (a5507ce0), command UI (79669cff), battle feedback (f238e134), dice settings (31cc74b), initiative/tactics (fcb5472).
+- The locally tested source is a dirty working tree. This handoff commit contains documentation and selected diagnostic reports only. The current remote development branch therefore does not contain all locally integrated C++ fixes, tests, scripts, Blueprints, maps or settings. Use the local project for authoritative source inspection, or obtain the integrated source separately before attempting a remote build. Do not assume that checking out the documentation commit reproduces the compiled DLL.
+- The existing local stash and developer changes are preserved. The file-level source/configuration inventory is [included here](Diagnostics/LocalSourceAndConfigInventory.txt). No source or binary asset changes are authorized by this handoff.
+
+## Latest compilation and test evidence
+
+| Item | Actual result |
+|---|---|
+| SkaldEditor Win64 Development, UE 5.5.4 | Successful rebuild, exit code 0, 29 actions, 44.46 seconds total. VS 2022 MSVC 14.38.33145 and Windows SDK 10.0.22621.0. |
+| Initial unification integration build | Failed with C2065 for StartingResources in TotalWarSetup.cpp. Corrected by moving the existing constant into shared GameMode scope. |
+| Build warning | XGE coordinator license unavailable, build completed in standalone mode. |
+| Latest Unreal rules regression, NetworkMatch-tjp5gyfb | 67 passed (44 clean, 23 with warnings), zero failed, skipped or in progress. Same-machine headless Development Editor; no network processes launched in rules-only mode. |
+| Portable Tests/TotalWarOpening.cpp | Compiled with MSVC C++17 and executed successfully. Atlas check, 36 die-roll combinations and 1,000 modeled openings passed. Models do not exercise Unreal actors, replication or the HUD. |
+| Prior initiative/tactics network smoke, NetworkMatch-rtvegvzo | Passed on same-machine DX12 offscreen Development Editor with 35 ms lag, 1% loss and 5 ms jitter. Lobby, territory IDs, placement, tactical attack, dice agreement, battle return, result display/close, turn resumption and public state agreement all passed. Used the legacy 43-territory opening before the latest unification integration. |
+| Packaged build on latest unification source | Not executed. Earlier milestone 02.6 DX12 offscreen lobby/quit cycles passed on retry. |
+| New canonical opening, rendered UI and network | Pending actual runtime validation with human/AI and two human participants. |
+
+Evidence: [rebuild excerpt](Diagnostics/TabletopUnification_Rebuild-excerpt.txt), [initial compiler errors](Diagnostics/TabletopUnification_Build-excerpt.txt), [latest rules report](Diagnostics/NetworkMatch-tjp5gyfb-Report.json), [individual test results](Diagnostics/NetworkMatch-tjp5gyfb-AutomationTests.json), [prior network report](Diagnostics/NetworkMatch-rtvegvzo-Report.json). The original local diagnostic archives retain full logs and test artifacts.
+
+Reproduction from a local Windows installation with UE 5.5.4:
+
+- Compile using the engine's bundled UnrealBuildTool: SkaldEditor Win64 Development, project Skald.uproject.
+- Run python Scripts/test_network_match.py --engine-root D:/UE5.5.4 --rules-only --timeout 180.
+- Build and execute Tests/TotalWarOpening.cpp using a C++17 compiler, with assertions enabled.
+- For packaged testing, use the previously verified DX12 offscreen path: /Game/Blueprints/Maps/Skald_Lobby -d3d12 -RenderOffscreen -nosound -unattended -nosplash. The engine NullRHI shutdown issue remains a separate limitation.
+
+## Canonical tabletop baseline and audit maturity
+
+The active baseline is v2.4, consolidated amendments through #105, Map Revision 02, 18 December 2026. All four original source documents were located locally. The developer visually confirmed the map. See [source register](SKALD_CANONICAL_SOURCE_REGISTER.md) for exact names, hashes and governing authority. Volume I governs battle, Volume II governs campaign (section 15 governs connectivity), Volume III governs factions and fighters. Historical amendments provide provenance.
+
+U00 remains an interim audit. Its documented extraction checkpoint records 184 stable heading occurrences, 1,812 candidate source blocks, 17 manually reviewed atomic rules and 16 populated reference datasets. Existing classifications at that checkpoint were 4 exact, 5 partial, 5 conflicting and 3 unverified. These counts predate the new Total War implementation and should be revalidated, rather than presented as current parity metrics. Structural data checks covered 42 territories, 6 capitals, 6 realms, 84 connections, 4 factions, 44 fighter types, 30 Fates, 10 artifacts and 7 feats. All 176 printed fighter core-stat comparisons matched, and 52 weapon profiles were normalized. Review of governing exceptions and interactions is incomplete.
+
+## Implemented tabletop rules in the local integration
+
+See [upstream implementation notes](../TabletopUnification.md). Key code is Source/Skald/TotalWarRules.h, TotalWarSetup.cpp, Skald_GameMode.cpp, Skald_TurnManager.cpp, Skald_PlayerController.cpp, Territory.cpp and UI/OpeningChoiceWidget.cpp.
+
+- Fresh two-player Total War mode defaults on (bUseTabletopDuel). Larger matches and legacy saves retain their previous opening.
+- Deal exactly 21 territories and 3 capitals to each player from the printed atlas. Allocate one regular point to every holding and 69 reserve points per player.
+- Independent deployment D6 contest with tie rerolls, then the winner chooses the first deployer. Alternating batches of one to five points until each reserve is exhausted, with ordinary server validation of ownership, priority and budget.
+- Add ten capital garrison points per starting capital once. The intended opening allocation is 90 regular and 30 garrison per player. Protected capital points cannot move or commit as ordinary troops. This is aggregate-point protection, with later canonical garrison and persistent-roster rules still pending.
+- Independent campaign D6 contest with tie rerolls, then the winner chooses who takes the first campaign turn.
+- Canonical atlas defines 42 territories and 84 named typed routes. Land, bridge and ordinary sea links are used as immediate adjacency at this stage. The great-ocean link is unavailable for immediate travel pending delayed-voyage mechanics.
+- Atlas-specific state is retained via bAtlasRules in snapshots and save data. Stable completed-opening single-player overworld saves are supported in code. Mid-opening saves and reconnection are unsupported, and an interrupted setup requires restart.
+- Existing campaign reinforcement, resource, battle, faction and victory systems continue after setup. Their complete canonical migration is pending.
+
+These are implemented code paths and portable model results. Real-world Unreal integration of the full new opening must still be certified.
+
+## Territory data validation
+
+The actual Unreal asset /Game/DataTables/TerritoriesDataTable exported 43 rows. The printed atlas requires 42. All 42 canonical names map uniquely after aliases and punctuation normalization, and all 42 capital flags match. The new source atlas exactly matches all 84 typed routes in the U00 extracted datasets.
+
+| Comparison | Count |
+|---|---:|
+| Legacy-only extra territory | 1 (Spring Isle, ID 16) |
+| Legacy valid undirected links | 100 |
+| Matching canonical links | 71 |
+| Missing canonical links | 13 |
+| Extra legacy links | 29 |
+| Asymmetric directed links | 12 |
+| Invalid references | 2 (ID 0) |
+
+Legacy Erif and Frayton realm assignments differ from the atlas. Spelling aliases include Sugiria/Sugira, Vulkrum/Volkrum, Omenwhick/Omenwick, Volkridge/Volcridge, HazelHallow/Hazel Hollow, HowlingViel/Howling Veil, Timber Rock/Timberock and Armens Grasp/Armen's Grasp.
+
+Local correction: canonical generation excludes the specific legacy-only Spring Isle row, resolves aliases, retains stable actor IDs, applies canonical names, realms, capital flags and adjacency, and excludes the great-ocean route from immediate movement. Atlas save generation omits Spring Isle and restores saved names and connections. The binary DataTable remains as exported, supporting legacy mode. See [detailed comparison](../TabletopAtlasValidation.md) and [exported table](Diagnostics/TerritoriesDataTable-export.json). The old territory CSV is not authoritative for the runtime asset.
+
+## Local fixes and modifications to preserve
+
+The existing working tree contains prior gameplay reliability work and successive UI integrations. Relevant areas:
+
+- Skald_GameMode / WorldMap: world teardown and initialization guards, stable territory IDs, canonical/legacy setup compatibility.
+- Skald_PlayerController / GridBattleManager / FighterPawn / SkaldDice module: authoritative physical results, roll identity and duplicate guards, tie rerolls, action budgets, ability fixes, attack feedback, readiness and tactical activation handoff. Client presentation retains faction dice colours and real physics pose interpolation. The incoming focused-dice tumble amplification was deliberately left out in favor of the locally validated presentation.
+- Skald_PlayerController and UI/PhysicalDiceView: preserve grouped strategic dice seats and reset a contest when its round or opening purpose changes. The opening choice widget is cleaned up at EndPlay.
+- Skald_TurnManager, GameInstance, BattleLevelManager and battle UI: lifecycle, retreat, repeated attacks, result acknowledgements, overworld restoration, terminal processing and session reset fixes.
+- SaveGameWidget / SkaldSaveGameLibrary: guarded save entry, snapshot validation and prior-save protection. The new opening cannot be saved mid-stream.
+- Native compact battle/overview HUD, roster/enemy selection, RMB camera controls, cursor handling, deployment/attack/transfer controls, territory card, settings, attack threshold inspection, dice result camera and combat history foundations.
+- Development tests and scripts: shared legal movement/attack queries, network match driver, diagnostics, regression fixtures, settings persistence, physical dice and terminal outcomes. Many changes and new source files are local only.
+
+Prior developer-approved terminal policies: zero survivors is a draw; abandonment counts as defeat for the departing player. Retain those policies in legacy mode and reconcile canonical victory conditions explicitly against Volume II before changing them.
+
+## Known issues, discrepancies and independent validation gates
+
+| Priority | Outstanding item |
+|---|---|
+| Immediate | New canonical opening has not been played through on the actual map. Test 42 IDs, ownership, both choices, both tie paths, AI handoff, 69 reserve points, garrison, second contest and first strategic turn. Verify the Blueprint defaults and native choice widget. |
+| Immediate | Existing autonomous network driver expects the legacy initiative/army placement flow. Extend it to issue normal winner-choice RPCs and alternating legal deployment batches, including smaller final batches. Keep the existing rules-only/legacy baseline available. |
+| Immediate | Verify atlas canonical realm IDs and adjacency in runtime UI, AI, replication, retreat and save/load. Confirm no extra legacy actor or proximity fallback reintroduces a forbidden route. The asset has known discrepancies listed above. |
+| P0 certification | Five distinct completed tactical battles in one match, ordinary conquest victory/defeat and menu return, restored save through normal victory and complete match from initial setup are still unverified. |
+| P0 certification | Prior five-battle run certified two tactical returns before a stall. A later run stalled in tactical round 12 with archer positions (19,24) and (37,21) and full health. Distinguish driver/route-scoring behavior from production AI. |
+| Environment | Prior preparation/results disconnect cases passed and five packaged DX12 lobby quits passed on retry. Re-run both on current source. Offscreen and rules tests do not certify rendered UI, packaged session discovery on two machines or post-match packaged shutdown. |
+| U02 | Canonical reinforcement/realm income, first-round restrictions, neutral/revolutionary armies, route types and transport capacity, delayed ocean travel, garrison shortfalls, retreat/occupation and canonical victory remain incomplete. Existing ordinary sea links currently behave as adjacency. |
+| U03-U05 | Resolve tabletop inch scale and measured base-edge movement, elevation, cover, actual path distance, terrain, engagement, per-round priority, normal/bonus/reaction actions, complete damage pipeline, four active factions and 44 canonical fighter profiles. Do not select irreversible movement architecture without developer approval. |
+| U06-U08 | Whole-Cost roster locking, persistent survivor identity/Health, healing, capital siege phases, siege crews and structures, Fate deck, unique artifacts, Legendary Warriors, effect timing, and campaign reconciliation remain unimplemented or partial. |
+| U00 | Complete atomic review and parity matrix. Verify source hierarchy and all governing exceptions. Original U00 findings describe a pre-integration state and need updates with evidence. |
+
+Historical diagnostic references: [two-return attempt](Diagnostics/NetworkMatch-dhc3y36y-Report.json), [round-12 stall](Diagnostics/NetworkMatch-7vse1ydr-Report.json), [preparation disconnect](Diagnostics/NetworkMatch-tx4w5e72-Report.json), [results disconnect](Diagnostics/NetworkMatch-xzf9drex-Report.json), [packaged quit retry](Diagnostics/NetworkMatch-giw16khp-Report.json).
+
+## Recommended next development tasks
+
+1. Reconcile source provenance. Use the actual local working tree or obtain the developer's integrated source in a separate authorized commit before continuing remotely. Preserve all fixes, untracked tests, assets and stashes. Re-run the 67-test baseline after changes.
+2. Certify the current opening through actual Unreal gameplay for one human/AI and two humans, including invalid requests, choice ownership, final reserve, capital budgets, saved state and legacy-mode compatibility. Fix only verified defects. Update the network driver through normal server commands.
+3. Complete the U00 authoritative rule registry and parity classifications for the opening and campaign foundations. Maintain stable source IDs and compare the new runtime implementation with the governing source. Establish versioned canonical records/mode/save schema and persistent identity contracts before wider migration.
+4. Implement U02 in small validated increments, beginning with approved campaign phase order, reinforcement/income and first-round rules, then route and transport restrictions, garrison and victory. Fates initialization and draws depend on the approved campaign timing and effect contracts.
+5. Resolve D02-D06 tactical measurement, geometry, cover and placement decisions before U03. Preserve existing grid infrastructure where compatible. Build deterministic development-only acceptance fixtures for exact tabletop outcomes and authentic server physical dice integration tests separately.
+6. Continue U04-U10 in dependency order, retaining legacy assets/factions and the tested lifecycle. Keep complete-match certification independent from isolated rule tests.
+
+## Reading order for ChatGPT
+
+1. This handoff and the [new opening notes](../TabletopUnification.md).
+2. [Source register](SKALD_CANONICAL_SOURCE_REGISTER.md), [U00 summary](SKALD_U00_EXECUTIVE_SUMMARY.md), [progress](SKALD_U00_PROGRESS.md), [canonical data validation](SKALD_CANONICAL_DATA_VALIDATION.md).
+3. [Digital index](SKALD_DIGITAL_IMPLEMENTATION_INDEX.md), [parity matrix](SKALD_RULES_PARITY_MATRIX.csv), [canonical registry](SKALD_CANONICAL_RULE_REGISTRY.json).
+4. [Architecture audit](SKALD_UNIFICATION_ARCHITECTURE_AUDIT.md), [decision register](SKALD_UNIFICATION_DECISION_REGISTER.md), [dependency map](SKALD_UNIFICATION_DEPENDENCY_MAP.md), [roadmap](SKALD_UNIFICATION_ROADMAP.md), [parity test plan](SKALD_RULES_PARITY_TEST_PLAN.md).
+5. [Diagnostic evidence index](Diagnostics/README.md).
+
+The complete local docs/SkaldAudit modernization and milestone reports remain useful secondary context. The current source and approved tabletop documents govern implementation. Do not overwrite developer saves, modify binary assets or engine source without explicit approval, or change established rules to make a test pass.
