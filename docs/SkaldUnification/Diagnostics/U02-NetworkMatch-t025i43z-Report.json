@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-t025i43z",
+  "runtime_seconds": 159.44545880006626,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 180,
+    "idle": 120
+  },
+  "five_battles": false,
+  "rules_only": true,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "failure": null,
+  "checkpoints": {},
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  },
+  "observation": {
+    "succeeded": 44,
+    "succeededWithWarnings": 23,
+    "failed": 0,
+    "notRun": 0,
+    "inProcess": 0
+  }
+}

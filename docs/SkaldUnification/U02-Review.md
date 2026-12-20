@@ -57,3 +57,7 @@ g++ -std=c++17 Tests/TotalWarOpening.cpp -o /tmp/opening
 ```
 
 Python tests use synthetic logs, including one intentionally mismatched pair. Portable C++ tests model gameplay without Unreal actors. Neither substitutes for a Win64 build or live multiplayer test.
+
+## U02 validation update
+
+The current source validation is summarized in [U02-Validation.md](U02-Validation.md). All four documented integrated commands passed, along with the additional emulated tactical smoke and portable checks. The initial U02 build had no compilation errors. No source fixes were required for the executed scenarios. Retain the review's outstanding rule discrepancies and the remaining manual/packaged/full-match validation gates.

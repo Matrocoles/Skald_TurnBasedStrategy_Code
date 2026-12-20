@@ -1,0 +1,26 @@
+Selected lines from the successful U02 build.
+Reflection code generated for SkaldEditor in 26.9885481 seconds
+Using Visual Studio 2022 14.38.33145 toolchain (C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130) and Windows 10.0.22621.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[1/21] Compile [x64] Module.Skald.1.cpp
+[2/21] Compile [x64] Module.Skald.10.cpp
+[3/21] Compile [x64] Module.Skald.11.cpp
+[4/21] Compile [x64] Module.Skald.12.cpp
+[5/21] Compile [x64] Module.Skald.14.cpp
+[6/21] Compile [x64] Module.Skald.2.cpp
+[7/21] Compile [x64] Module.Skald.16.cpp
+[8/21] Compile [x64] Module.Skald.3.cpp
+[9/21] Compile [x64] Module.Skald.13.cpp
+[10/21] Compile [x64] Module.Skald.4.cpp
+[11/21] Compile [x64] Module.Skald.6.cpp
+[12/21] Compile [x64] Module.Skald.5.cpp
+[13/21] Compile [x64] Module.Skald.15.cpp
+[14/21] Link [x64] UnrealEditor-SkaldDice.lib
+[15/21] Compile [x64] Module.Skald.8.cpp
+[16/21] Compile [x64] Module.Skald.7.cpp
+[17/21] Link [x64] UnrealEditor-SkaldDice.dll
+[18/21] Compile [x64] Module.Skald.9.cpp
+[19/21] Link [x64] UnrealEditor-Skald.lib
+[20/21] Link [x64] UnrealEditor-Skald.dll
+[21/21] WriteMetadata SkaldEditor.target (UBA disabled)
+Total time in Unreal Build Accelerator local executor: 53.14 seconds
+Total execution time: 108.06 seconds

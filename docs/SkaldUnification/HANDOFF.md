@@ -4,19 +4,29 @@ Updated 20 December 2026. Start here when resuming development in ChatGPT or Cod
 
 ## Current development status
 
-SKALD: The Conquest of Realms is a medieval fantasy territorial strategy game with tactical battles and server-authoritative physical dice. The approved goal is one tabletop ruleset with a digital implementation in Unreal Engine 5.5.4. The current local editor build succeeds, and the first tabletop Total War opening has been integrated. Full tabletop parity and complete-match certification remain open.
+SKALD: The Conquest of Realms is a medieval fantasy territorial strategy game with tactical battles and server-authoritative physical dice. The approved goal is one tabletop ruleset with a digital implementation in Unreal Engine 5.5.4. The current local UE 5.5.4 editor build succeeds. U02 campaign foundations now pass live two-seat tabletop opening and tactical-return smoke tests. Full tabletop parity and complete-match certification remain open.
 
 ### Repository and provenance
 
 - Repository: Matrocoles/Skald_TurnBasedStrategy_Code.
-- Integrated source branch: codex/skald-unification-integrated. The earlier documentation-only branch remains codex/skald-compact-battle-hud.
-- Source baseline before this documentation commit: 0319b5514383ba017b24f2d17e117566b4cd33bb.
-- Most recent integrated upstream source: origin/codex/skald-tabletop-unification at bad5e5f7b352f8eaeeb9a3fc68e88e0356295ff4, applied over the previous initiative-and-tactics changes (fcb5472).
+- Current development branch: codex/skald-integrated-u02. Tested source: da660dd745d4ae7383f89ba75c067a6831355115. The preceding integrated checkpoint remains codex/skald-unification-integrated at 5756c9482397fc627a69f8456b98cc54b78f7b9c. The earlier documentation-only branch remains codex/skald-compact-battle-hud.
+- Historical compact HUD source baseline: 0319b5514383ba017b24f2d17e117566b4cd33bb.
+- Earlier integrated upstream source: origin/codex/skald-tabletop-unification at bad5e5f7b352f8eaeeb9a3fc68e88e0356295ff4, applied over the previous initiative-and-tactics changes (fcb5472).
 - Earlier integrations, in order: HUD readability (025fa6f6), battle selection/camera (1d484747), overview controls (f4cc269b), overview polish/reset (ea83a771), dice camera/results (a5507ce0), command UI (79669cff), battle feedback (f238e134), dice settings (31cc74b), initiative/tactics (fcb5472).
 - Publication update: the integrated branch includes the locally tested C++ source, automation fixtures, Scripts/test_network_match.py, Tests/TotalWarOpening.cpp, Config/DefaultGame.ini and Skald.uproject. The earlier documentation-only commit is 12d43e6fc89164e7bfcf1c355fa4f2d20ed87e90. Local content changes, personal editor profile changes, the Python bytecode cache, generated files and other local audit material remain outside this source commit. The earlier successful build and tests used the local content and engine; a clean remote checkout has not been compiled or runtime certified. The new cook-map entries for ForestMaps/Skald_BM_Forest_Camp_01, Ruins/Ruins_01, DesertMaps/DesertMap_02, L_PersistentRoot and L_DiceBoard refer to locally present assets that are not included in this source publication.
 - The existing local stash and developer changes are preserved. The pre-publication file-level source/configuration inventory is [included here](Diagnostics/LocalSourceAndConfigInventory.txt). This publication snapshots existing source changes; it does not migrate additional gameplay rules or binary assets.
 
-## Latest compilation and test evidence
+## Latest U02 compilation and test evidence
+
+See [U02 validation](U02-Validation.md) and [U02 review](U02-Review.md). The source branch adds versioned per-seat campaign state, first-turn base seven replacing the legacy grant, later floor-based base plus complete-realm bonuses, capital-only reinforcement with garrison deficit priority, two distinct first-turn attack targets, and the expanded network driver. Legacy version-zero saves retain their prior behavior.
+
+- SkaldEditor Win64 Development compiled successfully on the first attempt, 21 actions, 108.06 seconds total, with no compilation errors.
+- 67 Unreal tests passed (44 clean, 23 with warnings), zero failures or skips. Six Python tests and both portable C++ fixtures passed.
+- Four live tabletop listen-server/client runs passed: default placement, reversed placement with 35 ms lag/1% loss/5 ms jitter, tactical return without emulation and tactical return under the same emulation. Both placement runs passed four checkpoints, both battle runs passed all 15. Each opening verified 28 batches and authoritative 120 points/30 garrison per side. Both battle runs confirmed matching dice and settled public state. The smoke driver ends tactical battle after two attack presentations, so natural conquest remains uncertified.
+- No new production gameplay defect was reproduced during these scenarios. No source changes were needed to pass.
+- Current reports, trace excerpts and individual test results are indexed in [Diagnostics](Diagnostics/README.md). Human/AI, rendered widgets, packaged and separate-machine tests remain outstanding.
+
+## Historical pre-U02 compilation and test evidence
 
 | Item | Actual result |
 |---|---|
@@ -57,7 +67,7 @@ See [upstream implementation notes](../TabletopUnification.md). Key code is Sour
 - Atlas-specific state is retained via bAtlasRules in snapshots and save data. Stable completed-opening single-player overworld saves are supported in code. Mid-opening saves and reconnection are unsupported, and an interrupted setup requires restart.
 - Existing campaign reinforcement, resource, battle, faction and victory systems continue after setup. Their complete canonical migration is pending.
 
-These are implemented code paths and portable model results. Real-world Unreal integration of the full new opening must still be certified.
+These are implemented code paths and portable model results. The U02 tests now certify headless two-seat opening and tactical return, with further manual/negative-case validation pending.
 
 ## Territory data validation
 
@@ -95,8 +105,8 @@ Prior developer-approved terminal policies: zero survivors is a draw; abandonmen
 
 | Priority | Outstanding item |
 |---|---|
-| Immediate | New canonical opening has not been played through on the actual map. Test 42 IDs, ownership, both choices, both tie paths, AI handoff, 69 reserve points, garrison, second contest and first strategic turn. Verify the Blueprint defaults and native choice widget. |
-| Immediate | Existing autonomous network driver expects the legacy initiative/army placement flow. Extend it to issue normal winner-choice RPCs and alternating legal deployment batches, including smaller final batches. Keep the existing rules-only/legacy baseline available. |
+| Immediate | Headless canonical opening passed default and reversed choices including emulation. Next verify human/AI, explicit tie paths, invalid/duplicate commands, rendered Blueprint/native choice widgets and post-opening save/load. |
+| Immediate | U02 network driver uses ordinary winner-choice RPCs and alternating legal batches with smaller final batches. Keep the rules-only/legacy baseline available and add stronger targeted campaign grant, garrison and attack-limit persistence tests. |
 | Immediate | Verify atlas canonical realm IDs and adjacency in runtime UI, AI, replication, retreat and save/load. Confirm no extra legacy actor or proximity fallback reintroduces a forbidden route. The asset has known discrepancies listed above. |
 | P0 certification | Five distinct completed tactical battles in one match, ordinary conquest victory/defeat and menu return, restored save through normal victory and complete match from initial setup are still unverified. |
 | P0 certification | Prior five-battle run certified two tactical returns before a stall. A later run stalled in tactical round 12 with archer positions (19,24) and (37,21) and full health. Distinguish driver/route-scoring behavior from production AI. |
@@ -110,8 +120,8 @@ Historical diagnostic references: [two-return attempt](Diagnostics/NetworkMatch-
 
 ## Recommended next development tasks
 
-1. Use codex/skald-unification-integrated for the published tested source. Reconcile required local content dependencies before a clean-checkout build or packaged test. Preserve developer assets and stashes, and rerun the 67-test baseline after changes.
-2. Certify the current opening through actual Unreal gameplay for one human/AI and two humans, including invalid requests, choice ownership, final reserve, capital budgets, saved state and legacy-mode compatibility. Fix only verified defects. Update the network driver through normal server commands.
+1. Use codex/skald-integrated-u02 for the published tested source. Reconcile required local content dependencies before a clean-checkout build or packaged test. Preserve developer assets and stashes, and rerun the 67-test baseline after changes.
+2. Extend the successful headless two-human opening evidence with human/AI and rendered playtests, invalid/duplicate requests, capital budgets, campaign grant/attack-target persistence and saved state. Keep testing through ordinary server commands.
 3. Complete the U00 authoritative rule registry and parity classifications for the opening and campaign foundations. Maintain stable source IDs and compare the new runtime implementation with the governing source. Establish versioned canonical records/mode/save schema and persistent identity contracts before wider migration.
 4. Implement U02 in small validated increments, beginning with approved campaign phase order, reinforcement/income and first-round rules, then route and transport restrictions, garrison and victory. Fates initialization and draws depend on the approved campaign timing and effect contracts.
 5. Resolve D02-D06 tactical measurement, geometry, cover and placement decisions before U03. Preserve existing grid infrastructure where compatible. Build deterministic development-only acceptance fixtures for exact tabletop outcomes and authentic server physical dice integration tests separately.

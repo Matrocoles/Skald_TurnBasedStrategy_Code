@@ -13,3 +13,14 @@ These are sanitized copies/excerpts of relevant local reports from Saved/Diagnos
 - LocalSourceAndConfigInventory.txt: paths and Git status of local source/configuration changes, not source file contents.
 
 The portable Total War fixture was executed successfully during the latest integration (36 roll pairs and 1,000 modeled openings). The command output was recorded in the development session rather than a standalone diagnostic file.
+
+## U02 evidence (20 December 2026)
+
+See [U02 validation](../U02-Validation.md). Files with prefix U02- contain filtered actual build and test reports from the locally tested da660dd7 source, plus host/client scenario traces.
+
+- U02-Build-excerpt.txt and U02-NetworkMatch-t025i43z-Report.json/AutomationTests.json record the successful editor build and 67 fixtures.
+- U02-NetworkMatch-8m2jorwa and U02-NetworkMatch-1kajwye4 record default and reversed placement, the latter with network emulation.
+- U02-NetworkMatch-xfmf1px4 and U02-NetworkMatch-_9bs7aov record tactical/overworld smoke, the latter with network emulation. Public-state sample hashes preserve comparable evidence without publishing large raw logs.
+- The smoke test fixture ends battle after two attacks. It does not certify normal conquest.
+
+Original archives remain local in Saved/Diagnostics. Raw engine logs, generated binaries, device identifiers, personal settings and caches are excluded.
