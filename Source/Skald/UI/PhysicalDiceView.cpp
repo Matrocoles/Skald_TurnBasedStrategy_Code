@@ -1,5 +1,7 @@
 #include "UI/PhysicalDiceView.h"
+#include "Skald_GameUserSettings.h"
 #include "Blueprint/WidgetTree.h"
+#include "UI/FocusedDice.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -51,7 +53,7 @@ TSharedRef<SWidget> UPhysicalDiceView::RebuildWidget() {
       return Text;
     };
     Heading = Label(20, FLinearColor(1.f,.72f,.32f));
-    auto *Area = WidgetTree->ConstructWidget<USizeBox>();
+    Area = WidgetTree->ConstructWidget<USizeBox>();
     Area->SetWidthOverride(576);
     Area->SetHeightOverride(432);
     Column->AddChild(Area);
@@ -66,6 +68,25 @@ void UPhysicalDiceView::BeginRoll(const FGuid &Id, const TArray<AActor*> &Actors
                                   FVector Extent, bool bInitiative) {
   if (!Picture || Actors.Num() < 2 || !IsValid(Actors[0])) return;
   ReleaseCapture();
+  bConfirmed = false;
+  const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings();
+  bFocus = !Prefs || Prefs->bFocusedDice;
+  if (bFocus && !CloseUp) CloseUp = CreateWidget<UFocusedDice>(GetOwningPlayer());
+  bFocus = bFocus && IsValid(CloseUp.Get());
+  Area->SetVisibility(ESlateVisibility::HitTestInvisible);
+  CurrentRoll = Id;
+  Heading->SetText(FText::FromString(bInitiative ? TEXT("INITIATIVE") : TEXT("ATTACK ROLL")));
+  Readout->SetText(NSLOCTEXT("SkaldDiceHUD","Rolling","Rolling..."));
+  Lifetime = 15.f;
+  SetVisibility(ESlateVisibility::HitTestInvisible);
+  if (bFocus) {
+    Area->SetHeightOverride(Actors.Num() <= 4 ? 238.f : 344.f);
+    Area->SetContent(CloseUp.Get());
+    CloseUp->Track(Actors,Extent);
+    return;
+  }
+  Area->SetHeightOverride(432);
+  Area->SetContent(Picture.Get());
   if (!Target) {
     Target = NewObject<UTextureRenderTarget2D>(this);
     Target->RenderTargetFormat = RTF_RGBA8;
@@ -77,11 +98,6 @@ void UPhysicalDiceView::BeginRoll(const FGuid &Id, const TArray<AActor*> &Actors
     Brush.ImageSize = FVector2D(576,432);
     Picture->SetBrush(Brush);
   }
-  Picture->GetParent()->SetVisibility(ESlateVisibility::HitTestInvisible);
-  CurrentRoll = Id;
-  bInitiativeRoll = bInitiative;
-  Heading->SetText(FText::FromString(bInitiative ? TEXT("INITIATIVE") : TEXT("ATTACK ROLL")));
-  Readout->SetText(NSLOCTEXT("SkaldDiceHUD","Rolling","Rolling..."));
   auto *Arena = Actors[0];
   Capture = NewObject<USceneCaptureComponent2D>(Arena, NAME_None, RF_Transient);
   Capture->TextureTarget = Target;
@@ -107,6 +123,7 @@ void UPhysicalDiceView::NativeTick(const FGeometry &Geometry, float Seconds) {
   Super::NativeTick(Geometry, Seconds);
   Lifetime -= Seconds;
   if (Lifetime <= 0.f) { Stop(); return; }
+  if (bFocus) { CloseUp->Advance(Seconds); return; }
   FrameDelay -= Seconds;
   if (IsValid(Capture.Get()) && FrameDelay <= 0.f) {
     CaptureTray();
@@ -115,18 +132,22 @@ void UPhysicalDiceView::NativeTick(const FGeometry &Geometry, float Seconds) {
 }
 
 void UPhysicalDiceView::AwaitConfirmation(const FGuid &Id) {
-  if (CurrentRoll != Id || !Capture) return;
+  if (CurrentRoll != Id || bConfirmed) return;
   ReleaseCapture();
-  Picture->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
+  Area->SetVisibility(ESlateVisibility::Collapsed);
   Readout->SetText(NSLOCTEXT("SkaldDiceHUD","Awaiting","Confirming roll..."));
 }
 
 void UPhysicalDiceView::Reveal(const FGuid &Id, const TArray<int32> &Values, bool bServerConfirmation) {
-  if (CurrentRoll != Id || !Readout) return;
+  if (CurrentRoll != Id || bConfirmed || !Readout) return;
+  bConfirmed = true;
   // Replays have independent physics. Never freeze a speculative face next to
   // a different confirmed value.
-  if (bServerConfirmation || !IsValid(Capture.Get())) {
-    Picture->GetParent()->SetVisibility(ESlateVisibility::Collapsed);
+  if (bFocus && !Values.IsEmpty()) {
+    CloseUp->Confirm(Values);
+    Area->SetVisibility(ESlateVisibility::HitTestInvisible);
+  } else if (bServerConfirmation || !IsValid(Capture.Get())) {
+    Area->SetVisibility(ESlateVisibility::Collapsed);
   } else {
     CaptureTray();
   }
@@ -137,7 +158,8 @@ void UPhysicalDiceView::Reveal(const FGuid &Id, const TArray<int32> &Values, boo
     Faces += FString::FromInt(Value);
   }
   Readout->SetText(FText::FromString(Faces));
-  Lifetime = bInitiativeRoll ? 1.65f : .45f;
+  const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings();
+  Lifetime = Prefs ? FMath::Clamp(Prefs->FaceHold,.6f,3.f) : 1.45f;
 }
 
 void UPhysicalDiceView::CaptureTray() {

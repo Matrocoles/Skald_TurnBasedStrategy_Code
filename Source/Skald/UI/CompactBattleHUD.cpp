@@ -309,6 +309,8 @@ void UBattleHUDWidget::BuildCompactLayout() {
   L.Fit(Strip, TerritoryText, 198, 6, 318, 44);
   L.Rule(Strip, 528, 14, 1, 28);
   L.StyleText(PlayersTurnText, 18);
+  PlayersTurnText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 17));
+  PlayersTurnText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f,.76f,.35f)));
   PlayersTurnText->SetVisibility(Passive);
   L.Fit(Strip, PlayersTurnText, 540, 7, 208, 42);
 
@@ -341,9 +343,21 @@ void UBattleHUDWidget::BuildCompactLayout() {
   auto *Dock = L.Panel(Commands, 0, 68, 880, 112);
   auto *Rail = L.Panel(Commands, 0, 180, 880, 44);
   StatRail = Rail;
-  QuickStats = L.Text(TEXT(""),16);
-  QuickStats->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",16));
-  L.Fit(Rail, QuickStats.Get(), 32, 4, 816, 36);
+  QuickStatValues.Reset();
+  const TCHAR *StatNames[] = {TEXT("STR"), TEXT("DEF"), TEXT("MOVE"), TEXT("RANGE"),
+                              TEXT("DICE"), TEXT("DMG"), TEXT("CRIT")};
+  for (int32 I = 0; I < UE_ARRAY_COUNT(StatNames); ++I) {
+    const float Left = 20.f + I * 120.f;
+    if (I) L.Rule(Rail, Left, 11, 1, 22);
+    auto *Caption = L.Text(StatNames[I], 13);
+    Caption->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 13));
+    Caption->SetColorAndOpacity(FSlateColor(FLinearColor(.91f,.66f,.31f)));
+    L.Fit(Rail, Caption, Left + 6, 4, 68, 36);
+    auto *Number = L.Text(TEXT(""), 17);
+    Number->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 17));
+    L.Fit(Rail, Number, Left + 75, 4, 38, 36);
+    QuickStatValues.Add(Number);
+  }
   Rail->SetVisibility(Gone);
   HoverDescription = L.Text(TEXT(""), 16);
   L.Fit(Notices, HoverDescription.Get(), 0, 80, 770, 40);
@@ -377,6 +391,7 @@ void UBattleHUDWidget::BuildCompactLayout() {
   CompactEnemyButton = Enemy;
 
   CompactName = L.Text(TEXT(""), 20);
+  CompactName->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 19));
   L.Fit(Dock, CompactName.Get(), 118, 11, 280, 42);
   L.Rule(Dock, 120, 60, 151, 34);
   L.Rule(Dock, 121, 61, 149, 32, FLinearColor(.04f, .004f, .002f));
@@ -387,8 +402,10 @@ void UBattleHUDWidget::BuildCompactLayout() {
   L.Place(Dock, Blood, 121, 61, 149, 32);
   CompactHealthFill = Blood;
   CompactHealth = L.Text(TEXT(""), 16);
+  CompactHealth->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 16));
   L.Fit(Dock, CompactHealth.Get(), 124, 61, 143, 32);
   CompactActions = L.Text(TEXT(""), 16);
+  CompactActions->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 15));
   L.Fit(Dock, CompactActions.Get(), 277, 60, 120, 34);
   L.Rule(Dock, 405, 18, 1, 76);
 
@@ -584,10 +601,11 @@ void UBattleHUDWidget::SyncCompactLayout() {
   StatRail->SetVisibility(bHasUnit ? Passive : Gone);
   if (bHasUnit) {
     const auto &Values = Unit->Stats;
-    Write(QuickStats.Get(), FString::Printf(
-        TEXT("STR %d     DEF %d     Move %d     Range %d     Dice %d     Damage %d     Crit %d"),
-        Values.Strength, Values.Defence, Values.Movement, Values.AttackRange,
-        Values.AttackDice, Values.AttackDamage, Values.AttackDamage + Values.CriticalBonusDamage));
+    const int32 Stats[] = {int32(Values.Strength), int32(Values.Defence), int32(Values.Movement),
+                           int32(Values.AttackRange), int32(Values.AttackDice), int32(Values.AttackDamage),
+                           int32(Values.AttackDamage + Values.CriticalBonusDamage)};
+    for (int32 I = 0; I < QuickStatValues.Num(); ++I)
+      if (auto *Number = QuickStatValues[I].Get()) Write(Number, FString::FromInt(Stats[I]));
   }
   FString Hint;
   if (!bOrbitPressed && CanUseBattlePointer()) {
@@ -697,8 +715,15 @@ void ULockedInFighterEntryWidget::BuildCompactRow(bool bOpponent) {
   HealthProgress = L.Make<UProgressBar>();
   HealthProgress->SetFillColorAndOpacity(bOpponent ? FLinearColor(.78f,.075f,.035f)
                                                   : FLinearColor(.05f,.50f,.25f));
-  L.Place(Face, HealthProgress, 70, 40, 119, 16);
+  L.Rule(Face, 69, 41, 121, 14, FLinearColor(.025f,.018f,.012f));
+  FProgressBarStyle BarStyle;
+  BarStyle.BackgroundImage = *FCoreStyle::Get().GetBrush("WhiteBrush");
+  BarStyle.FillImage = BarStyle.BackgroundImage;
+  BarStyle.BackgroundImage.TintColor = FSlateColor(FLinearColor(.06f,.048f,.041f));
+  HealthProgress->SetWidgetStyle(BarStyle);
+  L.Place(Face, HealthProgress, 70, 42, 119, 12);
   HealthText = L.Text(TEXT(""), 13);
+  HealthText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 13));
   L.Fit(Face, HealthText, 191, 34, 76, 28);
   auto *Selected = L.Make<UImage>();
   Selected->SetColorAndOpacity(FLinearColor(1.f,.68f,.12f));

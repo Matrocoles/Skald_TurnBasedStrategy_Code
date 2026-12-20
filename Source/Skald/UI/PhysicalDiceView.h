@@ -30,8 +30,13 @@ private:
   TObjectPtr<class UTextBlock> Readout;
   UPROPERTY(Transient)
   TObjectPtr<class UImage> Picture;
+  UPROPERTY(Transient)
+  TObjectPtr<class UFocusedDice> CloseUp;
+  UPROPERTY(Transient)
+  TObjectPtr<class USizeBox> Area;
+  bool bFocus = false;
+  bool bConfirmed = false;
   FGuid CurrentRoll;
-  bool bInitiativeRoll = false;
   float FrameDelay = 0.f;
   float Lifetime = 0.f;
   FVector TrayExtent = FVector::ZeroVector;

@@ -640,7 +640,7 @@ private:
   TWeakObjectPtr<UWidget> CommandHintPanel;
   TWeakObjectPtr<UTextBlock> CommandHintText;
   TWeakObjectPtr<UWidget> StatRail;
-  TWeakObjectPtr<UTextBlock> QuickStats;
+  TArray<TWeakObjectPtr<UTextBlock>> QuickStatValues;
   TWeakObjectPtr<AFighterPawn> PreviewPawn;
   enum class ERangePreview : uint8 { None, Attack, Move, Disengage, Ability };
   FName PreviewAbilityId = NAME_None;

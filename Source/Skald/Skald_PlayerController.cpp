@@ -1,4 +1,5 @@
 #include "Skald_PlayerController.h"
+#include "Skald_GameUserSettings.h"
 #include "Skald_AIController.h"
 
 #include "Engine/World.h"
@@ -9529,7 +9530,9 @@ void ASkaldPlayerController::HandleDiceOutcomeRevealed(
     ShakeScale = 0.45f;
   }
 
-  if (CameraShake) {
+  if (const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings())
+    ShakeScale *= FMath::Clamp(Prefs->CameraShakeScale,0.f,1.f);
+  if (CameraShake && ShakeScale > 0.f) {
     PlayerCameraManager->StartCameraShake(CameraShake, ShakeScale);
   }
 }

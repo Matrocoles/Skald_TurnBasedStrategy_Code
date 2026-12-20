@@ -1,4 +1,5 @@
 #include "Skald_GameInstance.h"
+#include "Skald_GameUserSettings.h"
 #include "Engine/LocalPlayer.h"
 
 #include "Engine/World.h"
@@ -920,6 +921,9 @@ void USkaldGameInstance::HandleWorldBeginPlay(UWorld *LoadedWorld) {
   if (!LoadedWorld || LoadedWorld->GetGameInstance() != this) {
     return;
   }
+
+  if (const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings())
+    Prefs->ApplyAudio(LoadedWorld);
 
   UE_LOG(LogSkald, Log,
          TEXT("HandleWorldBeginPlay: World=%s NetMode=%d"),

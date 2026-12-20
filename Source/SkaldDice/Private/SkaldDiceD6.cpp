@@ -294,6 +294,17 @@ void ASkaldDiceD6::StabiliseAfterSettlement()
     DiceMesh->SetSimulatePhysics(false);
 }
 
+int32 ASkaldDiceD6::FaceAlongAxis(const FVector& Axis) const
+{
+    if (CachedConfig)
+    {
+        for (const auto& Face : CachedConfig->FaceLookup)
+            if (FVector::DotProduct(GetFaceLocalNormal(Face), Axis) > .95)
+                return Face.FaceValue;
+    }
+    return INDEX_NONE;
+}
+
 int32 ASkaldDiceD6::ResolveFaceValue() const
 {
     if (!DiceMesh)

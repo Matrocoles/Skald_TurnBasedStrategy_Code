@@ -145,8 +145,7 @@ ASkald_BattleGameMode *ASkaldAIController::ResolveBattleGameMode() const {
   return nullptr;
 }
 
-void ASkaldAIController::BeginPlay() {
-  Super::BeginPlay();
+void ASkaldAIController::RefreshPacing() {
 
   if (const USkaldGameUserSettings *Settings =
           USkaldGameUserSettings::GetSkaldGameUserSettings()) {
@@ -157,6 +156,11 @@ void ASkaldAIController::BeginPlay() {
         FMath::Max(Settings->GetBattleActionDelay(),
                    USkaldGameUserSettings::MinimumBattleActionDelay);
   }
+}
+
+void ASkaldAIController::BeginPlay() {
+  Super::BeginPlay();
+  RefreshPacing();
 
   USkaldGameInstance *GameInstance = GetGameInstance<USkaldGameInstance>();
   if (GameInstance) {

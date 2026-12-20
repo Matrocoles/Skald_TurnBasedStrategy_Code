@@ -31,6 +31,7 @@ public:
     void LaunchDie(const FVector& Position, const FRotator& Rotation, const FVector& LinearImpulse, const FVector& AngularImpulse);
     void ForceFaceValue(int32 TargetValue, bool bBroadcastResult = true);
     int32 SampleFaceValue() const;
+    int32 FaceAlongAxis(const FVector& Axis) const;
 
     bool HasSettled() const { return bSettled; }
     int32 GetResolvedValue() const { return ResolvedValue; }

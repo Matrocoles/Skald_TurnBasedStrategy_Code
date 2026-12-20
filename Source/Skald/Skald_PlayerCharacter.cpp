@@ -1,4 +1,5 @@
 #include "Skald_PlayerCharacter.h"
+#include "Skald_GameUserSettings.h"
 #include "UI/BattleHUDWidget.h"
 #include "Abilities/SkaldAbilityTypes.h"
 #include "Skald.h"
@@ -22,6 +23,14 @@
 #include "TimerManager.h"
 
 // Sets default values
+namespace {
+float SkaldCameraFactor(float USkaldGameUserSettings::*Property, bool bPitch = false) {
+    const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings();
+    if (!Prefs) return 1.f;
+    return FMath::Clamp(Prefs->*Property,.25f,2.5f) * (bPitch && Prefs->bInvertPitch ? -1.f : 1.f);
+}
+}
+
 ASkald_PlayerCharacter::ASkald_PlayerCharacter()
 {
         PrimaryActorTick.bCanEverTick = true;
@@ -246,9 +255,9 @@ void ASkald_PlayerCharacter::OrbitBattleCamera(const FVector2D& MouseDelta)
         if (bCameraTransitionActive) ClearBattleCameraLock();
         bHasManuallyRotatedWhileLocked = true;
         DesiredBattleRotation.Yaw = FRotator::NormalizeAxis(
-                DesiredBattleRotation.Yaw + (MouseDelta.X * BattleMouseYawSpeed));
+                DesiredBattleRotation.Yaw + (MouseDelta.X * BattleMouseYawSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit)));
         DesiredBattleRotation.Pitch = FMath::Clamp(
-                DesiredBattleRotation.Pitch + (MouseDelta.Y * BattleMousePitchSpeed),
+                DesiredBattleRotation.Pitch + (MouseDelta.Y * BattleMousePitchSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit, true)),
                 MinBattlePitch, MaxBattlePitch);
 }
 
@@ -432,7 +441,7 @@ void ASkald_PlayerCharacter::Turn(float Value)
                 return;
         }
 
-        const float YawDelta = Value * OverviewMouseYawSpeed;
+        const float YawDelta = Value * OverviewMouseYawSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit);
         const float NewYaw = FRotator::NormalizeAxis(DesiredOverviewRotation.Yaw + YawDelta);
         DesiredOverviewRotation.Yaw = NewYaw;
 }
@@ -457,7 +466,7 @@ void ASkald_PlayerCharacter::LookUp(float Value)
                 return;
         }
 
-        const float PitchDelta = Value * OverviewMousePitchSpeed;
+        const float PitchDelta = Value * OverviewMousePitchSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit, true);
         const FVector2D PitchBounds = bOverviewCameraLocked
                 ? GetLockedOverviewPitchRange()
                 : FVector2D(OverviewMinPitch, OverviewMaxPitch);
@@ -579,12 +588,12 @@ void ASkald_PlayerCharacter::AdjustZoom(float Value)
 {
 		if (bCameraTransitionActive) ClearBattleCameraLock();
                 bManualBattleZoom = true;
-                const float TargetZoom = DesiredBattleZoom - (Value * BattleZoomStep);
+                const float TargetZoom = DesiredBattleZoom - (Value * BattleZoomStep * SkaldCameraFactor(&USkaldGameUserSettings::CameraZoom));
 		DesiredBattleZoom = FMath::Clamp(TargetZoom, MinBattleZoom, MaxBattleZoom);
 	}
 	else
 {
-		const float TargetZoom = DesiredOverviewZoom - (Value * OverviewZoomStep);
+		const float TargetZoom = DesiredOverviewZoom - (Value * OverviewZoomStep * SkaldCameraFactor(&USkaldGameUserSettings::CameraZoom));
 		DesiredOverviewZoom = FMath::Clamp(TargetZoom, OverviewMinZoom, OverviewMaxZoom);
 	        }
 }
@@ -771,7 +780,7 @@ void ASkald_PlayerCharacter::UpdateOverviewCamera(float DeltaTime)
                 const FVector Direction = FRotator(0.f, CurrentOverviewRotation.Yaw, 0.f)
                         .RotateVector(FVector(Pan.X, Pan.Y, 0.f));
                 const float ZoomAlpha = FMath::GetRangePct(OverviewMinZoom, OverviewMaxZoom, CameraBoom->TargetArmLength);
-                AddActorWorldOffset(Direction * OverviewPanSpeed * (1.f + ZoomAlpha) * DeltaTime);
+                AddActorWorldOffset(Direction * OverviewPanSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraPan) * (1.f + ZoomAlpha) * DeltaTime);
         }
 
         if (bOverviewCameraLocked)
@@ -1087,7 +1096,7 @@ void ASkald_PlayerCharacter::UpdateBattleCamera(float DeltaTime)
         const FRotator YawRotation(0.f, CurrentBattleRotation.Yaw, 0.f);
         const FVector ForwardVector = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
         const FVector RightVector = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-        const FVector DesiredVelocity = (ForwardVector * BattleMoveInput.X + RightVector * BattleMoveInput.Y).GetClampedToMaxSize(1.f) * BattlePanSpeed;
+        const FVector DesiredVelocity = (ForwardVector * BattleMoveInput.X + RightVector * BattleMoveInput.Y).GetClampedToMaxSize(1.f) * BattlePanSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraPan);
 
         BattleCameraVelocity = FMath::VInterpTo(BattleCameraVelocity, DesiredVelocity, DeltaTime, BattlePanSmoothing);
 
