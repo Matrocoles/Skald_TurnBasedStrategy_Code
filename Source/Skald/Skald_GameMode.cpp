@@ -2900,6 +2900,7 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
 
     Territory->OwningPlayer = TerritoryOwner;
     Territory->ArmyUnits = TerrData.ArmyUnits;
+    Territory->Unrest = TerrData.Unrest;
     Territory->bAtlasRules = TerrData.bAtlasRules;
     if (TerrData.bAtlasRules) Territory->TerritoryName = TerrData.TerritoryName;
     Territory->bIsCapital = TerrData.IsCapital;
@@ -4337,6 +4338,7 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
       TerrData.IsCapital = Territory->bIsCapital;
       TerrData.CapitalOwner = TerrData.OwnerPlayerID;
       TerrData.ArmyUnits = Territory->ArmyUnits;
+    TerrData.Unrest = Territory->Unrest;
     TerrData.bAtlasRules = Territory->bAtlasRules;
       TerrData.ContinentID = Territory->ContinentID;
       TerrData.Location = Territory->GetActorLocation();

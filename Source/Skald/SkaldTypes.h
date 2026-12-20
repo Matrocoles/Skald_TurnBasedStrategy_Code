@@ -119,6 +119,15 @@ struct SKALD_API FS_BattlePayload
 {
     GENERATED_BODY()
 
+    UPROPERTY()
+    bool bRevolt = false;
+    UPROPERTY()
+    ESkaldFaction CampaignFaction = ESkaldFaction::None;
+    UPROPERTY()
+    bool bNeutralDefence = false;
+    UPROPERTY()
+    int32 RevoltBoardDie = 0;
+
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     int32 AttackerPlayerID = 0;
 
@@ -202,6 +211,11 @@ struct SKALD_API FS_BattlePayload
 inline uint32 GetTypeHash(const FS_BattlePayload& Payload)
 {
     uint32 Hash = 0;
+    if (Payload.bRevolt || Payload.bNeutralDefence) {
+        Hash = HashCombine(Hash, ::GetTypeHash(Payload.bRevolt));
+        Hash = HashCombine(Hash, ::GetTypeHash(Payload.CampaignFaction));
+        Hash = HashCombine(Hash, ::GetTypeHash(Payload.RevoltBoardDie));
+    }
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.AttackerPlayerID));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.DefenderPlayerID));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.FromTerritoryID));
@@ -524,6 +538,33 @@ struct SKALD_API FS_Siege
     TArray<int32> BattleStats;
 };
 
+USTRUCT()
+struct SKALD_API FSkaldUnrest
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    int32 DueTurn = 0;
+    UPROPERTY(SaveGame)
+    bool bCleared = false;
+    UPROPERTY(SaveGame)
+    int32 ClearedOwner = 0;
+    UPROPERTY(SaveGame)
+    int32 ClearedTurn = 0;
+    UPROPERTY(SaveGame)
+    bool bNeutral = false;
+    UPROPERTY(SaveGame)
+    bool bNewNeutral = false;
+    UPROPERTY(SaveGame)
+    ESkaldFaction NeutralFaction = ESkaldFaction::None;
+    // Persist the dice before asking the other seat to choose a faction.
+    UPROPERTY(SaveGame)
+    int32 Die = 0;
+    UPROPERTY(SaveGame)
+    int32 Adjustment = 0;
+    UPROPERTY(SaveGame)
+    int32 BoardDie = 0;
+};
+
 USTRUCT(BlueprintType)
 struct SKALD_API FS_Territory
 {
@@ -549,6 +590,8 @@ struct SKALD_API FS_Territory
 
     UPROPERTY(BlueprintReadWrite, SaveGame)
     bool bAtlasRules = false;
+    UPROPERTY(SaveGame)
+    FSkaldUnrest Unrest;
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     TArray<int32> AdjacentIDs;

@@ -1,5 +1,6 @@
 #include "Skald_PlayerController.h"
 #include "UI/OpeningChoiceWidget.h"
+#include "UI/RevoltChoiceWidget.h"
 #include "CampaignDeployment.h"
 #include "Skald_GameUserSettings.h"
 #include "Skald_AIController.h"
@@ -2010,6 +2011,10 @@ void ASkaldPlayerController::BeginPlay() {
 }
 
 void ASkaldPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason) {
+  if (RevoltChoice) {
+    RevoltChoice->RemoveFromParent();
+    RevoltChoice = nullptr;
+  }
   if (OpeningChoice) {
     OpeningChoice->RemoveFromParent();
     OpeningChoice = nullptr;
@@ -4591,11 +4596,39 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
 
     ASkaldPlayerState* AttackerPS = Source->OwningPlayer;
     ASkaldPlayerState* DefenderPS = Target->OwningPlayer;
+    if (AttackerPS && AttackerPS->Campaign.Version == 1 &&
+        (!TurnManager->CanAcceptStrategicCommand() || TurnManager->GetActiveController() != this ||
+         (!DefenderPS && !Target->Unrest.bNeutral))) {
+        NotifyActionError(TEXT("This attack is unavailable while the campaign updates."));
+        return;
+    }
+    const bool Neutral = AttackerPS && AttackerPS->Campaign.Version == 1 && !DefenderPS && Target->Unrest.bNeutral;
+    if (Neutral && Target->ArmyUnits > 0) {
+      for (auto *Other : TurnManager->GetControllers()) {
+        auto *Rival = Other ? Other->GetPlayerState<ASkaldPlayerState>() : nullptr;
+        if (Rival && Rival != AttackerPS && !Rival->IsEliminated) { DefenderPS = Rival; break; }
+      }
+      if (!DefenderPS) { NotifyActionError(TEXT("Waiting for the neutral commander.")); return; }
+    }
+    if (Neutral && Target->bIsCapital && Target->ArmyUnits == 0) {
+      NotifyActionError(TEXT("An empty capital still requires siege ladders."));
+      return;
+    }
     if (AttackerPS && AttackerPS->Campaign.Version == 1 && AttackerPS->Campaign.Turn == 1) {
         AttackerPS->Campaign.AttackTargets.AddUnique(ToID);
         AttackerPS->ForceNetUpdate();
     }
 
+    if (Neutral && Target->ArmyUnits == 0) {
+      Source->ArmyUnits -= ArmySent;
+      Target->RecordConquest(AttackerPS);
+      Target->OwningPlayer = AttackerPS;
+      Target->ArmyUnits = ArmySent;
+      Source->RefreshAppearance();
+      Target->RefreshAppearance();
+      if (auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>()) Mode->CheckVictoryConditions();
+      return;
+    }
     // === TurnManager-driven battle (grid / advanced flow) ===
     if (TurnManager)
     {
@@ -4620,6 +4653,11 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
         if (DefenderPS)
         {
             Battle.DefenderFaction = DefenderPS->Faction;
+            if (Neutral) {
+                Battle.bNeutralDefence = true;
+                Battle.CampaignFaction = DefenderPS->Faction;
+                Battle.DefenderFaction = Target->Unrest.NeutralFaction;
+            }
             Battle.DefenderDisplayName =
                 ResolvePlayerName(DefenderPS, TEXT("ServerHandleAttack_Defender"));
             Battle.bDefenderIsAI = DefenderPS->bIsAI;

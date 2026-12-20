@@ -441,6 +441,9 @@ void ASkaldAIController::ProcessCurrentPhase() {
 
   const ETurnPhase Phase = TurnManager->GetCurrentPhase();
   if (Phase == ETurnPhase::Revolt) {
+    if (auto *OwnerSeat = GetPlayerState<ASkaldPlayerState>()) {
+      if (OwnerSeat->Campaign.Version == 1) return; // server sequences checks and battles
+    }
     UE_LOG(LogSkald, Log, TEXT("AI decision completed in %d steps"),
            DecisionIterationCount);
     EndTurn();

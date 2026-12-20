@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "InputCoreTypes.h"
+#include "SkaldTypes.h"
 #include "Territory.generated.h"
 
 class ASkaldPlayerState;
@@ -76,6 +77,11 @@ public:
 
     UPROPERTY(Replicated, BlueprintReadOnly, Category="Territory")
     bool bAtlasRules = false;
+
+    UPROPERTY(Replicated)
+    FSkaldUnrest Unrest;
+    void RecordConquest(ASkaldPlayerState *Captor);
+    void BecomeNeutral(int32 Points, ESkaldFaction ForceFaction);
 
     UFUNCTION(BlueprintPure, Category="Territory")
     int32 MobilePoints() const;

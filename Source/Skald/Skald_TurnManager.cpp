@@ -1,5 +1,6 @@
 #include "Skald_TurnManager.h"
 #include "CampaignDeployment.h"
+#include "CampaignRevolt.h"
 #include "Engine/Engine.h"
 #include "Engine/EngineBaseTypes.h"
 #include "Engine/World.h"
@@ -986,16 +987,31 @@ void ATurnManager::StartArmyPlacementPhase() {
 }
 
 void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller) {
+  CurrentPhase = ETurnPhase::Reinforcement;
   if (!PS || PS->Campaign.Version != 1) {
     ApplyReinforcementsAndResources(PS, Caller);
     return;
   }
   SkaldCampaign::BeginTurn(PS->Campaign, [this, PS, Caller](SkaldCampaign::OpeningStep Step) {
+    if (CurrentPhase == ETurnPhase::Revolt) return;
     StrategicRoundNumber = PS->Campaign.Turn;
     UE_LOG(LogSkald, Verbose, TEXT("[Campaign] Round=%d Player=%d OpeningStep=%d"),
            StrategicRoundNumber, PS->GetStablePlayerId(), int32(Step));
-    // Only reinforcement has an implemented resolver in U02.1.
-    if (Step == SkaldCampaign::OpeningStep::Reinforcement)
+    if (Step == SkaldCampaign::OpeningStep::Revolts) {
+      if (auto *Map = ResolveWorldMap()) {
+        for (ATerritory *Site : Map->Territories) {
+          if (Site && Site->OwningPlayer == PS && Site->Unrest.DueTurn > 0 &&
+              Site->Unrest.DueTurn <= PS->Campaign.Turn) {
+            CurrentPhase = ETurnPhase::Revolt;
+            PS->DeployableUnits = PS->Campaign.Unplaced = 0;
+            PS->ForceNetUpdate();
+            ScheduleRevolts();
+            break;
+          }
+        }
+      }
+    }
+    if (CurrentPhase != ETurnPhase::Revolt && Step == SkaldCampaign::OpeningStep::Reinforcement)
       ApplyReinforcementsAndResources(PS, Caller);
   });
 }
@@ -1178,6 +1194,7 @@ bool ATurnManager::TryResumeSavedTurnState(USkaldGameInstance *GameInstance) {
 
   CurrentIndex = TargetIndex;
   CurrentPhase = GI->SavedTurnPhase;
+  if (CurrentPhase == ETurnPhase::Revolt) ScheduleRevolts();
   if (auto *PS = Controller->GetPlayerState<ASkaldPlayerState>()) {
     if (PS->Campaign.Version == 1) StrategicRoundNumber = FMath::Max(1, PS->Campaign.Turn);
   }
@@ -1256,8 +1273,6 @@ void ATurnManager::StartTurns(ASkaldPlayerController *StartingController) {
   ASkaldPlayerState *PS = CurrentController->GetPlayerState<ASkaldPlayerState>();
   OpenStrategicTurn(PS, TEXT("StartTurns"));
 
-  CurrentPhase = ETurnPhase::Reinforcement;
-
   bHasTurnsStarted = true;
   // Mirror the replicated phase change path locally so the listen server host
   // refreshes HUD, camera, and turn ownership from replicated state rather
@@ -1315,6 +1330,21 @@ void ATurnManager::AdvanceTurn() {
     return;
   }
 
+  auto *Outgoing = PreviousController ? PreviousController->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (Outgoing && Outgoing->Campaign.Version == 1) {
+    for (ATerritory *Site : WorldMap->Territories) {
+      if (!Site) continue;
+      if (Site->Unrest.bNeutral && !Site->OwningPlayer) {
+        SkaldRevolt::EndNeutralTurn(Site->Unrest, Site->ArmyUnits, MAX_int32);
+        Site->RefreshAppearance();
+        Site->ForceNetUpdate();
+      } else if (Site->OwningPlayer == Outgoing && Site->Unrest.bCleared && !Site->Unrest.DueTurn) {
+        Site->Unrest.ClearedOwner = Outgoing->GetStablePlayerId();
+        Site->Unrest.ClearedTurn = Outgoing->Campaign.Turn;
+      }
+    }
+  }
+
   int32 FoundIndex = Controllers.IndexOfByPredicate(
       [PreviousController](const TWeakObjectPtr<ASkaldPlayerController> &Ptr) {
         return Ptr.Get() == PreviousController;
@@ -1346,8 +1376,6 @@ void ATurnManager::AdvanceTurn() {
     ResetMovementActionsForActivePlayer();
     if (PS && PS->Campaign.Version == 1) SyncGameStateTurnIndex();
     OpenStrategicTurn(PS, TEXT("AdvanceTurn"));
-
-    CurrentPhase = ETurnPhase::Reinforcement;
 
     // Phase replication will drive HUD/turn updates on clients; mirror that
     // path locally for the listen server host without issuing host-only RPCs.
@@ -1647,6 +1675,10 @@ void ATurnManager::RequestDefenderRetreat(
     return;
   }
 
+  if (PendingBattlePreparation.bNeutralDefence) {
+    RequestingController->ClientRetreatFailed(FText::FromString(TEXT("Neutral forces must hold their territory.")));
+    return;
+  }
   const int32 DefendingPlayerId = PendingBattlePreparation.DefenderPlayerID;
   const bool bHasPendingBattle =
       PendingBattlePreparation.FromTerritoryID > 0 &&
@@ -1729,8 +1761,15 @@ void ATurnManager::RequestDefenderRetreat(
     return;
   }
 
+  if (PendingBattlePreparation.bRevolt && DefendingTerritory->GarrisonPoints() > 0) {
+    RequestingController->ClientRetreatFailed(FText::FromString(TEXT("The garrison must fight. Ready for battle.")));
+    return;
+  }
   TSet<int32> CandidateIds;
   for (ATerritory *Adjacent : DefendingTerritory->AdjacentTerritories) {
+    if (PendingBattlePreparation.bRevolt && IsValid(Adjacent) &&
+        ((DefendingTerritory->TerritoryName == TEXT("Frayton") && Adjacent->TerritoryName == TEXT("Killbrooke")) ||
+         (DefendingTerritory->TerritoryName == TEXT("Killbrooke") && Adjacent->TerritoryName == TEXT("Frayton")))) continue;
     if (IsValid(Adjacent) && Adjacent != DefendingTerritory &&
         Adjacent->TerritoryID > 0 && Adjacent->OwningPlayer == RequestingState) {
       CandidateIds.Add(Adjacent->TerritoryID);
@@ -1985,6 +2024,10 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   }
 
   const int32 DefenderArmy = FMath::Max(0, DefendingTerritory->ArmyUnits - DefendingTerritory->GarrisonPoints());
+  if (ActiveRetreatContext.BattlePayload.bRevolt && DefendingTerritory->GarrisonPoints() > 0) {
+    RequestingController->ClientRetreatFailed(FText::FromString(TEXT("The capital garrison must fight.")));
+    return;
+  }
   const int32 AttackerArmySent =
       FMath::Max(0, ActiveRetreatContext.BattlePayload.ArmyCountSent);
 
@@ -1992,7 +2035,10 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   Destination->RefreshAppearance();
   DefendingTerritory->ArmyUnits = 0;
 
-  if (AttackerSource) {
+  const bool RevoltRetreat = ActiveRetreatContext.BattlePayload.bRevolt;
+  if (RevoltRetreat) {
+    DefendingTerritory->BecomeNeutral(AttackerArmySent, ActiveRetreatContext.BattlePayload.AttackerFaction);
+  } else if (AttackerSource) {
     int32 ArmyToMove = AttackerSource->bAtlasRules ? FMath::Min(AttackerArmySent, AttackerSource->MobilePoints()) : AttackerArmySent;
     if (ArmyToMove > AttackerSource->ArmyUnits) {
       UE_LOG(LogSkaldReady, Warning,
@@ -2007,7 +2053,10 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
     DefendingTerritory->ArmyUnits = AttackerArmySent;
   }
 
-  DefendingTerritory->OwningPlayer = AttackerState;
+  if (!RevoltRetreat) {
+    DefendingTerritory->RecordConquest(AttackerState);
+    DefendingTerritory->OwningPlayer = AttackerState;
+  }
   DefendingTerritory->RefreshAppearance();
 
   const int32 CapturedTerritoryId = ActiveRetreatContext.DefendingTerritoryId;
@@ -2086,6 +2135,7 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   }
 
   OnWorldStateChanged.Broadcast();
+  if (RevoltRetreat && !IsMatchComplete()) ScheduleRevolts();
 
   UE_LOG(LogSkaldReady, Log,
          TEXT("Defender retreated to territory %d. Attacker claimed territory %d."),
@@ -2144,7 +2194,8 @@ void ATurnManager::CacheBattleParticipants(const FS_BattlePayload &Battle)
                                                         : Participant ? Participant->GetPlayerId()
                                                                       : PlayerId;
     Entry.DisplayName = Participant ? Participant->GetResolvedPlayerName(TEXT("CacheBattleParticipants")) : DisplayName;
-    Entry.Faction = Participant && Participant->Faction != ESkaldFaction::None ? Participant->Faction : Faction;
+    Entry.Faction = (Battle.bRevolt || Battle.bNeutralDefence) ? Faction :
+        Participant && Participant->Faction != ESkaldFaction::None ? Participant->Faction : Faction;
     Entry.bIsAI = Participant ? Participant->bIsAI : bIsAI;
     Entry.PendingArmyBudget = PendingBudget;
 
@@ -2229,7 +2280,7 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
         bIsAttacker ? NormalizedBattle.FromTerritoryID
                     : NormalizedBattle.TargetTerritoryID;
 
-    if (WorldMap && TerritoryId > 0) {
+    if (!(NormalizedBattle.bRevolt && bIsAttacker) && WorldMap && TerritoryId > 0) {
       if (ATerritory *Territory = WorldMap->GetTerritoryById(TerritoryId)) {
         if (ASkaldPlayerState *Owner = Territory->OwningPlayer) {
           return Owner;
@@ -2240,6 +2291,7 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
     const int32 PlayerId = bIsAttacker ? NormalizedBattle.AttackerPlayerID
                                        : NormalizedBattle.DefenderPlayerID;
     if (GameState && PlayerId > 0) {
+      if (auto *ByStable = GameState->GetPlayerByStableId(PlayerId)) return ByStable;
       if (ASkaldPlayerState *ById = GameState->GetPlayerById(PlayerId)) {
         return ById;
       }
@@ -2601,7 +2653,7 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     GI->SavedTurnPlayerId = SavedPlayerId;
 
     ETurnPhase PhaseToResume = CurrentPhase;
-    if (PhaseToResume != ETurnPhase::Attack) {
+    if (!SeededBattle.bRevolt && PhaseToResume != ETurnPhase::Attack) {
       UE_LOG(LogSkald, Verbose,
              TEXT("TriggerGridBattle: forcing resume phase to Attack (was %s)."),
              *UEnum::GetValueAsString(PhaseToResume));
@@ -2639,6 +2691,22 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     } else if (bIsCapitalAttack) {
       UE_LOG(LogSkald, Warning,
              TEXT("TriggerGridBattle: capital attack has no CapitalMaps configured; falling back to default map."));
+    }
+    if (SeededBattle.bRevolt) {
+      const auto Board = SkaldRevolt::Battlefield(SeededBattle.RevoltBoardDie == 0, SeededBattle.RevoltBoardDie);
+      const TCHAR *Keys[] = {TEXT("Wilderness"), TEXT("RuinedTown"), TEXT("Village"), TEXT("FortDefence"), TEXT("Town")};
+      const FString Wanted = Keys[int32(Board)];
+      auto Match = [&](const TSoftObjectPtr<UWorld> &Candidate) {
+        const FString Name = Candidate.ToSoftObjectPath().GetAssetName().Replace(TEXT("_"), TEXT(""));
+        return Name.Contains(Wanted) && !(Board == SkaldRevolt::Board::Town && Name.Contains(TEXT("Ruin")));
+      };
+      for (const auto &Entry : BattleMapEntries) if (Match(Entry.Map)) { SelectedBattleMap = Entry.Map; break; }
+      for (const auto &Candidate : BattleMaps) if (Match(Candidate)) { SelectedBattleMap = Candidate; break; }
+      if (const auto *OverrideMap = RevoltMaps.Find(FName(*Wanted))) {
+        if (!OverrideMap->IsNull()) SelectedBattleMap = *OverrideMap;
+      }
+      UE_LOG(LogSkald, Display, TEXT("[Revolt] Board=%s Die=%d Map=%s"), *Wanted,
+             SeededBattle.RevoltBoardDie, *SelectedBattleMap.ToString());
     }
     if (SelectedBattleMap.IsNull()) {
       SelectedBattleMap = TSoftObjectPtr<UWorld>(
@@ -2932,13 +3000,13 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
       return Resolved;
     };
 
-    ResolveParticipant(PendingPayload.FromTerritoryID, nullptr,
+    if (!PendingPayload.bRevolt) ResolveParticipant(PendingPayload.FromTerritoryID, nullptr,
                       PendingPayload.AttackerPlayerID,
                       PendingPayload.AttackerDisplayName,
                       PendingPayload.AttackerFaction,
                       PendingPayload.bAttackerIsAI,
                       PendingPayload.AttackerFactionEmblem);
-    ResolveParticipant(PendingPayload.TargetTerritoryID, nullptr,
+    if (!PendingPayload.bNeutralDefence) ResolveParticipant(PendingPayload.TargetTerritoryID, nullptr,
                       PendingPayload.DefenderPlayerID,
                       PendingPayload.DefenderDisplayName,
                       PendingPayload.DefenderFaction,
@@ -3406,6 +3474,7 @@ void ATurnManager::BroadcastPrepareForBattlePrompt(
                                : PendingBattleReadyState.DefenderPlayerID;
 
     if (PlayerId != INDEX_NONE && GameState) {
+      if (auto *Stable = GameState->GetPlayerByStableId(PlayerId)) return Stable;
       if (ASkaldPlayerState *Resolved = GameState->GetPlayerById(PlayerId)) {
         return Resolved;
       }
@@ -4004,6 +4073,7 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
       return nullptr;
     }
     if (ASkaldGameState *GS = World->GetGameState<ASkaldGameState>()) {
+      if (auto *Stable = GS->GetPlayerByStableId(PlayerId)) return Stable;
       return GS->GetPlayerById(PlayerId);
     }
     return nullptr;
@@ -4012,6 +4082,14 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   ASkaldPlayerState *AttackerPS = ResolvePlayerById(Battle.AttackerPlayerID);
   ASkaldPlayerState *DefenderPS = ResolvePlayerById(Battle.DefenderPlayerID);
 
+  // Tactical setup can temporarily assign the volunteer commander's faction.
+  if (Battle.CampaignFaction != ESkaldFaction::None) {
+    auto *Proxy = Battle.bRevolt ? AttackerPS : DefenderPS;
+    if (Proxy) {
+      Proxy->Faction = Battle.CampaignFaction;
+      Proxy->ForceNetUpdate();
+    }
+  }
   const bool bSourceOwnedByAttacker =
       (Source && AttackerPS && Source->OwningPlayer == AttackerPS);
   const bool bTargetOwnedByDefender =
@@ -4050,7 +4128,8 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   if (AttackerCommitted <= 0) {
     AttackerCommitted = AttackerBudget;
   }
-  AttackerCommitted = FMath::Clamp(AttackerCommitted, 0, FMath::Min(AttackerBudget, Source->bAtlasRules ? Source->MobilePoints() : InitialSourceArmy));
+  AttackerCommitted = Battle.bRevolt ? AttackerBudget :
+      FMath::Clamp(AttackerCommitted, 0, FMath::Min(AttackerBudget, Source->bAtlasRules ? Source->MobilePoints() : InitialSourceArmy));
 
   const int32 DefenderBudget =
       Battle.DefenderArmyCount > 0 ? Battle.DefenderArmyCount : InitialTargetArmy;
@@ -4061,10 +4140,28 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   DefenderCommitted = FMath::Clamp(DefenderCommitted, 0, FMath::Min(DefenderBudget, InitialTargetArmy));
   const int32 DefenderUnspent = FMath::Max(0, DefenderBudget - DefenderCommitted);
 
-  Source->ArmyUnits = FMath::Max(0, InitialSourceArmy - AttackerCommitted);
-
-  if (Resolution.AttackerSurvivorArmyCost > 0 &&
+  if (!Battle.bRevolt) Source->ArmyUnits = FMath::Max(0, InitialSourceArmy - AttackerCommitted);
+  const bool MutualLoss = Resolution.AttackerSurvivorArmyCost <= 0 && Resolution.DefenderSurvivorArmyCost <= 0;
+  if (Battle.bRevolt) {
+    const auto Result = SkaldRevolt::Resolve(Resolution.AttackerSurvivorArmyCost, Resolution.DefenderSurvivorArmyCost);
+    if (!Result.Neutral) {
+      Target->Unrest = FSkaldUnrest{};
+      Target->Unrest.bCleared = true;
+      Target->ArmyUnits = Result.Remaining;
+    } else {
+      Target->BecomeNeutral(Result.Remaining, Battle.AttackerFaction);
+    }
+  } else if (MutualLoss && AttackerPS && AttackerPS->Campaign.Version == 1) {
+    ESkaldFaction NeutralSide = Battle.bNeutralDefence ? Battle.DefenderFaction : ESkaldFaction::None;
+    // A mutual wipe has no surviving faction. Reserve an unused side for growth.
+    for (int32 Index = 1; NeutralSide == ESkaldFaction::None && Index <= int32(ESkaldFaction::Ravpack); ++Index) {
+      const auto Pick = ESkaldFaction(Index);
+      if (Pick != Battle.AttackerFaction && Pick != Battle.DefenderFaction) NeutralSide = Pick;
+    }
+    Target->BecomeNeutral(0, NeutralSide);
+  } else if (Resolution.AttackerSurvivorArmyCost > 0 &&
       Resolution.DefenderSurvivorArmyCost <= 0) {
+    Target->RecordConquest(Source->OwningPlayer);
     Target->OwningPlayer = Source->OwningPlayer;
     Target->ArmyUnits = Resolution.AttackerSurvivorArmyCost;
   } else {
@@ -4131,7 +4228,7 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   BattleTravelSessionToken.Reset();
   BattleResolutionWaitStarted = -1.0;
 
-  if (IsCurrentControllerAI()) {
+  if (IsCurrentControllerAI() || Battle.bRevolt) {
     BeginBattleResultAcknowledgementWindow();
   } else {
     ClearBattleResultAcknowledgements();
@@ -4206,7 +4303,8 @@ void ATurnManager::ClientBattleResolved_Implementation(
     if (IsValid(Target)) {
       ASkaldPlayerState *NewOwner = nullptr;
       if (ASkaldGameState *GS = World->GetGameState<ASkaldGameState>()) {
-        NewOwner = GS->GetPlayerById(NewOwnerPlayerID);
+        if (NewOwnerPlayerID > 0) NewOwner = GS->GetPlayerByStableId(NewOwnerPlayerID);
+        if (!NewOwner && NewOwnerPlayerID > 0) NewOwner = GS->GetPlayerById(NewOwnerPlayerID);
       }
       Target->OwningPlayer = NewOwner;
       Target->ArmyUnits = TargetArmy;
@@ -4263,6 +4361,7 @@ bool ATurnManager::CaptureWorldSnapshot(
       Snapshot.CapitalOwner = Snapshot.OwnerPlayerID;
     Snapshot.ArmyUnits = Territory->ArmyUnits;
     Snapshot.bAtlasRules = Territory->bAtlasRules;
+    Snapshot.Unrest = Territory->Unrest;
     Snapshot.ContinentID = Territory->ContinentID;
     Snapshot.Location = Territory->GetActorLocation();
     Snapshot.HasTreasure = Territory->bHasTreasure;

@@ -109,6 +109,7 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     }
   }
 
+  int32 PendingRollOwner = 0;
   TSet<int32> TerritoryIds;
   for (const FS_Territory& Territory : Save.Territories) {
     if (Territory.TerritoryID <= 0 || TerritoryIds.Contains(Territory.TerritoryID) ||
@@ -116,6 +117,19 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
         (Territory.OwnerPlayerID > 0 && !PlayerIds.Contains(Territory.OwnerPlayerID)) ||
         (Territory.CapitalOwner > 0 && !PlayerIds.Contains(Territory.CapitalOwner))) {
       return false;
+    }
+    const auto& Unrest = Territory.Unrest;
+    if (Unrest.DueTurn < 0 || Unrest.Die < 0 || Unrest.Die > 6 ||
+        Unrest.BoardDie < 0 || Unrest.BoardDie > 6 ||
+        (Unrest.bNeutral && Territory.OwnerPlayerID > 0) ||
+        (Unrest.bNewNeutral && !Unrest.bNeutral) ||
+        (Unrest.DueTurn && (Territory.OwnerPlayerID <= 0 || Unrest.bCleared)) ||
+        (Unrest.bNeutral && (Unrest.NeutralFaction == ESkaldFaction::None ||
+                            Unrest.NeutralFaction > ESkaldFaction::Ravpack))) return false;
+    if (Unrest.Die) {
+      if (PendingRollOwner || !Unrest.DueTurn || Unrest.Adjustment < -2 || Unrest.Adjustment > 3 ||
+          Unrest.Die + Unrest.Adjustment > 2 || (Territory.IsCapital != (Unrest.BoardDie == 0))) return false;
+      PendingRollOwner = Territory.OwnerPlayerID;
     }
     TerritoryIds.Add(Territory.TerritoryID);
   }
@@ -153,6 +167,7 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     }
     const int32 ActiveId = bHasOrder ? Flow.TurnOrder[Flow.ActiveTurnIndex].PlayerId
                                     : Save.SavedTurnPlayerID;
+    if (PendingRollOwner && (Phase != ETurnPhase::Revolt || ActiveId != PendingRollOwner)) return false;
     if (Phase == ETurnPhase::EndActions) {
       for (const auto& Player : Save.Players)
         if (Player.PlayerID == ActiveId && (Player.Campaign.Version != 1 || Player.Campaign.Turn < 1)) return false;

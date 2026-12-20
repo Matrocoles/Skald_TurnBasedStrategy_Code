@@ -1,4 +1,5 @@
 #include "Skald_BattleGameMode.h"
+#include "CampaignRevolt.h"
 #include "SkaldLogging.h"
 
 #include "Skald_AIController.h"
@@ -1316,7 +1317,7 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
                                 ESkaldFaction &InOutFaction,
                                 bool &bInOutIsAI,
                                 ASkaldPlayerState *SlotPlayerState) {
-    if (TerritoryId > 0) {
+    if (!Battle.bRevolt && TerritoryId > 0) {
       if (const FS_Territory *Territory = CachedTerritoryMap.Find(TerritoryId)) {
         if (Territory->OwnerPlayerID > 0) {
           InOutPlayerId = Territory->OwnerPlayerID;
@@ -1742,6 +1743,17 @@ void ASkald_BattleGameMode::AutoCommitAIArmy(ASkaldPlayerState *PlayerState,
   }
 
   Algo::RandomShuffle(Definitions);
+  const auto *CampaignGI = GetGameInstance<USkaldGameInstance>();
+  if (CampaignGI && (CampaignGI->PendingBattle.bRevolt || CampaignGI->PendingBattle.bNeutralDefence)) {
+    TArray<int32> Picks;
+    if (SkaldRevolt::FullRoster(Definitions, Budget, Picks)) {
+      PlayerState->PendingArmy.Reset();
+      for (int32 Pick : Picks) PlayerState->PendingArmy.Add(Definitions[Pick]);
+      PlayerState->PendingArmyBudget = Budget;
+      PlayerState->bArmyLockedIn = true;
+      return;
+    }
+  }
 
   TArray<FFighterDefinition> Selection;
   int32 CurrentCost = 0;
@@ -2629,6 +2641,12 @@ bool ASkald_BattleGameMode::ValidateAndRecordSelection(
     return false;
   }
 
+  const auto *CampaignGI = GetGameInstance<USkaldGameInstance>();
+  if (CampaignGI && (CampaignGI->PendingBattle.bRevolt || CampaignGI->PendingBattle.bNeutralDefence)
+      && TotalCost != Budget) {
+    OutReason = TEXT("Assign all troop points before locking in.");
+    return false;
+  }
   PlayerState->PendingArmy = MoveTemp(ValidSelection);
   PlayerState->bArmyLockedIn = true;
 

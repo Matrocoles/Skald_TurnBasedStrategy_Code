@@ -177,6 +177,10 @@ public:
   /** Resolve the player ID for the active controller, or INDEX_NONE when unavailable. */
   int32 GetActivePlayerId() const;
   bool CanAcceptStrategicCommand() const;
+  void ChooseRevolt(ASkaldPlayerController *Caller, int32 Site, int32 Turn, ESkaldFaction Choice);
+  void ScheduleRevolts();
+  void ProcessRevolts();
+  FTimerHandle RevoltTimer;
   bool TryRecordCapitalEngineering(int32 TerritoryID);
 
   /** Retrieve the current phase of play. */
@@ -245,6 +249,10 @@ public:
   /** Maps that can be used for grid based battles. */
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Battle")
   TArray<TSoftObjectPtr<UWorld>> BattleMaps;
+
+  /** Optional overrides keyed by Wilderness, RuinedTown, Village, FortDefence and Town. */
+  UPROPERTY(EditAnywhere, Category = "Battle")
+  TMap<FName, TSoftObjectPtr<UWorld>> RevoltMaps;
 
   /** Maps reserved for capital battles. Falls back to BattleMaps when empty. */
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Replicated, Category = "Battle")

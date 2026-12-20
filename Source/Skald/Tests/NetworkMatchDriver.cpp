@@ -39,6 +39,8 @@
 #include "UObject/UnrealType.h"
 #include "WorldMap.h"
 #include "UI/OpeningChoiceWidget.h"
+#include "UI/RevoltChoiceWidget.h"
+#include "CampaignRevolt.h"
 #include "CampaignDeployment.h"
 #include "TotalWarRules.h"
 
@@ -94,6 +96,7 @@ struct FNetworkMatchDriver
     int32 ExpectedGarrison = 0;
     bool bFinishedPlacement = false;
     int32 LastChoice = 0;
+    double NextRevoltInput = 0.0;
     int32 LastBatchReserve = INDEX_NONE;
     int32 LastGrant = INDEX_NONE;
     int32 LastGrantTurn = INDEX_NONE;
@@ -1152,7 +1155,8 @@ struct FNetworkMatchDriver
         ASkaldGameState* State = World->GetGameState<ASkaldGameState>();
         ASkaldPlayerState* Player = PC.GetPlayerState<ASkaldPlayerState>();
         if (!State || !Player || State->Players.Num() != 2 ||
-            Player->Faction != (bHost ? ESkaldFaction::Human : ESkaldFaction::Orc) ||
+            ((!bPlayerValidated || !(State->GetActiveBattlePayload().bRevolt || State->GetActiveBattlePayload().bNeutralDefence))
+                && Player->Faction != (bHost ? ESkaldFaction::Human : ESkaldFaction::Orc)) ||
             Player->GetStablePlayerId() <= 0)
         {
             return;
@@ -1189,6 +1193,15 @@ struct FNetworkMatchDriver
             RequestedPhase = INDEX_NONE;
             AttacksThisTurn = 0;
             bRequestedAttack = false;
+        }
+        if (bComplete && PC.RevoltChoice && !PC.RevoltChoice->Choices.IsEmpty())
+        {
+            if (FPlatformTime::Seconds() >= NextRevoltInput)
+            {
+                NextRevoltInput = FPlatformTime::Seconds() + 1.0;
+                PC.ServerResolveRevolt(PC.RevoltChoice->SiteId, PC.RevoltChoice->SeatTurn, PC.RevoltChoice->Choices[0]);
+            }
+            return;
         }
         if (PC.OpeningChoice)
         {
@@ -1241,6 +1254,7 @@ struct FNetworkMatchDriver
                 {
                     return;
                 }
+                if (!Pending.bRevolt && !Pending.bNeutralDefence)
                 for (TActorIterator<AWorldMap> Map(World); Map; ++Map)
                 {
                     if (const ATerritory* Target = Map->GetTerritoryById(Pending.TargetTerritoryID))
@@ -1280,6 +1294,20 @@ struct FNetworkMatchDriver
         {
             const TArray<FFighterDefinition> Available =
                 UFighterDataLibrary::GetFightersForFaction(&PC, Player->Faction);
+            const auto& Payload = State->GetActiveBattlePayload();
+            if (Payload.bRevolt || Payload.bNeutralDefence)
+            {
+                const bool IsAttacker = Player->GetStablePlayerId() == Payload.AttackerPlayerID;
+                if (Player->Faction != (IsAttacker ? Payload.AttackerFaction : Payload.DefenderFaction)) return;
+                TArray<int32> Picks;
+                if (!SkaldRevolt::FullRoster(Available, IsAttacker ? Payload.ArmyCountSent : Payload.DefenderArmyCount, Picks)) return;
+                TArray<FFighterDefinition> Army;
+                for (int32 Pick : Picks) Army.Add(Available[Pick]);
+                bLockedFighters = true;
+                PC.Server_LockInSelection(Army);
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] FighterSelectionSubmitted NeutralCommand"));
+                return;
+            }
             const FFighterDefinition* Choice = Available.FindByPredicate(
                 [](const FFighterDefinition& Candidate) { return Candidate.Stats.ArmyCost == 1; });
             if (Choice)
@@ -1512,6 +1540,19 @@ struct FNetworkMatchDriver
                 const ETurnPhase Phase = Turns->GetCurrentPhase();
                 if (Turns->HasPendingBattlePreparation())
                 {
+                    return;
+                }
+                if (Phase == ETurnPhase::Revolt && Player->Campaign.Version == 1)
+                {
+                    if (FPlatformTime::Seconds() < NextRevoltInput) return;
+                    for (const ATerritory* Site : Map->Territories)
+                    {
+                        if (!Site || Site->OwningPlayer != Player || !Site->Unrest.DueTurn ||
+                            Site->Unrest.DueTurn > Player->Campaign.Turn || Site->Unrest.Die) continue;
+                        NextRevoltInput = FPlatformTime::Seconds() + 1.0;
+                        PC.ServerResolveRevolt(Site->TerritoryID, Player->Campaign.Turn, ESkaldFaction::None);
+                        break;
+                    }
                     return;
                 }
                 if (Phase == ETurnPhase::Attack && AttacksThisTurn < 2 &&

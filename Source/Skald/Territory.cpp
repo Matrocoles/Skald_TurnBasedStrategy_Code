@@ -234,6 +234,7 @@ void ATerritory::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ATerritory, AdjacentTerritories);
   DOREPLIFETIME(ATerritory, ArmyUnits);
   DOREPLIFETIME(ATerritory, bAtlasRules);
+  DOREPLIFETIME(ATerritory, Unrest);
   DOREPLIFETIME(ATerritory, BuiltSiegeID);
   DOREPLIFETIME(ATerritory, bHasTreasure);
 }
@@ -298,11 +299,11 @@ bool ATerritory::IsAdjacentTo(const ATerritory *Other) const {
 // OT-3-2 requires immediate refill from regular points. Without named
 // warrior reservations the first ten surviving points are always immobile.
 int32 ATerritory::GarrisonPoints() const {
-  return bAtlasRules && bIsCapital ? FMath::Clamp(ArmyUnits, 0, SkaldTotalWar::Garrison) : 0;
+  return bAtlasRules && bIsCapital && !Unrest.bNeutral ? FMath::Clamp(ArmyUnits, 0, SkaldTotalWar::Garrison) : 0;
 }
 
 int32 ATerritory::MobilePoints() const {
-  return SkaldTotalWar::Mobile(ArmyUnits, bAtlasRules && bIsCapital);
+  return Unrest.bNeutral ? 0 : SkaldTotalWar::Mobile(ArmyUnits, bAtlasRules && bIsCapital);
 }
 
 bool ATerritory::MoveTo(ATerritory *TargetTerritory, int32 Troops) {

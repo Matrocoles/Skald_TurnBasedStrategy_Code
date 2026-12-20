@@ -111,6 +111,7 @@ bool ASkaldGameMode::DealTabletop() {
     Board[Link.B]->AdjacentTerritories.Add(Board[Link.A]);
   }
   for (int32 I=0; I<Board.Num(); ++I) {
+    Board[I]->Unrest = FSkaldUnrest{};
     Board[I]->TerritoryName = UTF8_TO_TCHAR(Cards[I].Name);
     Board[I]->ContinentID = Cards[I].Realm;
     Board[I]->RefreshAppearance();

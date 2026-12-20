@@ -871,6 +871,13 @@ public:
   UFUNCTION(Client, Reliable)
   void ClientOpeningMessage(const FString &Message);
   UFUNCTION(Server, Reliable)
+  void ServerResolveRevolt(int32 Site, int32 Turn, ESkaldFaction Choice);
+  UFUNCTION(Client, Reliable)
+  void ClientRevolutionaries(int32 Site, int32 Turn, const FString &Name, int32 Points,
+                            const TArray<ESkaldFaction> &Options);
+  UPROPERTY(Transient)
+  TObjectPtr<class URevoltChoiceWidget> RevoltChoice;
+  UFUNCTION(Server, Reliable)
   void ServerChooseFirst(bool bCampaign, bool bSelf);
   UPROPERTY(Transient)
   TObjectPtr<class UOpeningChoiceWidget> OpeningChoice;

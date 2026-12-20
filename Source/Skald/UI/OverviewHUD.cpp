@@ -331,7 +331,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
         if (EndTurnButton) EndTurnButton->SetVisibility(Hidden);
       }
       auto *Site = InspectedTerritory.Get();
-      if (Site && Site->bAtlasRules && Site->bIsCapital && !Local->bTabletopSetup && OverviewArmy) {
+      if (Site && Site->bAtlasRules && Site->bIsCapital && !Site->Unrest.bNeutral && !Local->bTabletopSetup && OverviewArmy) {
         OverviewArmy->SetText(FText::FromString(FString::Printf(TEXT("%d mobile   /   %d garrison"),
             Site->MobilePoints(), Site->GarrisonPoints())));
       }
@@ -351,7 +351,9 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
               if (Caption->GetText().ToString() != Name) Caption->SetText(FText::FromString(Name));
             }
           }
-          const FString Label = Actions && CurrentPlayerID == LocalState->GetStablePlayerId() ?
+          const FString Label = CurrentPhase == ETurnPhase::Revolt ?
+              (CurrentPlayerID == LocalState->GetStablePlayerId() ? FString(TEXT("Select a marked site")) : FString(TEXT("Revolt checks"))) :
+              Actions && CurrentPlayerID == LocalState->GetStablePlayerId() ?
               FString::Printf(TEXT("Actions left   %d / %d"), Left, SkaldCampaign::BaseActions) :
               LocalState->bTabletopSetup ? FString(TEXT("Total War")) :
               (Seat.Turn == 1 && CurrentPhase == ETurnPhase::Attack ?
@@ -419,10 +421,15 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
       auto *Plate = Tag.Plate.Get();
       auto *Caption = Tag.Caption.Get();
       if (!Terr || !Plate || !Caption) continue;
-      if (Pass == 0 && Poll) Tag.bHighlighted = Terr->IsSelectionVisibleToLocalPlayer();
+      const bool Marked = Terr->Unrest.DueTurn > 0;
+      if (Pass == 0 && Poll) Tag.bHighlighted = Terr->IsSelectionVisibleToLocalPlayer() ||
+          (Marked && CurrentPhase == ETurnPhase::Revolt);
       if (Tag.bHighlighted != (Pass == 0)) continue;
       const int32 Change = Terr->ArmyUnits - Tag.Units;
-      const bool Dirty = Change != 0 || Tag.Name != Terr->TerritoryName;
+      const FString Prefix = Marked ? FString(TEXT("!  ")) :
+          Terr->Unrest.bNeutral ? FString(TEXT("N  ")) : FString();
+      const FString LabelName = Prefix + Terr->TerritoryName;
+      const bool Dirty = Change != 0 || Tag.Name != LabelName;
       const FVector Anchor = Terr->GetActorLocation() + FVector(0, 0, 105);
       FVector2D Point;
       const bool Visible = !Terr->IsHidden() &&
@@ -437,7 +444,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
       }
       if (Dirty || Poll) {
         Tag.Units = Terr->ArmyUnits;
-        Tag.Name = Terr->TerritoryName;
+        Tag.Name = LabelName;
         if (OverviewCard && OverviewCard->IsVisible() && !bSelectingRetreatDestination &&
             InspectedTerritory.Get() == Terr) {
           const FString Owner = IsValid(Terr->OwningPlayer) ?
@@ -451,7 +458,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
             GameInstance->GetFactionColor(Terr->OwningPlayer->Faction) : FLinearColor(.18f,.17f,.14f);
         Base = Base.GetClamped() * .16f;
         Base.A = .93f;
-        Plate->SetBrushColor(Tag.bHighlighted ? FLinearColor(.38f,.17f,.025f,.99f) : Base);
+        Plate->SetBrushColor(Marked ? FLinearColor(.50f,.08f,.025f,.99f) : Tag.bHighlighted ? FLinearColor(.38f,.17f,.025f,.99f) : Base);
         CastChecked<UCanvasPanelSlot>(Plate->Slot)->SetZOrder(Tag.bHighlighted ? 2 : 0);
       }
       if (!Visible) {
@@ -474,7 +481,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
       }
       Occupied.Add(Rect);
       if (Dirty || Tag.bDetailed != Detailed || !Plate->IsVisible()) {
-        const FString Value = Detailed ? FString::Printf(TEXT("%s   %d"), *Tag.Name, Tag.Units) : FString::FromInt(Tag.Units);
+        const FString Value = Detailed ? FString::Printf(TEXT("%s   %d"), *Tag.Name, Tag.Units) : Prefix + FString::FromInt(Tag.Units);
         Caption->SetText(FText::FromString(Value));
         Tag.bDetailed = Detailed;
       }

@@ -2214,6 +2214,14 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
     return;
   }
 
+  if (CurrentPhase == ETurnPhase::Revolt && LocalPS && LocalPS->Campaign.Version == 1) {
+    if (bOwnedByLocal && Territory->Unrest.DueTurn > 0 && !Territory->Unrest.Die) {
+      if (auto *PC = Cast<ASkaldPlayerController>(GetOwningPlayer()))
+        PC->ServerResolveRevolt(Territory->TerritoryID, LocalPS->Campaign.Turn, ESkaldFaction::None);
+    }
+    return;
+  }
+
   if (bSelectingForAttack) {
     // If player is mid-selection and clicks a different friendly source,
     // clear previous highlights so we don't accumulate stale visuals.
@@ -2691,8 +2699,10 @@ void USkaldMainHUDWidget::SyncPhaseButtons(bool bIsMyTurn) {
   }
 
   const bool bCanFinishTurn = CurrentPhase == ETurnPhase::EndTurn || CurrentPhase == ETurnPhase::EndActions;
+  const auto *LocalSeat = GetOwningPlayer() ? GetOwningPlayer()->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  const bool Resolving = CurrentPhase == ETurnPhase::Revolt && LocalSeat && LocalSeat->Campaign.Version == 1;
   const bool bShowEndPhaseButton =
-      bIsMyTurn && !bHasPendingBattle && !bCanFinishTurn;
+      bIsMyTurn && !bHasPendingBattle && !bCanFinishTurn && !Resolving;
   SetButtonState(EndPhaseButton, bShowEndPhaseButton, bShowEndPhaseButton);
 
   const bool bShowEndTurnButton =
