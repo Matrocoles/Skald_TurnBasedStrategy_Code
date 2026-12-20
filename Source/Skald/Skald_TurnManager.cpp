@@ -4616,12 +4616,6 @@ bool ATurnManager::BroadcastCurrentPhase() {
   UE_LOG(LogSkald, Log, TEXT("[PhaseGuard] From=%s To=%s Active=%d Allowed=%d Reason=%s"),
          TEXT("Unknown"), *PhaseString, GetActivePlayerId(), 1, TEXT("BroadcastCurrentPhase"));
   UE_LOG(LogSkald, Log, TEXT("BroadcastCurrentPhase: %s"), *PhaseString);
-  if (GEngine) {
-    GEngine->AddOnScreenDebugMessage(
-        -1, 5.f, FColor::Green,
-        FString::Printf(TEXT("Current Phase: %s"), *PhaseString));
-  }
-
   if (ASkaldGameState *GS = GetWorld()->GetGameState<ASkaldGameState>()) {
     for (APlayerState *RawPlayerState : GS->PlayerArray) {
       if (ASkaldPlayerState *SkaldPS = Cast<ASkaldPlayerState>(RawPlayerState)) {

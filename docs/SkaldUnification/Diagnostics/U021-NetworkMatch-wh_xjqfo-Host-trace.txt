@@ -1,0 +1,55 @@
+[NetworkMatch] MatchIdentity PlayerId=256 Faction=1
+SKALD_OPEN deal 42 257 256
+SKALD_OPEN choice 0 256 256 5 6
+[NetworkMatch] TerritoryIds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43
+SKALD_OPEN batch 256 1 5 64
+SKALD_OPEN batch 257 42 5 64
+SKALD_OPEN batch 256 4 5 59
+SKALD_OPEN batch 257 7 5 59
+SKALD_OPEN batch 256 5 5 54
+SKALD_OPEN batch 257 6 5 54
+SKALD_OPEN batch 256 8 5 49
+SKALD_OPEN batch 257 37 5 49
+SKALD_OPEN batch 256 9 5 44
+SKALD_OPEN batch 257 3 5 44
+SKALD_OPEN batch 256 11 5 39
+SKALD_OPEN batch 257 2 5 39
+SKALD_OPEN batch 256 12 5 34
+SKALD_OPEN batch 257 10 5 34
+SKALD_OPEN batch 256 13 5 29
+SKALD_OPEN batch 257 19 5 29
+SKALD_OPEN batch 256 15 5 24
+SKALD_OPEN batch 257 20 5 24
+SKALD_OPEN batch 256 25 5 19
+SKALD_OPEN batch 257 21 5 19
+SKALD_OPEN batch 256 27 5 14
+SKALD_OPEN batch 257 26 5 14
+SKALD_OPEN batch 256 28 5 9
+SKALD_OPEN batch 257 34 5 9
+SKALD_OPEN batch 256 30 5 4
+SKALD_OPEN batch 257 33 5 4
+SKALD_OPEN batch 256 32 4 0
+SKALD_OPEN batch 257 17 4 0
+SKALD_OPEN totals 257 21 3 120 30
+SKALD_OPEN totals 256 21 3 120 30
+SKALD_OPEN choice 1 257 256 4 2
+SKALD_OPEN start 256
+[NetworkMatch] Traffic Stage=PlacementEnded InBytes=146710 OutBytes=111769
+[NetworkMatch] PlacementEnded PlayerId=256 Roll=2 Territory=32 Garrison=5
+[NetworkMatch] AttackRequested From=1 To=2
+[NetworkMatch] BattlePreparation Attacker=256 Defender=257
+[NetworkMatch] FighterSelectionSubmitted
+[NetworkMatch] Traffic Stage=BattleLoaded InBytes=175144 OutBytes=138469
+[NetworkMatch] BattleLoaded From=1 To=2
+[NetworkMatch] Traffic Stage=BattleRound InBytes=248948 OutBytes=193376
+[NetworkMatch] BattleRound Round=1 Winner=2
+[NetworkMatch] TacticalAttackStarted Side=defender
+[NetworkMatch] Dice RollId=414728E3465A393386E0CBA8C1855BE6 Values=5,1,4
+[NetworkMatch] AttackPresentationCompleted Count=1 Actions=1
+[NetworkMatch] Dice RollId=0F2931E246E90636A6FEC8AB5B3AF466 Values=4,1,5
+[NetworkMatch] AttackPresentationCompleted Count=2 Actions=0
+[NetworkMatch] Traffic Stage=BattleReturned InBytes=401888 OutBytes=316591
+[NetworkMatch] BattleReturned Source=1,256,5 Target=2,257,6 Active=256
+[NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   0 EnemyLosses=Casualties   0
+[NetworkMatch] BattleReportClosed
+[NetworkMatch] TurnResumed Active=256

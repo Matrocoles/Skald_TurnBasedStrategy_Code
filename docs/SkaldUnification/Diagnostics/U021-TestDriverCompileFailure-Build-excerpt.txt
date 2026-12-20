@@ -1,0 +1,9 @@
+Extracted from NetworkMatch-h12xrkxr/Build.log
+Using Visual Studio 2022 14.38.33145 toolchain (C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130) and Windows 10.0.22621.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[1/6] Compile [x64] NetworkMatchDriver.cpp
+<PROJECT>/Source\Skald\Tests\NetworkMatchDriver.cpp(1098): error C2664: 'void `anonymous-namespace'::FNetworkMatchDriver::LogWorldCheckpoint(const TCHAR *,const ASkaldGameState &,const AWorldMap &)': cannot convert argument 3 from 'ActorType *' to 'const AWorldMap &'
+<PROJECT>/Source\Skald\Tests\NetworkMatchDriver.cpp(1360): error C2664: 'void `anonymous-namespace'::FNetworkMatchDriver::TickCampaignActions(ASkaldPlayerController &,ASkaldPlayerState &,ATurnManager &,AWorldMap &)': cannot convert argument 4 from 'ActorType *' to 'AWorldMap &'
+[2/6] Compile [x64] CampaignTurnSaveTest.cpp
+[3/6] Compile [x64] Module.Skald.14.cpp
+Total time in Unreal Build Accelerator local executor: 23.57 seconds
+Total execution time: 35.20 seconds

@@ -1,0 +1,22 @@
+[NetworkMatch] MatchIdentity PlayerId=257 Faction=2
+[NetworkMatch] TerritoryIds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43
+[NetworkMatch] PlacementEnded PlayerId=257 Roll=1 Territory=35 Garrison=5
+[NetworkMatch] CampaignTurnObserved Player=257 Round=1
+[NetworkMatch] CampaignGrant Player=257 Round=1 Actual=7 Expected=7
+[NetworkMatch] CampaignDisconnectedRouteTested Player=257
+Move request failed: Invalid troop count for movement
+Move request failed: Selected territories must be connected by a friendly path
+Move request failed: Invalid troop count for movement
+[NetworkMatch] CampaignLockedArrivalRejected Player=257
+Move request failed: No end-of-turn actions available.
+[NetworkMatch] CampaignFourthActionRejected Player=257
+[NetworkMatch] CampaignRoundFinished Player=257 Round=1 Used=3
+[NetworkMatch] CampaignTurnObserved Player=256 Round=1
+Move request failed: You can only move troops during your turn
+[NetworkMatch] CampaignTurnObserved Player=257 Round=2
+[NetworkMatch] CampaignGrant Player=257 Round=2 Actual=7 Expected=7
+[NetworkMatch] CampaignRoundFinished Player=257 Round=2 Used=0
+[NetworkMatch] CampaignTurnObserved Player=256 Round=2
+[NetworkMatch] CampaignTurnObserved Player=257 Round=3
+[NetworkMatch] CampaignFinal Active=257 Turn=5 Order=256,257 Players=256:0:0:0:1,257:0:7:0:2 Territories=10:256:6:0:0:0,11:256:23:1:0:0,12:256:6:0:0:0,13:256:6:0:0:0,14:257:1:0:0:0,15:257:1:0:0:0,17:257:6:0:0:0,18:257:18:1:0:0,19:257:1:0:0:0,1:256:5:0:0:0,20:257:6:0:0:0,21:256:6:0:0:0,22:256:6:0:0:0,23:256:6:0:0:0,24:256:16:1:0:0,25:257:6:0:0:0,26:257:1:0:0:0,27:256:6:0:0:0,28:256:5:0:0:0,29:257:1:0:0:0,2:256:7:0:0:0,30:257:1:0:0:0,31:256:18:1:0:0,32:256:1:0:0:0,33:256:1:0:0:0,34:256:1:0:0:0,35:257:5:0:0:0,36:257:6:0:0:0,37:257:6:0:0:0,38:256:1:0:0:0,39:256:1:0:0:0,3:256:6:0:0:0,40:257:16:1:0:0,41:256:1:0:0:0,42:257:6:0:0:0,43:257:23:1:0:0,4:257:6:0:0:0,5:257:6:0:0:0,6:257:6:0:0:0,7:256:6:0:0:0,8:257:5:0:0:0,9:257:7:0:0:0
+[NetworkMatch] CampaignTurnsComplete

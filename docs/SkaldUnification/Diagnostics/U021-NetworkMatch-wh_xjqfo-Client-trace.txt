@@ -1,0 +1,17 @@
+[NetworkMatch] MatchIdentity PlayerId=257 Faction=2
+[NetworkMatch] TerritoryIds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43
+[NetworkMatch] Traffic Stage=PlacementEnded InBytes=224018 OutBytes=74941
+[NetworkMatch] PlacementEnded PlayerId=257 Roll=4 Territory=17 Garrison=5
+[NetworkMatch] BattlePreparation Attacker=256 Defender=257
+[NetworkMatch] FighterSelectionSubmitted
+[NetworkMatch] Traffic Stage=BattleLoaded InBytes=275448 OutBytes=89654
+[NetworkMatch] BattleLoaded From=1 To=2
+[NetworkMatch] Traffic Stage=BattleRound InBytes=384430 OutBytes=125914
+[NetworkMatch] BattleRound Round=1 Winner=2
+[NetworkMatch] Dice RollId=414728E3465A393386E0CBA8C1855BE6 Values=5,1,4
+[NetworkMatch] Dice RollId=0F2931E246E90636A6FEC8AB5B3AF466 Values=4,1,5
+[NetworkMatch] Traffic Stage=BattleReturned InBytes=634794 OutBytes=203424
+[NetworkMatch] BattleReturned Source=1,256,5 Target=2,257,6 Active=256
+[NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   0 EnemyLosses=Casualties   0
+[NetworkMatch] BattleReportClosed
+[NetworkMatch] TurnResumed Active=256

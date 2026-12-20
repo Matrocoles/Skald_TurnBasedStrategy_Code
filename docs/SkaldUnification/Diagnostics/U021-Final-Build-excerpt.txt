@@ -1,0 +1,11 @@
+Extracted from NetworkMatch-7lsu1w11/Build.log
+Using Visual Studio 2022 14.38.33145 toolchain (C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Tools\MSVC\14.38.33130) and Windows 10.0.22621.0 SDK (C:\Program Files (x86)\Windows Kits\10).
+[1/7] Compile [x64] CampaignTurnSaveTest.cpp
+[2/7] Compile [x64] Skald_TurnManager.cpp
+[3/7] Compile [x64] Module.Skald.14.cpp
+[4/7] Compile [x64] NetworkMatchDriver.cpp
+[5/7] Link [x64] UnrealEditor-Skald.lib
+[6/7] Link [x64] UnrealEditor-Skald.dll
+[7/7] WriteMetadata SkaldEditor.target (UBA disabled)
+Total time in Unreal Build Accelerator local executor: 10.88 seconds
+Total execution time: 16.41 seconds

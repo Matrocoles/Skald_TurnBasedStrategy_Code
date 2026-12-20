@@ -241,7 +241,12 @@ def main():
                         help="Require the full 42-site opening and verify the authoritative trace.")
     parser.add_argument("--reverse-choices", action="store_true",
                         help="Choose opponent for deployment and self for campaign in a tabletop test.")
+    parser.add_argument("--campaign-turns", action="store_true", help="Validate two tabletop campaign rounds and fortification through real RPCs.")
     args = parser.parse_args()
+    if args.campaign_turns:
+        if not args.tabletop or args.complete or args.five_battles or args.retreat_only or args.observe_sync or args.disconnect or args.rules_only or args.package_exe:
+            parser.error("--campaign-turns requires an independent --tabletop network scenario")
+        args.placement_only = True
     if args.reverse_choices and not args.tabletop:
         parser.error("--reverse-choices requires --tabletop")
     if args.tabletop and (args.rules_only or args.package_exe):
@@ -281,6 +286,8 @@ def main():
     print(f"Logs and report: {report_dir}", flush=True)
 
     stages = ["LobbyReady", "MatchIdentity", "TerritoryIds", "PlacementEnded"]
+    if args.campaign_turns:
+        stages.append("CampaignTurnsComplete")
     if not args.placement_only:
         stages.append("BattlePreparation")
         if args.disconnect != "preparation":
@@ -363,6 +370,7 @@ def main():
                  f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
                  *(["-SkaldReverseChoices"] if args.reverse_choices else []),
+                 *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
                  *(["-SkaldObserveSync"] if args.observe_sync else []),
                  *(["-SkaldDiceFairness"] if args.dice_fairness and role == "Host" else []),
@@ -474,6 +482,57 @@ def main():
             observation["tabletop"] = dict(batches=batches, opener=opener,
                                             reverse_choices=args.reverse_choices)
             print(f"Verified tabletop opening with {batches} batches and player {opener} first.")
+        if args.campaign_turns:
+            expected_players = set()
+            grants = {}
+            disconnected_probes = 0
+            for peer in (host_log, client_log):
+                text = peer.read_text(encoding="utf-8", errors="replace")
+                identity = re.search(r"\[NetworkMatch\] MatchIdentity PlayerId=(\d+)", text)
+                if not identity:
+                    raise RuntimeError("Missing campaign identity")
+                expected_players.add(int(identity.group(1)))
+                player = int(identity.group(1))
+                finished = re.findall(r"\[NetworkMatch\] CampaignRoundFinished Player=(\d+) Round=(\d+) Used=(\d+)", text)
+                if finished != [(str(player), "1", "3"), (str(player), "2", "0")]:
+                    raise RuntimeError(f"Campaign action budget did not match for player {player}: {finished}")
+                if text.count("Move request failed: Invalid troop count for movement") < 2 or "Move request failed: No end-of-turn actions available." not in text:
+                    raise RuntimeError(f"Missing authoritative rejection feedback for player {player}")
+                if "Move request failed: You can only move troops during your turn" not in text:
+                    raise RuntimeError(f"Missing out-of-turn movement rejection for player {player}")
+                if "CampaignDisconnectedRouteTested" in text:
+                    if "Move request failed: Selected territories must be connected by a friendly path" not in text:
+                        raise RuntimeError(f"Missing disconnected-route rejection for player {player}")
+                    disconnected_probes += 1
+                grant_rows = [(int(pid), int(round_number), int(actual), int(expected)) for pid, round_number, actual, expected in
+                              re.findall(r"\[NetworkMatch\] CampaignGrant Player=(\d+) Round=(\d+) Actual=(\d+) Expected=(\d+)", text)]
+                if len(grant_rows) != 2 or [(pid, round_number) for pid, round_number, _, _ in grant_rows] != [(player, 1), (player, 2)] or any(actual != expected for _, _, actual, expected in grant_rows):
+                    raise RuntimeError(f"Campaign income differed for player {player}: {grant_rows}")
+                grants[player] = [actual for _, _, actual, _ in grant_rows]
+            if len(expected_players) != 2 or opener not in expected_players:
+                raise RuntimeError("Campaign seats did not match the chosen opener")
+            other = next(player for player in expected_players if player != opener)
+            expected_turns = [(opener, 1), (other, 1), (opener, 2), (other, 2), (opener, 3)]
+            finals = []
+            for peer in (host_log, client_log):
+                text = peer.read_text(encoding="utf-8", errors="replace")
+                turns = [(int(player), int(round_number)) for player, round_number in re.findall(r"\[NetworkMatch\] CampaignTurnObserved Player=(\d+) Round=(\d+)", text)]
+                if turns != expected_turns:
+                    raise RuntimeError(f"Campaign turn sequence disagreed: {turns}")
+                final = re.search(r"\[NetworkMatch\] CampaignFinal ([^\r\n]+)", text)
+                if not final:
+                    raise RuntimeError("Missing final campaign state")
+                finals.append(final.group(1))
+            if finals[0] != finals[1]:
+                raise RuntimeError("Final campaign state disagreed across peers")
+            armies = dict.fromkeys(expected_players, 0)
+            for territory in finals[0].split(" Territories=", 1)[1].split(","):
+                _, owner, points, *_ = territory.split(":")
+                armies[int(owner)] += int(points)
+            if any(armies[player] != 120 + sum(grants[player]) for player in expected_players):
+                raise RuntimeError(f"Campaign troops do not reconcile with the issued grants: {armies}, {grants}")
+            observation["campaign_turns"] = {"turn_order": expected_turns, "rounds_completed": 2, "legal_fortifications_per_seat": 3, "locked_arrival_rejected": True, "fourth_action_rejected": True, "out_of_turn_rejected": True, "invalid_amount_rejected": True, "disconnected_route_probes": disconnected_probes, "grants": grants, "final_armies": armies, "final_state": finals[0]}
+            print("Verified both campaign rounds, fortification limits and final public state.", flush=True)
         if args.capture_dice:
             captures = [report_dir / f"{role}-Dice-{kind}.png" for role in ("Host", "Client") for kind in ("Initiative", "Attack")]
             missing = [path.name for path in captures if not path.is_file()]

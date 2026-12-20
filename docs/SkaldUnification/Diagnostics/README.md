@@ -1,4 +1,4 @@
-﻿# Selected diagnostics
+# Selected diagnostics
 
 These are sanitized copies/excerpts of relevant local reports from Saved/Diagnostics. The original reports remain available locally. Test fields, checkpoint results and build lines are preserved. Raw logs, screenshots, device identities, local paths, generated binaries, save slots, raw merge snapshots and unrelated settings fixtures are excluded.
 
@@ -24,3 +24,7 @@ See [U02 validation](../U02-Validation.md). Files with prefix U02- contain filte
 - The smoke test fixture ends battle after two attacks. It does not certify normal conquest.
 
 Original archives remain local in Saved/Diagnostics. Raw engine logs, generated binaries, device identifiers, personal settings and caches are excluded.
+
+## U02.1 evidence
+
+See [U02.1 validation](../U02-1-Validation.md). The U021-prefix files record the initial and final successful builds, the corrected test-driver compilation error and initial restore-fixture failure, final 70-test results, live opening scenarios, two-round campaign and movement traces, emulated tactical return, and targeted in-memory Blueprint compilation. The two post-fix DX12 EndActions HUD captures from the host and client remain local because the repository exceeded its Git LFS budget. Original images are in Saved/Diagnostics/NetworkMatch-i5nmggu4; copies and the unpublished evidence commit are preserved on codex/skald-u021-local-hud-evidence. Raw generated logs and binaries remain in Saved/Diagnostics locally.

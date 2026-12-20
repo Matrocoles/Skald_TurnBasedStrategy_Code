@@ -1,0 +1,50 @@
+{
+  "passed": true,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-2d9qtf2v",
+  "runtime_seconds": 43.46855669980869,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 240,
+    "idle": 120
+  },
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true
+  },
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  },
+  "observation": {
+    "tabletop": {
+      "batches": 28,
+      "opener": 256,
+      "reverse_choices": false
+    }
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ]
+}

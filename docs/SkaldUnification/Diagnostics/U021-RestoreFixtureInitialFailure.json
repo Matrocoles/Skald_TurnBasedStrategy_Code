@@ -1,0 +1,43 @@
+{
+  "test": "Skald.Campaign.EndActions.RestoreAndContinue",
+  "state": "Fail",
+  "diagnosis": "Fixture held a replaced temporary PlayerState and used a single surviving participant, which triggered terminal victory. Corrected the fixture to inspect the active restored state and use two participants; final test passed.",
+  "entries": [
+    {
+      "type": "Error",
+      "message": "Expected 'Two committed actions persisted' to be 2, but it was 0."
+    },
+    {
+      "type": "Error",
+      "message": "Expected 'Original troops remain mobile' to be 2, but it was 7."
+    },
+    {
+      "type": "Error",
+      "message": "Expected 'Attack targets preserved' to be 1, but it was 0."
+    },
+    {
+      "type": "Error",
+      "message": "Expected 'Restored owner' to be true."
+    },
+    {
+      "type": "Warning",
+      "message": "LogSkald: Move request failed: Invalid troop count for movement"
+    },
+    {
+      "type": "Error",
+      "message": "Expected 'Locked arrivals rejected' to be 2, but it was 0."
+    },
+    {
+      "type": "Error",
+      "message": "Expected 'Third action committed' to be 3, but it was 0."
+    },
+    {
+      "type": "Warning",
+      "message": "LogSkald: Move request failed: Unable to resolve turn manager"
+    },
+    {
+      "type": "Error",
+      "message": "Expected 'Fourth action rejected' to be 3, but it was 0."
+    }
+  ]
+}

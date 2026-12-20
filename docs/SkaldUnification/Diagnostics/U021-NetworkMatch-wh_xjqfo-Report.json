@@ -1,0 +1,89 @@
+{
+  "passed": true,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-wh_xjqfo",
+  "runtime_seconds": 87.3552592000924,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 600,
+    "idle": 120
+  },
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "BattlePreparation": true,
+    "FighterSelectionSubmitted": true,
+    "BattleLoaded": true,
+    "BattleRound": true,
+    "TacticalAttackStarted": true,
+    "BattleReturned": true,
+    "DiceAgreement": true,
+    "TurnResumed": true,
+    "BattleReportDisplayed": true,
+    "BattleReportClosed": true,
+    "PublicStateAgreement": true
+  },
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  },
+  "observation": {
+    "host_traffic": [
+      "Stage=PlacementEnded InBytes=146710 OutBytes=111769",
+      "Stage=BattleLoaded InBytes=175144 OutBytes=138469",
+      "Stage=BattleRound InBytes=248948 OutBytes=193376",
+      "Stage=BattleReturned InBytes=401888 OutBytes=316591"
+    ],
+    "client_traffic": [
+      "Stage=PlacementEnded InBytes=224018 OutBytes=74941",
+      "Stage=BattleLoaded InBytes=275448 OutBytes=89654",
+      "Stage=BattleRound InBytes=384430 OutBytes=125914",
+      "Stage=BattleReturned InBytes=634794 OutBytes=203424"
+    ],
+    "tabletop": {
+      "batches": 28,
+      "opener": 256,
+      "reverse_choices": false
+    },
+    "public_state_samples": {
+      "host": [
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861",
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861",
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861",
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861",
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861"
+      ],
+      "client": [
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861",
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861",
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861",
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861",
+        "118570a18e2722fe77a2db27ac5ad36c3c553972cb41bb475981b91ec8dac861"
+      ]
+    }
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ]
+}

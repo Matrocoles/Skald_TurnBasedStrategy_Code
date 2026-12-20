@@ -1,0 +1,56 @@
+[NetworkMatch] MatchIdentity PlayerId=256 Faction=1
+SKALD_OPEN deal 42 257 256
+SKALD_OPEN choice 0 257 256 3 2
+[NetworkMatch] TerritoryIds 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43
+SKALD_OPEN batch 256 3 5 64
+SKALD_OPEN batch 257 8 5 64
+SKALD_OPEN batch 256 4 5 59
+SKALD_OPEN batch 257 7 5 59
+SKALD_OPEN batch 256 9 5 54
+SKALD_OPEN batch 257 6 5 54
+SKALD_OPEN batch 256 10 5 49
+SKALD_OPEN batch 257 5 5 49
+SKALD_OPEN batch 256 11 5 44
+SKALD_OPEN batch 257 38 5 44
+SKALD_OPEN batch 256 13 5 39
+SKALD_OPEN batch 257 39 5 39
+SKALD_OPEN batch 256 14 5 34
+SKALD_OPEN batch 257 2 5 34
+SKALD_OPEN batch 256 17 5 29
+SKALD_OPEN batch 257 40 5 29
+SKALD_OPEN batch 256 18 5 24
+SKALD_OPEN batch 257 1 5 24
+SKALD_OPEN batch 256 19 5 19
+SKALD_OPEN batch 257 37 5 19
+SKALD_OPEN batch 256 20 5 14
+SKALD_OPEN batch 257 22 5 14
+SKALD_OPEN batch 256 21 5 9
+SKALD_OPEN batch 257 34 5 9
+SKALD_OPEN batch 256 25 5 4
+SKALD_OPEN batch 257 12 5 4
+SKALD_OPEN batch 256 26 4 0
+SKALD_OPEN batch 257 15 4 0
+SKALD_OPEN totals 257 21 3 120 30
+SKALD_OPEN totals 256 21 3 120 30
+SKALD_OPEN choice 1 256 256 1 4
+SKALD_OPEN start 256
+[NetworkMatch] PlacementEnded PlayerId=256 Roll=4 Territory=26 Garrison=5
+[NetworkMatch] CampaignTurnObserved Player=256 Round=1
+[NetworkMatch] CampaignGrant Player=256 Round=1 Actual=7 Expected=7
+Move request failed: Invalid troop count for movement
+[NetworkMatch] CampaignDisconnectedRouteTested Player=256
+Move request failed: Selected territories must be connected by a friendly path
+Move request failed: Invalid troop count for movement
+[NetworkMatch] CampaignLockedArrivalRejected Player=256
+Move request failed: No end-of-turn actions available.
+[NetworkMatch] CampaignFourthActionRejected Player=256
+[NetworkMatch] CampaignRoundFinished Player=256 Round=1 Used=3
+[NetworkMatch] CampaignTurnObserved Player=257 Round=1
+Move request failed: You can only move troops during your turn
+[NetworkMatch] CampaignTurnObserved Player=256 Round=2
+[NetworkMatch] CampaignGrant Player=256 Round=2 Actual=7 Expected=7
+[NetworkMatch] CampaignRoundFinished Player=256 Round=2 Used=0
+[NetworkMatch] CampaignTurnObserved Player=257 Round=2
+[NetworkMatch] CampaignTurnObserved Player=256 Round=3
+[NetworkMatch] CampaignFinal Active=256 Turn=5 Order=256,257 Players=256:0:7:0:1,257:0:0:0:2 Territories=10:256:6:0:0:0,11:256:23:1:0:0,12:257:6:0:0:0,13:256:6:0:0:0,14:256:6:0:0:0,15:257:5:0:0:0,17:256:6:0:0:0,18:256:16:1:0:0,19:256:6:0:0:0,1:257:7:0:0:0,20:256:6:0:0:0,21:256:6:0:0:0,22:257:6:0:0:0,23:257:1:0:0:0,24:257:18:1:0:0,25:256:6:0:0:0,26:256:5:0:0:0,27:256:1:0:0:0,28:257:1:0:0:0,29:256:1:0:0:0,2:257:6:0:0:0,30:257:1:0:0:0,31:257:18:1:0:0,32:257:1:0:0:0,33:257:1:0:0:0,34:257:6:0:0:0,35:256:1:0:0:0,36:256:1:0:0:0,37:257:6:0:0:0,38:257:6:0:0:0,39:257:6:0:0:0,3:256:5:0:0:0,40:257:16:1:0:0,41:256:1:0:0:0,42:256:1:0:0:0,43:256:18:1:0:0,4:256:7:0:0:0,5:257:6:0:0:0,6:257:6:0:0:0,7:257:6:0:0:0,8:257:5:0:0:0,9:256:6:0:0:0
+[NetworkMatch] CampaignTurnsComplete

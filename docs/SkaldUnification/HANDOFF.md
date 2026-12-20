@@ -4,19 +4,32 @@ Updated 20 December 2026. Start here when resuming development in ChatGPT or Cod
 
 ## Current development status
 
-SKALD: The Conquest of Realms is a medieval fantasy territorial strategy game with tactical battles and server-authoritative physical dice. The approved goal is one tabletop ruleset with a digital implementation in Unreal Engine 5.5.4. The current local UE 5.5.4 editor build succeeds. U02 campaign foundations now pass live two-seat tabletop opening and tactical-return smoke tests. Full tabletop parity and complete-match certification remain open.
+SKALD: The Conquest of Realms is a medieval fantasy territorial strategy game with tactical battles and server-authoritative physical dice. The approved goal is one tabletop ruleset with a digital implementation in Unreal Engine 5.5.4. The current local UE 5.5.4 editor build succeeds. U02.1 campaign turns pass live two-seat opening, two complete strategic rounds, fortification validation and tactical-return smoke tests. Full tabletop parity and complete-match certification remain open.
 
 ### Repository and provenance
 
 - Repository: Matrocoles/Skald_TurnBasedStrategy_Code.
-- Current development branch: codex/skald-integrated-u02. Tested source: da660dd745d4ae7383f89ba75c067a6831355115. The preceding integrated checkpoint remains codex/skald-unification-integrated at 5756c9482397fc627a69f8456b98cc54b78f7b9c. The earlier documentation-only branch remains codex/skald-compact-battle-hud.
+- Current development branch: codex/skald-u021-campaign-turns. U02.1 upstream source: ca7f242139a9ca478266b6ee3242a56421abe1b2, based on validated U02 commit 81cb0fe3e3a68ac52325343436aac8e39096841d. The preceding integrated checkpoint remains codex/skald-unification-integrated at 5756c9482397fc627a69f8456b98cc54b78f7b9c. The earlier documentation-only branch remains codex/skald-compact-battle-hud.
 - Historical compact HUD source baseline: 0319b5514383ba017b24f2d17e117566b4cd33bb.
 - Earlier integrated upstream source: origin/codex/skald-tabletop-unification at bad5e5f7b352f8eaeeb9a3fc68e88e0356295ff4, applied over the previous initiative-and-tactics changes (fcb5472).
 - Earlier integrations, in order: HUD readability (025fa6f6), battle selection/camera (1d484747), overview controls (f4cc269b), overview polish/reset (ea83a771), dice camera/results (a5507ce0), command UI (79669cff), battle feedback (f238e134), dice settings (31cc74b), initiative/tactics (fcb5472).
 - Publication update: the integrated branch includes the locally tested C++ source, automation fixtures, Scripts/test_network_match.py, Tests/TotalWarOpening.cpp, Config/DefaultGame.ini and Skald.uproject. The earlier documentation-only commit is 12d43e6fc89164e7bfcf1c355fa4f2d20ed87e90. Local content changes, personal editor profile changes, the Python bytecode cache, generated files and other local audit material remain outside this source commit. The earlier successful build and tests used the local content and engine; a clean remote checkout has not been compiled or runtime certified. The new cook-map entries for ForestMaps/Skald_BM_Forest_Camp_01, Ruins/Ruins_01, DesertMaps/DesertMap_02, L_PersistentRoot and L_DiceBoard refer to locally present assets that are not included in this source publication.
 - The existing local stash and developer changes are preserved. The pre-publication file-level source/configuration inventory is [included here](Diagnostics/LocalSourceAndConfigInventory.txt). This publication snapshots existing source changes; it does not migrate additional gameplay rules or binary assets.
 
-## Latest U02 compilation and test evidence
+## Latest U02.1 compilation and test evidence
+
+See [U02.1 scope](U02-1.md) and [U02.1 validation](U02-1-Validation.md). The latest increment establishes the per-seat round counter and three-action end phase. Fortification is its only implemented action. Incoming troops are locked for the phase; original mobile troops can still move. End Turn is a distinct command. The production AI handles the new phase, and campaign action history is persisted.
+
+- Final SkaldEditor Win64 Development build passed (seven actions, 16.41 seconds). All 70 Unreal tests passed, including SaveRoundTrip, RestoreAndContinue and AICompletion. Six Python and all three portable C++ checks passed.
+- Two live, two-round tabletop scenarios passed with both initiative choice policies. The reversed test used DX12 offscreen, 35 ms latency, 1% packet loss and 5 ms jitter. Both peers verified turn order, exact grants, total armies (134 each), three actions, invalid and out-of-turn requests, disconnected routes, locked arrivals and rejected fourth move. Round two ended with zero spent actions for both.
+- Emulated battle-return smoke passed all 15 checkpoints, including correct EndActions resumption, synchronized dice and public state. This controlled smoke does not certify natural conquest.
+- The actual local HUD captures show the correct round, active player, three-action budget and controls. Ten relevant Blueprints compiled in memory without errors or warnings. The redundant host debug phase text was removed while phase logging remains.
+- The save restore fixture writes and deletes a unique slot and continues the third allowable action; the AI fixture exercises production AI handoff in an authority world. Live human/AI, packaged, separate-machine and manual rendered input validation remain outstanding.
+- Engineering and Artifact Search are pending in the mixed action phase. Future opening steps have no effects yet. Full parity and natural match certification remain outstanding.
+
+See [U02.1 diagnostic evidence](Diagnostics/README.md).
+
+## Historical U02 compilation and test evidence
 
 See [U02 validation](U02-Validation.md) and [U02 review](U02-Review.md). The source branch adds versioned per-seat campaign state, first-turn base seven replacing the legacy grant, later floor-based base plus complete-realm bonuses, capital-only reinforcement with garrison deficit priority, two distinct first-turn attack targets, and the expanded network driver. Legacy version-zero saves retain their prior behavior.
 
@@ -111,7 +124,7 @@ Prior developer-approved terminal policies: zero survivors is a draw; abandonmen
 | P0 certification | Five distinct completed tactical battles in one match, ordinary conquest victory/defeat and menu return, restored save through normal victory and complete match from initial setup are still unverified. |
 | P0 certification | Prior five-battle run certified two tactical returns before a stall. A later run stalled in tactical round 12 with archer positions (19,24) and (37,21) and full health. Distinguish driver/route-scoring behavior from production AI. |
 | Environment | Prior preparation/results disconnect cases passed and five packaged DX12 lobby quits passed on retry. Re-run both on current source. Offscreen and rules tests do not certify rendered UI, packaged session discovery on two machines or post-match packaged shutdown. |
-| U02 | Canonical reinforcement/realm income, first-round restrictions, neutral/revolutionary armies, route types and transport capacity, delayed ocean travel, garrison shortfalls, retreat/occupation and canonical victory remain incomplete. Existing ordinary sea links currently behave as adjacency. |
+| U02 | Canonical reinforcement/realm income and first-turn target limits are implemented with partial validation. U02.1 rounds and fortification budget are validated. Engineering and Artifact Search, neutral/revolutionary armies, transport capacity, delayed ocean travel, garrison/roster details, retreat/occupation and canonical victory remain incomplete. Existing ordinary sea links currently behave as adjacency. |
 | U03-U05 | Resolve tabletop inch scale and measured base-edge movement, elevation, cover, actual path distance, terrain, engagement, per-round priority, normal/bonus/reaction actions, complete damage pipeline, four active factions and 44 canonical fighter profiles. Do not select irreversible movement architecture without developer approval. |
 | U06-U08 | Whole-Cost roster locking, persistent survivor identity/Health, healing, capital siege phases, siege crews and structures, Fate deck, unique artifacts, Legendary Warriors, effect timing, and campaign reconciliation remain unimplemented or partial. |
 | U00 | Complete atomic review and parity matrix. Verify source hierarchy and all governing exceptions. Original U00 findings describe a pre-integration state and need updates with evidence. |
@@ -120,7 +133,7 @@ Historical diagnostic references: [two-return attempt](Diagnostics/NetworkMatch-
 
 ## Recommended next development tasks
 
-1. Use codex/skald-integrated-u02 for the published tested source. Reconcile required local content dependencies before a clean-checkout build or packaged test. Preserve developer assets and stashes, and rerun the 67-test baseline after changes.
+1. Use codex/skald-u021-campaign-turns for the published tested source. Reconcile required local content dependencies before a clean-checkout build or packaged test. Preserve developer assets and stashes, and rerun the 67-test baseline after changes.
 2. Extend the successful headless two-human opening evidence with human/AI and rendered playtests, invalid/duplicate requests, capital budgets, campaign grant/attack-target persistence and saved state. Keep testing through ordinary server commands.
 3. Complete the U00 authoritative rule registry and parity classifications for the opening and campaign foundations. Maintain stable source IDs and compare the new runtime implementation with the governing source. Establish versioned canonical records/mode/save schema and persistent identity contracts before wider migration.
 4. Implement U02 in small validated increments, beginning with approved campaign phase order, reinforcement/income and first-round rules, then route and transport restrictions, garrison and victory. Fates initialization and draws depend on the approved campaign timing and effect contracts.

@@ -50,6 +50,18 @@ struct FNetworkMatchDriver
     bool bComplete = false;
     bool bRetreatOnly = false;
     bool bObserveSync = false;
+    bool bCampaignTurns = false;
+    int32 CampaignFinishedRound = 0;
+    int32 FortifyStep = 0;
+    int32 FortifySource = INDEX_NONE;
+    int32 FortifyTarget = INDEX_NONE;
+    int32 FortifySourceStart = 0;
+    int32 FortifyTargetStart = 0;
+    double FortifyCheckAt = 0.0;
+    double CampaignFinalAt = 0.0;
+    bool bCampaignCompleteLogged = false;
+    bool bCampaignOutOfTurnProbed = false;
+    TSet<FString> ObservedCampaignTurns;
     int32 ReturnSamples = 0;
     double NextReturnSample = 0.0;
     bool bSawEndScreen = false;
@@ -965,6 +977,175 @@ struct FNetworkMatchDriver
         return false;
     }
 
+    // Drive the ordinary commands through two complete rounds. No ownership,
+    // phase, army or action state is assigned by the scenario.
+    void TickCampaignActions(ASkaldPlayerController& PC, ASkaldPlayerState& Player,
+                             ATurnManager& Turns, AWorldMap& Map)
+    {
+        const int32 Round = Player.Campaign.Turn;
+        if (Round < 1 || Round > 2 || CampaignFinishedRound >= Round) return;
+        const ETurnPhase Phase = Turns.GetCurrentPhase();
+        if (Phase == ETurnPhase::Reinforcement)
+        {
+            if (Player.DeployableUnits == 0) PC.EndPhase();
+            return;
+        }
+        if (Phase == ETurnPhase::Attack)
+        {
+            // Reliable duplicate End Attack must leave the action window open.
+            PC.EndPhase();
+            PC.EndPhase();
+            return;
+        }
+        if (Phase != ETurnPhase::EndActions) return;
+        if (Round == 1 && !OverviewCapturePath.IsEmpty())
+        {
+            if (!OverviewCaptureRequestedAt) OverviewCaptureRequestedAt = FPlatformTime::Seconds();
+            if (!bOverviewScreenshotRequested && FPlatformTime::Seconds() - OverviewCaptureRequestedAt >= 1.0)
+            {
+                FScreenshotRequest::RequestScreenshot(OverviewCapturePath, true, false);
+                bOverviewScreenshotRequested = true;
+            }
+            if (!IFileManager::Get().FileExists(*OverviewCapturePath)) return;
+        }
+
+        if (Round == 2)
+        {
+            if (!Player.Campaign.EndActions.IsEmpty()) return;
+            CampaignFinishedRound = Round;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignRoundFinished Player=%d Round=%d Used=0"), Player.GetStablePlayerId(), Round);
+            PC.EndTurn();
+            return;
+        }
+
+        auto& History = Player.Campaign.EndActions;
+        if (FortifyStep == 0)
+        {
+            if (!History.IsEmpty()) return;
+            for (ATerritory* Source : Map.Territories)
+            {
+                if (!IsValid(Source) || Source->OwningPlayer != &Player ||
+                    Source->bIsCapital || Source->MobilePoints() < 3) continue;
+                for (ATerritory* Target : Source->AdjacentTerritories)
+                {
+                    if (!IsValid(Target) || Target->OwningPlayer != &Player ||
+                        Target->bIsCapital || Target->MobilePoints() < 1) continue;
+                    FortifySource = Source->TerritoryID;
+                    FortifyTarget = Target->TerritoryID;
+                    FortifySourceStart = Source->ArmyUnits;
+                    FortifyTargetStart = Target->ArmyUnits;
+                    FortifyStep = 1;
+                    PC.ServerHandleMove(FortifySource, FortifyTarget, 0);
+                    for (ATerritory* Other : Map.Territories)
+                    {
+                        if (!IsValid(Other) || Other == Source || Other->OwningPlayer != &Player) continue;
+                        TArray<ATerritory*> Path;
+                        if (!Map.FindPath(Source, Other, Path))
+                        {
+                            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignDisconnectedRouteTested Player=%d"), Player.GetStablePlayerId());
+                            PC.ServerHandleMove(FortifySource, Other->TerritoryID, 1);
+                            break;
+                        }
+                    }
+                    PC.ServerHandleMove(FortifySource, FortifyTarget, 1);
+                    return;
+                }
+            }
+            return;
+        }
+        ATerritory* Source = Map.GetTerritoryById(FortifySource);
+        ATerritory* Target = Map.GetTerritoryById(FortifyTarget);
+        if (!IsValid(Source) || !IsValid(Target)) return;
+        auto Matches = [&](int32 Count, int32 Delta) {
+            return History.Num() == Count && Source->ArmyUnits == FortifySourceStart - Delta &&
+                Target->ArmyUnits == FortifyTargetStart + Delta;
+        };
+        if (FortifyStep == 1 && Matches(1, 1))
+        {
+            FortifyStep = 2;
+            PC.ServerHandleMove(FortifySource, FortifyTarget, 1);
+        }
+        else if (FortifyStep == 2 && Matches(2, 2))
+        {
+            // The target has two arrivals. Request a transfer that would include
+            // one locked arrival, although its aggregate mobile count is sufficient.
+            FortifyStep = 3;
+            FortifyCheckAt = FPlatformTime::Seconds() + 1.5;
+            PC.ServerHandleMove(FortifyTarget, FortifySource, Target->MobilePoints() - 1);
+        }
+        else if (FortifyStep == 3 && FPlatformTime::Seconds() >= FortifyCheckAt && Matches(2, 2))
+        {
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignLockedArrivalRejected Player=%d"), Player.GetStablePlayerId());
+            FortifyStep = 4;
+            PC.ServerHandleMove(FortifyTarget, FortifySource, 1);
+        }
+        else if (FortifyStep == 4 && Matches(3, 1))
+        {
+            FortifyStep = 5;
+            FortifyCheckAt = FPlatformTime::Seconds() + 1.5;
+            PC.ServerHandleMove(FortifySource, FortifyTarget, 1);
+        }
+        else if (FortifyStep == 5 && FPlatformTime::Seconds() >= FortifyCheckAt && Matches(3, 1))
+        {
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignFourthActionRejected Player=%d"), Player.GetStablePlayerId());
+            CampaignFinishedRound = Round;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignRoundFinished Player=%d Round=%d Used=3"), Player.GetStablePlayerId(), Round);
+            PC.EndTurn();
+        }
+    }
+
+    bool ObserveCampaignTurns(ASkaldPlayerController& PC, ASkaldGameState& State, ASkaldPlayerState& Player, ATurnManager& Turns, UWorld& World)
+    {
+        const ASkaldPlayerState* ActiveSeat = nullptr;
+        for (const ASkaldPlayerState* Seat : State.Players)
+            if (Seat && Seat->GetStablePlayerId() == State.ActivePlayerId) ActiveSeat = Seat;
+
+        if (ActiveSeat && ActiveSeat->Campaign.Turn > 0 && Turns.GetCurrentPhase() == ETurnPhase::Reinforcement)
+        {
+            const FString Key = FString::Printf(TEXT("Player=%d Round=%d"), ActiveSeat->GetStablePlayerId(), ActiveSeat->Campaign.Turn);
+            if (!ObservedCampaignTurns.Contains(Key))
+            {
+                ObservedCampaignTurns.Add(Key);
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignTurnObserved %s"), *Key);
+            }
+        }
+        if (!bCampaignOutOfTurnProbed && ActiveSeat && ActiveSeat != &Player &&
+            Turns.GetCurrentPhase() == ETurnPhase::EndActions && ActiveSeat->Campaign.Turn == 1)
+        {
+            for (TActorIterator<AWorldMap> Map(&World); Map && !bCampaignOutOfTurnProbed; ++Map)
+            {
+                for (ATerritory* Source : Map->Territories)
+                {
+                    if (!IsValid(Source) || Source->OwningPlayer != &Player || Source->MobilePoints() <= 0) continue;
+                    for (ATerritory* Target : Source->AdjacentTerritories)
+                    {
+                        if (!IsValid(Target) || Target->OwningPlayer != &Player) continue;
+                        bCampaignOutOfTurnProbed = true;
+                        PC.ServerHandleMove(Source->TerritoryID, Target->TerritoryID, 1);
+                        break;
+                    }
+                    if (bCampaignOutOfTurnProbed) break;
+                }
+            }
+        }
+        if (!ActiveSeat || ActiveSeat->Campaign.Turn < 3) return false;
+        // Wait until the final active turn and the board have replicated on both peers.
+        if (CampaignFinishedRound < 2 || Turns.GetCurrentPhase() != ETurnPhase::Reinforcement) return true;
+        if (!CampaignFinalAt) CampaignFinalAt = FPlatformTime::Seconds() + 1.5;
+        if (FPlatformTime::Seconds() >= CampaignFinalAt && !bCampaignCompleteLogged)
+        {
+            for (TActorIterator<AWorldMap> Map(&World); Map; ++Map)
+            {
+                if (!Map->IsWorldActive() || Map->Territories.Num() != 42) continue;
+                LogWorldCheckpoint(TEXT("CampaignFinal"), State, **Map);
+                bCampaignCompleteLogged = true;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignTurnsComplete"));
+                break;
+            }
+        }
+        return true;
+    }
+
     void TickMatch(ASkaldPlayerController& PC)
     {
         UWorld* World = PC.GetWorld();
@@ -1140,6 +1321,8 @@ struct FNetworkMatchDriver
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] PlacementEnded PlayerId=%d Roll=%d Territory=%d Garrison=%d"),
                 Player->GetStablePlayerId(), Player->InitiativeRoll, DeploymentTerritoryId, ExpectedGarrison);
         }
+        if (bCampaignTurns && bFinishedPlacement && Turns &&
+            ObserveCampaignTurns(PC, *State, *Player, *Turns, *World)) return;
         if (!Turns || State->ActivePlayerId != Player->GetStablePlayerId())
         {
             return;
@@ -1174,7 +1357,7 @@ struct FNetworkMatchDriver
                     UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TerritoryIds %s"), *List);
                     bValidatedTerritoryIds = true;
                 }
-                if (!OverviewCapturePath.IsEmpty())
+                if (!bCampaignTurns && !OverviewCapturePath.IsEmpty())
                 {
                     if (!OverviewCaptureRequestedAt)
                     {
@@ -1207,12 +1390,27 @@ struct FNetworkMatchDriver
                         if (IsValid(Site) && Site->bIsCapital && Site->OwningPlayer == Player &&
                             (!Capital || Site->ArmyUnits < Capital->ArmyUnits)) Capital = Site;
                     if (!Capital) return;
+                    if (bCampaignTurns && LastGrantTurn != Player->Campaign.Turn)
+                    {
+                        SkaldCampaign::Holdings Control;
+                        for (const ATerritory* Site : Map->Territories)
+                            if (IsValid(Site) && Site->OwningPlayer == Player)
+                                Control.Add(Site->ContinentID, Site->bIsCapital);
+                        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignGrant Player=%d Round=%d Actual=%d Expected=%d"),
+                            Player->GetStablePlayerId(), Player->Campaign.Turn, Player->DeployableUnits,
+                            Control.Award(Player->Campaign.Turn == 1));
+                    }
                     LastGrant = Player->DeployableUnits;
                     LastGrantTurn = Player->Campaign.Turn;
                     NextGrantAttempt = FPlatformTime::Seconds() + 3.;
                     PC.ServerDeployUnits(Capital->TerritoryID,SkaldCampaign::DeploymentLimit(*Map,Player,Capital));
                     return;
                 }
+            }
+            if (bCampaignTurns && bFinishedPlacement)
+            {
+                TickCampaignActions(PC, *Player, *Turns, **Map);
+                return;
             }
             if (Turns->GetCurrentPhase() == ETurnPhase::ArmyPlacement && !bFinishedPlacement)
             {
@@ -1286,7 +1484,7 @@ struct FNetworkMatchDriver
                 if (bValidatedTerritoryIds && Deployed && Deployed->ArmyUnits == ExpectedGarrison &&
                     Player->DeployableUnits == ExpectedDeployableUnits)
                 {
-                    if (!OverviewCapturePath.IsEmpty())
+                    if (!bCampaignTurns && !OverviewCapturePath.IsEmpty())
                     {
                         if (OverviewCaptureRequestedAt == 0.0)
                         {
@@ -1485,6 +1683,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     TSharedRef<FNetworkMatchDriver> Driver = MakeShared<FNetworkMatchDriver>();
     Driver->bHost = Role == TEXT("Host");
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
+    Driver->bCampaignTurns = FParse::Param(FCommandLine::Get(), TEXT("SkaldCampaignTurns"));
     Driver->bComplete = FParse::Param(FCommandLine::Get(), TEXT("SkaldCompleteMatch"));
     Driver->bRetreatOnly = FParse::Param(FCommandLine::Get(), TEXT("SkaldRetreatOnly"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldOverviewCapture="), Driver->OverviewCapturePath);
