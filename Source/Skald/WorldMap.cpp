@@ -1,4 +1,5 @@
 #include "WorldMap.h"
+#include "Skald_GameState.h"
 #include "Algo/RandomShuffle.h"
 #include "Algo/Reverse.h"
 #include "Components/ActorComponent.h"
@@ -9,12 +10,14 @@
 #include "Containers/Queue.h"
 #include "Containers/Set.h"
 #include "Engine/Engine.h"
+#include "Engine/Level.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
 #include "Skald.h"
 #include "SkaldLogging.h"
+#include "Skald_GameInstance.h"
 #include "Skald_GameMode.h"
 #include "Skald_PlayerState.h"
 #include "GameFramework/PlayerController.h"
@@ -150,7 +153,22 @@ void AWorldMap::SetWorldActive(bool bShouldBeActive) {
   }
 }
 
-bool AWorldMap::GenerateTerritoriesFromTable() {
+bool AWorldMap::GenerateTerritoriesFromTable(bool bCanonicalAtlas) {
+  UWorld *World = GetWorld();
+  ULevel *Level = GetLevel();
+  const auto CanSpawnTerritories = [this, World, Level]() {
+    if (IsEngineExitRequested() || IsActorBeingDestroyed() || !IsValid(World) ||
+        World->bIsTearingDown || !IsValid(Level) || Level->bIsBeingRemoved ||
+        Level->OwningWorld != World || !IsValid(World->GetCurrentLevel())) {
+      return false;
+    }
+    const USkaldGameInstance *GI = World->GetGameInstance<USkaldGameInstance>();
+    return !GI || !GI->IsShuttingDown();
+  };
+  if (!CanSpawnTerritories()) {
+    return false;
+  }
+
   if (!TerritoryClass) {
     UE_LOG(LogSkald, Error, TEXT("WorldMap %s missing TerritoryClass"),
            *GetName());
@@ -258,7 +276,16 @@ bool AWorldMap::GenerateTerritoriesFromTable() {
   SpawnDataById.Reserve(Rows.Num());
 
   for (const FTerritorySpawnData *Data : Rows) {
+    if (!CanSpawnTerritories()) {
+      return false;
+    }
     if (!Data) {
+      continue;
+    }
+
+    // Spring Isle is a legacy-only territory absent from map revision 02.
+    if (bCanonicalAtlas && Data->TerritoryID == 16 &&
+        Data->TerritoryName == TEXT("Spring Isle")) {
       continue;
     }
 
@@ -277,8 +304,8 @@ bool AWorldMap::GenerateTerritoriesFromTable() {
     Params.Owner = this;
     // Keep generated territory actors in the same level as their WorldMap so
     // overview visibility/streaming transitions move the map as one unit.
-    Params.OverrideLevel = GetLevel();
-    ATerritory *Territory = GetWorld()->SpawnActor<ATerritory>(
+    Params.OverrideLevel = Level;
+    ATerritory *Territory = World->SpawnActor<ATerritory>(
         TerritoryClass, SpawnLocation, FRotator::ZeroRotator, Params);
     if (Territory) {
       Territory->TerritoryID = Data->TerritoryID;
@@ -766,7 +793,7 @@ bool AWorldMap::MoveBetween(ATerritory *From, ATerritory *To, int32 Troops) {
     return false;
   }
 
-  if (Troops <= 0 || Troops >= From->ArmyUnits) {
+  if (Troops <= 0 || Troops > From->MobilePoints()) {
     return false;
   }
 
@@ -780,6 +807,11 @@ bool AWorldMap::MoveBetween(ATerritory *From, ATerritory *To, int32 Troops) {
 
   From->RefreshAppearance();
   To->RefreshAppearance();
+  if (HasAuthority()) {
+    if (auto *GS = GetWorld()->GetGameState<ASkaldGameState>()) {
+      GS->MulticastOverviewMove(From->TerritoryName, To->TerritoryName, Troops);
+    }
+  }
 
   SelectTerritory(To);
 
@@ -805,6 +837,7 @@ bool AWorldMap::AreTerritoriesAdjacent(const ATerritory *A,
   if (A->IsAdjacentTo(B) || B->IsAdjacentTo(A)) {
     return true;
   }
+  if (A->bAtlasRules || B->bAtlasRules) return false;
   const float Dist =
       FVector::Dist(A->GetActorLocation(), B->GetActorLocation());
   return Dist <= AdjacencyDistance;
@@ -816,6 +849,10 @@ bool AWorldMap::IsOwnedBy(const ATerritory *Territory,
     return false;
   }
 
+  if (Territory->OwningPlayer == Player) {
+    return true;
+  }
+
   const int32 TerritoryStableId = Territory->OwningPlayer->GetStablePlayerId();
   const int32 CandidateStableId = Player->GetStablePlayerId();
   if (TerritoryStableId > 0 && CandidateStableId > 0) {
@@ -824,11 +861,12 @@ bool AWorldMap::IsOwnedBy(const ATerritory *Territory,
 
   // Fall back to transient player IDs only if no stable identifiers are set
   // yet (e.g., very early in initialization) so ownership still resolves.
-  return Territory->OwningPlayer->GetPlayerId() == Player->GetPlayerId();
+  const int32 CandidatePlayerId = Player->GetPlayerId();
+  return CandidatePlayerId > 0 && Territory->OwningPlayer->GetPlayerId() == CandidatePlayerId;
 }
 
 int32 AWorldMap::AutoPlaceUnitsForAI(ASkaldPlayerState *PlayerState) {
-  if (!PlayerState || PlayerState->DeployableUnits <= 0) {
+  if (!PlayerState || PlayerState->bTabletopSetup || PlayerState->DeployableUnits <= 0) {
     return 0;
   }
 
@@ -900,7 +938,7 @@ int32 AWorldMap::AutoPlaceUnitsForAI(ASkaldPlayerState *PlayerState) {
 
 int32 AWorldMap::DistributeUnplacedArmyPlacementUnits(
     ASkaldPlayerState *PlayerState) {
-  if (!PlayerState || PlayerState->DeployableUnits <= 0) {
+  if (!PlayerState || PlayerState->bTabletopSetup || PlayerState->DeployableUnits <= 0) {
     return 0;
   }
 

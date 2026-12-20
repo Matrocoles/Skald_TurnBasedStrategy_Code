@@ -7,6 +7,8 @@
 #include "UObject/ScriptDelegates.h"
 #include "GameFramework/PlayerController.h"
 #include "SkaldSaveGame.h"
+#include "SkaldSaveGameLibrary.h"
+#include "Misc/PackageName.h"
 #include "Skald_GameInstance.h"
 #include "Skald_PlayerController.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -72,34 +74,47 @@ void ULoadGameWidget::HandleLoadSlot(int32 SlotIndex)
         return;
     }
 
+    USkaldGameInstance* GI = GetGameInstance<USkaldGameInstance>();
+    if (!GI || GI->LoadedSaveGame)
+    {
+        return;
+    }
+    if (!GetWorld() || GetWorld()->GetNetMode() != NM_Standalone ||
+        GI->IsTravelPending() || GI->bIsInBattleMap || GI->bPendingBattleResolution)
+    {
+        GI->ShowGlobalStatusMessage(NSLOCTEXT("SkaldSave", "LoadUnavailable",
+            "Load a single-player save from the main menu or a stable overworld turn."), 4.f, false);
+        return;
+    }
+
+    USkaldSaveGame* LoadedGame = USkaldSaveGameLibrary::LoadSkaldGame(SlotNames[SlotIndex], 0);
+    FText Error;
+    if (!LoadedGame || !USkaldSaveGameLibrary::ValidateMatchSnapshot(*LoadedGame, Error))
+    {
+        GI->ShowGlobalStatusMessage(Error.IsEmpty() ?
+            NSLOCTEXT("SkaldSave", "ReadFailed", "The save could not be read.") : Error, 4.f, false);
+        return;
+    }
+
+    const FString MapPath = LoadedGame->MapAssetPath.IsEmpty()
+        ? TEXT("/Game/Blueprints/Maps/OverviewMap") : LoadedGame->MapAssetPath;
+    if (!FPackageName::IsValidLongPackageName(MapPath) || !FPackageName::DoesPackageExist(MapPath))
+    {
+        GI->ShowGlobalStatusMessage(NSLOCTEXT("SkaldSave", "MapMissing",
+            "The overworld map for this save is unavailable."), 4.f, false);
+        return;
+    }
+
     ShowLoadingIndicator();
-
-    USkaldSaveGame* LoadedGame = Cast<USkaldSaveGame>(UGameplayStatics::LoadGameFromSlot(SlotNames[SlotIndex], 0));
-    if (LoadedGame)
+    GI->ResetSessionData();
+    GI->LoadedSaveGame = LoadedGame;
+    GI->QueuePendingStatusMessage(NSLOCTEXT("SkaldHUD", "LoadingIndicator", "Loading..."));
+    if (APlayerController* PC = GetOwningPlayer())
     {
-        if (USkaldGameInstance* GI = GetGameInstance<USkaldGameInstance>())
-        {
-            GI->LoadedSaveGame = LoadedGame;
-            GI->QueuePendingStatusMessage(NSLOCTEXT("SkaldHUD", "LoadingIndicator", "Loading..."));
-        }
-
-        if (APlayerController* PC = GetOwningPlayer())
-        {
-            UWidgetBlueprintLibrary::SetInputMode_GameOnly(PC);
-            PC->bShowMouseCursor = false;
-        }
-
-        const FString& SavedMapPath = LoadedGame->MapAssetPath;
-        const FName LevelName = SavedMapPath.IsEmpty()
-                                   ? FName(TEXT("/Game/Blueprints/Maps/OverviewMap"))
-                                   : FName(*SavedMapPath);
-        UGameplayStatics::OpenLevel(this, LevelName);
+        UWidgetBlueprintLibrary::SetInputMode_GameOnly(PC);
+        PC->bShowMouseCursor = false;
     }
-    else
-    {
-        UE_LOG(LogSkald, Error, TEXT("Failed to load save slot %s"), SlotNames[SlotIndex]);
-        HideLoadingIndicator();
-    }
+    UGameplayStatics::OpenLevel(this, FName(*MapPath));
 }
 
 void ULoadGameWidget::BindButton(UButton* Button, FName HandlerName)
@@ -136,7 +151,7 @@ void ULoadGameWidget::InitialiseSlotButton(UButton* Button, int32 SlotIndex, FNa
     }
 
     BindButton(Button, HandlerName);
-    const bool bHasSave = UGameplayStatics::DoesSaveGameExist(SlotNames[SlotIndex], 0);
+    const bool bHasSave = USkaldSaveGameLibrary::HasSkaldSave(SlotNames[SlotIndex], 0);
     Button->SetVisibility(bHasSave ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 }
 

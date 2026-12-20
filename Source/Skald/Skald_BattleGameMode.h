@@ -106,6 +106,25 @@ private:
   UPROPERTY(EditDefaultsOnly, Category = "Battle|Bootstrap")
   int32 ExpectedControllers = 1;
 
+  struct FPendingControllerSlot {
+    TWeakObjectPtr<AController> Controller;
+    bool bIsAI = false;
+    int32 PlayerId = INDEX_NONE;
+    FString DisplayName;
+  };
+
+  void CompactSlots();
+  void AssignControllerSlot(AController *Controller);
+  void RefreshControllerSlotForState(class ASkaldPlayerState *State);
+  void NormalizeSinglePlayerControllerRoles(UWorld *World, const class USkaldGameInstance *GI);
+  ASkaldPlayerState *EnsureBattleParticipant(class ASkaldGameState *GameState,
+                                           UWorld *World, int32 PlayerID,
+                                           const FString &DisplayName,
+                                           ESkaldFaction Faction, bool bIsAI);
+
+  TArray<FPendingControllerSlot> PendingControllerSlots;
+  bool bBattleSetupTriggered = false;
+
   FTimerHandle WaitForPlayersHandle;
   bool bSetupStarted = false;
   bool bSetupCompleted = false;

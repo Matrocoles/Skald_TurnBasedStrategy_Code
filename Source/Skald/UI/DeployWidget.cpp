@@ -90,6 +90,7 @@ void UDeployWidget::HandleAccept() {
         return;
       }
 
+      const int32 Remaining = PlayerState->DeployableUnits - Selected;
       ATurnManager *TurnManager = nullptr;
       if (APlayerController *PC = OwningHUD->GetOwningPlayer()) {
         if (ASkaldPlayerController *SKPC = Cast<ASkaldPlayerController>(PC)) {
@@ -101,7 +102,6 @@ void UDeployWidget::HandleAccept() {
         }
       }
 
-      const int32 Remaining = PlayerState->DeployableUnits - Selected;
       if (Remaining <= 0 && OwningHUD->DeployButton) {
         OwningHUD->DeployButton->SetVisibility(ESlateVisibility::Collapsed);
       }

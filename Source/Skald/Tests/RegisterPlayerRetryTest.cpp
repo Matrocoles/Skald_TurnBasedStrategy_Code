@@ -40,7 +40,6 @@ bool FRegisterPlayerRetriesPlayerStateTest::RunTest(const FString& Parameters)
     }
 
     Skald::Tests::AttachGameModeToWorld(World, GameMode);
-    GameMode->InitGameState();
     ASkaldGameState* GameState = GameMode->GetGameState<ASkaldGameState>();
     TestNotNull(TEXT("GameState initialised"), GameState);
     if (!GameState)
@@ -50,17 +49,14 @@ bool FRegisterPlayerRetriesPlayerStateTest::RunTest(const FString& Parameters)
 
     TestEqual(TEXT("TurnManager starts empty"), TurnManager->GetControllerCount(), 0);
 
+    if (APlayerState* InitialPlayerState = Controller->PlayerState)
+    {
+        Controller->PlayerState = nullptr;
+        InitialPlayerState->Destroy();
+    }
     FSkaldGameModeAutomationAccessor::RegisterPlayer(GameMode, Controller);
 
-    auto TickWorld = [&]()
-    {
-        World->Tick(ELevelTick::LEVELTICK_All, 0.1f);
-    };
-
-    for (int32 Index = 0; Index < 3; ++Index)
-    {
-        TickWorld();
-    }
+    Skald::Tests::TickAutomationTimers(*World, 3, 0.1f);
 
     TestEqual(TEXT("Controller pending while PlayerState missing"), TurnManager->GetControllerCount(), 0);
 
@@ -69,12 +65,8 @@ bool FRegisterPlayerRetriesPlayerStateTest::RunTest(const FString& Parameters)
     PlayerState->SetPlayerId(1);
     GameState->AddPlayerState(PlayerState);
 
-    bool bControllerRegistered = false;
-    for (int32 Index = 0; Index < 5 && !bControllerRegistered; ++Index)
-    {
-        TickWorld();
-        bControllerRegistered = TurnManager->GetControllers().Contains(Controller);
-    }
+    Skald::Tests::TickAutomationTimers(*World, 5, 0.1f);
+    const bool bControllerRegistered = TurnManager->GetControllers().Contains(Controller);
 
     TestTrue(TEXT("Controller registered after PlayerState replication"), bControllerRegistered);
 

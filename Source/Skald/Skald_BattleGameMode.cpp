@@ -28,18 +28,6 @@
 #include "Math/RotationMatrix.h"
 
 namespace {
-static void NormalizeSinglePlayerControllerRoles(UWorld *World,
-                                                 const USkaldGameInstance *GI);
-
-struct FPendingControllerSlot {
-  TWeakObjectPtr<AController> Controller;
-  bool bIsAI = false;
-  int32 PlayerId = INDEX_NONE;
-  FString DisplayName;
-};
-
-static TArray<FPendingControllerSlot> GPendingControllers;
-static bool GBattleSetupTriggered = false;
 constexpr float BattleSpawnHeightPadding = 100.f;
 constexpr int32 BattleSpawnEdgeColumns = 3;
 
@@ -169,13 +157,15 @@ static FString GetDisplayName(AController *C) {
   return C->GetName();
 }
 
-static void CompactSlots() {
-  GPendingControllers.RemoveAll([](const FPendingControllerSlot &S) {
+} // namespace
+
+void ASkald_BattleGameMode::CompactSlots() {
+  PendingControllerSlots.RemoveAll([](const FPendingControllerSlot &S) {
     return !S.Controller.IsValid();
   });
 }
 
-static void AssignControllerSlot(AController *C) {
+void ASkald_BattleGameMode::AssignControllerSlot(AController *C) {
   if (!C) {
     return;
   }
@@ -191,8 +181,8 @@ static void AssignControllerSlot(AController *C) {
 
   CompactSlots();
 
-  for (int32 i = 0; i < GPendingControllers.Num(); ++i) {
-    auto &S = GPendingControllers[i];
+  for (int32 i = 0; i < PendingControllerSlots.Num(); ++i) {
+    auto &S = PendingControllerSlots[i];
     if (S.Controller.Get() == C || (PlayerId > 0 && S.PlayerId == PlayerId)) {
       S.Controller = C;
       S.bIsAI = bAIFlag;
@@ -204,8 +194,8 @@ static void AssignControllerSlot(AController *C) {
     }
   }
 
-  for (int32 i = 0; i < GPendingControllers.Num(); ++i) {
-    auto &S = GPendingControllers[i];
+  for (int32 i = 0; i < PendingControllerSlots.Num(); ++i) {
+    auto &S = PendingControllerSlots[i];
     if (!S.Controller.IsValid()) {
       S.Controller = C;
       S.bIsAI = bAIFlag;
@@ -222,22 +212,22 @@ static void AssignControllerSlot(AController *C) {
   NewSlot.bIsAI = bAIFlag;
   NewSlot.PlayerId = PlayerId;
   NewSlot.DisplayName = Name;
-  const int32 NewIdx = GPendingControllers.Add(MoveTemp(NewSlot));
+  const int32 NewIdx = PendingControllerSlots.Add(MoveTemp(NewSlot));
   UE_LOG(LogSkaldBattle, Log,
          TEXT("Assigned %s to slot %d (append)"), *GetNameSafe(C), NewIdx);
 }
 
-static void RefreshControllerSlotForState(ASkaldPlayerState *State) {
+void ASkald_BattleGameMode::RefreshControllerSlotForState(ASkaldPlayerState *State) {
   if (!State) {
     return;
   }
 
-  if (AController *Owner = State->GetOwner<AController>()) {
-    AssignControllerSlot(Owner);
+  if (AController *Controller = State->GetOwner<AController>()) {
+    AssignControllerSlot(Controller);
   }
 }
 
-static void NormalizeSinglePlayerControllerRoles(UWorld *World,
+void ASkald_BattleGameMode::NormalizeSinglePlayerControllerRoles(UWorld *World,
                                                  const USkaldGameInstance *GI) {
   if (!World || !GI || GI->bIsMultiplayer) {
     return;
@@ -266,7 +256,7 @@ static void NormalizeSinglePlayerControllerRoles(UWorld *World,
   }
 }
 
-void BuildTerritoryMap(const TArray<FS_Territory> &Source,
+static void BuildTerritoryMap(const TArray<FS_Territory> &Source,
                        TMap<int32, FS_Territory> &Destination) {
   Destination.Reset();
   Destination.Reserve(Source.Num());
@@ -279,7 +269,7 @@ void BuildTerritoryMap(const TArray<FS_Territory> &Source,
   }
 }
 
-void MergeHumanTerritories(const FSkaldTravelState &TravelState,
+static void MergeHumanTerritories(const FSkaldTravelState &TravelState,
                            ASkaldGameState *GameState,
                            const TMap<int32, FS_Territory> &TerritoryMap,
                            TSet<int32> &OutHumanTerritories) {
@@ -311,10 +301,10 @@ void MergeHumanTerritories(const FSkaldTravelState &TravelState,
   }
 }
 
-ASkaldPlayerState *EnsureBattleParticipant(ASkaldGameState *GameState, UWorld *World,
+ASkaldPlayerState *ASkald_BattleGameMode::EnsureBattleParticipant(ASkaldGameState *BattleState, UWorld *World,
                                            int32 PlayerID, const FString &DisplayName,
                                            ESkaldFaction Faction, bool bIsAI) {
-  if (!GameState || !World || PlayerID <= 0) {
+  if (!BattleState || !World || PlayerID <= 0) {
     return nullptr;
   }
 
@@ -339,7 +329,7 @@ ASkaldPlayerState *EnsureBattleParticipant(ASkaldGameState *GameState, UWorld *W
     }
   };
 
-  if (ASkaldPlayerState *Existing = GameState->GetPlayerById(PlayerID)) {
+  if (ASkaldPlayerState *Existing = BattleState->GetPlayerById(PlayerID)) {
     if (!DisplayName.IsEmpty()) {
       ApplyDisplayName(Existing);
     } else if (Existing->GetPlayerName().IsEmpty()) {
@@ -355,7 +345,7 @@ ASkaldPlayerState *EnsureBattleParticipant(ASkaldGameState *GameState, UWorld *W
     return Existing;
   }
 
-  for (APlayerState *BasePS : GameState->PlayerArray) {
+  for (APlayerState *BasePS : BattleState->PlayerArray) {
     ASkaldPlayerState *Candidate = Cast<ASkaldPlayerState>(BasePS);
     if (!Candidate || ResolveBattlePlayerId(Candidate) != PlayerID) {
       continue;
@@ -374,12 +364,12 @@ ASkaldPlayerState *EnsureBattleParticipant(ASkaldGameState *GameState, UWorld *W
     Candidate->bIsAI = bIsAI;
 
     bool bAddedToList = false;
-    if (!GameState->Players.Contains(Candidate)) {
-      GameState->Players.Add(Candidate);
-      GameState->Players.RemoveAll([](const TObjectPtr<ASkaldPlayerState>& Player) {
+    if (!BattleState->Players.Contains(Candidate)) {
+      BattleState->Players.Add(Candidate);
+      BattleState->Players.RemoveAll([](const TObjectPtr<ASkaldPlayerState>& Player) {
         return Player.Get() == nullptr;
       });
-      GameState->Players.Sort([](const TObjectPtr<ASkaldPlayerState>& A,
+      BattleState->Players.Sort([](const TObjectPtr<ASkaldPlayerState>& A,
                                  const TObjectPtr<ASkaldPlayerState>& B) {
         ASkaldPlayerState* const PlayerA = A.Get();
         ASkaldPlayerState* const PlayerB = B.Get();
@@ -397,8 +387,8 @@ ASkaldPlayerState *EnsureBattleParticipant(ASkaldGameState *GameState, UWorld *W
       bAddedToList = true;
     }
     if (bAddedToList) {
-      GameState->OnPlayersUpdated.Broadcast();
-      GameState->ForceNetUpdate();
+      BattleState->OnPlayersUpdated.Broadcast();
+      BattleState->ForceNetUpdate();
     }
 
     RefreshControllerSlotForState(Candidate);
@@ -428,12 +418,11 @@ ASkaldPlayerState *EnsureBattleParticipant(ASkaldGameState *GameState, UWorld *W
   }
   NewState->bIsAI = bIsAI;
 
-  GameState->AddPlayerState(NewState);
-  GameState->ForceNetUpdate();
+  BattleState->AddPlayerState(NewState);
+  BattleState->ForceNetUpdate();
   RefreshControllerSlotForState(NewState);
   return NewState;
 }
-} // namespace
 
 void ASkald_BattleGameMode::InitializeBattleGameMode(const FString &MapName,
                                                      const FString &Options,
@@ -446,8 +435,8 @@ void ASkald_BattleGameMode::InitGame(const FString &Map, const FString &Options,
   if (const USkaldGameInstance* GI = GetGameInstance<USkaldGameInstance>()) { UE_LOG(LogSkaldBattle, Log, TEXT("[TravelToken] Token=%s Stage=BattleGM.InitGame World=%s Ctx=InitGame PayloadValid=%d"), *GI->GetTravelSessionToken(), *GetNameSafe(GetWorld()), GI->GetTravelState().bValid ? 1 : 0); }
   Super::InitGame(Map, Options, Error);
 
-  GPendingControllers.Reset();
-  GBattleSetupTriggered = false;
+  PendingControllerSlots.Reset();
+  bBattleSetupTriggered = false;
   RegisteredControllers.Reset();
   SetupCompleteToken.Reset();
 
@@ -1054,7 +1043,7 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
 
   auto ResetSetupAttempt = [this]() {
     bSetupStarted = false;
-    GBattleSetupTriggered = false;
+    bBattleSetupTriggered = false;
     ActiveSetupSignature = 0;
     SetupInProgressToken.Reset();
   };
@@ -1120,7 +1109,7 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
            SetupSignature);
     bSetupCompleted = true; SetupCompleteToken = Token; if (USkaldGameInstance* LocalGI = GetGameInstance<USkaldGameInstance>()) { LocalGI->bTurnStateFrozenForTravel = false; UE_LOG(LogSkald, Log, TEXT("[TurnFreeze] Ctx=SetupPendingBattle Frozen=0 ActiveId=%d LocalTurnActive=0 Action=evaluate"), LocalGI->GetTravelState().AttackerPlayerId); } UE_LOG(LogSkaldBattle, Log, TEXT("[TravelSummary] Token=%s Expected=%d ParticipantCount=%d SetupAttempts=%d"), *Token, ExpectedControllers, GS ? GS->GetBattleEntries().Num() : 0, SetupAttemptCounter);
     bSetupStarted = false;
-    GBattleSetupTriggered = false;
+    bBattleSetupTriggered = false;
     SetupInProgressToken.Reset();
     return;
   }
@@ -1142,7 +1131,7 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
       return;
     }
 
-    for (const FPendingControllerSlot& Slot : GPendingControllers)
+    for (const FPendingControllerSlot& Slot : PendingControllerSlots)
     {
       if (!Slot.Controller.IsValid())
       {
@@ -1212,8 +1201,8 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
 
   auto Acquire = [&](int32 PrefPid, bool bPrefAI) -> AController * {
     if (PrefPid > 0) {
-      for (int32 SlotIdx = 0; SlotIdx < GPendingControllers.Num(); ++SlotIdx) {
-        const auto &S = GPendingControllers[SlotIdx];
+      for (int32 SlotIdx = 0; SlotIdx < PendingControllerSlots.Num(); ++SlotIdx) {
+        const auto &S = PendingControllerSlots[SlotIdx];
         if (Used.Contains(SlotIdx) || !S.Controller.IsValid()) {
           continue;
         }
@@ -1223,8 +1212,8 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
         }
       }
     }
-    for (int32 SlotIdx = 0; SlotIdx < GPendingControllers.Num(); ++SlotIdx) {
-      const auto &S = GPendingControllers[SlotIdx];
+    for (int32 SlotIdx = 0; SlotIdx < PendingControllerSlots.Num(); ++SlotIdx) {
+      const auto &S = PendingControllerSlots[SlotIdx];
       if (Used.Contains(SlotIdx) || !S.Controller.IsValid()) {
         continue;
       }
@@ -1233,8 +1222,8 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
         return S.Controller.Get();
       }
     }
-    for (int32 SlotIdx = 0; SlotIdx < GPendingControllers.Num(); ++SlotIdx) {
-      const auto &S = GPendingControllers[SlotIdx];
+    for (int32 SlotIdx = 0; SlotIdx < PendingControllerSlots.Num(); ++SlotIdx) {
+      const auto &S = PendingControllerSlots[SlotIdx];
       if (Used.Contains(SlotIdx) || !S.Controller.IsValid()) {
         continue;
       }
@@ -1287,7 +1276,7 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
     UE_LOG(LogSkaldBattle, Error,
            TEXT("BattleGM SetupPendingBattle: Unable to resolve participants (From=%d To=%d PendingControllers=%d)"),
            Battle.FromTerritoryID, Battle.TargetTerritoryID,
-           GPendingControllers.Num());
+           PendingControllerSlots.Num());
     ResetSetupAttempt();
     return;
   }
@@ -1491,6 +1480,12 @@ void ASkald_BattleGameMode::PollBattleBootstrap() {
 
   UWorld *World = GetWorld();
   if (!World) {
+    return;
+  }
+
+  const USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
+  if (!GI || (GI->PendingBattle.FromTerritoryID <= 0 &&
+              GI->GetTravelState().AttackerTerritory <= 0)) {
     return;
   }
 
@@ -2187,15 +2182,15 @@ void ASkald_BattleGameMode::OnAIControllerReady(ASkaldAIController *Controller) 
 }
 
 bool ASkald_BattleGameMode::TrySetupBattleWhenReady() {
-  if (GBattleSetupTriggered) {
+  if (bBattleSetupTriggered) {
     return false;
   }
 
   CompactSlots();
 
   TArray<AController *> Valid;
-  Valid.Reserve(GPendingControllers.Num());
-  for (const auto &S : GPendingControllers) {
+  Valid.Reserve(PendingControllerSlots.Num());
+  for (const auto &S : PendingControllerSlots) {
     if (AController *C = S.Controller.Get()) {
       Valid.Add(C);
     }
@@ -2214,11 +2209,11 @@ bool ASkald_BattleGameMode::TrySetupBattleWhenReady() {
     return false;
   }
 
-  GBattleSetupTriggered = true;
+  bBattleSetupTriggered = true;
 
   FString Summary;
-  for (int32 i = 0; i < GPendingControllers.Num(); ++i) {
-    const auto &S = GPendingControllers[i];
+  for (int32 i = 0; i < PendingControllerSlots.Num(); ++i) {
+    const auto &S = PendingControllerSlots[i];
     if (AController *C = S.Controller.Get()) {
       Summary += FString::Printf(TEXT(" [%d:%s AI=%d Pid=%d]"), i,
                                  *GetNameSafe(C), S.bIsAI ? 1 : 0, S.PlayerId);

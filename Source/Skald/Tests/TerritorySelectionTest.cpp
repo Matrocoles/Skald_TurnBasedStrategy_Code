@@ -9,6 +9,10 @@
 #include "Engine/World.h"
 #include "InputCoreTypes.h"
 #include "Territory.h"
+#include "Skald_PlayerState.h"
+#include "Skald_GameMode.h"
+#include "Skald_GameState.h"
+#include "Skald_TurnManager.h"
 #include "Components/PrimitiveComponent.h"
 #include "Tests/SkaldAutomationTestHelpers.h"
 #include "WorldMap.h"
@@ -38,7 +42,6 @@ bool FTerritorySelectionFlowTest::RunTest(const FString &Parameters) {
   if (!LocalPlayer) {
     return false;
   }
-  PC->SetPlayer(LocalPlayer);
 
   TestNotNull(TEXT("WorldMap"), Map);
   TestNotNull(TEXT("Territory"), Terr);
@@ -49,10 +52,35 @@ bool FTerritorySelectionFlowTest::RunTest(const FString &Parameters) {
     return false;
   }
 
+  ASkaldPlayerState* PlayerState = World->SpawnActor<ASkaldPlayerState>();
+  if (!TestNotNull(TEXT("PlayerState"), PlayerState)) {
+    return false;
+  }
+  PC->SetPlayer(LocalPlayer);
+  PC->PlayerState = PlayerState;
+  PlayerState->SetOwner(PC);
+  PlayerState->SetPlayerId(1);
+
   Terr->TerritoryID = 99;
+  Terr->OwningPlayer = PlayerState;
   Map->RegisterTerritory(Terr);
   OtherTerr->TerritoryID = 123;
   Map->RegisterTerritory(OtherTerr);
+
+  ASkaldGameMode* GameMode = World->SpawnActor<ASkaldGameMode>();
+  ATurnManager* TurnManager = World->SpawnActor<ATurnManager>();
+  if (!TestNotNull(TEXT("GameMode"), GameMode) ||
+      !TestNotNull(TEXT("TurnManager"), TurnManager)) {
+    return false;
+  }
+  Skald::Tests::AttachGameModeToWorld(World, GameMode);
+  ASkaldGameState* GameState = GameMode->GetGameState<ASkaldGameState>();
+  if (!TestNotNull(TEXT("GameState"), GameState)) {
+    return false;
+  }
+  GameState->AddPlayerState(PlayerState);
+  TurnManager->RegisterController(PC);
+  TurnManager->StartTurns(PC);
 
   UPrimitiveComponent *Mesh = Terr->FindComponentByClass<UPrimitiveComponent>();
   TestNotNull(TEXT("Mesh component"), Mesh);

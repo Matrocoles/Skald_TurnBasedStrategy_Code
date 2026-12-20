@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 
+class SOverlay;
 class UWorld;
 class ASkaldGameMode;
 
@@ -15,6 +16,7 @@ namespace Skald::Tests
 UWorld* CreateAutomationTestWorld();
 void DestroyAutomationTestWorld(UWorld* World);
 void AttachGameModeToWorld(UWorld* World, ASkaldGameMode* GameMode);
+void TickAutomationTimers(UWorld& World, int32 Frames, float DeltaSeconds);
 
 class FScopedAutomationTestWorld
 {
@@ -28,6 +30,7 @@ public:
 
 private:
     UWorld* World;
+    TSharedPtr<SOverlay> ViewportOverlay;
 };
 }
 

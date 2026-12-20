@@ -4,20 +4,33 @@
 #include "SkaldDiceD6.h"
 #include "SkaldDiceModule.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "TimerManager.h"
 
 void USkaldDiceManager::Initialize(FSubsystemCollectionBase& Collection)
 {
     Super::Initialize(Collection);
     ActiveRolls.Empty();
+    LaunchStream.GenerateNewSeed();
+    FWorldDelegates::OnWorldCleanup.AddUObject(this, &USkaldDiceManager::OnWorldCleanup);
 }
 
 void USkaldDiceManager::Deinitialize()
 {
-    if (UWorld* World = GetWorld())
+    FWorldDelegates::OnWorldCleanup.RemoveAll(this);
+    ResetMatchRolls();
+    Super::Deinitialize();
+}
+
+void USkaldDiceManager::ResetMatchRolls()
+{
+    if (bDeterministic) DeterministicStream.Reset();
+    for (TPair<FGuid, FActiveRoll>& Entry : ActiveRolls)
     {
-        for (TPair<FGuid, FActiveRoll>& Entry : ActiveRolls)
+        if (UWorld* World = Entry.Value.World.Get())
         {
             if (Entry.Value.CompletionTimerHandle.IsValid())
             {
@@ -27,36 +40,52 @@ void USkaldDiceManager::Deinitialize()
             {
                 World->GetTimerManager().ClearTimer(Entry.Value.UpdateTimerHandle);
             }
-            CleanupRollActors(Entry.Value);
         }
+        CleanupRollActors(Entry.Value);
     }
     ActiveRolls.Empty();
     FinalizeDeferredInitiativeCleanup();
     DeferredInitiativeCleanups.Empty();
     SharedInitiativeArena.Reset();
     bHoldInitiativeDiceUntilRelease = false;
-    Super::Deinitialize();
+}
+
+void USkaldDiceManager::OnWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources)
+{
+    if (!World || World->GetGameInstance() != GetGameInstance())
+    {
+        return;
+    }
+    for (auto It = ActiveRolls.CreateIterator(); It; ++It)
+    {
+        if (It.Value().World.Get() == World)
+        {
+            World->GetTimerManager().ClearTimer(It.Value().CompletionTimerHandle);
+            World->GetTimerManager().ClearTimer(It.Value().UpdateTimerHandle);
+            It.RemoveCurrent();
+        }
+    }
+    for (auto It = DeferredInitiativeCleanups.CreateIterator(); It; ++It)
+    {
+        ADiceRollArena* Arena = It.Value().Arena.Get();
+        if (!Arena || Arena->GetWorld() == World)
+        {
+            It.RemoveCurrent();
+        }
+    }
+    if (SharedInitiativeArena.IsValid() && SharedInitiativeArena->GetWorld() == World)
+    {
+        SharedInitiativeArena.Reset();
+    }
 }
 
 namespace
 {
-bool ShouldSpawnPhysicalDice(const UWorld* World, bool bForInitiative)
+constexpr float SnapshotInterval = 0.1f;
+
+bool IsValidFace(int32 Value)
 {
-    if (!World)
-    {
-        return false;
-    }
-
-    if (!bForInitiative)
-    {
-        return true;
-    }
-
-    // Strategic initiative rolls now share a single, networked presentation, so
-    // always spawn the arena regardless of net mode. Dedicated servers still
-    // need the physical dice for authoritative results while clients render
-    // their own presentation via the replicated RollId.
-    return true;
+    return Value >= 1 && Value <= 6;
 }
 }
 
@@ -64,47 +93,168 @@ FGuid USkaldDiceManager::RollDice_D6(int32 NumPlayerDice, int32 NumEnemyDice,
     bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor,
     FGuid OverrideRollId)
 {
-    const int32 TotalDice = FMath::Max(NumPlayerDice, 0) + FMath::Max(NumEnemyDice, 0);
-    if (TotalDice <= 0)
-    {
-        UE_LOG(LogSkaldDice, Warning, TEXT("RollDice_D6 called with no dice to roll."));
-        return FGuid();
-    }
+    return StartAuthoritativeRoll(NumPlayerDice, NumEnemyDice, bForInitiative,
+        PlayerColor, EnemyColor, OverrideRollId, {});
+}
 
+FGuid USkaldDiceManager::StartAuthoritativeRoll(int32 PlayerDice, int32 EnemyDice,
+    bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor,
+    const FGuid& RequestedId, FSendRollSnapshot SendSnapshot)
+{
     UWorld* World = GetWorld();
-    if (!World)
+    if (!World || World->bIsTearingDown || World->GetNetMode() == NM_Client ||
+        PlayerDice < 0 || EnemyDice < 0 || (PlayerDice == 0 && EnemyDice == 0))
     {
-        UE_LOG(LogSkaldDice, Error, TEXT("SkaldDiceManager has no world context."));
-        return FGuid();
+        return {};
     }
 
-    const float MinDuration = Config ? Config->RollDurationMin : 0.75f;
-    const float MaxDuration = Config ? Config->RollDurationMax : 1.5f;
-    const float Duration = FMath::Clamp(FMath::FRandRange(MinDuration, MaxDuration), MinDuration, MaxDuration);
+    const FGuid RollId = RequestedId.IsValid() ? RequestedId : FGuid::NewGuid();
+    if (HasTrackedRoll(RollId))
+    {
+        return IsRollActive(RollId) ? RollId : FGuid();
+    }
 
-    const FGuid RollId = OverrideRollId.IsValid() ? OverrideRollId : FGuid::NewGuid();
-    FActiveRoll& Roll = AddRoll(NumPlayerDice, NumEnemyDice, Duration, RollId,
+    FActiveRoll& Roll = AddRoll(PlayerDice, EnemyDice, 0.f, RollId,
         bForInitiative, PlayerColor, EnemyColor);
-    Roll.RollId = RollId;
-    Roll.StartTime = World->GetTimeSeconds();
-    Roll.Duration = Duration;
-    Roll.bUseScriptedResults = false;
-    Roll.ScriptedResults.Reset();
+    Roll.ThrowStarted = Roll.StartTime;
+    Roll.SendSnapshot = MoveTemp(SendSnapshot);
+    Roll.bSpawnedPhysicalDice = SpawnPhysicalRoll(Roll);
 
-    const bool bSpawnedPhysical = ShouldSpawnPhysicalDice(World, bForInitiative) ? SpawnPhysicalRoll(Roll) : false;
-    Roll.bSpawnedPhysicalDice = bSpawnedPhysical;
-
-    OnDiceRollStarted.Broadcast(RollId);
-
-    World->GetTimerManager().SetTimer(Roll.CompletionTimerHandle, FTimerDelegate::CreateUObject(this, &USkaldDiceManager::CompleteRoll, RollId), Duration, false);
-    World->GetTimerManager().SetTimer(Roll.UpdateTimerHandle, FTimerDelegate::CreateUObject(this, &USkaldDiceManager::BroadcastInterim, RollId), 0.1f, true);
-
-    if (!bSpawnedPhysical)
+    if (!Roll.bSpawnedPhysicalDice)
     {
-        UE_LOG(LogSkaldDice, Verbose, TEXT("Falling back to procedural dice results for roll %s."), *RollId.ToString());
+        // Sprite-only configurations and unavailable physics use the original RNG path.
+        const float MinDuration = Config ? Config->RollDurationMin : 0.75f;
+        const float MaxDuration = Config ? Config->RollDurationMax : 1.5f;
+        Roll.Duration = FMath::Max(FMath::FRandRange(MinDuration, MaxDuration), SnapshotInterval);
+        World->GetTimerManager().SetTimer(Roll.CompletionTimerHandle,
+            FTimerDelegate::CreateUObject(this, &USkaldDiceManager::CompleteRoll, RollId),
+            Roll.Duration, false);
     }
 
+    UE_LOG(LogSkaldDice, Log, TEXT("Dice roll %s started: dice=%d physical=%d initiative=%d"),
+        *RollId.ToString(), Roll.TotalDice, Roll.bSpawnedPhysicalDice, bForInitiative);
+    World->GetTimerManager().SetTimer(Roll.UpdateTimerHandle,
+        FTimerDelegate::CreateUObject(this, &USkaldDiceManager::BroadcastInterim, RollId),
+        SnapshotInterval, true);
+    OnDiceRollStarted.Broadcast(RollId);
     return RollId;
+}
+
+bool USkaldDiceManager::HasTrackedRoll(const FGuid& RollId) const
+{
+    return ActiveRolls.Contains(RollId) || RecentlyCompletedRolls.Contains(RollId);
+}
+
+bool USkaldDiceManager::GetRollPoses(const FGuid& RollId, TArray<FTransform>& Poses) const
+{
+    Poses.Reset();
+    const FActiveRoll* Roll = ActiveRolls.Find(RollId);
+    const ADiceRollArena* Arena = Roll ? Roll->Arena.Get() : nullptr;
+    if (!Arena)
+    {
+        return false;
+    }
+
+    for (const FActiveRoll::FDieState& Die : Roll->Dice)
+    {
+        if (!Die.Actor.IsValid() || Die.Actor->GetActorTransform().ContainsNaN())
+        {
+            Poses.Reset();
+            return false;
+        }
+        FTransform Pose = Die.Actor->GetActorTransform().GetRelativeTransform(Arena->GetActorTransform());
+        Pose.SetScale3D(FVector::OneVector);
+        Poses.Add(Pose);
+    }
+    return !Poses.IsEmpty();
+}
+
+void USkaldDiceManager::StartRemoteRoll(const FGuid& RollId, int32 PlayerDice, int32 EnemyDice,
+    bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor,
+    const TArray<FTransform>& InitialPoses)
+{
+    UWorld* World = GetWorld();
+    if (!World || World->GetNetMode() != NM_Client || !RollId.IsValid() || HasTrackedRoll(RollId))
+    {
+        return;
+    }
+
+    FActiveRoll& Roll = AddRoll(PlayerDice, EnemyDice, 0.f, RollId,
+        bForInitiative, PlayerColor, EnemyColor);
+    Roll.bRemotePresentation = true;
+    if (!InitialPoses.IsEmpty() && SpawnPhysicalRoll(Roll))
+    {
+        Roll.bSpawnedPhysicalDice = true;
+        ApplyRemotePoses(Roll, InitialPoses, true);
+    }
+    // Expire abandoned presentations without generating a client-side outcome.
+    const float ThrowTimeout = Config ? FMath::Max(Config->PhysicalThrowTimeout, 1.f) : 5.f;
+    const int32 ThrowCount = Config ? FMath::Clamp(Config->MaxPhysicalRetries, 0, 4) + 1 : 3;
+    World->GetTimerManager().SetTimer(Roll.CompletionTimerHandle,
+        FTimerDelegate::CreateUObject(this, &USkaldDiceManager::CompleteRoll, RollId),
+        ThrowTimeout * ThrowCount + 10.f, false);
+    World->GetTimerManager().SetTimer(Roll.UpdateTimerHandle,
+        FTimerDelegate::CreateUObject(this, &USkaldDiceManager::BroadcastInterim, RollId),
+        SnapshotInterval, true);
+    OnDiceRollStarted.Broadcast(RollId);
+}
+
+void USkaldDiceManager::ApplyRemotePoses(FActiveRoll& Roll, const TArray<FTransform>& Poses, bool bImmediate)
+{
+    const ADiceRollArena* Arena = Roll.Arena.Get();
+    if (!Arena || Poses.Num() != Roll.Dice.Num())
+    {
+        return;
+    }
+    for (int32 Index = 0; Index < Poses.Num(); ++Index)
+    {
+        if (ASkaldDiceD6* Die = Roll.Dice[Index].Actor.Get())
+        {
+            Die->SetPresentationPose(Poses[Index] * Arena->GetActorTransform(), bImmediate);
+        }
+    }
+}
+
+void USkaldDiceManager::UpdateRemoteRoll(const FGuid& RollId, const TArray<FTransform>& Poses)
+{
+    if (FActiveRoll* Roll = ActiveRolls.Find(RollId);
+        Roll && Roll->bRemotePresentation && !Roll->bFinalReceived)
+    {
+        ApplyRemotePoses(*Roll, Poses, false);
+    }
+}
+
+void USkaldDiceManager::FinishRemoteRoll(const FGuid& RollId, const TArray<FTransform>& Poses,
+    const TArray<int32>& Results)
+{
+    FActiveRoll* Roll = ActiveRolls.Find(RollId);
+    UWorld* World = GetWorld();
+    if (!World || !Roll || !Roll->bRemotePresentation || Roll->bFinalReceived ||
+        Results.Num() != Roll->TotalDice ||
+        Results.ContainsByPredicate([](int32 Value) { return !IsValidFace(Value); }))
+    {
+        return;
+    }
+
+    Roll->bFinalReceived = true;
+    Roll->ScriptedResults = Results;
+    if (Poses.IsEmpty())
+    {
+        for (const FActiveRoll::FDieState& Die : Roll->Dice)
+        {
+            if (Die.Actor.IsValid())
+            {
+                Die.Actor->SetActorHiddenInGame(true);
+            }
+        }
+    }
+    else
+    {
+        ApplyRemotePoses(*Roll, Poses, false);
+    }
+    World->GetTimerManager().SetTimer(Roll->CompletionTimerHandle,
+        FTimerDelegate::CreateUObject(this, &USkaldDiceManager::CompleteRoll, RollId),
+        SnapshotInterval, false);
 }
 
 void USkaldDiceManager::SetConfig(UDiceRollConfig* InConfig)
@@ -114,6 +264,7 @@ void USkaldDiceManager::SetConfig(UDiceRollConfig* InConfig)
     if (bDeterministic)
     {
         DeterministicStream.Initialize(Config->Seed);
+        LaunchStream.Initialize(Config->Seed ^ 0x4d3c2b1a);
     }
 }
 
@@ -153,6 +304,23 @@ bool USkaldDiceManager::IsRollActive(const FGuid& RollId) const
     return RollId.IsValid() && ActiveRolls.Contains(RollId);
 }
 
+bool USkaldDiceManager::GetRollScene(const FGuid& Id, TArray<AActor*>& Actors,
+                                     FVector& Extent, bool& bInitiative) const
+{
+    Actors.Reset();
+    const auto* Roll = ActiveRolls.Find(Id);
+    if (!Roll) return false;
+    bInitiative = Roll->bIsInitiative;
+    if (!Roll->bSpawnedPhysicalDice || !Roll->Arena.IsValid() || !Config) return false;
+    Extent = Config->ArenaBounds.GetExtent();
+    Actors.Add(Roll->Arena.Get());
+    for (const auto& Die : Roll->Dice)
+    {
+        if (Die.Actor.IsValid()) Actors.Add(Die.Actor.Get());
+    }
+    return Actors.Num() > 1;
+}
+
 bool USkaldDiceManager::DidRollUsePhysicalDice(const FGuid& RollId) const
 {
     if (const FActiveRoll* Roll = ActiveRolls.Find(RollId))
@@ -184,9 +352,9 @@ FGuid USkaldDiceManager::PlayScriptedRollWithoutPresentation(const TArray<int32>
     }
 
     const FGuid RollId = ForcedRollId.IsValid() ? ForcedRollId : FGuid::NewGuid();
-    if (ActiveRolls.Contains(RollId))
+    if (HasTrackedRoll(RollId))
     {
-        return RollId;
+        return IsRollActive(RollId) ? RollId : FGuid();
     }
 
     const float MinDuration = Config ? Config->RollDurationMin : 0.75f;
@@ -198,15 +366,9 @@ FGuid USkaldDiceManager::PlayScriptedRollWithoutPresentation(const TArray<int32>
     FActiveRoll& Roll = AddRoll(PlayerDice, EnemyDice, Duration, RollId,
         bForInitiative, FLinearColor::Transparent, FLinearColor::Transparent);
     Roll.RollId = RollId;
-    Roll.StartTime = World->GetTimeSeconds();
-    Roll.Duration = Duration;
-    Roll.bUseScriptedResults = true;
-    Roll.bSpawnedPhysicalDice = false;
     Roll.ScriptedResults.Reset(TotalDice);
     Roll.ScriptedResults.Append(PlayerResults);
     Roll.ScriptedResults.Append(EnemyResults);
-
-    OnDiceRollStarted.Broadcast(RollId);
 
     World->GetTimerManager().SetTimer(Roll.CompletionTimerHandle,
         FTimerDelegate::CreateUObject(this, &USkaldDiceManager::CompleteRoll, RollId),
@@ -215,6 +377,8 @@ FGuid USkaldDiceManager::PlayScriptedRollWithoutPresentation(const TArray<int32>
         FTimerDelegate::CreateUObject(this, &USkaldDiceManager::BroadcastInterim, RollId),
         0.1f, true);
 
+    OnDiceRollStarted.Broadcast(RollId);
+
     return RollId;
 }
 
@@ -222,51 +386,9 @@ FGuid USkaldDiceManager::PlayScriptedRoll(const TArray<int32>& PlayerResults,
     const TArray<int32>& EnemyResults, bool bForInitiative, float DurationOverride,
     FLinearColor PlayerColor, FLinearColor EnemyColor, const FGuid& ForcedRollId)
 {
-    const int32 PlayerDice = PlayerResults.Num();
-    const int32 EnemyDice = EnemyResults.Num();
-    const int32 TotalDice = PlayerDice + EnemyDice;
-    if (TotalDice <= 0)
-    {
-        UE_LOG(LogSkaldDice, Warning, TEXT("PlayScriptedRoll called with no results."));
-        return FGuid();
-    }
-
-    UWorld* World = GetWorld();
-    if (!World)
-    {
-        UE_LOG(LogSkaldDice, Error, TEXT("SkaldDiceManager has no world context."));
-        return FGuid();
-    }
-
-    const float MinDuration = Config ? Config->RollDurationMin : 0.75f;
-    const float MaxDuration = Config ? Config->RollDurationMax : 1.5f;
-    const float Duration = DurationOverride > 0.f ? DurationOverride : FMath::Clamp(FMath::FRandRange(MinDuration, MaxDuration), MinDuration, MaxDuration);
-
-    const FGuid RollId = ForcedRollId.IsValid() ? ForcedRollId : FGuid::NewGuid();
-    FActiveRoll& Roll = AddRoll(PlayerDice, EnemyDice, Duration, RollId,
-        bForInitiative, PlayerColor, EnemyColor);
-    Roll.RollId = RollId;
-    Roll.StartTime = World->GetTimeSeconds();
-    Roll.Duration = Duration;
-    Roll.bUseScriptedResults = true;
-    Roll.ScriptedResults.Reset(TotalDice);
-    Roll.ScriptedResults.Append(PlayerResults);
-    Roll.ScriptedResults.Append(EnemyResults);
-
-    const bool bSpawnedPhysical = SpawnPhysicalRoll(Roll, &PlayerResults, &EnemyResults);
-    Roll.bSpawnedPhysicalDice = bSpawnedPhysical;
-
-    OnDiceRollStarted.Broadcast(RollId);
-
-    World->GetTimerManager().SetTimer(Roll.CompletionTimerHandle, FTimerDelegate::CreateUObject(this, &USkaldDiceManager::CompleteRoll, RollId), Duration, false);
-    World->GetTimerManager().SetTimer(Roll.UpdateTimerHandle, FTimerDelegate::CreateUObject(this, &USkaldDiceManager::BroadcastInterim, RollId), 0.1f, true);
-
-    if (!bSpawnedPhysical)
-    {
-        UE_LOG(LogSkaldDice, Verbose, TEXT("Scripted roll %s is using fallback results."), *RollId.ToString());
-    }
-
-    return RollId;
+    // These values already exist (e.g. HUD replays). Present them through the result UI.
+    return PlayScriptedRollWithoutPresentation(PlayerResults, EnemyResults, bForInitiative,
+        DurationOverride, ForcedRollId);
 }
 
 float USkaldDiceManager::GetCleanupDelay() const
@@ -289,8 +411,9 @@ USkaldDiceManager::FActiveRoll& USkaldDiceManager::AddRoll(int32 PlayerDice, int
     Entry.EnemyDice = FMath::Max(EnemyDice, 0);
     Entry.TotalDice = Entry.PlayerDice + Entry.EnemyDice;
     Entry.Duration = Duration;
+    Entry.World = GetWorld();
+    Entry.StartTime = GetWorld()->GetTimeSeconds();
     Entry.bIsInitiative = bForInitiative;
-    Entry.bUseScriptedResults = false;
     Entry.ScriptedResults.Reset();
     Entry.Dice.Reset();
     Entry.Arena.Reset();
@@ -318,60 +441,61 @@ void USkaldDiceManager::CompleteRoll(FGuid RollId)
         World->GetTimerManager().ClearTimer(Roll->UpdateTimerHandle);
     }
 
-    TArray<int32> FinalResults;
-    FinalResults.Reserve(Roll->TotalDice);
-
-    if (Roll->Dice.Num() > 0)
+    TArray<int32> FinalResults = MoveTemp(Roll->ScriptedResults);
+    if (FinalResults.IsEmpty() && !Roll->bRemotePresentation)
     {
-        auto GenerateFallbackFace = [this]()
+        FinalResults.Reserve(Roll->TotalDice);
+        bool bAllPhysical = Roll->bSpawnedPhysicalDice;
+        for (FActiveRoll::FDieState& Die : Roll->Dice)
         {
-            return bDeterministic ? DeterministicStream.RandRange(1, 6) : FMath::RandRange(1, 6);
-        };
-
-        for (FActiveRoll::FDieState& DieState : Roll->Dice)
-        {
-            ASkaldDiceD6* DiceActor = DieState.Actor.Get();
-            int32 Value = DieState.ResolvedValue;
-
-            if (DiceActor)
-            {
-                const bool bShouldSnap = DieState.bSnapToDesiredValue && DieState.DesiredValue != INDEX_NONE;
-                const bool bValueOutOfRange = Value == INDEX_NONE || Value < 1 || Value > 6;
-
-                if (bShouldSnap && DieState.DesiredValue != Value)
-                {
-                    DiceActor->ForceFaceValue(DieState.DesiredValue, false);
-                    Value = DieState.DesiredValue;
-                }
-
-                if (bValueOutOfRange)
-                {
-                    Value = DiceActor->SampleFaceValue();
-                }
-            }
-            else if (Value == INDEX_NONE && DieState.DesiredValue != INDEX_NONE)
-            {
-                Value = DieState.DesiredValue;
-            }
-
-            if (Value == INDEX_NONE || Value < 1 || Value > 6)
-            {
-                Value = GenerateFallbackFace();
-            }
-
-            FinalResults.Add(FMath::Clamp(Value, 1, 6));
+            const bool bValid = IsValidFace(Die.ResolvedValue);
+            bAllPhysical &= bValid;
+            FinalResults.Add(bValid ? Die.ResolvedValue : GenerateResults(1)[0]);
         }
-    }
-    else if (Roll->bUseScriptedResults && Roll->ScriptedResults.Num() == Roll->TotalDice)
-    {
-        FinalResults = Roll->ScriptedResults;
-    }
-    else
-    {
-        FinalResults = GenerateResults(Roll->TotalDice);
-    }
+        if (FinalResults.IsEmpty())
+        {
+            FinalResults = GenerateResults(Roll->TotalDice);
+        }
 
-    OnDiceRollCompleted.Broadcast(RollId, FinalResults);
+        TArray<FTransform> FinalPoses;
+        if (bAllPhysical)
+        {
+            GetRollPoses(RollId, FinalPoses);
+        }
+        else if (Roll->bSpawnedPhysicalDice)
+        {
+            // An exhausted recovery uses numeric presentation for the whole set.
+            for (const FActiveRoll::FDieState& Die : Roll->Dice)
+            {
+                if (Die.Actor.IsValid())
+                {
+                    Die.Actor->SetActorHiddenInGame(true);
+                    Die.Actor->SetActorEnableCollision(false);
+                }
+            }
+        }
+        if (Roll->SendSnapshot)
+        {
+            Roll->SendSnapshot(FinalPoses, FinalResults);
+        }
+        UE_LOG(LogSkaldDice, Log, TEXT("Dice roll %s submitted: dice=%d allPhysical=%d retries=%d"),
+            *RollId.ToString(), FinalResults.Num(), bAllPhysical, Roll->PhysicalRetries);
+#if !UE_BUILD_SHIPPING
+        if (FParse::Param(FCommandLine::Get(), TEXT("SkaldDiceFairness")))
+        {
+            const FString Faces = FString::JoinBy(FinalResults, TEXT(","), [](int32 Face)
+            {
+                return FString::FromInt(Face);
+            });
+            UE_LOG(LogSkaldDice, Display,
+                TEXT("[DiceFairness] Id=%s Mode=%s Config=%s Initiative=%d Faces=%s Retries=%d Elapsed=%.3f FaceDot=%.3f"),
+                *RollId.ToString(),
+                bAllPhysical ? TEXT("Physical") : (Roll->bSpawnedPhysicalDice ? TEXT("Recovery") : TEXT("Numeric")),
+                *GetNameSafe(Config), Roll->bIsInitiative, *Faces, Roll->PhysicalRetries,
+                World->GetTimeSeconds() - Roll->StartTime, Config ? Config->MinimumFaceUpDot : 0.f);
+        }
+#endif
+    }
 
     if (Roll->CompletionTimerHandle.IsValid())
     {
@@ -387,6 +511,15 @@ void USkaldDiceManager::CompleteRoll(FGuid RollId)
         CleanupRollActors(*Roll);
     }
     ActiveRolls.Remove(RollId);
+    RecentlyCompletedRolls.Add(RollId);
+    if (RecentlyCompletedRolls.Num() > 256)
+    {
+        RecentlyCompletedRolls.RemoveAt(0);
+    }
+    if (!FinalResults.IsEmpty())
+    {
+        OnDiceRollCompleted.Broadcast(RollId, FinalResults);
+    }
 }
 
 void USkaldDiceManager::BroadcastInterim(FGuid RollId)
@@ -406,18 +539,26 @@ void USkaldDiceManager::BroadcastInterim(FGuid RollId)
     const float Elapsed = World->GetTimeSeconds() - Roll->StartTime;
     OnDiceInterimUpdate.Broadcast(RollId, Elapsed);
 
-    const float Duration = Roll->Duration;
-    if (Config && Duration > 0.f && Elapsed >= Duration)
+    Roll = ActiveRolls.Find(RollId);
+    if (!Roll)
+    {
+        return;
+    }
+    if (Roll->bSpawnedPhysicalDice && !Roll->bRemotePresentation)
+    {
+        PollPhysicalRoll(RollId, *Roll, World->GetTimeSeconds());
+    }
+    else if (Roll->Duration > 0.f && Elapsed >= Roll->Duration)
     {
         CompleteRoll(RollId);
     }
 }
 
-bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>* PlayerResults, const TArray<int32>* EnemyResults)
+bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll)
 {
-    if (!Config)
+    if (!Config || (!Roll.bRemotePresentation && !GetWorld()->GetPhysicsScene()))
     {
-        UE_LOG(LogSkaldDice, Verbose, TEXT("SpawnPhysicalRoll aborted: no dice roll config available."));
+        UE_LOG(LogSkaldDice, Verbose, TEXT("SpawnPhysicalRoll aborted: no dice config or physics scene."));
         return false;
     }
 
@@ -440,30 +581,24 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
         return false;
     }
 
-    FVector ArenaLocation = Config->ArenaBounds.GetCenter();
-    FRotator ArenaRotation = FRotator::ZeroRotator;
+    // Use separate elevated stages for overlapping throws. The world camera
+    // never enters these stages. Keep the shared initiative arena until release.
+    const double Spacing = FMath::Max(5000.0, double(Config->ArenaBounds.GetExtent().GetMax()) * 6.0);
+    FVector ArenaLocation(0, 0, 50000);
+    PresentationArenas.RemoveAll([World](const TWeakObjectPtr<ADiceRollArena>& Item) {
+        return !Item.IsValid() || Item->GetWorld() != World;
+    });
+    for (int32 Lane = 0; Lane <= PresentationArenas.Num(); ++Lane)
+    {
+        ArenaLocation.X = Lane * Spacing;
+        if (!PresentationArenas.ContainsByPredicate([&](const TWeakObjectPtr<ADiceRollArena>& Item) {
+            return FVector::DistSquared(Item->GetActorLocation(), ArenaLocation) < Spacing * Spacing * .5;
+        })) break;
+    }
+    const FRotator ArenaRotation = FRotator::ZeroRotator;
     ADiceRollArena* Arena = ResolveInitiativeArenaForRoll(Roll);
-
     if (!Arena)
     {
-        if (Config->bAnchorArenaToCamera)
-        {
-            if (APlayerController* PlayerController = World->GetFirstPlayerController())
-            {
-                FVector ViewLocation = FVector::ZeroVector;
-                FRotator ViewRotation = FRotator::ZeroRotator;
-                PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
-
-                const FVector Offset = ViewRotation.RotateVector(Config->ArenaCameraRelativeOffset);
-                ArenaLocation = ViewLocation + Offset;
-
-                if (Config->bMatchCameraYaw)
-                {
-                    ArenaRotation = FRotator(0.f, ViewRotation.Yaw, 0.f);
-                }
-            }
-        }
-
         const FTransform ArenaTransform(ArenaRotation, ArenaLocation);
 
         FActorSpawnParameters ArenaParams;
@@ -477,9 +612,10 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
             return false;
         }
 
-        Arena->ConfigureArena(Config);
         Arena->FinishSpawning(ArenaTransform);
         Arena->SetActorLocationAndRotation(ArenaLocation, ArenaRotation);
+        Arena->ConfigureArena(Config);
+        PresentationArenas.Add(Arena);
         Roll.Arena = Arena;
 
         if (Roll.bIsInitiative && bHoldInitiativeDiceUntilRelease)
@@ -487,26 +623,6 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
             SharedInitiativeArena = Arena;
         }
     }
-    else if (Config->bAnchorArenaToCamera)
-    {
-        if (APlayerController* PlayerController = World->GetFirstPlayerController())
-        {
-            FVector ViewLocation = FVector::ZeroVector;
-            FRotator ViewRotation = FRotator::ZeroRotator;
-            PlayerController->GetPlayerViewPoint(ViewLocation, ViewRotation);
-
-            const FVector Offset = ViewRotation.RotateVector(Config->ArenaCameraRelativeOffset);
-            ArenaLocation = ViewLocation + Offset;
-
-            if (Config->bMatchCameraYaw)
-            {
-                ArenaRotation = FRotator(0.f, ViewRotation.Yaw, 0.f);
-            }
-
-            Arena->SetActorLocationAndRotation(ArenaLocation, ArenaRotation);
-        }
-    }
-
     const FVector ArenaCenter = Arena->GetActorLocation();
     const FVector Extent = Config->ArenaBounds.GetExtent();
     const float SpawnSpread = FMath::Max(Config->SpawnSpread, 10.f);
@@ -540,7 +656,7 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
     const FLinearColor PlayerTint = ResolveTint(true);
     const FLinearColor EnemyTint = ResolveTint(false);
 
-    auto SpawnDiceForSide = [&](bool bPlayerSide, int32 Count, const TArray<int32>* DesiredValues)
+    auto SpawnDiceForSide = [&](bool bPlayerSide, int32 Count)
     {
         if (Count <= 0)
         {
@@ -560,23 +676,13 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
                 continue;
             }
 
-            FVector SpawnPosition = ArenaCenter;
-            SpawnPosition.X += FMath::FRandRange(-SpawnSpread, SpawnSpread);
-            SpawnPosition.Y += FMath::FRandRange(-SpawnSpread, SpawnSpread);
-
-            const float DesiredHeight = FloorZ + HeightOffset;
-            const float RandomVariance = FMath::FRandRange(-HeightOffset * 0.25f, HeightOffset * 0.25f);
-            float SpawnZ = DesiredHeight + RandomVariance;
-            SpawnZ = FMath::Clamp(SpawnZ, MinSpawnZ, MaxSpawnZ);
-            SpawnPosition.Z = SpawnZ;
-
-            const FRotator SpawnRotation(0.f, FMath::FRandRange(0.f, 360.f), 0.f);
+            const FTransform SpawnTransform(Arena->GetActorLocation());
 
             FActorSpawnParameters DiceParams;
             DiceParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
             DiceParams.ObjectFlags |= RF_Transient;
 
-            ASkaldDiceD6* Dice = World->SpawnActorDeferred<ASkaldDiceD6>(DiceClass, FTransform(SpawnRotation, SpawnPosition));
+            ASkaldDiceD6* Dice = World->SpawnActorDeferred<ASkaldDiceD6>(DiceClass, SpawnTransform);
             if (!Dice)
             {
                 UE_LOG(LogSkaldDice, Warning, TEXT("SpawnPhysicalRoll: failed to spawn dice of class %s."), *GetNameSafe(*DiceClass));
@@ -586,43 +692,31 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
             Dice->InitialiseFromConfig(Config);
             Dice->SetOwningRollId(Roll.RollId);
 
-            const int32 RequestedValue = (DesiredValues && DesiredValues->IsValidIndex(Index)) ? (*DesiredValues)[Index] : INDEX_NONE;
-            const bool bAllowDesiredValue = !Roll.bIsInitiative || Roll.bUseScriptedResults;
-            const int32 DesiredValue = bAllowDesiredValue ? RequestedValue : INDEX_NONE;
-            Dice->SetDesiredFaceValue(DesiredValue);
-            const bool bSnapToDesired = Roll.bIsInitiative;
-            Dice->SetShouldSnapToDesired(bSnapToDesired);
+            Dice->SetReplicates(false);
             const FLinearColor AppliedTint = bPlayerSide ? PlayerTint : EnemyTint;
-            Dice->ApplyTint(AppliedTint, Config ? Config->DiceTintParameter : FName("TintColor"));
-            Dice->OnDiceSettled.AddDynamic(this, &USkaldDiceManager::HandleDieSettled);
-            Dice->FinishSpawning(FTransform(SpawnRotation, SpawnPosition));
-
-            const float LinearMagnitude = FMath::RandRange(Config->SpawnImpulseRange.X, Config->SpawnImpulseRange.Y);
-            FVector LinearDirection = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(0.35f, 1.f)).GetSafeNormal();
-            FVector LinearImpulse = LinearDirection * LinearMagnitude;
-
-            if (Config && Config->SpawnPopImpulse > KINDA_SMALL_NUMBER)
+            Dice->ApplyTint(AppliedTint, Config->DiceTintParameter);
+            Dice->FinishSpawning(SpawnTransform);
+            if (Roll.bRemotePresentation)
             {
-                LinearImpulse += FVector::UpVector * Config->SpawnPopImpulse;
+                Dice->PreparePresentation();
             }
-
-            const float AngularMagnitude = FMath::RandRange(Config->AngularImpulseRange.X, Config->AngularImpulseRange.Y);
-            FVector AngularDirection = FVector(FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f), FMath::FRandRange(-1.f, 1.f)).GetSafeNormal();
-            FVector AngularImpulse = AngularDirection * AngularMagnitude;
-
-            Dice->LaunchDie(SpawnPosition, SpawnRotation, LinearImpulse, AngularImpulse);
-
-            FActiveRoll::FDieState& DieState = Roll.Dice.AddDefaulted_GetRef();
-            DieState.Actor = Dice;
-            DieState.DesiredValue = (DesiredValue != INDEX_NONE) ? FMath::Clamp(DesiredValue, 1, 6) : INDEX_NONE;
-            DieState.ResolvedValue = INDEX_NONE;
-            DieState.bIsPlayerDie = bPlayerSide;
-            DieState.bSnapToDesiredValue = bSnapToDesired;
+            else
+            {
+                if (!Dice->HasValidFaceMappings())
+                {
+                    UE_LOG(LogSkaldDice, Warning, TEXT("Dice roll %s: invalid D6 face mapping on %s"),
+                        *Roll.RollId.ToString(), *GetNameSafe(DiceClass.Get()));
+                    Dice->Destroy();
+                    continue;
+                }
+                LaunchDie(*Dice, *Arena);
+            }
+            Roll.Dice.AddDefaulted_GetRef().Actor = Dice;
         }
     };
 
-    SpawnDiceForSide(true, Roll.PlayerDice, PlayerResults);
-    SpawnDiceForSide(false, Roll.EnemyDice, EnemyResults);
+    SpawnDiceForSide(true, Roll.PlayerDice);
+    SpawnDiceForSide(false, Roll.EnemyDice);
 
     const bool bSpawnedAll = Roll.Dice.Num() == Roll.TotalDice;
     if (!bSpawnedAll)
@@ -632,7 +726,6 @@ bool USkaldDiceManager::SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>
         {
             if (ASkaldDiceD6* Dice = DieState.Actor.Get())
             {
-                Dice->OnDiceSettled.RemoveDynamic(this, &USkaldDiceManager::HandleDieSettled);
                 Dice->Destroy();
             }
         }
@@ -658,7 +751,6 @@ void USkaldDiceManager::CleanupRollActors(FActiveRoll& Roll)
     {
         if (ASkaldDiceD6* Dice = DieState.Actor.Get())
         {
-            Dice->OnDiceSettled.RemoveDynamic(this, &USkaldDiceManager::HandleDieSettled);
             Dice->SetLifeSpan(DiceDelay);
         }
     }
@@ -684,7 +776,6 @@ void USkaldDiceManager::QueueDeferredInitiativeCleanup(FActiveRoll& Roll)
     {
         if (ASkaldDiceD6* Dice = DieState.Actor.Get())
         {
-            Dice->OnDiceSettled.RemoveDynamic(this, &USkaldDiceManager::HandleDieSettled);
             Cleanup.Dice.Add(Dice);
         }
     }
@@ -745,60 +836,131 @@ ADiceRollArena* USkaldDiceManager::ResolveInitiativeArenaForRoll(FActiveRoll& Ro
     return nullptr;
 }
 
-void USkaldDiceManager::HandleDieSettled(ASkaldDiceD6* Dice, int32 FaceValue)
+void USkaldDiceManager::LaunchDie(ASkaldDiceD6& Die, const ADiceRollArena& Arena)
 {
-    if (!Dice)
+    const FVector Extent = Config->ArenaBounds.GetExtent();
+    const float SpreadX = FMath::Clamp(Config->SpawnSpread, 0.f, Extent.X * 0.65f);
+    const float SpreadY = FMath::Clamp(Config->SpawnSpread, 0.f, Extent.Y * 0.65f);
+    const float Height = FMath::Clamp(Config->SpawnHeightOffset, 1.f, Extent.Z * 1.5f);
+    const FBox DieBox = Die.GetComponentsBoundingBox(false);
+    const double Radius = DieBox.IsValid ? DieBox.GetExtent().Size() + 1.0 : 20.0;
+    const FVector Room = (Extent - FVector(Radius)).ComponentMax(FVector::ZeroVector);
+    const FVector Origin = Arena.GetActorLocation();
+    FVector Center = FVector(LaunchStream.FRandRange(-SpreadX, SpreadX),
+        LaunchStream.FRandRange(-SpreadY, SpreadY),
+        -Extent.Z + Height * LaunchStream.FRandRange(0.8f, 1.2f)).BoundToBox(-Room, Room);
+    TArray<FBox> NearbyDice;
+    for (TActorIterator<ASkaldDiceD6> It(GetWorld()); It; ++It)
     {
-        return;
+        if (*It == &Die || FVector::DistSquared(It->GetActorLocation(), Origin) > FMath::Square(Extent.Size() * 2.0)) continue;
+        const FBox Box = It->GetComponentsBoundingBox(false);
+        if (Box.IsValid) NearbyDice.Add(Box);
     }
-
-    const FGuid RollId = Dice->GetOwningRollId();
-    if (!RollId.IsValid())
+    auto Clearance = [&](const FVector& Point) {
+        double Best = TNumericLimits<double>::Max();
+        for (const FBox& Box : NearbyDice)
+            Best = FMath::Min(Best, FVector::Distance(Origin + Point, Box.GetCenter()) - Box.GetExtent().Size() - Radius);
+        return Best;
+    };
+    double Space = Clearance(Center);
+    if (Space < 0.0)
     {
-        return;
+        const double StartHeight = Center.Z;
+        for (int32 Layer = 0; Layer < 2; ++Layer)
+            for (int32 X = -2; X <= 2; ++X)
+                for (int32 Y = -2; Y <= 2; ++Y)
+                {
+                    const FVector Candidate(Room.X * X * .5, Room.Y * Y * .5, Layer ? Room.Z : StartHeight);
+                    const double Score = Clearance(Candidate);
+                    if (Score > Space) { Space = Score; Center = Candidate; }
+                }
     }
+    const FVector Position = Origin + Center;
+    const FVector LinearDirection = FVector(LaunchStream.FRandRange(-1.f, 1.f),
+        LaunchStream.FRandRange(-1.f, 1.f), LaunchStream.FRandRange(0.35f, 1.f)).GetSafeNormal();
+    const FVector LinearImpulse = LinearDirection *
+        LaunchStream.FRandRange(Config->SpawnImpulseRange.X, Config->SpawnImpulseRange.Y) +
+        FVector::UpVector * Config->SpawnPopImpulse;
+    const FVector AngularImpulse = LaunchStream.VRand() *
+        LaunchStream.FRandRange(Config->AngularImpulseRange.X, Config->AngularImpulseRange.Y);
+    const FRotator Rotation = FRotationMatrix::MakeFromZX(LaunchStream.VRand(), LaunchStream.VRand()).Rotator();
+    Die.LaunchDie(Position, Rotation, LinearImpulse, AngularImpulse);
+    UE_LOG(LogSkaldDice, Verbose, TEXT("Dice roll %s launched %s at %s with velocity impulses %s / %s"),
+        *Die.GetOwningRollId().ToString(), *Die.GetName(), *Position.ToString(),
+        *LinearImpulse.ToString(), *AngularImpulse.ToString());
+}
 
-    FActiveRoll* Roll = ActiveRolls.Find(RollId);
-    if (!Roll)
-    {
-        return;
-    }
-
-    for (FActiveRoll::FDieState& DieState : Roll->Dice)
-    {
-        if (DieState.Actor.Get() == Dice)
-        {
-            int32 FinalValue = FaceValue;
-            if (FinalValue < 1 || FinalValue > 6)
-            {
-                FinalValue = Dice->SampleFaceValue();
-            }
-
-            const bool bShouldSnap = DieState.bSnapToDesiredValue && DieState.DesiredValue != INDEX_NONE;
-            if (bShouldSnap && DieState.DesiredValue != FinalValue)
-            {
-                Dice->ForceFaceValue(DieState.DesiredValue, false);
-                FinalValue = DieState.DesiredValue;
-            }
-
-            DieState.ResolvedValue = FMath::Clamp(FinalValue, 1, 6);
-            break;
-        }
-    }
-
-    bool bAllResolved = true;
-    for (const FActiveRoll::FDieState& DieState : Roll->Dice)
-    {
-        if (DieState.ResolvedValue == INDEX_NONE)
-        {
-            bAllResolved = false;
-            break;
-        }
-    }
-
-    if (bAllResolved)
+void USkaldDiceManager::PollPhysicalRoll(FGuid RollId, FActiveRoll& Roll, float Now)
+{
+    const ADiceRollArena* Arena = Roll.Arena.Get();
+    if (!Config)
     {
         CompleteRoll(RollId);
+        return;
+    }
+    const FVector Extent = Config->ArenaBounds.GetExtent();
+    const bool bTimedOut = Now - Roll.ThrowStarted >= FMath::Max(Config->PhysicalThrowTimeout, 1.f);
+    bool bAllSettled = true;
+    TArray<ASkaldDiceD6*, TInlineAllocator<12>> ToRethrow;
+    for (FActiveRoll::FDieState& Entry : Roll.Dice)
+    {
+        ASkaldDiceD6* Die = Entry.Actor.Get();
+        const FVector Position = Arena && Die ?
+            Arena->GetActorTransform().InverseTransformPosition(Die->GetActorLocation()) : FVector(BIG_NUMBER);
+        const bool bEscaped = Position.ContainsNaN() || FMath::Abs(Position.X) > Extent.X ||
+            FMath::Abs(Position.Y) > Extent.Y || Position.Z < -Extent.Z - 5.f;
+        const bool bAtRest = Die && Die->HasSettled() && !bEscaped;
+        Entry.ResolvedValue = bAtRest ? Die->SampleFaceValue() : INDEX_NONE;
+        if (!IsValidFace(Entry.ResolvedValue))
+        {
+            bAllSettled = false;
+            if (Arena && Die && (bEscaped || bAtRest || bTimedOut))
+            {
+                UE_LOG(LogSkaldDice, Verbose, TEXT("Dice roll %s: die=%s at=%s settled=%d escaped=%d"),
+                    *RollId.ToString(), *Die->GetName(), *Position.ToString(), bAtRest, bEscaped);
+                ToRethrow.Add(Die);
+            }
+        }
+    }
+
+    if (bAllSettled)
+    {
+        for (const FActiveRoll::FDieState& Entry : Roll.Dice)
+        {
+            UE_LOG(LogSkaldDice, Verbose, TEXT("Dice roll %s settled %s face=%d"),
+                *RollId.ToString(), *GetNameSafe(Entry.Actor.Get()), Entry.ResolvedValue);
+            Entry.Actor->FinalizePhysicalFace(Entry.ResolvedValue);
+        }
+        CompleteRoll(RollId);
+        return;
+    }
+
+    if (!ToRethrow.IsEmpty() && Roll.PhysicalRetries < FMath::Clamp(Config->MaxPhysicalRetries, 0, 4))
+    {
+        ++Roll.PhysicalRetries;
+        Roll.ThrowStarted = Now;
+        UE_LOG(LogSkaldDice, Warning, TEXT("Dice roll %s rethrowing %d dice (timeout=%d retry=%d)"),
+            *RollId.ToString(), ToRethrow.Num(), bTimedOut, Roll.PhysicalRetries);
+        for (ASkaldDiceD6* Die : ToRethrow)
+        {
+            LaunchDie(*Die, *Arena);
+        }
+    }
+    else if (bTimedOut || !Arena)
+    {
+        UE_LOG(LogSkaldDice, Warning, TEXT("Dice roll %s exhausted physical recovery; unresolved dice use RNG"),
+            *RollId.ToString());
+        CompleteRoll(RollId);
+        return;
+    }
+
+    if (Roll.SendSnapshot)
+    {
+        TArray<FTransform> Poses;
+        if (GetRollPoses(RollId, Poses))
+        {
+            Roll.SendSnapshot(Poses, {});
+        }
     }
 }
 

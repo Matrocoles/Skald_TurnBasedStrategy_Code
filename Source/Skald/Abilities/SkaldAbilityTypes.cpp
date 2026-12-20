@@ -78,7 +78,7 @@ TMap<ESkaldFaction, FSkaldFactionAbilitySet> BuildFactionAbilityMap()
         Set.SkirmishAbility = MakeActive(
             TEXT("Ability_Human_Skirmish"),
             NSLOCTEXT("SkaldAbilities", "HumanSkirmishName", "Rallying Shot"),
-            NSLOCTEXT("SkaldAbilities", "HumanSkirmishDesc", "Make a ranged attack. If at least one hit lands, choose an ally within attack range; that ally gains +1 Movement until the end of the round and may immediately shift 1 square."),
+            NSLOCTEXT("SkaldAbilities", "HumanSkirmishDesc", "Spend one action to attack an enemy. On a hit, the nearest ally within attack range gains +1 Movement until the end of the round and shifts one square toward you if possible."),
             ESkaldAbilityCostType::Action,
             0);
         Set.LineAbility = MakeActive(
@@ -109,8 +109,8 @@ TMap<ESkaldFaction, FSkaldFactionAbilitySet> BuildFactionAbilityMap()
         Set.SkirmishAbility = MakeActive(
             TEXT("Ability_Orc_Skirmish"),
             NSLOCTEXT("SkaldAbilities", "OrcSkirmishName", "Brutal Charge"),
-            NSLOCTEXT("SkaldAbilities", "OrcSkirmishDesc", "Begin a rush gaining +2 Movement for this move toward a visible enemy. If the fighter travels at least 4 squares, their next attack this activation gains +1 Attack Damage and +1 Attack Dice."),
-            ESkaldAbilityCostType::Action,
+            NSLOCTEXT("SkaldAbilities", "OrcSkirmishDesc", "Prepare a charge for free. Your movement still costs one action. Gain +2 Movement, and if you travel at least 4 squares, your next attack this activation gains +1 Attack Damage and +1 Attack Dice."),
+            ESkaldAbilityCostType::Free,
             2);
         Set.LineAbility = MakeActive(
             TEXT("Ability_Orc_Line"),
@@ -215,7 +215,7 @@ TMap<ESkaldFaction, FSkaldFactionAbilitySet> BuildFactionAbilityMap()
         Set.EliteAbility = MakeActive(
             TEXT("Ability_Lizard_Elite"),
             NSLOCTEXT("SkaldAbilities", "LizardEliteName", "Primeval Regeneration"),
-            NSLOCTEXT("SkaldAbilities", "LizardEliteDesc", "At the start of this fighter’s activation, restore 3 Health (capped by max) and cleanse one debuff."),
+            NSLOCTEXT("SkaldAbilities", "LizardEliteDesc", "Restore 3 Health, up to maximum Health, and cleanse one debuff."),
             ESkaldAbilityCostType::Free,
             3);
         Result.Add(ESkaldFaction::LizardFolk, Set);
@@ -230,7 +230,7 @@ TMap<ESkaldFaction, FSkaldFactionAbilitySet> BuildFactionAbilityMap()
         Set.Passive = MakePassive(
             TEXT("Ability_Undead_Passive"),
             NSLOCTEXT("SkaldAbilities", "UndeadPassiveName", "Necrotic Resilience"),
-            NSLOCTEXT("SkaldAbilities", "UndeadPassiveDesc", "When reduced to 5 Health, Undead fighters gain +1 Defence and +1 Attack Dice until they heal above 5 Health and ignore morale-based effects."));
+            NSLOCTEXT("SkaldAbilities", "UndeadPassiveDesc", "At 1 Health, Undead fighters gain +1 Defence and +1 Attack Dice until they heal above 1 Health."));
         Set.SkirmishAbility = MakeActive(
             TEXT("Ability_Undead_Skirmish"),
             NSLOCTEXT("SkaldAbilities", "UndeadSkirmishName", "Grave Grasp"),
@@ -332,7 +332,7 @@ TMap<ESkaldFaction, FSkaldFactionAbilitySet> BuildFactionAbilityMap()
         Set.LineAbility = MakeActive(
             TEXT("Ability_Empire_Line"),
             NSLOCTEXT("SkaldAbilities", "EmpireLineName", "Officer’s Command"),
-            NSLOCTEXT("SkaldAbilities", "EmpireLineDesc", "After rolling attack dice, may transfer one unused hit to an adjacent ally’s pending attack before results are resolved."),
+            NSLOCTEXT("SkaldAbilities", "EmpireLineDesc", "Choose an adjacent ally. They gain +1 Attack Dice until the end of their activation."),
             ESkaldAbilityCostType::Free,
             1);
         Set.EliteAbility = MakeActive(
@@ -395,7 +395,7 @@ TMap<ESkaldFaction, FSkaldFactionAbilitySet> BuildFactionAbilityMap()
         Set.LineAbility = MakeActive(
             TEXT("Ability_Frog_Line"),
             NSLOCTEXT("SkaldAbilities", "FrogLineName", "Bubble Ward"),
-            NSLOCTEXT("SkaldAbilities", "FrogLineDesc", "Envelope an ally within 3 squares in a buoyant ward. Until the start of your next activation, that ally gains +1 Defence and the next ranged attack against them loses one success before damage is applied."),
+            NSLOCTEXT("SkaldAbilities", "FrogLineDesc", "Choose an ally within 3 squares. Restore 1 Health and grant +1 Defence until the end of the round. The ward reduces the next ranged attack against them by one success."),
             ESkaldAbilityCostType::Action,
             2);
         Set.EliteAbility = MakeActive(

@@ -1,0 +1,540 @@
+"""Run the Skald host/client match scenario against the Development Editor."""
+import argparse
+import hashlib
+import json
+import re
+import socket
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+
+class BudgetExceeded(RuntimeError):
+    pass
+
+
+class ProgressStalled(RuntimeError):
+    pass
+
+
+def wait_for(processes, deadline, message, condition):
+    while time.monotonic() < deadline:
+        if condition():
+            return
+        if any(process.poll() is not None for process in processes):
+            raise RuntimeError(f"{message} An Unreal process exited.")
+        time.sleep(0.5)
+    raise BudgetExceeded(message)
+
+
+def find_marker(log, pattern):
+    if not log.exists():
+        return None
+    return re.search(pattern, log.read_text(encoding="utf-8", errors="replace"))
+
+
+class MatchMarkers:
+    """Collect checkpoints without repeatedly reading verbose Unreal logs."""
+
+    def __init__(self, path):
+        self.path = path
+        self.offset = 0
+        self.pending = b""
+        self.lines = []
+
+    def update(self):
+        if not self.path.exists():
+            return
+        with self.path.open("rb") as stream:
+            stream.seek(self.offset)
+            data = stream.read()
+            self.offset = stream.tell()
+        lines = (self.pending + data).split(b"\n")
+        self.pending = lines.pop()
+        self.lines.extend(
+            line.decode("utf-8", errors="replace")
+            for line in lines
+            if b"[NetworkMatch]" in line or b"[MatchElimination]" in line or b"[MatchAbandonment]" in line
+            or b"ProcessServerTravel:" in line
+            or b"TriggerManualAttackRoll: Awaiting dice arena completion" in line
+            or b"[Battle] Attack resolved:" in line or b"submitted: dice=" in line
+            or b"Reinforcements can only be placed" in line or b"Move request failed:" in line
+            or b"[DiceFairness]" in line
+        )
+
+    def values(self, name):
+        marker = f"[NetworkMatch] {name}"
+        return [line.partition(marker)[2].strip() for line in self.lines
+                if marker in line and line.partition(marker)[2][:1] in ("", " ", "\r")]
+
+
+def observe_complete_match(host, client, checkpoints, retreat_only=False):
+    peers = (host, client)
+    for peer in peers:
+        peer.update()
+    stalls = host.values("TacticalStall")
+    if stalls:
+        raise ProgressStalled(f"Tactical progression watchdog: {stalls[-1]}")
+
+    observed = {
+        name: all(peer.values(name) for peer in peers)
+        for name in ("MatchIdentity", "TerritoryIds", "PlacementEnded", "BattlePreparation",
+                     "FighterSelectionSubmitted", "BattleLoaded", "BattleRound", "EndScreen", "MenuReturned")
+    }
+    if retreat_only:
+        # The defender can retreat before the other seat receives the transient prompt.
+        observed["BattlePreparation"] = bool(host.values("BattlePreparation"))
+    observed["LobbyReady"] = any(
+        "ProcessServerTravel: /Game/Blueprints/Maps/L_PersistentRoot" in line
+        for line in host.lines
+    )
+    observed["TacticalAttackStarted"] = any(peer.values("TacticalAttackStarted") for peer in peers)
+    observed["StrategicTurns"] = all(len(peer.values("StrategicTurn")) >= 2 for peer in peers)
+    reconciled_count = len(certified_battles(host, client))
+    observed["BattleReconciled"] = reconciled_count >= 1
+    observed["BattlesReconciled"] = reconciled_count >= 5
+    tactical_ids = {match[1] for line in host.lines
+                    if (match := re.search(r"TriggerManualAttackRoll: Awaiting dice arena completion \(RollId=(\S+),", line))}
+    common_rolls = set(host.values("Dice")) & set(client.values("Dice"))
+    observed["DiceAgreement"] = any(
+        match[1] in tactical_ids for roll in common_rolls
+        if (match := re.fullmatch(r"RollId=(\S+) Values=[1-6](?:,[1-6])*", roll))
+    )
+    observed["ConsecutiveAttackAccepted"] = any(peer.values("ConsecutiveAttackAccepted") for peer in peers)
+    observed["DefenderRetreated"] = any(peer.values("DefenderRetreated") for peer in peers)
+    observed["EliminationObserved"] = any("[MatchElimination]" in line for line in host.lines)
+    terminal = [peer.values("TerminalResult") for peer in peers]
+    terminal_travels = sum("ProcessServerTravel:" in line and "/EndScreen" in line for line in host.lines)
+    if (terminal_travels == 1 and not any("[MatchAbandonment]" in line for line in host.lines)
+            and all(len(values) == 1 for values in terminal)):
+        final = [re.fullmatch(r"Winner=([1-9]\d*) Outcome=(Victory|Defeat)", values[-1]) for values in terminal]
+        if all(final) and final[0][1] == final[1][1]:
+            observed["TerminalResult"] = {value[2] for value in final} == {"Victory", "Defeat"}
+    for name, reached in observed.items():
+        if reached and name in checkpoints and not checkpoints[name]:
+            checkpoints[name] = True
+            print(f"Passed {name}", flush=True)
+    return all(checkpoints.values())
+
+
+def certified_battles(host, client):
+    """Correlate the host's combat evidence with both peers' tokenized return."""
+    matching_rolls = set(host.values("Dice")) & set(client.values("Dice"))
+    matching_ids = {value.split()[0].removeprefix("RollId=") for value in matching_rolls}
+    matching_returns = set(host.values("BattleCommitted")) & set(client.values("BattleCommitted"))
+    completed = {}
+    active_id = None
+    for line in host.lines:
+        if match := re.search(r"\[NetworkMatch\] BattleOpened Id=(\S+)", line):
+            active_id = match[1].casefold()
+            rolls = set()
+            lethal_attack = False
+        elif active_id:
+            if match := re.search(r"Awaiting dice arena completion \(RollId=(\S+),", line):
+                rolls.add(match[1])
+            if "[Battle] Attack resolved:" in line and re.search(r"RemainingHP=0\b", line):
+                lethal_attack = True
+            if "[NetworkMatch] BattleCommitted " in line:
+                returned = line.partition("[NetworkMatch] BattleCommitted ")[2].strip()
+                if returned.split()[0].removeprefix("Id=").casefold() == active_id:
+                    if returned in matching_returns and lethal_attack and rolls & matching_ids:
+                        completed[active_id] = returned
+                active_id = None
+    return completed
+
+
+class MatchProgress:
+    """Bound waits between meaningful milestones independently of total runtime."""
+
+    def __init__(self, seconds):
+        self.limit = seconds
+        self.last = time.monotonic()
+        self.cursor = 0
+        self.stage = "lobby"
+        self.events = 0
+        self.stage_seconds = {}
+
+    def update(self, host):
+        transitions = {"LobbyReady": "initial placement", "PlacementEnded": "strategic",
+                       "StrategicTurn": "strategic", "BattlePreparation": "battle preparation",
+                       "BattleOpened": "fighter deployment and initiative", "BattleRound": "tactical",
+                       "BattleCommitted": "overworld reconciliation", "DefenderRetreated": "strategic",
+                       "TerminalResult": "terminal travel", "EndScreen": "menu return"}
+        for line in host.lines[self.cursor:]:
+            name = line.partition("[NetworkMatch] ")[2].split(" ", 1)[0].strip()
+            attack_resolved = "[Battle] Attack resolved:" in line
+            if name in transitions or attack_resolved:
+                now = time.monotonic()
+                self.stage_seconds[self.stage] = self.stage_seconds.get(self.stage, 0) + now - self.last
+                self.stage = transitions.get(name, self.stage)
+                self.last = now
+                self.events += 1
+        self.cursor = len(host.lines)
+        idle = time.monotonic() - self.last
+        if idle >= self.limit:
+            raise ProgressStalled(f"No meaningful host progression for {idle:.1f}s during {self.stage}.")
+
+
+def check_packaged_exit(executable, directory, budget, cycles):
+    executable = executable.resolve(strict=True)
+    results = []
+    for index in range(1, cycles + 1):
+        log = directory / f"Packaged-{index}.log"
+        command = [str(executable), "/Game/Blueprints/Maps/Skald_Lobby", "-d3d12",
+                   "-RenderOffscreen", "-nosound", "-unattended", "-nosplash",
+                   "-ExecCmds=Quit", f"-abslog={log}"]
+        started = time.monotonic()
+        process = subprocess.Popen(command, cwd=executable.parent, creationflags=subprocess.CREATE_NO_WINDOW)
+        timed_out = False
+        try:
+            process.wait(timeout=budget)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            process.kill()
+            process.wait(timeout=10)
+        lobby = bool(find_marker(log, r"Bringing World .*Skald_Lobby.* up for play"))
+        result = {"cycle": index, "pid": process.pid, "exit_code": process.returncode,
+                  "seconds": time.monotonic() - started, "timed_out": timed_out,
+                  "lobby_started": lobby, "arguments": command,
+                  "passed": lobby and not timed_out and process.returncode == 0}
+        results.append(result)
+        print(f"Packaged cycle {index}: PID {process.pid}, exit {process.returncode}, lobby={lobby}", flush=True)
+    return results
+
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine-root", type=Path, default=Path("D:/UE5.5.4"))
+    parser.add_argument("--timeout", type=int, help="Overall seconds after host startup (complete mode defaults to 2400, other modes to 150).")
+    parser.add_argument("--startup-timeout", type=int, default=90)
+    parser.add_argument("--package-exe", type=Path,
+                        help="Check a staged Skald game executable with DirectX 12 offscreen.")
+    parser.add_argument("--package-cycles", type=int, default=5)
+    parser.add_argument("--idle-timeout", type=int, default=120,
+                        help="Maximum seconds between meaningful host milestones in complete mode.")
+    parser.add_argument("--five-battles", action="store_true",
+                        help="Stop at five certified tactical battles instead of requiring terminal victory.")
+    parser.add_argument("--build", action="store_true")
+    parser.add_argument("--rules-only", action="store_true",
+                        help="Run the isolated Skald automation fixtures without launching a network match.")
+    parser.add_argument("--retreat-only", action="store_true",
+                        help="Verify defender retreat through the ordinary network command path.")
+    parser.add_argument("--disconnect", choices=("preparation", "results"))
+    parser.add_argument("--placement-only", action="store_true",
+                        help="Stop after both players confirm deployment.")
+    parser.add_argument("--capture-overview", action="store_true",
+                        help="Capture both overview HUDs in a DX12 offscreen placement test.")
+    parser.add_argument("--capture-dice", action="store_true",
+                        help="Capture physical initiative and attack insets on both peers in DX12 offscreen synchronization mode.")
+    parser.add_argument("--complete", action="store_true",
+                        help="Drive legal commands until both peers observe the end screen and lobby return.")
+    parser.add_argument("--observe-sync", action="store_true",
+                        help="Compare settled public territory and player state after a single battle.")
+    parser.add_argument("--dice-fairness", action="store_true",
+                        help="Log authoritative physical, recovery and numeric roll records on the host.")
+    parser.add_argument("--pkt-lag", type=int, default=0, help="Simulated latency in milliseconds.")
+    parser.add_argument("--pkt-loss", type=int, default=0, help="Simulated packet loss percentage.")
+    parser.add_argument("--pkt-jitter", type=int, default=0, help="Simulated packet jitter in milliseconds.")
+    args = parser.parse_args()
+    if args.capture_overview and (not args.placement_only or args.rules_only or args.package_exe):
+        parser.error("--capture-overview requires --placement-only.")
+    if args.capture_dice and (not args.observe_sync or args.capture_overview or args.rules_only or args.package_exe):
+        parser.error("--capture-dice requires --observe-sync.")
+    args.complete |= args.five_battles
+    args.timeout = args.timeout if args.timeout is not None else (2400 if args.complete else 150)
+    if min(args.timeout, args.startup_timeout, args.idle_timeout, args.package_cycles) <= 0:
+        parser.error("execution budgets must be positive")
+    if args.package_exe and (args.complete or args.rules_only or args.retreat_only or args.disconnect or
+                             args.observe_sync or args.placement_only or args.build):
+        parser.error("--package-exe runs packaged exit checks independently")
+    if args.retreat_only and (args.complete or args.observe_sync or args.placement_only or args.disconnect or args.rules_only):
+        parser.error("--retreat-only cannot be combined with other scenarios")
+    if args.rules_only and (args.complete or args.observe_sync or args.disconnect or args.placement_only or
+                            args.pkt_lag or args.pkt_loss or args.pkt_jitter):
+        parser.error("--rules-only runs isolated fixtures and cannot use network scenario options")
+    if args.observe_sync and (args.complete or args.placement_only or args.disconnect):
+        parser.error("--observe-sync currently requires the one-battle smoke scenario.")
+    if min(args.pkt_lag, args.pkt_jitter, args.pkt_loss) < 0 or args.pkt_loss > 100:
+        parser.error("network emulation parameters must be nonnegative, with loss at most 100")
+    if args.complete and (args.placement_only or args.disconnect):
+        parser.error("--complete cannot be combined with --placement-only or --disconnect")
+    if args.placement_only and args.disconnect:
+        parser.error("--placement-only cannot be combined with --disconnect")
+
+    checkout = Path(__file__).resolve().parents[1]
+    project = checkout / "Skald.uproject"
+    engine = args.engine_root / "Engine"
+    editor = engine / "Binaries/Win64/UnrealEditor-Cmd.exe"
+    diagnostics = checkout / "Saved/Diagnostics"
+    diagnostics.mkdir(parents=True, exist_ok=True)
+    report_dir = Path(tempfile.mkdtemp(prefix="NetworkMatch-", dir=diagnostics))
+    print(f"Logs and report: {report_dir}", flush=True)
+
+    stages = ["LobbyReady", "MatchIdentity", "TerritoryIds", "PlacementEnded"]
+    if not args.placement_only:
+        stages.append("BattlePreparation")
+        if args.disconnect != "preparation":
+            stages.extend(("FighterSelectionSubmitted", "BattleLoaded", "BattleRound",
+                           "TacticalAttackStarted", "BattleReturned", "DiceAgreement"))
+        stages.extend(("DisconnectRequested", "AbandonmentDefeat", "AbandonmentVictory", "MenuReturned") if args.disconnect else ("TurnResumed",))
+    if args.complete:
+        stages = ["LobbyReady", "MatchIdentity", "TerritoryIds", "PlacementEnded",
+                  "BattlePreparation", "FighterSelectionSubmitted",
+                  "BattleLoaded", "BattleRound", "TacticalAttackStarted", "DiceAgreement",
+                  "BattleReconciled", "EliminationObserved", "TerminalResult", "EndScreen", "MenuReturned"]
+    if args.five_battles:
+        stages = ["LobbyReady", "PlacementEnded", "BattlesReconciled"]
+    if args.observe_sync:
+        stages.extend(("BattleReportDisplayed", "BattleReportClosed", "PublicStateAgreement"))
+    if args.retreat_only:
+        stages = ["LobbyReady", "MatchIdentity", "TerritoryIds", "PlacementEnded",
+                  "BattlePreparation", "DefenderRetreated"]
+    checkpoints = dict.fromkeys(stages, False)
+    processes = []
+    failure = None
+    observation = {}
+    classification = "Passed"
+    started = time.monotonic()
+    host_markers = client_markers = progress = None
+    startup = True
+    try:
+        if args.package_exe:
+            checkpoints.clear()
+            with args.package_exe.open("rb") as binary:
+                observation["game_executable_sha256"] = hashlib.file_digest(binary, "sha256").hexdigest()
+            observation["cycles"] = check_packaged_exit(args.package_exe, report_dir, args.timeout, args.package_cycles)
+            if not all(cycle["passed"] for cycle in observation["cycles"]):
+                raise RuntimeError("At least one packaged startup/exit cycle failed.")
+            return 0
+        if args.build:
+            dotnet = next((engine / "Binaries/ThirdParty/DotNet").glob("*/win-x64/dotnet.exe"))
+            ubt = engine / "Binaries/DotNET/UnrealBuildTool/UnrealBuildTool.dll"
+            subprocess.run(
+                [str(dotnet), str(ubt), "SkaldEditor", "Win64", "Development",
+                 f"-Project={project}", "-NoXGE", "-NoUBTMakefiles",
+                 "-MaxParallelActions=4", f"-Log={report_dir / 'Build.log'}"],
+                cwd=checkout, check=True,
+            )
+
+        if args.rules_only:
+            subprocess.run([str(editor), str(project), "-unattended", "-NullRHI", "-NoSound",
+                            "-nosplash", "-ExecCmds=Automation RunTests Skald",
+                            "-TestExit=Automation Test Queue Empty",
+                            f"-ReportExportPath={report_dir}",
+                            f"-abslog={report_dir / 'Rules.log'}"], cwd=checkout,
+                           check=True, timeout=args.timeout, creationflags=subprocess.CREATE_NO_WINDOW)
+            report = json.loads((report_dir / "index.json").read_text(encoding="utf-8-sig"))
+            passed = report["succeeded"] + report["succeededWithWarnings"]
+            checkpoints.clear()
+            observation = {name: report[name] for name in
+                           ("succeeded", "succeededWithWarnings", "failed", "notRun", "inProcess")}
+            print(f"Rules fixtures: {passed} passed, {report['failed']} failed, {report['notRun']} skipped.", flush=True)
+            if not passed or report["failed"] or report["notRun"] or report["inProcess"]:
+                raise RuntimeError("The rules fixture run was incomplete or failed.")
+            return 0
+
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as udp_socket:
+            udp_socket.bind(("127.0.0.1", 0))
+            port = udp_socket.getsockname()[1]
+
+        def launch(role, url):
+            log = report_dir / f"{role}.log"
+            rendering = (["-dx12", "-RenderOffscreen", "-windowed", "-ResX=1600", "-ResY=900"]
+                         if args.capture_overview or args.capture_dice else ["-NullRHI"])
+            if args.capture_overview:
+                rendering.append(f"-SkaldOverviewCapture={report_dir / (role + '-Overview.png')}")
+            if args.capture_dice:
+                rendering.append(f"-SkaldDiceCapture={report_dir / (role + '-Dice')}")
+            process = subprocess.Popen(
+                [str(editor), str(project), url, "-game", *rendering, "-nosound",
+                 "-unattended", "-nop4", "-nosplash",
+                 *([] if args.capture_overview or args.capture_dice else ["-ddc=NoZenLocalFallback"]),
+                 "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning",
+                 f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
+                 *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
+                 *(["-SkaldRetreatOnly"] if args.retreat_only else []),
+                 *(["-SkaldObserveSync"] if args.observe_sync else []),
+                 *(["-SkaldDiceFairness"] if args.dice_fairness and role == "Host" else []),
+                 f"-PktLag={args.pkt_lag}", f"-PktLoss={args.pkt_loss}", f"-PktJitter={args.pkt_jitter}",
+                 *([f"-SkaldNetworkDisconnect={args.disconnect}"] if args.disconnect else [])],
+                cwd=checkout, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            processes.append(process)
+            return log
+
+        host_log = launch("Host", "/Game/Blueprints/Maps/Skald_Lobby?listen")
+        wait_for(processes, time.monotonic() + args.startup_timeout, "Listen server startup timed out.",
+                 lambda: find_marker(host_log, rf"GameNetDriver.*listening on port {port}\b"))
+        startup = False
+        client_log = launch("Client", f"127.0.0.1:{port}")
+        deadline = time.monotonic() + args.timeout
+        if args.complete or args.retreat_only:
+            host_markers = MatchMarkers(host_log)
+            client_markers = MatchMarkers(client_log)
+            if args.complete:
+                progress = MatchProgress(args.idle_timeout)
+
+            def check_progress():
+                reached = observe_complete_match(host_markers, client_markers, checkpoints, args.retreat_only)
+                if progress and not reached:
+                    progress.update(host_markers)
+                return reached
+
+            try:
+                wait_for(processes, deadline, "Complete-match validation ended before all checkpoints.",
+                         check_progress)
+            except RuntimeError as error:
+                missing = ", ".join(name for name, reached in checkpoints.items() if not reached)
+                raise type(error)(f"{error} Missing: {missing}") from error
+        for checkpoint in (() if args.complete or args.retreat_only else checkpoints):
+            pattern = rf"\[NetworkMatch\] {checkpoint}\b"
+            logs = (host_log, client_log)
+            if checkpoint == "LobbyReady":
+                logs = (host_log,)
+                pattern = r"ProcessServerTravel: /Game/Blueprints/Maps/L_PersistentRoot"
+            elif checkpoint in ("TacticalAttackStarted", "EliminationObserved"):
+                if checkpoint == "EliminationObserved":
+                    pattern = r"\[MatchElimination\]"
+                logs = (host_log,)
+            elif args.disconnect and checkpoint in ("AbandonmentDefeat", "AbandonmentVictory", "MenuReturned"):
+                logs = (host_log,)
+                if checkpoint == "AbandonmentDefeat":
+                    pattern = r"\[MatchAbandonment\] Player=\d+ Result=Defeat"
+                elif checkpoint == "AbandonmentVictory":
+                    pattern = r"\[NetworkMatch\] TerminalResult Winner=[1-9]\d* Outcome=Victory"
+            elif checkpoint == "DisconnectRequested":
+                logs = (client_log,)
+            elif checkpoint == "DiceAgreement":
+                pattern = r"\[NetworkMatch\] Dice RollId=(\S+) Values=([1-6](?:,[1-6])*)"
+                rolls = [
+                    set(re.findall(pattern, log.read_text(encoding="utf-8", errors="replace")))
+                    for log in logs
+                ]
+                common = rolls[0] & rolls[1]
+                if args.observe_sync:
+                    host_text = host_log.read_text(encoding="utf-8", errors="replace")
+                    attack_ids = set(re.findall(r"TriggerManualAttackRoll: Awaiting dice arena completion \(RollId=(\S+),", host_text))
+                    agreed = {roll_id for roll_id, _ in common if roll_id in attack_ids}
+                    if len(agreed) < 2:
+                        raise RuntimeError("Fewer than two distinct synchronized tactical attack rolls.")
+                    if not re.search(r"\[NetworkMatch\] AttackPresentationCompleted Count=[2-9]\d*", host_text):
+                        raise RuntimeError("Two attack presentations did not complete before the smoke battle ended.")
+                    if "Attack presentation timed out" in host_text:
+                        raise RuntimeError("Attack presentation required watchdog recovery.")
+                elif not common:
+                    raise RuntimeError("Host and client did not record an identical tactical dice roll.")
+            if checkpoint == "PublicStateAgreement":
+                markers = [MatchMarkers(path) for path in logs]
+                for peer in markers:
+                    peer.update()
+                samples = [peer.values("SyncReturn") for peer in markers]
+                observation = {"host_samples": samples[0], "client_samples": samples[1],
+                               "host_traffic": markers[0].values("Traffic"),
+                               "client_traffic": markers[1].values("Traffic")}
+                if not (set(samples[0]) & set(samples[1])):
+                    raise RuntimeError("Public state did not converge across the sampled overworld return.")
+                checkpoints[checkpoint] = True
+            if checkpoint != "DiceAgreement" and not checkpoints[checkpoint]:
+                expected_processes = processes[:1] if args.disconnect else processes
+                wait_for(expected_processes, deadline, f"Required processes did not reach {checkpoint}.",
+                         lambda: all(find_marker(log, pattern) for log in logs))
+            if checkpoint in ("TerritoryIds", "BattleRound", "BattleReturned", "TurnResumed", "BattleReportDisplayed"):
+                comparison = pattern + r" ([^\r\n]+)"
+                values = [find_marker(log, comparison).group(1) for log in logs]
+                if values[0] != values[1]:
+                    raise RuntimeError(f"{checkpoint} disagreed between host and client: {values}")
+            checkpoints[checkpoint] = True
+            print(f"Passed {checkpoint}", flush=True)
+        if args.capture_dice:
+            captures = [report_dir / f"{role}-Dice-{kind}.png" for role in ("Host", "Client") for kind in ("Initiative", "Attack")]
+            missing = [path.name for path in captures if not path.is_file()]
+            if missing:
+                raise RuntimeError(f"Missing rendered dice captures: {', '.join(missing)}")
+            observation["dice_captures"] = [path.name for path in captures]
+    except (OSError, RuntimeError, StopIteration, subprocess.SubprocessError, ValueError, KeyError) as error:
+        failure = str(error) or "Bundled Windows x64 .NET SDK is missing."
+        if isinstance(error, BudgetExceeded) and not startup:
+            classification = "Execution budget exceeded"
+        elif isinstance(error, (OSError, BudgetExceeded)):
+            classification = "Environment failure"
+        else:
+            classification = "Test infrastructure failure"
+    finally:
+        process_status = []
+        for role, process in reversed(list(zip(("Host", "Client"), processes))):
+            stopped_by_runner = process.poll() is None
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait(timeout=10)
+            process_status.append({"role": role, "pid": process.pid, "exit_code": process.returncode,
+                                   "stopped_by_runner": stopped_by_runner})
+        if host_markers and client_markers:
+            host_markers.update()
+            client_markers.update()
+            observation.update({
+                "participants": [peer.values("MatchIdentity") for peer in (host_markers, client_markers)],
+                "certified_battles": certified_battles(host_markers, client_markers),
+                "host_battle_returns": host_markers.values("BattleCommitted"),
+                "strategic_turns": [len(peer.values("StrategicTurn")) for peer in (host_markers, client_markers)],
+                "retreats": [peer.values("DefenderRetreated") for peer in (host_markers, client_markers)],
+                "tactical_attacks": sum("[Battle] Attack resolved:" in line for line in host_markers.lines),
+                "unconfirmed_actions": [peer.values("TacticalUnconfirmed") for peer in (host_markers, client_markers)],
+                "strategic_rejection_messages": [
+                    line for peer in (host_markers, client_markers) for line in peer.lines
+                    if "Reinforcements can only be placed" in line or "Move request failed:" in line
+                ],
+                "dice_physical_submissions": sum("allPhysical=1" in line for line in host_markers.lines),
+                "dice_numeric_recoveries": sum("allPhysical=0" in line for line in host_markers.lines),
+                "terminal_results": [peer.values("TerminalResult") for peer in (host_markers, client_markers)],
+                "eliminations": [line for line in host_markers.lines if "[MatchElimination]" in line],
+                "tactical_stalls": host_markers.values("TacticalStall"),
+                "last_strategic_wait": [peer.values("StrategicWait")[-1:] for peer in (host_markers, client_markers)],
+                "strategic_movement_requests": [peer.values("StrategicMoveRequested") for peer in (host_markers, client_markers)],
+            })
+            if progress:
+                observation["progress"] = {"stage": progress.stage, "events": progress.events,
+                                           "stage_seconds_between_events": progress.stage_seconds,
+                                           "seconds_since_event": time.monotonic() - progress.last}
+        if args.dice_fairness:
+            fairness = MatchMarkers(report_dir / "Host.log")
+            fairness.update()
+            records = [line.partition("[DiceFairness] ")[2].strip() for line in fairness.lines
+                       if "[DiceFairness] " in line]
+            physical_records = [record for record in records if " Mode=Physical " in record]
+            counts = dict.fromkeys(range(1, 7), 0)
+            for record in physical_records:
+                if faces := re.search(r" Faces=([1-6](?:,[1-6])*)\b", record):
+                    for face in faces[1].split(","):
+                        counts[int(face)] += 1
+            observation["dice_fairness"] = {
+                "records": records, "physical_face_counts": counts,
+                "recovery_rolls": sum(" Mode=Recovery " in record for record in records),
+                "numeric_rolls": sum(" Mode=Numeric " in record for record in records)
+            }
+        report = {"passed": failure is None, "execution": ("packaged DirectX 12 offscreen" if args.package_exe
+                                                            else "same-machine DirectX 12 offscreen Development Editor" if args.capture_overview or args.capture_dice
+                                                            else "same-machine headless Development Editor"),
+                  "classification": classification, "run_id": report_dir.name,
+                  "runtime_seconds": time.monotonic() - started,
+                  "budgets_seconds": {"startup": args.startup_timeout, "overall": args.timeout, "idle": args.idle_timeout},
+                  "processes": process_status, "engine_root": str(args.engine_root),
+                  "five_battles": args.five_battles,
+                  "rules_only": args.rules_only, "retreat_only": args.retreat_only,
+                  "complete": args.complete, "disconnect": args.disconnect, "capture_overview": args.capture_overview, "capture_dice": args.capture_dice,
+                  "failure": failure, "checkpoints": checkpoints, "observation": observation,
+                  "emulation": {"lag_ms": args.pkt_lag, "loss_pct": args.pkt_loss, "jitter_ms": args.pkt_jitter}}
+        (report_dir / "Report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+    if failure:
+        print(failure, flush=True)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

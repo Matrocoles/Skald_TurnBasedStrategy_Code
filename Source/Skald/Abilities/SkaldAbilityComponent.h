@@ -282,6 +282,8 @@ public:
 
     /** Query whether a slot can currently be triggered without mutating state. */
     bool CanActivateAbility(ESkaldAbilitySlot Slot, FText* OutFailureReason = nullptr) const;
+    UFUNCTION(BlueprintPure, Category="Skald|Tactical")
+    bool PreviewAbilityAvailability(ESkaldAbilitySlot Slot, FText& FailureReason) const;
 
     /** Provide the ability context associated with the next activation. */
     void SetPendingAbilityContext(const FSkaldAbilityContext& Context);
@@ -478,7 +480,6 @@ protected:
     /** True when Scrapper Feint should grant its reposition bonus on the next miss. */
     bool bApplyScrapperFeintOnNextMiss = false;
     bool bApplyRallyingShotOnNextAttack = false;
-    TWeakObjectPtr<AFighterPawn> RallyingShotDesignatedAlly;
     bool bBrutalChargeActive = false;
     int32 BrutalChargeDistanceMoved = 0;
     bool bRuneRiposteReady = false;
@@ -497,7 +498,6 @@ protected:
     bool bStarfallInvocationPending = false;
     bool bGraveGraspPending = false;
     bool bSoulHarvestActive = false;
-    bool bSoulHarvestKillSecured = false;
     bool bHarrierDashActive = false;
     bool bHarrierDashDefencePenaltyConsumed = false;
     bool bSuppressingFireActive = false;

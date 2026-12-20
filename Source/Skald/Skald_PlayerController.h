@@ -99,6 +99,28 @@ struct FBattleResultDisplayData {
   FText PlayerFactionText;
   FText EnemyNameText;
   FText EnemyFactionText;
+  FText Territory;
+  FText Disposition;
+  bool bObserver = false;
+  int32 AttackerCommitted = INDEX_NONE;
+  int32 DefenderCommitted = INDEX_NONE;
+};
+
+USTRUCT(BlueprintType)
+struct FSkaldCombatHistoryEntry {
+  GENERATED_BODY()
+
+  UPROPERTY(BlueprintReadOnly, Category="Skald|Combat")
+  FString BattleId;
+
+  UPROPERTY(BlueprintReadOnly, Category="Skald|Combat")
+  FName AttackerId;
+
+  UPROPERTY(BlueprintReadOnly, Category="Skald|Combat")
+  FName DefenderId;
+
+  UPROPERTY(BlueprintReadOnly, Category="Skald|Combat")
+  FDiceRollResult Resolution;
 };
 
 /** Simple Slate-backed widget used to render custom cursor art. */
@@ -190,6 +212,10 @@ public:
   /** Inform the server that this client has closed the battle results widget. */
   UFUNCTION(Server, Reliable)
   void ServerAcknowledgeBattleResults();
+
+  UFUNCTION(Client, Reliable)
+  void ClientPresentBattleReport(const FS_BattlePayload &Report, int32 WinnerId,
+      int32 AttackLosses, int32 DefenceLosses, int32 Garrison, bool bCaptured);
 
   // === Manual Attack Roll UI Flow ===
 
@@ -545,6 +571,8 @@ protected:
 
   /** True when the overworld should recreate the battle result widget. */
   bool bPendingOverworldBattleResults = false;
+  float ReportRetryDelay = 0.f;
+  void PresentCachedReport();
 
   /** True when closing the battle result widget should notify the server. */
   bool bAwaitingBattleResultCloseAck = false;
@@ -682,8 +710,27 @@ protected:
   void HandleRightClick();
 
 public:
+  UFUNCTION(BlueprintPure, Category="Skald|Tactical")
+  TArray<FSkaldCombatHistoryEntry> GetObservedCombatHistory() const;
+
+  UFUNCTION(BlueprintPure, Category="Skald|Turn")
+  FText GetStrategicWaitText() const;
+
   /** Forward an empty-space Battle HUD click into the tactical grid handler. */
   void HandleBattleHudWorldClick();
+
+  UFUNCTION(Server, Reliable)
+  void ServerRequestBattleInitiative();
+
+  UFUNCTION(Server, Reliable)
+  void ServerSetTacticalActivation(AFighterPawn* Fighter, bool bActivate);
+
+  UFUNCTION(Server, Reliable)
+  void ServerExecuteTacticalCommand(AFighterPawn* Fighter, EBattleCommandMode Command,
+                                    FIntPoint Cell, AFighterPawn* Target);
+
+  UFUNCTION(Client, Reliable)
+  void ClientSetTacticalActiveFighter(AFighterPawn* Fighter);
 
   /** Handle HUD attack submissions.
    *  Bound to USkaldMainHUDWidget::OnAttackRequested in the HUD.
@@ -754,6 +801,15 @@ public:
   UFUNCTION()
   void HandleWorldStateChanged();
 
+  bool IsBattlePointerBlocked() const;
+  FString GetBattleCommandHint(bool bOverBoard) const;
+  int32 PreviewAbilityRange(AFighterPawn *Source, ESkaldAbilitySlot Slot,
+                            FName AbilityId, UGridOverlayComponent *Grid) const;
+  bool HasCommittedBattleCommand() const {
+    return CurrentCommandMode != EBattleCommandMode::None;
+  }
+  UBattleHUDWidget *GetBattleInteractionHUD() const { return BattleHudWidget.Get(); }
+
   /** Getter for the active Battle HUD widget. */
   UFUNCTION(BlueprintCallable, Category = "UI")
   UBattleHUDWidget* GetBattleHUD() const { return BattleHUD; }
@@ -809,7 +865,17 @@ public:
 
   UFUNCTION(Client, Reliable)
   void ClientPromptStrategicInitiative(int32 RoundNumber, int32 RollValue,
-                                       bool bWonInitiative);
+                                       bool bWonInitiative, int32 Purpose = 0);
+  UFUNCTION(Client, Reliable)
+  void ClientOpeningChoice(bool bCampaign, bool bWinner, const FString &WinnerName);
+  UFUNCTION(Client, Reliable)
+  void ClientOpeningMessage(const FString &Message);
+  UFUNCTION(Server, Reliable)
+  void ServerChooseFirst(bool bCampaign, bool bSelf);
+  UPROPERTY(Transient)
+  TObjectPtr<class UOpeningChoiceWidget> OpeningChoice;
+  int32 OpeningRollPurpose = 0;
+  FText OpeningPrompt() const;
 
   UFUNCTION(Server, Reliable)
   void ServerConfirmStrategicInitiativeRollReady();
@@ -885,6 +951,9 @@ public:
   UFUNCTION(Server, Reliable)
   void ServerBuildSiege(int32 TerritoryID, ESiegeWeapon SiegeType);
 
+  UFUNCTION(Server, Reliable)
+  void ServerRequestCapitalEngineering(int32 TerritoryID, uint8 UpgradeType);
+
   /** Server-side processing of a treasure dig request. */
   UFUNCTION(Server, Reliable)
   void ServerDigTreasure(int32 TerritoryID);
@@ -901,6 +970,8 @@ public:
   /** Server-side processing of a unit deployment. */
   UFUNCTION(Server, Reliable)
   void ServerDeployUnits(int32 TerritoryID, int32 Amount);
+
+  void HandleOverviewTerritoryPress(ATerritory *Territory);
 
   /** Request the local player's selection be sent to the server for validation. */
   UFUNCTION(BlueprintCallable, Category = "Skald|Selection")
@@ -922,16 +993,31 @@ public:
 
   UFUNCTION(Client, Reliable)
   void ClientStartPhysicalDiceRoll(const FGuid &RollId,
-                                   const TArray<int32> &PlayerResults,
-                                   const TArray<int32> &EnemyResults,
+                                   int32 PlayerDice, int32 EnemyDice,
                                    bool bForInitiative, FLinearColor PlayerColor,
-                                   FLinearColor EnemyColor);
+                                   FLinearColor EnemyColor,
+                                   const TArray<FTransform> &InitialPoses, int32 HitTarget,
+                                   int32 StrategicRound, const FString &Roller);
 
-  static void BroadcastPhysicalDiceRoll(UWorld *World, const FGuid &RollId,
+  UFUNCTION(Client, Reliable)
+  void ClientInitiativeDraw(int32 Face);
+
+  UFUNCTION(Client, Unreliable)
+  void ClientUpdatePhysicalDiceRoll(const FGuid &RollId, const TArray<FTransform> &Poses);
+
+  UFUNCTION(Client, Reliable)
+  void ClientFinishPhysicalDiceRoll(const FGuid &RollId, const TArray<FTransform> &Poses,
+                                    const TArray<int32> &Results);
+
+  UFUNCTION(Client, Reliable)
+  void ClientRecordTerminalMatchResult(int32 WinnerId, int32 LocalPlayerId);
+
+  static bool BroadcastPhysicalDiceRoll(UWorld *World, const FGuid &RollId,
                                         int32 PlayerDice, int32 EnemyDice,
                                         bool bForInitiative,
                                         FLinearColor PlayerColor,
-                                        FLinearColor EnemyColor);
+                                        FLinearColor EnemyColor, int32 HitTarget = 0,
+                                        int32 StrategicRound = 0, const FString &Roller = FString());
 
   /** Phase change handlers. */
   UFUNCTION(BlueprintCallable, Category = "Turn")
@@ -1062,6 +1148,7 @@ private:
 
   /** Territory highlighted locally while inspecting the map outside our turn. */
   TWeakObjectPtr<ATerritory> VisualOnlySelectedTerritory;
+  uint64 LastOverviewPressFrame = MAX_uint64;
 
   /** Timer used to poll for world map readiness after an early selection arrives. */
   FTimerHandle PendingTerritorySelectionHandle;
@@ -1163,6 +1250,10 @@ private:
   virtual void InitializeFighterSelectionIfNeeded();
 
   void CancelCommandMode();
+  bool PickBattleCell(UGridOverlayComponent *Grid, FHitResult &Hit, FIntPoint &Cell,
+                      AFighterPawn *&CellFighter) const;
+  AFighterPawn *PickEnemy(UGridOverlayComponent *Grid, const FHitResult &Hit,
+                          AFighterPawn *CellFighter) const;
   void HighlightClickedCell(UGridOverlayComponent *Grid, const FIntPoint &Cell);
   void SetSelectedFighter(AFighterPawn *Fighter, bool bForce = false);
   void ClearSelectedFighter();
@@ -1243,6 +1334,8 @@ private:
   bool ValidateAbilityTargetFighter(const FPendingAbilityCommand &Command,
                                     AFighterPawn *Target,
                                     FText &OutError) const;
+  friend class FRallyingShotTurnFlowTest;
+  friend class FBattleHudTurnLabelsTest;
   FSkaldAbilityTargetingInfo GetAbilityTargetingInfo(FName AbilityId) const;
   bool ExecuteAbilityCommandInternal(const FPendingAbilityCommand &Command,
                                      AFighterPawn *TargetFighter,
@@ -1285,29 +1378,15 @@ private:
   FLinearColor ResolveFactionColor(ESkaldFaction Faction);
   FLinearColor ResolveBattleFactionColor(bool bAttackerSide);
 
-  void StartInitiativeDiceSequence(int32 AttackerRoll, int32 DefenderRoll);
-  void HandleInitiativeDiceOverviewReached();
-  void HandleInitiativeDiceCleanupFinished();
-  void HandleInitiativeDiceReturnComplete();
-  void ResetInitiativeDiceSequence();
-  void CompletePendingInitiativeSequence();
-
   void StartAttackDiceSequence(AFighterPawn *Attacker, AFighterPawn *Defender,
                                const FDiceRollResult &Result);
   void ProcessAttackResolutionPresentation(AFighterPawn *Attacker,
                                            AFighterPawn *Defender,
                                            const FDiceRollResult &Result);
   void ResetAttackDiceSequence();
-  void HandleAttackDiceOverviewReached();
   void HandleAttackDiceCleanupFinished();
-  void HandleAttackDiceReturnComplete();
   void CompletePendingAttackSequence();
-  bool ComputeBattlefieldOverviewTransform(float CurrentYaw,
-                                           FVector &OutLocation,
-                                           FRotator &OutRotation,
-                                           float &OutZoom) const;
   void EnsureDiceManagerBindings();
-  void RestoreStrategicInitiativeCamera();
   void CacheStrategicInitiativeRollId(const FGuid &RollId);
 
   UFUNCTION()
@@ -1358,7 +1437,7 @@ private:
   bool bPendingStrategicInitiativeWin = false;
 
   FGuid PendingStrategicInitiativeRollId;
-  bool bStrategicInitiativeCameraActive = false;
+
 
   /** Whether the main HUD is waiting for the player to roll strategic initiative. */
   bool bAwaitingStrategicInitiativeRoll = false;
@@ -1399,6 +1478,7 @@ private:
 
   /** Number of pending presentation completions awaiting acknowledgment. */
   int32 PendingAttackPresentationNotifications = 0;
+  TArray<FSkaldCombatHistoryEntry> CombatHistory;
 
   /** Cached battle manager awaiting presentation completion notification. */
   TWeakObjectPtr<UGridBattleManager> PendingPresentationBattleManager;
@@ -1409,29 +1489,6 @@ private:
   /** Prevents duplicate initiative dice visuals per round. */
   bool bInitiativeRollPresentationShown = false;
 
-  struct FPendingInitiativeDiceSequence
-  {
-    bool bActive = false;
-    bool bHadBattleCamera = false;
-    bool bOverviewPrimed = false;
-    FVector OriginalLocation = FVector::ZeroVector;
-    FRotator OriginalRotation = FRotator::ZeroRotator;
-    float OriginalZoom = 0.f;
-    TWeakObjectPtr<AActor> OriginalLockTarget;
-    FGuid ActiveRollId;
-    int32 AttackerResult = 0;
-    int32 DefenderResult = 0;
-    float OverviewStartTime = 0.f;
-    float OverviewDuration = 0.f;
-    FTimerHandle OverviewTimerHandle;
-    FTimerHandle CleanupDelayHandle;
-    FTimerHandle ReturnTimerHandle;
-  };
-
-  FPendingInitiativeDiceSequence PendingInitiativeSequence;
-
-  void PrimeInitiativeDiceOverview();
-
   struct FPendingAttackDiceSequence
   {
     TWeakObjectPtr<AFighterPawn> Attacker;
@@ -1439,18 +1496,11 @@ private:
     FDiceRollResult Result;
     TArray<int32> PhysicalRollResults;
     bool bActive = false;
-    bool bHadBattleCamera = false;
     bool bHasPhysicalResults = false;
-    FVector OriginalLocation = FVector::ZeroVector;
-    FRotator OriginalRotation = FRotator::ZeroRotator;
-    float OriginalZoom = 0.f;
-    TWeakObjectPtr<AActor> OriginalLockTarget;
     FGuid ActiveRollId;
     FFighterStats AttackerSnapshot;
     FFighterStats DefenderSnapshot;
-    FTimerHandle OverviewTimerHandle;
     FTimerHandle CleanupDelayHandle;
-    FTimerHandle ReturnTimerHandle;
   };
 
   FPendingAttackDiceSequence PendingAttackSequence;
@@ -1460,29 +1510,24 @@ private:
     TWeakObjectPtr<AFighterPawn> Defender;
     FDiceRollResult Result;
     bool bActive = false;
-    bool bHadBattleCamera = false;
     bool bTriggerServerRoll = false;
     bool bAwaitingRollId = false;
     bool bAwaitingRollCompletion = false;
     bool bHasResult = false;
     bool bPendingResolutionDispatch = false;
-    FVector OriginalLocation = FVector::ZeroVector;
-    FRotator OriginalRotation = FRotator::ZeroRotator;
-    float OriginalZoom = 0.f;
-    TWeakObjectPtr<AActor> OriginalLockTarget;
     FGuid ActiveRollId;
-    FTimerHandle OverviewTimerHandle;
     FTimerHandle CleanupDelayHandle;
-    FTimerHandle ReturnTimerHandle;
   };
 
   void ResetManualDiceSequence();
   bool BeginManualDiceSequence(class AFighterPawn* Attacker);
-  void HandleManualDiceOverviewReached();
+  void StartManualRoll();
   void HandleManualDiceCleanupFinished();
-  void HandleManualDiceReturnComplete();
   void TryCompleteManualDiceSequence();
 
   FPendingManualDiceSequence PendingManualSequence;
+  UPROPERTY(Transient)
+  TObjectPtr<class UPhysicalDiceView> DiceView;
+
   bool bDiceDelegatesBound = false;
 };

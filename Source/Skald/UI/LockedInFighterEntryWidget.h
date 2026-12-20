@@ -35,6 +35,8 @@ public:
   virtual FReply NativeOnMouseButtonUp(const FGeometry &InGeometry,
                                        const FPointerEvent &InMouseEvent) override;
 
+  void BuildCompactRow(bool bOpponent);
+
   /** Assign the fighter represented by this entry. */
   UFUNCTION(BlueprintCallable, Category = "Skald|Battle")
   void SetFighter(AFighterPawn *InFighter);

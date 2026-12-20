@@ -5,6 +5,8 @@
 #if WITH_AUTOMATION_TESTS
 #include "Tests/SkaldAutomationTestHelpers.h"
 #include "Skald_PlayerController.h"
+#include "Skald_AIController.h"
+#include "Skald_GameState.h"
 #include "Skald_PlayerState.h"
 #include "Skald_GameInstance.h"
 #include "Engine/World.h"
@@ -48,6 +50,15 @@ bool FSkaldTurnManagerPhaseTest::RunTest(const FString& Parameters) {
     return false;
   }
 
+  AWorldMap* Map = World->SpawnActor<AWorldMap>();
+  ATerritory* Territory = World->SpawnActor<ATerritory>();
+  if (!TestNotNull(TEXT("World map"), Map) ||
+      !TestNotNull(TEXT("Territory"), Territory)) {
+    return false;
+  }
+  Territory->TerritoryID = 1;
+  Territory->OwningPlayer = PS;
+  Map->RegisterTerritory(Territory);
   PC->PlayerState = PS;
   TM->RegisterController(PC);
   TM->StartTurns();
@@ -157,6 +168,100 @@ bool FSkaldTurnManagerPendingBattleClearsTest::RunTest(const FString &Parameters
   return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldRepeatedAttackRetreatTest,
+    "Skald.TurnManager.RepeatedAttackRetreat",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldRepeatedAttackRetreatTest::RunTest(const FString&) {
+  Skald::Tests::FScopedAutomationTestWorld Fixture;
+  UWorld* World = Fixture.Get();
+  if (!World) {
+    return false;
+  }
+
+  auto* Manager = World->SpawnActor<ATestTurnManagerNoTravel>();
+  auto* Game = World->GetGameInstance<USkaldGameInstance>();
+  auto* State = World->SpawnActor<ASkaldGameState>();
+  World->SetGameState(State);
+  auto* Attacker = World->SpawnActor<ASkaldPlayerController>();
+  auto* Defender = World->SpawnActor<ASkaldAIController>();
+  auto* AttackState = World->SpawnActor<ASkaldPlayerState>();
+  auto* DefendState = World->SpawnActor<ASkaldPlayerState>();
+  AttackState->SetPlayerId(101);
+  DefendState->SetPlayerId(202);
+  DefendState->bIsAI = true;
+  Attacker->PlayerState = AttackState;
+  Defender->PlayerState = DefendState;
+  State->AddPlayerState(AttackState);
+  State->AddPlayerState(DefendState);
+  Manager->RegisterController(Attacker);
+  Manager->RegisterController(Defender);
+
+  auto* Map = World->SpawnActor<AWorldMap>();
+  auto* Source = World->SpawnActor<ATerritory>();
+  auto* Target = World->SpawnActor<ATerritory>();
+  auto* Destination = World->SpawnActor<ATerritory>();
+  Source->TerritoryID = 1;
+  Target->TerritoryID = 2;
+  Destination->TerritoryID = 3;
+  Source->OwningPlayer = AttackState;
+  Target->OwningPlayer = DefendState;
+  Destination->OwningPlayer = DefendState;
+  Source->ArmyUnits = 12;
+  Target->ArmyUnits = 1;
+  Destination->ArmyUnits = 3;
+  Map->Territories = {Source, Target, Destination};
+
+  Manager->StartTurns(Attacker);
+  Manager->AdvancePhase();
+  FS_BattlePayload Battle;
+  Battle.AttackerPlayerID = AttackState->GetStablePlayerId();
+  Battle.DefenderPlayerID = DefendState->GetStablePlayerId();
+  Battle.FromTerritoryID = 1;
+  Battle.TargetTerritoryID = 2;
+  Battle.ArmyCountSent = 6;
+  Battle.DefenderArmyCount = 1;
+  Battle.bDefenderIsAI = true;
+  Manager->HandleAttackConfirmed(Battle);
+  Manager->NotifyPlayerReadyForBattle(Battle.AttackerPlayerID, true);
+  TestTrue(TEXT("First attack launches"), Manager->bTriggerCalled);
+
+  Game->bIsInBattleMap = true;
+  Manager->ResolveGridBattleResult();
+  TestTrue(TEXT("An early result callback cannot leave the tactical map"), Game->bIsInBattleMap);
+  Game->bIsInBattleMap = false;
+
+  Game->PendingBattle = Battle;
+  Game->bPendingBattleResolution = true;
+  Game->PendingBattleResolution.bValid = true;
+  Game->PendingBattleResolution.AttackerCommittedArmyCost = 6;
+  Game->PendingBattleResolution.DefenderCommittedArmyCost = 1;
+  Game->PendingBattleResolution.DefenderSurvivorArmyCost = 1;
+  Manager->ResolveGridBattleResult();
+  TestFalse(TEXT("Battle resolution releases the overworld"), Game->bTurnStateFrozenForTravel);
+  const int32 SourceAfterCommit = Source->ArmyUnits;
+  const int32 TargetAfterCommit = Target->ArmyUnits;
+  Manager->ResolveGridBattleResult();
+  TestEqual(TEXT("Duplicate result leaves the source garrison unchanged"), Source->ArmyUnits, SourceAfterCommit);
+  TestEqual(TEXT("Duplicate result leaves the target garrison unchanged"), Target->ArmyUnits, TargetAfterCommit);
+
+  Target->AdjacentTerritories = {Destination};
+  Battle.ArmyCountSent = 5;
+  Manager->bTriggerCalled = false;
+  Manager->HandleAttackConfirmed(Battle);
+  TestTrue(TEXT("Second attack prepares in the same phase"), Manager->HasPendingBattlePreparation());
+  Skald::Tests::TickAutomationTimers(*World, 3, 0.1f);
+  TestFalse(TEXT("AI retreat clears preparation"), Manager->HasPendingBattlePreparation());
+  TestFalse(TEXT("Retreat does not stream a battle"), Manager->bTriggerCalled);
+  TestFalse(TEXT("Retreat releases the overworld"), Game->bTurnStateFrozenForTravel);
+  TestEqual(TEXT("Attacker retains the source garrison"), Source->ArmyUnits, 1);
+  TestTrue(TEXT("Attacker captures the evacuated territory"), Target->OwningPlayer == AttackState);
+  TestEqual(TEXT("Committed troops occupy the captured territory"), Target->ArmyUnits, 5);
+  TestEqual(TEXT("Defender's troops reach the adjacent territory"), Destination->ArmyUnits, 4);
+  TestEqual(TEXT("Attack phase continues"), Manager->GetCurrentPhase(), ETurnPhase::Attack);
+  return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldTurnManagerAIWaitsForPlayerTest,
                                  "Skald.TurnManager.AIWaitsForPlayerReady",
                                  EAutomationTestFlags::EditorContext |
@@ -243,6 +348,8 @@ bool FSkaldTurnManagerPromptMatchesWithoutPlayerIdTest::RunTest(
   TM->RegisterController(DefenderController);
 
   FS_BattlePayload Battle;
+  Battle.FromTerritoryID = 1;
+  Battle.TargetTerritoryID = 2;
   Battle.AttackerPlayerID = 42;
   Battle.DefenderPlayerID = 77;
   Battle.AttackerDisplayName = TEXT("Alpha");
@@ -469,4 +576,61 @@ bool FSkaldTurnManagerSkipsEliminatedTest::RunTest(const FString &Parameters) {
 
   return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FSkaldBattleResultAcknowledgementTest,
+    "Skald.TurnManager.BattleResultAcknowledgement",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldBattleResultAcknowledgementTest::RunTest(const FString &Parameters) {
+  Skald::Tests::FScopedAutomationTestWorld TestWorld;
+  UWorld *World = TestWorld.Get();
+  if (!TestNotNull(TEXT("World"), World)) {
+    return false;
+  }
+
+  ATurnManager *Manager = World->SpawnActor<ATurnManager>();
+  ASkaldPlayerController *Player = World->SpawnActor<ASkaldPlayerController>();
+  ASkaldPlayerState *State = World->SpawnActor<ASkaldPlayerState>();
+  USkaldGameInstance *GameInstance = World->GetGameInstance<USkaldGameInstance>();
+  if (!TestNotNull(TEXT("Turn manager"), Manager) ||
+      !TestNotNull(TEXT("Player controller"), Player) ||
+      !TestNotNull(TEXT("Player state"), State) ||
+      !TestNotNull(TEXT("Game instance"), GameInstance)) {
+    return false;
+  }
+
+  State->SetPlayerId(12);
+  FIntProperty *StableIdProperty = FindFProperty<FIntProperty>(
+      ASkaldPlayerState::StaticClass(), TEXT("StablePlayerId"));
+  if (!TestNotNull(TEXT("Stable player ID property"), StableIdProperty)) {
+    return false;
+  }
+  StableIdProperty->SetPropertyValue_InContainer(State, 42);
+  Player->PlayerState = State;
+  Player->SetTurnManager(Manager);
+  Manager->RegisterController(Player);
+
+  Player->ServerAcknowledgeBattleResults();
+  TestTrue(TEXT("A close unrelated to a resolving battle does not skip review"),
+           Manager->BeginBattleResultAcknowledgementWindow());
+  Player->ServerAcknowledgeBattleResults();
+  TestFalse(TEXT("Closing clears the wait when stable and raw IDs differ"),
+            Manager->IsAwaitingBattleResultAcknowledgement());
+
+  GameInstance->bPendingBattleResolution = true;
+  Player->ServerAcknowledgeBattleResults();
+  GameInstance->bPendingBattleResolution = false;
+  TestFalse(TEXT("A close before world resolution is counted"),
+            Manager->BeginBattleResultAcknowledgementWindow());
+
+  TestTrue(TEXT("A subsequent battle starts a fresh review"),
+           Manager->BeginBattleResultAcknowledgementWindow());
+  TestTrue(TEXT("Missing acknowledgements have a scheduled timeout"),
+           World->GetTimerManager().TimerExists(Manager->BattleResultAckTimeoutHandle));
+  Manager->ExpireBattleResultAcknowledgements();
+  TestFalse(TEXT("Timeout releases the wait"),
+            Manager->IsAwaitingBattleResultAcknowledgement());
+  return true;
+}
+
 #endif  // WITH_AUTOMATION_TESTS

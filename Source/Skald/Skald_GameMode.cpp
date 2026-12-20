@@ -42,7 +42,6 @@ namespace {
 static void NormalizeSinglePlayerControllerRoles(UWorld *World,
                                                  const USkaldGameInstance *GI);
 constexpr float StartGameTimeout = 10.f;
-constexpr int32 StartingResources = 100;
 constexpr float RetryInitDelay = 0.01f;
 constexpr float ArmyPlacementAutoAdvanceDelay = 0.15f;
 const TArray<FString> FantasyAINames = {
@@ -185,6 +184,9 @@ void ASkaldGameMode::InitGame(const FString &Map, const FString &Options,
   // the overview map from loading its territory snapshot.
   TurnManager = nullptr;
   WorldMap = nullptr;
+  Opening = EOpening::None;
+  PlacingPlayer.Reset();
+  ChoosingPlayer.Reset();
   bTurnsStarted = false;
   bWorldInitialized = false;
   bAIPlayersSpawned = false;
@@ -201,6 +203,7 @@ void ASkaldGameMode::InitGame(const FString &Map, const FString &Options,
 
   if (UWorld *World = GetWorld()) {
     FTimerManager &TimerManager = World->GetTimerManager();
+    TimerManager.ClearTimer(OpeningTimer);
     TimerManager.ClearTimer(RetryInitTimerHandle);
     TimerManager.ClearTimer(WorldMapRetryHandle);
     TimerManager.ClearTimer(StartGameTimerHandle);
@@ -237,8 +240,7 @@ void ASkaldGameMode::BeginPlay() {
 
   if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
     if (GI->LoadedSaveGame) {
-      ApplyLoadedGame(GI->LoadedSaveGame);
-      GI->LoadedSaveGame = nullptr;
+      TryInitializeWorldAndStart();
       return;
     }
   }
@@ -332,21 +334,68 @@ void ASkaldGameMode::PostLogin(APlayerController *NewPlayer) {
   RegisterPlayer(PC);
 }
 
+bool ASkaldGameMode::CanAdvanceWorldInitialization() const {
+  const UWorld *World = GetWorld();
+  const ULevel *Level = GetLevel();
+  if (IsEngineExitRequested() || IsActorBeingDestroyed() || !IsValid(World) ||
+      World->bIsTearingDown || !IsValid(Level) || Level->bIsBeingRemoved) {
+    return false;
+  }
+
+  const USkaldGameInstance *GI = World->GetGameInstance<USkaldGameInstance>();
+  return !GI || (!GI->IsShuttingDown() && !GI->HasTerminalMatchResult());
+}
+
 void ASkaldGameMode::Logout(AController *Exiting) {
+  if (!CanAdvanceWorldInitialization()) {
+    Super::Logout(Exiting);
+    return;
+  }
+
   ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(Exiting);
   int32 PlayerID = 0;
+  int32 StablePlayerId = INDEX_NONE;
   bool bHasValidPlayerState = false;
+  bool bAbandoned = false;
   if (PC) {
     PendingControllers.Remove(PC);
+    if (InTabletopOpening() && TurnManager && TurnManager->GetControllers().Contains(PC)) {
+      Opening = EOpening::Interrupted;
+      ChoosingPlayer.Reset();
+      PlacingPlayer.Reset();
+      GetWorldTimerManager().ClearTimer(OpeningTimer);
+      GetWorldTimerManager().ClearTimer(StrategicInitiativeAIRollHandle);
+      bAwaitingStrategicInitiativeInput = false;
+      if (auto *Dice = ResolveDiceManager()) Dice->SetHoldInitiativeDice(false);
+      for (auto *Other : TurnManager->GetControllers()) {
+        if (Other != PC && !IsAIControllerIdentity(Other)) {
+          Other->ClientClearStrategicInitiativeOverlay();
+          Other->ClientOpeningMessage(TEXT("Opponent left during setup. Return to the menu to start a new duel."));
+        }
+      }
+    }
     if (ASkaldPlayerState *PS = PC->GetPlayerState<ASkaldPlayerState>()) {
       PlayerID = PS->GetPlayerId();
+      StablePlayerId = PS->GetStablePlayerId();
+      if (StablePlayerId <= 0) {
+        StablePlayerId = PlayerID;
+      }
       bHasValidPlayerState = true;
+      bAbandoned = HasAuthority() && TurnManager && TurnManager->HasTurnsStarted() &&
+          TurnManager->GetControllers().Contains(PC) && !PS->IsEliminated && !PS->bIsAI;
+      if (bAbandoned) {
+        PS->IsEliminated = true;
+        UE_LOG(LogSkald, Log, TEXT("[MatchAbandonment] Player=%d Result=Defeat"), StablePlayerId);
+      }
 
       RemovePendingStrategicInitiativePlayer(PS);
     }
   }
 
   Super::Logout(Exiting);
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
 
   HandlePendingStrategicInitiativeUpdate();
 
@@ -356,9 +405,15 @@ void ASkaldGameMode::Logout(AController *Exiting) {
     });
   }
 
-  if (TurnManager) {
-    // Remove the exiting controller from the turn manager's list.
-    TurnManager->SortControllersByInitiative();
+  if (TurnManager && PC) {
+    TurnManager->HandleControllerDisconnected(PC, StablePlayerId);
+  }
+
+  if (bAbandoned) {
+    CheckVictoryConditions();
+    if (!CanAdvanceWorldInitialization()) {
+      return;
+    }
   }
 
   RefreshHUDs();
@@ -1175,6 +1230,10 @@ bool ASkaldGameMode::TryResolveWorldMap() {
 }
 
 void ASkaldGameMode::RequestWorldMapRetry() {
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
+
   if (WorldMap) {
     return;
   }
@@ -1195,6 +1254,10 @@ void ASkaldGameMode::RequestWorldMapRetry() {
 }
 
 void ASkaldGameMode::HandleWorldMapRetry() {
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
+
   USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
   const bool bIsBattleMap = GI && GI->bIsInBattleMap;
   if (bIsBattleMap) {
@@ -1510,6 +1573,10 @@ void ASkaldGameMode::NormalizePlayerStateIds() {
 }
 
 void ASkaldGameMode::TryInitializeWorldAndStart() {
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
+
   auto ScheduleRetryInit = [this]() {
     FTimerDelegate RetryInit = FTimerDelegate::CreateUObject(
         this, &ASkaldGameMode::TryInitializeWorldAndStart);
@@ -1517,11 +1584,31 @@ void ASkaldGameMode::TryInitializeWorldAndStart() {
     GetWorldTimerManager().SetTimer(RetryInitTimerHandle, RetryInit,
                                     RetryInitDelay, false);
   };
+  if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
+      GI && GI->LoadedSaveGame) {
+    if (!TurnManager) {
+      TurnManager = ResolveTurnManager();
+    }
+    if (!HasActorBegunPlay() || !GetGameState<ASkaldGameState>() || !TurnManager ||
+        !TryResolveWorldMap() || TurnManager->GetControllerCount() == 0 ||
+        !PendingControllers.IsEmpty()) {
+      ScheduleRetryInit();
+      return;
+    }
+
+    GetWorldTimerManager().ClearTimer(RetryInitTimerHandle);
+    USkaldSaveGame *Save = GI->LoadedSaveGame;
+    GI->LoadedSaveGame = nullptr;
+    ApplyLoadedGame(Save);
+    return;
+  }
+
   ASkaldGameState *GS = GetGameState<ASkaldGameState>();
   if (!GS || !TurnManager) {
     return;
   }
 
+  if (InTabletopOpening()) return;
   if (bWorldInitialized && bTurnsStarted) {
     HandleWorldInitializationComplete();
     GetWorldTimerManager().ClearTimer(RetryInitTimerHandle);
@@ -1833,6 +1920,26 @@ void ASkaldGameMode::TryInitializeWorldAndStart() {
         FString::Printf(TEXT("Waiting for lobby data: missing %s"), *Reason));
   }
 
+  if (!bWorldInitialized && bReadyToStart && bUseTabletopDuel && GS->PlayerArray.Num() == 2 &&
+      CurrentControllerCount == 2 && !bStrategicInitiativePromptIssued) {
+    if (TurnManager->GetControllers().Num() != 2 || PendingControllers.Num() > 0) {
+      ScheduleRetryInit();
+      return;
+    }
+    Opening = EOpening::Deal;
+    if (!InitializeWorld()) {
+      if (Opening == EOpening::Deal) {
+        Opening = EOpening::None;
+        ScheduleRetryInit();
+      }
+      return;
+    }
+    bWorldInitialized = true;
+    Opening = EOpening::DeploymentRoll;
+    BeginStrategicInitiativePhase();
+    return;
+  }
+
   if (!bWorldInitialized && bReadyToStart) {
     if (!bStrategicInitiativePromptIssued && !bAwaitingStrategicInitiativeInput) {
       BeginStrategicInitiativePhase();
@@ -1945,7 +2052,8 @@ void ASkaldGameMode::BeginStrategicInitiativePhase() {
       if (!bIsAI) {
         PC->ClientPromptStrategicInitiative(StrategicInitiativeRound,
                                             /*RollValue*/ 0,
-                                            /*bWonInitiative*/ false);
+                                            /*bWonInitiative*/ false, Opening == EOpening::DeploymentRoll ? 1 :
+                                            Opening == EOpening::CampaignRoll ? 2 : 0);
       }
     }
   }
@@ -2008,6 +2116,10 @@ void ASkaldGameMode::PrunePendingStrategicInitiativeResolutionPlayers() {
 }
 
 void ASkaldGameMode::HandlePendingStrategicInitiativeUpdate() {
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
+
   PrunePendingStrategicInitiativePlayers();
   PrunePendingStrategicInitiativeResolutionPlayers();
 
@@ -2037,7 +2149,8 @@ void ASkaldGameMode::ConfirmStrategicInitiativeRoll(
     return;
   }
 
-  if (PS->InitiativeRoll <= 0 && !IsStrategicInitiativeRollPending(PS)) {
+  if (!PendingStrategicInitiativePlayers.Contains(PS) || IsStrategicInitiativeRollPending(PS)) return;
+  if (PS->InitiativeRoll <= 0) {
     if (StartStrategicInitiativeRoll(PS, /*bUsePlayerTint*/ true)) {
       ScheduleNextStrategicInitiativeAIRoll();
       return;
@@ -2072,7 +2185,7 @@ bool ASkaldGameMode::StartStrategicInitiativeRoll(
     return false;
   }
 
-  if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
+  if (ResolveDiceManager()) {
     EnsureStrategicInitiativeDiceBinding();
     const int32 PlayerDice = bUsePlayerTint ? 1 : 0;
     const int32 EnemyDice = bUsePlayerTint ? 0 : 1;
@@ -2085,13 +2198,11 @@ bool ASkaldGameMode::StartStrategicInitiativeRoll(
         bUsePlayerTint ? FactionColor : FLinearColor::Transparent;
     const FLinearColor EnemyTint =
         bUsePlayerTint ? FLinearColor::Transparent : FactionColor;
-    const FGuid RollId = DiceManager->RollDice_D6(PlayerDice, EnemyDice, true,
-                                                 PlayerTint, EnemyTint);
-    if (RollId.IsValid()) {
-      if (UWorld *World = GetWorld()) {
-        ASkaldPlayerController::BroadcastPhysicalDiceRoll(
-            World, RollId, PlayerDice, EnemyDice, true, PlayerTint, EnemyTint);
-      }
+    const FGuid RollId = FGuid::NewGuid();
+    if (ASkaldPlayerController::BroadcastPhysicalDiceRoll(
+            GetWorld(), RollId, PlayerDice, EnemyDice, true, PlayerTint,
+            EnemyTint, 0, StrategicInitiativeRound, PlayerState->PlayerDisplayName.IsEmpty()
+                ? PlayerState->GetPlayerName() : PlayerState->PlayerDisplayName)) {
       PendingStrategicInitiativeRolls.Add(RollId, PlayerState);
       return true;
     }
@@ -2169,6 +2280,10 @@ void ASkaldGameMode::PerformStrategicInitiativeAIRoll(
 }
 
 void ASkaldGameMode::ResolveStrategicInitiativePhase() {
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
+
   if (!bAwaitingStrategicInitiativeInput) {
     return;
   }
@@ -2244,7 +2359,8 @@ void ASkaldGameMode::ResolveStrategicInitiativePhase() {
       if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(PS->GetOwner())) {
         PC->ClientPromptStrategicInitiative(StrategicInitiativeRound,
                                             /*RollValue*/ 0,
-                                            /*bWonInitiative*/ false);
+                                            /*bWonInitiative*/ false, Opening == EOpening::DeploymentRoll ? 1 :
+                                            Opening == EOpening::CampaignRoll ? 2 : 0);
       }
     }
 
@@ -2268,7 +2384,14 @@ void ASkaldGameMode::ResolveStrategicInitiativePhase() {
     DiceManager->SetHoldInitiativeDice(false);
   }
 
+  if (Opening == EOpening::DeploymentRoll || Opening == EOpening::CampaignRoll) {
+    ResolveOpeningChoice();
+    return;
+  }
   const bool bInitialized = InitializeWorld();
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
   PendingStrategicInitiativePlayers.Empty();
   PendingStrategicInitiativeResolutionPlayers.Empty();
   PendingStrategicInitiativeAIPlayers.Empty();
@@ -2324,7 +2447,7 @@ void ASkaldGameMode::NotifyStrategicInitiativeRoll(
                                                       bWonInitiative);
   } else {
     Controller->ClientPromptStrategicInitiative(DisplayRound, RollValue,
-                                               bWonInitiative);
+                                               bWonInitiative, 0);
   }
 }
 
@@ -2394,6 +2517,10 @@ int32 ASkaldGameMode::ResolveStrategicInitiativeResult(
 }
 
 void ASkaldGameMode::HandleWorldInitializationComplete() {
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
+
   USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
   if (!GI) {
     return;
@@ -2452,6 +2579,9 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
 
   if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
     GI->CachedWorldMapTerritories = LoadedGame->Territories;
+    if (LoadedGame->SaveSchemaVersion >= 2 || LoadedGame->RandomSeed != 0) {
+      GI->CombatRandomStream.Initialize(LoadedGame->RandomSeed);
+    }
   }
 
   TMap<int32, const FSkaldControllerSaveData *> ControllerSaveById;
@@ -2594,10 +2724,14 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     }
 
     PlayerState->SetPlayerId(PlayerSave.PlayerID);
+    PlayerState->RefreshStablePlayerId();
     PlayerState->PlayerDisplayName = PlayerSave.PlayerName;
     PlayerState->SetPlayerName(PlayerSave.PlayerName);
     PlayerState->Faction = PlayerSave.Faction;
     PlayerState->Resources = PlayerSave.Resources;
+    if (PlayerSave.DeployableUnits >= 0) {
+      PlayerState->DeployableUnits = PlayerSave.DeployableUnits;
+    }
     PlayerState->IsEliminated = PlayerSave.IsEliminated;
     PlayerState->bIsAI = bIsAIPlayer;
 
@@ -2658,10 +2792,14 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
       if (AIState->GetPlayerId() != PlayerSave.PlayerID) {
         AIState->SetPlayerId(PlayerSave.PlayerID);
       }
+      AIState->RefreshStablePlayerId();
       AIState->PlayerDisplayName = PlayerSave.PlayerName;
       AIState->SetPlayerName(PlayerSave.PlayerName);
       AIState->Faction = PlayerSave.Faction;
       AIState->Resources = PlayerSave.Resources;
+      if (PlayerSave.DeployableUnits >= 0) {
+        AIState->DeployableUnits = PlayerSave.DeployableUnits;
+      }
       AIState->IsEliminated = PlayerSave.IsEliminated;
 
       if (TurnManager) {
@@ -2701,7 +2839,8 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
   }
 
   if (WorldMap && WorldMap->Territories.Num() == 0) {
-    if (!WorldMap->GenerateTerritoriesFromTable()) {
+    if (!WorldMap->GenerateTerritoriesFromTable(LoadedGame->Territories.ContainsByPredicate(
+            [](const FS_Territory &T) { return T.bAtlasRules; }))) {
       UE_LOG(LogSkald, Error,
              TEXT("ApplyLoadedGame: Failed to generate territories from table."));
       return;
@@ -2755,6 +2894,8 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
 
     Territory->OwningPlayer = TerritoryOwner;
     Territory->ArmyUnits = TerrData.ArmyUnits;
+    Territory->bAtlasRules = TerrData.bAtlasRules;
+    if (TerrData.bAtlasRules) Territory->TerritoryName = TerrData.TerritoryName;
     Territory->bIsCapital = TerrData.IsCapital;
     Territory->bHasTreasure = TerrData.HasTreasure;
     WriteIntProperty(Territory, TEXT("TreasureAttachedUnitID"),
@@ -2969,67 +3110,41 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     TurnManager->SetPendingBattleReadyState(
         LoadedGame->GameFlow.PendingReadyState);
 
-    TurnManager->SortControllersByInitiative();
-
-    USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
-    bool bResumedTurns = false;
-    if (GI) {
-      GI->SavedTurnIndex = LoadedGame->GameFlow.ActiveTurnIndex;
-      int32 SavedPlayerId = LoadedGame->SavedTurnPlayerID;
-      if (SavedPlayerId <= 0 &&
-          LoadedGame->GameFlow.TurnOrder.IsValidIndex(GI->SavedTurnIndex)) {
-        SavedPlayerId =
-            LoadedGame->GameFlow.TurnOrder[GI->SavedTurnIndex].PlayerId;
-      }
-      GI->SavedTurnPlayerId = SavedPlayerId;
-      GI->SavedTurnPhase = LoadedGame->GameFlow.CurrentPhase;
-      GI->bResumeTurns = LoadedGame->GameFlow.bTurnsStarted;
-
-      if (GI->bResumeTurns) {
-        bResumedTurns = TurnManager->AttemptResumeSavedTurnState();
-        if (!bResumedTurns) {
-          GI->bResumeTurns = false;
+    const FSkaldGameFlowSaveData &Flow = LoadedGame->GameFlow;
+    TurnManager->RestoreStrategicCounters(Flow.TurnNumber, Flow.RoundNumber);
+    TArray<FS_PlayerData> ControllerOrder;
+    if (!Flow.TurnOrder.IsEmpty()) {
+      for (int32 Index = 0; Index < Flow.TurnOrder.Num(); ++Index) {
+        const FSkaldTurnParticipantSaveData &Participant = Flow.TurnOrder[Index];
+        FS_PlayerData &Entry = ControllerOrder.AddDefaulted_GetRef();
+        Entry.PlayerID = Participant.PlayerId;
+        Entry.DesiredControllerIndex = Index;
+        if (ASkaldPlayerState *PS = GS->GetPlayerById(Participant.PlayerId)) {
+          PS->InitiativeRoll = Participant.Initiative;
         }
+      }
+    } else {
+      for (const FSkaldControllerSaveData &SavedController : LoadedGame->Controllers) {
+        FS_PlayerData &Entry = ControllerOrder.AddDefaulted_GetRef();
+        Entry.PlayerID = SavedController.PlayerId;
+        Entry.DesiredControllerIndex = SavedController.TurnOrderIndex;
       }
     }
+    TurnManager->RestoreControllerOrderFromSnapshots(ControllerOrder);
 
-    if (!bResumedTurns) {
-      if (GI) {
+    if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
+      const bool bHasTurnOrder = !Flow.TurnOrder.IsEmpty();
+      GI->SavedTurnIndex = bHasTurnOrder ? Flow.ActiveTurnIndex : LoadedGame->SavedTurnIndex;
+      GI->SavedTurnPlayerId = Flow.TurnOrder.IsValidIndex(GI->SavedTurnIndex)
+                               ? Flow.TurnOrder[GI->SavedTurnIndex].PlayerId
+                               : LoadedGame->SavedTurnPlayerID;
+      GI->SavedTurnPhase = bHasTurnOrder ? Flow.CurrentPhase : LoadedGame->SavedTurnPhase;
+      GI->bResumeTurns = Flow.bTurnsStarted || LoadedGame->bTurnsStarted;
+      if (GI->bResumeTurns && !TurnManager->AttemptResumeSavedTurnState()) {
         GI->bResumeTurns = false;
-      }
-
-      if (!TurnManager->HasTurnsStarted()) {
+        UE_LOG(LogSkald, Error, TEXT("ApplyLoadedGame: Could not restore the saved active player."));
+      } else if (!Flow.bTurnsStarted && !LoadedGame->bTurnsStarted) {
         TurnManager->StartTurns();
-      }
-
-      const TArray<ASkaldPlayerController *> Controllers =
-          TurnManager->GetControllers();
-      if (Controllers.Num() > 0) {
-        int32 TargetIndex = LoadedGame->SavedTurnIndex;
-        if (!Controllers.IsValidIndex(TargetIndex)) {
-          if (LoadedGame->SavedTurnPlayerID > 0) {
-            TargetIndex = Controllers.IndexOfByPredicate(
-                [LoadedGame](ASkaldPlayerController *Controller) {
-                  if (!Controller) {
-                    return false;
-                  }
-                  if (ASkaldPlayerState *PS =
-                          Controller->GetPlayerState<ASkaldPlayerState>()) {
-                    return PS->GetPlayerId() == LoadedGame->SavedTurnPlayerID;
-                  }
-                  return false;
-                });
-          }
-
-          if (!Controllers.IsValidIndex(TargetIndex)) {
-            TargetIndex = FMath::Clamp(LoadedGame->CurrentPlayerIndex, 0,
-                                       Controllers.Num() - 1);
-          }
-        }
-
-        for (int32 i = 0; i < TargetIndex; ++i) {
-          TurnManager->AdvanceTurn();
-        }
       }
     }
   }
@@ -3040,6 +3155,10 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
 }
 
 void ASkaldGameMode::BeginArmyPlacementPhase() {
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
+
   if (!TurnManager || !WorldMap) {
     return;
   }
@@ -3162,25 +3281,130 @@ void ASkaldGameMode::BeginArmyPlacementPhase() {
   AdvanceArmyPlacement();
 }
 
-int32 ASkaldGameMode::BuildSiegeAtTerritory(int32 TerritoryID,
-                                            ESiegeWeapon Type) {
-  if (!WorldMap) {
+ATerritory *ASkaldGameMode::ValidateStrategicTerritoryCommand(
+    ASkaldPlayerController *Requester, int32 TerritoryID, ETurnPhase Phase, FString &OutError) {
+  const ASkaldGameState *State = GetGameState<ASkaldGameState>();
+  if (!HasAuthority() || !CanAdvanceWorldInitialization() || !State ||
+      State->HasTerminalMatchResult() || !IsValid(TurnManager) ||
+      !TurnManager->CanAcceptStrategicCommand()) {
+    OutError = TEXT("Strategic actions are unavailable while the match or battle is transitioning.");
+    return nullptr;
+  }
+
+  const ASkaldPlayerState *Player = IsValid(Requester) && Requester->GetWorld() == GetWorld()
+      ? Requester->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (!IsValid(Player) || Player->GetStablePlayerId() <= 0 || Player->IsEliminated ||
+      TurnManager->GetActiveController() != Requester) {
+    OutError = TEXT("Only the active player can perform this action.");
+    return nullptr;
+  }
+  if (TurnManager->GetCurrentPhase() != Phase) {
+    OutError = Phase == ETurnPhase::Engineering
+        ? TEXT("Siege equipment can only be built during Engineering.")
+        : TEXT("Treasure can only be collected during Treasure.");
+    return nullptr;
+  }
+
+  ATerritory *Territory = TerritoryID > 0 && TryResolveWorldMap()
+      ? WorldMap->GetTerritoryById(TerritoryID) : nullptr;
+  if (!IsValid(Territory) || Territory->OwningPlayer != Player) {
+    OutError = TEXT("Select a valid territory you control.");
+    return nullptr;
+  }
+  return Territory;
+}
+
+int32 ASkaldGameMode::BuildSiegeAtTerritory(int32 TerritoryID, ESiegeWeapon Type) {
+  // Legacy authority-only Blueprint entry uses the same validation as the RPC.
+  FString Error;
+  return BuildSiegeForPlayer(TurnManager ? TurnManager->GetActiveController() : nullptr,
+                             TerritoryID, Type, Error);
+}
+
+int32 ASkaldGameMode::BuildSiegeForPlayer(ASkaldPlayerController *Requester,
+    int32 TerritoryID, ESiegeWeapon Type, FString &OutError) {
+  ATerritory *Territory = ValidateStrategicTerritoryCommand(
+      Requester, TerritoryID, ETurnPhase::Engineering, OutError);
+  if (!Territory) {
     return 0;
   }
-  ATerritory *Terr = WorldMap->GetTerritoryById(TerritoryID);
-  if (!Terr || Terr->BuiltSiegeID != 0) {
+  if (Type < ESiegeWeapon::BatteringRam || Type > ESiegeWeapon::Catapult) {
+    OutError = TEXT("Select a valid siege weapon.");
     return 0;
   }
-  FS_Siege NewSiege;
-  NewSiege.SiegeID = NextSiegeID++;
-  NewSiege.Type = Type;
-  NewSiege.BuiltAtTerritoryID = TerritoryID;
-  SiegePool.Add(NewSiege);
-  Terr->BuiltSiegeID = NewSiege.SiegeID;
-  return NewSiege.SiegeID;
+  if (Territory->BuiltSiegeID != 0) {
+    OutError = TEXT("This territory already has siege equipment.");
+    return 0;
+  }
+
+  FS_Siege &Siege = SiegePool.AddDefaulted_GetRef();
+  Siege.SiegeID = NextSiegeID++;
+  Siege.Type = Type;
+  Siege.BuiltAtTerritoryID = TerritoryID;
+  Territory->BuiltSiegeID = Siege.SiegeID;
+  Territory->ForceNetUpdate();
+  return Siege.SiegeID;
+}
+
+bool ASkaldGameMode::DigTreasureForPlayer(ASkaldPlayerController *Requester,
+    int32 TerritoryID, FString &OutError) {
+  ATerritory *Territory = ValidateStrategicTerritoryCommand(
+      Requester, TerritoryID, ETurnPhase::Treasure, OutError);
+  if (!Territory) {
+    return false;
+  }
+  if (!Territory->bHasTreasure) {
+    OutError = TEXT("There is no treasure left to collect here.");
+    return false;
+  }
+
+  ASkaldPlayerState *Player = Requester->GetPlayerState<ASkaldPlayerState>();
+  constexpr int32 TreasureReward = 5;
+  if (Player->Resources > MAX_int32 - TreasureReward) {
+    OutError = TEXT("The treasure reward would exceed your resource limit.");
+    return false;
+  }
+  Territory->bHasTreasure = false;
+  Territory->RefreshAppearance();
+  Territory->ForceNetUpdate();
+  Player->Resources += TreasureReward;
+  Player->ForceNetUpdate();
+  TurnManager->BroadcastResources(Player);
+  return true;
+}
+
+bool ASkaldGameMode::ApplyCapitalEngineering(ASkaldPlayerController *Requester,
+    int32 TerritoryID, uint8 UpgradeType, FString &OutError) {
+  const ATerritory *Territory = ValidateStrategicTerritoryCommand(
+      Requester, TerritoryID, ETurnPhase::Engineering, OutError);
+  if (!Territory) {
+    return false;
+  }
+  if (!Territory->bIsCapital || UpgradeType != 0) {
+    OutError = TEXT("Select a valid engineering action at a capital you control.");
+    return false;
+  }
+  ASkaldPlayerState *Player = Requester->GetPlayerState<ASkaldPlayerState>();
+  constexpr int32 Cost = 10;
+  if (Player->Resources < Cost) {
+    OutError = TEXT("Capital engineering requires 10 resources.");
+    return false;
+  }
+  if (!TurnManager->TryRecordCapitalEngineering(TerritoryID)) {
+    OutError = TEXT("This capital already used engineering this turn.");
+    return false;
+  }
+  // Preserve the existing resource action without adding an upgrade rule.
+  Player->Resources -= Cost;
+  Player->ForceNetUpdate();
+  TurnManager->BroadcastResources(Player);
+  return true;
 }
 
 int32 ASkaldGameMode::ConsumeSiege(int32 TerritoryID) {
+  if (!HasAuthority() || !CanAdvanceWorldInitialization()) {
+    return 0;
+  }
   if (!WorldMap) {
     return 0;
   }
@@ -3198,6 +3422,11 @@ int32 ASkaldGameMode::ConsumeSiege(int32 TerritoryID) {
 }
 
 void ASkaldGameMode::AdvanceArmyPlacement() {
+  if (!CanAdvanceWorldInitialization()) {
+    return;
+  }
+
+  if (InTabletopOpening()) return;
   if (!TurnManager || !WorldMap) {
     return;
   }
@@ -3309,7 +3538,7 @@ void ASkaldGameMode::AdvanceArmyPlacement() {
             });
       }
       if (NewIndex != INDEX_NONE) {
-        GSLocal->CurrentTurnIndex = NewIndex; // RepNotify → OnTurnIndexChanged
+        GSLocal->CurrentTurnIndex = NewIndex; // RepNotify â†’ OnTurnIndexChanged
         GSLocal->SetActivePlayerId(PS->GetStablePlayerId());
         GSLocal->OnTurnIndexChanged.Broadcast(
             NewIndex); // optional immediate local broadcast
@@ -3579,7 +3808,12 @@ bool ASkaldGameMode::CanAnimateArmyPlacement() const {
 }
 
 bool ASkaldGameMode::InitializeWorld() {
-  if (!WorldMap) {
+  if (!CanAdvanceWorldInitialization()) {
+    return false;
+  }
+
+  if (!IsValid(WorldMap) || WorldMap->IsActorBeingDestroyed() ||
+      WorldMap->GetWorld() != GetWorld()) {
     // Look for an existing world map actor placed in the level.
     WorldMap = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(
         GetWorld(), AWorldMap::StaticClass()));
@@ -3667,7 +3901,7 @@ bool ASkaldGameMode::InitializeWorld() {
       }
       return false;
     }
-    if (!WorldMap->GenerateTerritoriesFromTable()) {
+    if (!WorldMap->GenerateTerritoriesFromTable(Opening == EOpening::Deal)) {
       UE_LOG(LogSkald, Error,
              TEXT("InitializeWorld failed: WorldMap %s could not generate "
                   "territories"),
@@ -3706,6 +3940,7 @@ bool ASkaldGameMode::InitializeWorld() {
   }
 
   // Shuffle territories before assignment
+  if (Opening == EOpening::Deal) return DealTabletop();
   Algo::RandomShuffle(WorldMap->Territories);
 
   // Roll initiative and sort players accordingly. Preserve existing rolls so
@@ -4061,6 +4296,13 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
     PlayerSave.Resources = Data.Resources;
     PlayerSave.CapitalTerritoryIDs = Data.CapitalTerritoryIDs;
     PlayerSave.IsEliminated = Data.IsEliminated;
+    if (const ASkaldGameState* GS = GetGameState<ASkaldGameState>()) {
+      if (const ASkaldPlayerState* PS = GS->GetPlayerById(Data.PlayerID)) {
+        PlayerSave.Resources = PS->Resources;
+        PlayerSave.DeployableUnits = PS->DeployableUnits;
+        PlayerSave.IsEliminated = PS->IsEliminated;
+      }
+    }
     SaveGameObject->Players.Add(PlayerSave);
   }
 
@@ -4087,6 +4329,7 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
       TerrData.IsCapital = Territory->bIsCapital;
       TerrData.CapitalOwner = TerrData.OwnerPlayerID;
       TerrData.ArmyUnits = Territory->ArmyUnits;
+    TerrData.bAtlasRules = Territory->bAtlasRules;
       TerrData.ContinentID = Territory->ContinentID;
       TerrData.Location = Territory->GetActorLocation();
       TerrData.HasTreasure = Territory->bHasTreasure;
@@ -4166,11 +4409,6 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
       ActionData.PlayerId = Entry.Key;
       ActionData.ActionsTaken = Entry.Value;
     }
-  }
-
-  int32 ControllerCount = Controllers.Num();
-  if (ControllerCount == 0 && SkaldGameState) {
-    ControllerCount = SkaldGameState->PlayerArray.Num();
   }
 
   int32 ActivePlayerId = INDEX_NONE;
@@ -4256,20 +4494,18 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
 
   if (SkaldGameState) {
     SaveGameObject->CurrentPlayerIndex = SkaldGameState->CurrentTurnIndex;
-    int32 EffectiveControllerCount = FMath::Max(ControllerCount, 1);
-    int32 DerivedTurnNumber =
-        (SkaldGameState->CurrentTurnIndex / EffectiveControllerCount) + 1;
-    SaveGameObject->TurnNumber = DerivedTurnNumber;
-    SaveGameObject->GameFlow.TurnNumber = DerivedTurnNumber;
+  }
+  if (TurnManager) {
+    SaveGameObject->GameFlow.TurnNumber = TurnManager->GetStrategicTurnNumber();
+    SaveGameObject->GameFlow.RoundNumber = TurnManager->GetStrategicRoundNumber();
+    SaveGameObject->TurnNumber = SaveGameObject->GameFlow.TurnNumber;
   }
 
   SaveGameObject->SavedTurnPhase = SaveGameObject->GameFlow.CurrentPhase;
   SaveGameObject->SavedTurnIndex = SaveGameObject->GameFlow.ActiveTurnIndex;
   SaveGameObject->bTurnsStarted = SaveGameObject->GameFlow.bTurnsStarted;
 
-  if (SaveGameObject->SavedTurnPlayerID <= 0) {
-    SaveGameObject->SavedTurnPlayerID = ActivePlayerId;
-  }
+  SaveGameObject->SavedTurnPlayerID = ActivePlayerId;
 
   // Legacy overview camera information for backwards compatibility.
   if (APlayerController *PC = UGameplayStatics::GetPlayerController(this, 0)) {
@@ -4286,53 +4522,72 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
 }
 
 void ASkaldGameMode::CheckVictoryConditions() {
-  if (!WorldMap) {
+  ASkaldGameState *State = GetGameState<ASkaldGameState>();
+  if (!HasAuthority() || !CanAdvanceWorldInitialization() || !IsValid(WorldMap) ||
+      WorldMap->Territories.IsEmpty() || !State || State->HasTerminalMatchResult() ||
+      !TurnManager || !TurnManager->HasTurnsStarted()) {
     return;
   }
 
-  ASkaldGameState *GS = GetGameState<ASkaldGameState>();
-  if (!GS) {
-    return;
+  TSet<const ASkaldPlayerState *> Owners;
+  for (const ATerritory *Territory : WorldMap->Territories) {
+    if (IsValid(Territory) && IsValid(Territory->OwningPlayer)) {
+      Owners.Add(Territory->OwningPlayer);
+    }
   }
 
   int32 RemainingPlayers = 0;
-  ASkaldPlayerState *WinningPlayer = nullptr;
-
-  for (APlayerState *PSBase : GS->PlayerArray) {
-    ASkaldPlayerState *PS = Cast<ASkaldPlayerState>(PSBase);
-    if (!PS) {
+  ASkaldPlayerState *Winner = nullptr;
+  for (APlayerState *Entry : State->PlayerArray) {
+    ASkaldPlayerState *Player = Cast<ASkaldPlayerState>(Entry);
+    if (!IsValid(Player) || Player->GetStablePlayerId() <= 0) {
       continue;
     }
 
-    bool bHasTerritory = false;
-    for (ATerritory *Territory : WorldMap->Territories) {
-      if (Territory && Territory->OwningPlayer == PS) {
-        bHasTerritory = true;
-        break;
-      }
+    const int32 PlayerId = Player->GetStablePlayerId();
+    if (!Owners.Contains(Player) && !Player->IsEliminated) {
+      Player->IsEliminated = true;
+      Player->ForceNetUpdate();
+      UE_LOG(LogSkald, Log, TEXT("[MatchElimination] Player=%d"), PlayerId);
     }
-
-    FS_PlayerData *Data =
-        PlayerDataArray.FindByPredicate([PS](const FS_PlayerData &D) {
-          return D.PlayerID == PS->GetPlayerId();
-        });
-    if (Data) {
-      Data->IsEliminated = !bHasTerritory;
+    if (FS_PlayerData *Snapshot = PlayerDataArray.FindByPredicate(
+            [PlayerId, Player](const FS_PlayerData &Data) {
+              return Data.PlayerID == PlayerId || Data.PlayerID == Player->GetPlayerId();
+            })) {
+      Snapshot->IsEliminated = Player->IsEliminated;
     }
-
-    if (bHasTerritory) {
+    if (!Player->IsEliminated && Owners.Contains(Player)) {
       ++RemainingPlayers;
-      WinningPlayer = PS;
+      Winner = Player;
     }
   }
 
-  if (RemainingPlayers == 1 && WinningPlayer) {
-    OnGameOver.Broadcast(WinningPlayer);
-    if (UWorld *WorldToTravel = GetWorld()) {
-      if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
-        GI->SetTravelPending(true);
+  if (RemainingPlayers > 1) {
+    return;
+  }
+
+  State->MatchWinnerId = Winner ? Winner->GetStablePlayerId() : 0;
+  State->ForceNetUpdate();
+  GetWorldTimerManager().ClearAllTimersForObject(this);
+  GetWorldTimerManager().ClearAllTimersForObject(TurnManager);
+  if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
+    GI->SetTravelPending(true);
+  }
+
+  UWorld *World = GetWorld();
+  for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It) {
+    if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(*It)) {
+      if (const ASkaldPlayerState *Player = PC->GetPlayerState<ASkaldPlayerState>();
+          Player && !Player->bIsAI) {
+        PC->ClientRecordTerminalMatchResult(State->MatchWinnerId, Player->GetStablePlayerId());
       }
-      WorldToTravel->ServerTravel(TEXT("EndScreen"));
     }
   }
+
+  if (Winner) {
+    OnGameOver.Broadcast(Winner);
+  }
+  // A fresh end-screen world consumes the per-process result delivered before travel.
+  bUseSeamlessTravel = false;
+  World->ServerTravel(TEXT("/Game/Blueprints/Maps/EndScreen"));
 }

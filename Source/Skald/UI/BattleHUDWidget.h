@@ -90,6 +90,10 @@ class SKALD_API UBattleHUDWidget : public UUserWidget {
 public:
   UBattleHUDWidget(const FObjectInitializer &ObjectInitializer);
 
+  bool UsesBattlePointer() const { return BattleSurface.IsValid(); }
+  virtual FReply NativeOnMouseMove(const FGeometry &Geometry, const FPointerEvent &Event) override;
+  virtual FReply NativeOnMouseButtonUp(const FGeometry &Geometry, const FPointerEvent &Event) override;
+  virtual void NativeOnMouseCaptureLost(const FCaptureLostEvent &Event) override;
   virtual void NativeOnInitialized() override;
   virtual FReply NativeOnPreviewKeyDown(const FGeometry &Geometry,
                                        const FKeyEvent &Event) override;
@@ -625,6 +629,32 @@ public:
       AFighterPawn *Attacker, AFighterPawn *Defender, const FDiceRollResult &Result) const;
 
 private:
+  TWeakObjectPtr<UWidget> BattleSurface;
+  TWeakObjectPtr<UWidget> TargetMarker;
+  TWeakObjectPtr<UTextBlock> TargetLabel;
+  void UpdateTargetMarker(AFighterPawn *Target);
+  TWeakObjectPtr<UWidget> OpponentRoster;
+  TWeakObjectPtr<UWidget> TacticalSummary;
+  TWeakObjectPtr<UTextBlock> TacticalTitle;
+  TWeakObjectPtr<UTextBlock> TacticalDetail;
+  TWeakObjectPtr<UWidget> TacticalBadge;
+  TWeakObjectPtr<UTextBlock> BadgeLabel;
+  TWeakObjectPtr<UTextBlock> BadgeValue;
+  TWeakObjectPtr<UTextBlock> HoverDescription;
+  TWeakObjectPtr<UWidget> CommandHintPanel;
+  TWeakObjectPtr<UTextBlock> CommandHintText;
+  TWeakObjectPtr<UWidget> StatRail;
+  TArray<TWeakObjectPtr<UTextBlock>> QuickStatValues;
+  TWeakObjectPtr<AFighterPawn> PreviewPawn;
+  enum class ERangePreview : uint8 { None, Attack, Move, Disengage, Ability };
+  FName PreviewAbilityId = NAME_None;
+  ERangePreview RangePreview = ERangePreview::None;
+  bool bOrbitPressed = false;
+  bool bOrbitStarted = false;
+  FVector2D OrbitLast = FVector2D::ZeroVector;
+  void UpdateRangePreview(AFighterPawn *Primary, AFighterPawn *Opponent);
+  void StopRangePreview();
+  bool CanUseBattlePointer() const;
   void BuildCompactLayout();
   void SyncCompactLayout();
   UFUNCTION()
@@ -785,6 +815,11 @@ private:
   void RevealInitiativeRollButton();
 
   void ProcessNextDiceResolution();
+  void AdvanceAttackFeedback();
+  FTimerHandle AttackFeedbackTimer;
+  int32 FeedbackIndex = 0;
+  UPROPERTY(Transient)
+  TObjectPtr<class UAttackFeedback> AttackFeedback;
 
   UFUNCTION()
   void HandleDicePanelResolved(const FDiceRollResult &Result);

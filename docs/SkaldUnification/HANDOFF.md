@@ -1,4 +1,4 @@
-﻿# SKALD development handoff
+# SKALD development handoff
 
 Updated 20 December 2026. Start here when resuming development in ChatGPT or Codex.
 
@@ -9,12 +9,12 @@ SKALD: The Conquest of Realms is a medieval fantasy territorial strategy game wi
 ### Repository and provenance
 
 - Repository: Matrocoles/Skald_TurnBasedStrategy_Code.
-- Current development branch: codex/skald-compact-battle-hud.
+- Integrated source branch: codex/skald-unification-integrated. The earlier documentation-only branch remains codex/skald-compact-battle-hud.
 - Source baseline before this documentation commit: 0319b5514383ba017b24f2d17e117566b4cd33bb.
 - Most recent integrated upstream source: origin/codex/skald-tabletop-unification at bad5e5f7b352f8eaeeb9a3fc68e88e0356295ff4, applied over the previous initiative-and-tactics changes (fcb5472).
 - Earlier integrations, in order: HUD readability (025fa6f6), battle selection/camera (1d484747), overview controls (f4cc269b), overview polish/reset (ea83a771), dice camera/results (a5507ce0), command UI (79669cff), battle feedback (f238e134), dice settings (31cc74b), initiative/tactics (fcb5472).
-- The locally tested source is a dirty working tree. This handoff commit contains documentation and selected diagnostic reports only. The current remote development branch therefore does not contain all locally integrated C++ fixes, tests, scripts, Blueprints, maps or settings. Use the local project for authoritative source inspection, or obtain the integrated source separately before attempting a remote build. Do not assume that checking out the documentation commit reproduces the compiled DLL.
-- The existing local stash and developer changes are preserved. The file-level source/configuration inventory is [included here](Diagnostics/LocalSourceAndConfigInventory.txt). No source or binary asset changes are authorized by this handoff.
+- Publication update: the integrated branch includes the locally tested C++ source, automation fixtures, Scripts/test_network_match.py, Tests/TotalWarOpening.cpp, Config/DefaultGame.ini and Skald.uproject. The earlier documentation-only commit is 12d43e6fc89164e7bfcf1c355fa4f2d20ed87e90. Local content changes, personal editor profile changes, the Python bytecode cache, generated files and other local audit material remain outside this source commit. The earlier successful build and tests used the local content and engine; a clean remote checkout has not been compiled or runtime certified. The new cook-map entries for ForestMaps/Skald_BM_Forest_Camp_01, Ruins/Ruins_01, DesertMaps/DesertMap_02, L_PersistentRoot and L_DiceBoard refer to locally present assets that are not included in this source publication.
+- The existing local stash and developer changes are preserved. The pre-publication file-level source/configuration inventory is [included here](Diagnostics/LocalSourceAndConfigInventory.txt). This publication snapshots existing source changes; it does not migrate additional gameplay rules or binary assets.
 
 ## Latest compilation and test evidence
 
@@ -110,7 +110,7 @@ Historical diagnostic references: [two-return attempt](Diagnostics/NetworkMatch-
 
 ## Recommended next development tasks
 
-1. Reconcile source provenance. Use the actual local working tree or obtain the developer's integrated source in a separate authorized commit before continuing remotely. Preserve all fixes, untracked tests, assets and stashes. Re-run the 67-test baseline after changes.
+1. Use codex/skald-unification-integrated for the published tested source. Reconcile required local content dependencies before a clean-checkout build or packaged test. Preserve developer assets and stashes, and rerun the 67-test baseline after changes.
 2. Certify the current opening through actual Unreal gameplay for one human/AI and two humans, including invalid requests, choice ownership, final reserve, capital budgets, saved state and legacy-mode compatibility. Fix only verified defects. Update the network driver through normal server commands.
 3. Complete the U00 authoritative rule registry and parity classifications for the opening and campaign foundations. Maintain stable source IDs and compare the new runtime implementation with the governing source. Establish versioned canonical records/mode/save schema and persistent identity contracts before wider migration.
 4. Implement U02 in small validated increments, beginning with approved campaign phase order, reinforcement/income and first-round rules, then route and transport restrictions, garrison and victory. Fates initialization and draws depend on the approved campaign timing and effect contracts.

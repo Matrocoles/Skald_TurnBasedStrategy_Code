@@ -1,4 +1,6 @@
 #include "Territory.h"
+#include "TotalWarRules.h"
+#include "InputCoreTypes.h"
 #include "Components/DecalComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -112,7 +114,17 @@ void ATerritory::OnConstruction(const FTransform &Transform) {
 }
 
 void ATerritory::BeginPlay() {
+  // Initial replication runs before BeginPlay on remote actors. The territory
+  // Blueprint initializes its display fields in BeginPlay, so preserve the
+  // server-assigned identity. The server can also re-enter BeginPlay when
+  // the streamed strategic level becomes visible again.
+  const int32 InitialTerritoryId = TerritoryID;
+  const FString InitialTerritoryName = TerritoryName;
   Super::BeginPlay();
+  if (InitialTerritoryId > 0) {
+    TerritoryID = InitialTerritoryId;
+    TerritoryName = InitialTerritoryName;
+  }
 
   ApplySelectionDecalMaterial();
   if (DeploymentFloatComponent) {
@@ -221,6 +233,7 @@ void ATerritory::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ATerritory, ContinentID);
   DOREPLIFETIME(ATerritory, AdjacentTerritories);
   DOREPLIFETIME(ATerritory, ArmyUnits);
+  DOREPLIFETIME(ATerritory, bAtlasRules);
   DOREPLIFETIME(ATerritory, BuiltSiegeID);
   DOREPLIFETIME(ATerritory, bHasTreasure);
 }
@@ -282,8 +295,18 @@ bool ATerritory::IsAdjacentTo(const ATerritory *Other) const {
   return AdjacentTerritories.Contains(Other);
 }
 
+// OT-3-2 requires immediate refill from regular points. Without named
+// warrior reservations the first ten surviving points are always immobile.
+int32 ATerritory::GarrisonPoints() const {
+  return bAtlasRules && bIsCapital ? FMath::Clamp(ArmyUnits, 0, SkaldTotalWar::Garrison) : 0;
+}
+
+int32 ATerritory::MobilePoints() const {
+  return SkaldTotalWar::Mobile(ArmyUnits, bAtlasRules && bIsCapital);
+}
+
 bool ATerritory::MoveTo(ATerritory *TargetTerritory, int32 Troops) {
-  if (!TargetTerritory || Troops <= 0 || Troops >= ArmyUnits) {
+  if (!TargetTerritory || Troops <= 0 || Troops > MobilePoints()) {
     return false;
   }
 
@@ -297,6 +320,11 @@ bool ATerritory::MoveTo(ATerritory *TargetTerritory, int32 Troops) {
 
   RefreshAppearance();
   TargetTerritory->RefreshAppearance();
+  if (HasAuthority() && GetWorld()) {
+    if (auto *GS = GetWorld()->GetGameState<ASkaldGameState>()) {
+      GS->MulticastOverviewMove(TerritoryName, TargetTerritory->TerritoryName, Troops);
+    }
+  }
 
   if (AWorldMap *Map = Cast<AWorldMap>(GetOwner())) {
     Map->SelectTerritory(TargetTerritory);
@@ -388,16 +416,9 @@ void ATerritory::HandleClicked(UPrimitiveComponent *TouchedComponent,
          TEXT("Territory %d received click from player controller %s (StableId=%d)"),
          TerritoryID, *LocalController->GetName(), LocalPlayerId);
 
-  bool bDeselected = bIsSelected;
-  if (AWorldMap *Map = Cast<AWorldMap>(GetOwner())) {
-    if (ATerritory *CurrentSelection = Map->GetSelectionForPlayer(LocalPlayerId)) {
-      bDeselected = CurrentSelection == this;
-    } else {
-      bDeselected = false;
-    }
+  if (ButtonPressed == EKeys::LeftMouseButton) {
+    LocalController->HandleOverviewTerritoryPress(this);
   }
-
-  LocalController->RequestSelectTerritory(bDeselected ? nullptr : this);
 }
 
 void ATerritory::SetSelectionDecalAdditionalHeightOffset(float AdditionalOffset) {
@@ -420,7 +441,7 @@ void ATerritory::RefreshAppearance() {
 }
 
 void ATerritory::ShowDeploymentFloat(int32 UnitsAdded) {
-  if (UnitsAdded <= 0 || !DeploymentFloatComponent ||
+  if (bUsingOverviewTag || UnitsAdded <= 0 || !DeploymentFloatComponent ||
       GetNetMode() == NM_DedicatedServer) {
     return;
   }
@@ -457,8 +478,14 @@ void ATerritory::UpdateTerritoryColor() {
     NewColor = ResolveFactionColor(this, OwningPlayer->Faction);
   }
 
-  DynamicMaterial->SetVectorParameterValue(FName("Color"), NewColor);
   DefaultColor = NewColor;
+  UpdateSelectionVisuals(IsSelectionVisibleToLocalPlayer());
+}
+
+void ATerritory::SetOverviewTagActive(bool bActive) {
+  if (bUsingOverviewTag == bActive) return;
+  bUsingOverviewTag = bActive;
+  UpdateLabel();
 }
 
 void ATerritory::UpdateLabel() {
@@ -473,7 +500,7 @@ void ATerritory::UpdateLabel() {
                                 : TEXT("Neutral");
   const FString Text = FString::Printf(TEXT("%s\nOwner: %s\nUnits: %d"),
                                        *TerritoryName, *OwnerName, ArmyUnits);
-  LabelComponent->SetText(FText::FromString(Text));
+  LabelComponent->SetText(bUsingOverviewTag ? FText::GetEmpty() : FText::FromString(Text));
 }
 
 void ATerritory::UpdateSelectionDecalTransform() {
@@ -519,6 +546,9 @@ void ATerritory::UpdateSelectionVisuals(bool bVisible) {
     }
   }
 
+  if (LabelComponent) {
+    LabelComponent->SetTextRenderColor(bVisible ? FColor(255, 211, 112) : FColor::White);
+  }
   SetSelectionDecalVisible(bVisible);
 }
 

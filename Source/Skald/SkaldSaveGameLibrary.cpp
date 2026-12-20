@@ -1,10 +1,18 @@
 #include "SkaldSaveGameLibrary.h"
 #include "Kismet/GameplayStatics.h"
 #include "SkaldSaveGame.h"
+#include "SkaldLogging.h"
+
+namespace {
+const TCHAR* PreviousSaveSuffix = TEXT(".previous");
+}
 
 bool USkaldSaveGameLibrary::SaveSkaldGame(USkaldSaveGame *SaveGameObject,
                                           const FString &SlotName,
                                           int32 UserIndex) {
+  if (SlotName.IsEmpty() || SlotName.EndsWith(PreviousSaveSuffix)) {
+    return false;
+  }
   if (!SaveGameObject) {
     SaveGameObject = Cast<USkaldSaveGame>(
         UGameplayStatics::CreateSaveGameObject(USkaldSaveGame::StaticClass()));
@@ -18,21 +26,129 @@ bool USkaldSaveGameLibrary::SaveSkaldGame(USkaldSaveGame *SaveGameObject,
   SaveGameObject->SaveDateUtc = FDateTime::UtcNow();
   SaveGameObject->SaveSchemaVersion = USkaldSaveGame::CurrentSchemaVersion;
 
-  return UGameplayStatics::SaveGameToSlot(SaveGameObject, SlotName, UserIndex);
+  TArray<uint8> NewBytes;
+  if (!UGameplayStatics::SaveGameToMemory(SaveGameObject, NewBytes)) {
+    return false;
+  }
+
+  TArray<uint8> PreviousBytes;
+  const FString PreviousSlot = SlotName + PreviousSaveSuffix;
+  if (UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex)) {
+    if (!UGameplayStatics::LoadDataFromSlot(PreviousBytes, SlotName, UserIndex)) {
+      return false;
+    }
+    const USkaldSaveGame* Previous = Cast<USkaldSaveGame>(
+        UGameplayStatics::LoadGameFromMemory(PreviousBytes));
+    if (Previous && Previous->SaveSchemaVersion > USkaldSaveGame::CurrentSchemaVersion) {
+      return false;
+    }
+    if (Previous &&
+        !UGameplayStatics::SaveDataToSlot(PreviousBytes, PreviousSlot, UserIndex)) {
+      return false;
+    }
+  }
+
+  if (UGameplayStatics::SaveDataToSlot(NewBytes, SlotName, UserIndex)) {
+    return true;
+  }
+  if (!PreviousBytes.IsEmpty()) {
+    UGameplayStatics::SaveDataToSlot(PreviousBytes, SlotName, UserIndex);
+  }
+  return false;
 }
 
 USkaldSaveGame *USkaldSaveGameLibrary::LoadSkaldGame(const FString &SlotName,
                                                      int32 UserIndex) {
   USkaldSaveGame *LoadedGame = Cast<USkaldSaveGame>(
       UGameplayStatics::LoadGameFromSlot(SlotName, UserIndex));
+  if (!LoadedGame && UGameplayStatics::DoesSaveGameExist(SlotName + PreviousSaveSuffix, UserIndex)) {
+    LoadedGame = Cast<USkaldSaveGame>(
+        UGameplayStatics::LoadGameFromSlot(SlotName + PreviousSaveSuffix, UserIndex));
+    if (LoadedGame) {
+      UE_LOG(LogSkald, Warning, TEXT("Recovered the previous save for slot %s"), *SlotName);
+    }
+  }
   if (LoadedGame) {
     LoadedGame->SaveName = SlotName;
     if (LoadedGame->SaveDateUtc == FDateTime()) {
       LoadedGame->SaveDateUtc = LoadedGame->SaveDate;
     }
-    if (LoadedGame->SaveSchemaVersion <= 0) {
+    if (LoadedGame->SaveSchemaVersion == 0) {
       LoadedGame->SaveSchemaVersion = 1;
     }
   }
   return LoadedGame;
+}
+
+bool USkaldSaveGameLibrary::HasSkaldSave(const FString& SlotName, int32 UserIndex) {
+  return UGameplayStatics::DoesSaveGameExist(SlotName, UserIndex) ||
+         UGameplayStatics::DoesSaveGameExist(SlotName + PreviousSaveSuffix, UserIndex);
+}
+
+bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FText& OutError) {
+  if (Save.SaveSchemaVersion < 0 || Save.SaveSchemaVersion > USkaldSaveGame::CurrentSchemaVersion) {
+    OutError = NSLOCTEXT("SkaldSave", "Schema", "This save uses an unsupported format.");
+    return false;
+  }
+
+  OutError = NSLOCTEXT("SkaldSave", "Invalid", "This save contains incomplete or inconsistent match data.");
+  if (Save.Players.IsEmpty() || Save.Territories.IsEmpty()) {
+    return false;
+  }
+
+  TSet<int32> PlayerIds;
+  TSet<int32> EligibleIds;
+  for (const FPlayerSaveStruct& Player : Save.Players) {
+    if (Player.PlayerID <= 0 || PlayerIds.Contains(Player.PlayerID) || Player.Resources < 0 ||
+        Player.DeployableUnits < INDEX_NONE) {
+      return false;
+    }
+    PlayerIds.Add(Player.PlayerID);
+    if (!Player.IsEliminated) {
+      EligibleIds.Add(Player.PlayerID);
+    }
+  }
+
+  TSet<int32> TerritoryIds;
+  for (const FS_Territory& Territory : Save.Territories) {
+    if (Territory.TerritoryID <= 0 || TerritoryIds.Contains(Territory.TerritoryID) ||
+        Territory.ArmyUnits < 0 ||
+        (Territory.OwnerPlayerID > 0 && !PlayerIds.Contains(Territory.OwnerPlayerID)) ||
+        (Territory.CapitalOwner > 0 && !PlayerIds.Contains(Territory.CapitalOwner))) {
+      return false;
+    }
+    TerritoryIds.Add(Territory.TerritoryID);
+  }
+
+  const FSkaldGameFlowSaveData& Flow = Save.GameFlow;
+  if (Flow.PendingBattle.FromTerritoryID != 0 || Flow.PendingBattle.TargetTerritoryID != 0 ||
+      Flow.PendingBattlePreparation.FromTerritoryID != 0 ||
+      Flow.PendingBattlePreparation.TargetTerritoryID != 0) {
+    OutError = NSLOCTEXT("SkaldSave", "BattleSnapshot", "This save was made during an unfinished battle.");
+    return false;
+  }
+  const bool bHasOrder = !Flow.TurnOrder.IsEmpty();
+  const ETurnPhase Phase = bHasOrder ? Flow.CurrentPhase : Save.SavedTurnPhase;
+  if (Phase > ETurnPhase::Revolt) {
+    return false;
+  }
+  TSet<int32> TurnIds;
+  for (const FSkaldTurnParticipantSaveData& Participant : Flow.TurnOrder) {
+    if (!PlayerIds.Contains(Participant.PlayerId) || TurnIds.Contains(Participant.PlayerId)) {
+      return false;
+    }
+    TurnIds.Add(Participant.PlayerId);
+  }
+  if (Flow.bTurnsStarted || Save.bTurnsStarted) {
+    if (bHasOrder && !Flow.TurnOrder.IsValidIndex(Flow.ActiveTurnIndex)) {
+      return false;
+    }
+    const int32 ActiveId = bHasOrder ? Flow.TurnOrder[Flow.ActiveTurnIndex].PlayerId
+                                    : Save.SavedTurnPlayerID;
+    if (!EligibleIds.Contains(ActiveId)) {
+      return false;
+    }
+  }
+  OutError = FText::GetEmpty();
+  return true;
 }

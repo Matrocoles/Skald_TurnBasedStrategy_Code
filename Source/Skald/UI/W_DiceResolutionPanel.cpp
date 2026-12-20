@@ -64,9 +64,9 @@ static UUniformGridSlot* AddToUniformGridWithPadding(
 
 namespace
 {
-constexpr float FirstRevealDelaySeconds = 0.48f;
-constexpr float SubsequentRevealDelaySeconds = 0.4f;
-constexpr float CompletionDelaySeconds = 0.4f;
+constexpr float FirstRevealDelaySeconds = 0.32f;
+constexpr float SubsequentRevealDelaySeconds = 0.28f;
+constexpr float CompletionDelaySeconds = 0.30f;
 constexpr float DiceOutcomeImageSize = 112.f;
 
 struct FCanvasPanelSlotSnapshot
@@ -802,7 +802,7 @@ void UW_DiceResolutionPanel::RevealNextDie()
                 if (ValueText)
                 {
                     const FText ValueLabel = FText::Format(
-                        NSLOCTEXT("SkaldBattle", "DiceOutcomeEntryValue", "#{0} • {1}"),
+                        NSLOCTEXT("SkaldBattle", "DiceOutcomeEntryValue", "#{0} â€¢ {1}"),
                         FText::AsNumber(RevealIndex + 1),
                         FText::AsNumber(FMath::Max(Outcome.RollValue, 0)));
                     ValueText->SetText(ValueLabel);
@@ -976,7 +976,7 @@ void UW_DiceResolutionPanel::UpdateSummaryLabels()
             const int32 StartingHealth = FMath::Max(ActiveResult.StartingHealth, 0);
             const int32 EndingHealth = FMath::Max(ActiveResult.EndingHealth, 0);
             const FText HealthText = FText::Format(
-                NSLOCTEXT("SkaldBattle", "DiceHealthSummaryFormat", "HP: {0} → {1}"),
+                NSLOCTEXT("SkaldBattle", "DiceHealthSummaryFormat", "HP: {0} â†’ {1}"),
                 FText::AsNumber(StartingHealth), FText::AsNumber(EndingHealth));
             HealthSummaryText->SetText(HealthText);
         }
@@ -1040,7 +1040,7 @@ void UW_DiceResolutionEntryWidget::ConfigureOutcome(const FDiceRollOutcome& Outc
     if (RollValueText)
     {
         const FText ValueLabel = FText::Format(
-            NSLOCTEXT("SkaldBattle", "DiceOutcomeEntryValue", "#{0} • {1}"),
+            NSLOCTEXT("SkaldBattle", "DiceOutcomeEntryValue", "#{0} â€¢ {1}"),
             FText::AsNumber(DisplayIndex + 1),
             FText::AsNumber(FMath::Max(Outcome.RollValue, 0)));
         RollValueText->SetText(ValueLabel);

@@ -1,4 +1,5 @@
 #include "UI/BattleHUDWidget.h"
+#include "UI/AttackFeedback.h"
 #include "SkaldLogging.h"
 #include "Skald_PlayerController.h"
 #include "Components/Button.h"
@@ -192,10 +193,6 @@ void UBattleHUDWidget::NativeConstruct() {
   ClearEnemyStatPanel();
 
   if (DiceResolutionPanel) {
-    DiceResolutionPanel->OnResolutionComplete.AddDynamic(
-        this, &UBattleHUDWidget::HandleDicePanelResolved);
-    DiceResolutionPanel->OnDiceOutcomeRevealed.AddDynamic(
-        this, &UBattleHUDWidget::HandleDiceOutcomeRevealed);
     TArray<UTexture2D *> DiceFaceTexturePtrs;
     DiceFaceTexturePtrs.Reserve(DiceFaceTextures.Num());
     for (const TObjectPtr<UTexture2D> &Texture : DiceFaceTextures) {
@@ -251,12 +248,18 @@ void UBattleHUDWidget::NativeConstruct() {
 FReply UBattleHUDWidget::NativeOnMouseButtonDown(
     const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) {
   if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton) {
-    // Keep RMB available for the battle camera drag-rotate binding.  The HUD
-    // spans the viewport, so explicitly leave right-clicks unhandled instead
-    // of allowing this root widget to take pointer focus/capture.
+    if (BattleSurface.IsValid() && BattleSurface->IsHovered() && CanUseBattlePointer()) {
+      StopRangePreview();
+      bOrbitPressed = true;
+      bOrbitStarted = false;
+      OrbitLast = InMouseEvent.GetScreenSpacePosition();
+      GetOwningPlayer()->SetShowMouseCursor(true);
+      return FReply::Handled().CaptureMouse(TakeWidget());
+    }
     return FReply::Unhandled();
   }
 
+  if (bOrbitPressed) return FReply::Handled();
   if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton &&
       !IsInitiativePromptActive() && !IsManualAttackRollPromptActive() &&
       !IsManualDiceResolutionActive() && !IsCombatPresentationActive()) {
@@ -275,6 +278,9 @@ void UBattleHUDWidget::NativeTick(const FGeometry &MyGeometry,
   Super::NativeTick(MyGeometry, InDeltaTime);
   UpdateCombatFloaters(InDeltaTime);
   if (CompactFriendlySheet.IsValid()) {
+    // Follow the pawn every frame, independently of the stat refresh.
+    UpdateTargetMarker(!bBoundFighterIsFriendly && BoundFighter == DisplayedEnemyStatFighter.Get()
+                           ? BoundFighter : nullptr);
     CompactRefreshTime -= InDeltaTime;
     if (CompactRefreshTime <= 0.f) {
       CompactRefreshTime = 0.05f;
@@ -284,6 +290,13 @@ void UBattleHUDWidget::NativeTick(const FGeometry &MyGeometry,
 }
 
 void UBattleHUDWidget::NativeDestruct() {
+  if (auto *World = GetWorld()) World->GetTimerManager().ClearTimer(AttackFeedbackTimer);
+  if (AttackFeedback) {
+    AttackFeedback->RemoveFromParent();
+    AttackFeedback = nullptr;
+  }
+  bOrbitPressed = false;
+  StopRangePreview();
   if (DiceResolutionPanel) {
     DiceResolutionPanel->OnResolutionComplete.RemoveDynamic(
         this, &UBattleHUDWidget::HandleDicePanelResolved);
@@ -358,6 +371,7 @@ void UBattleHUDWidget::NativeDestruct() {
   HideAbilityTriggeredText();
 
   CloseCompactSheet();
+  if (OpponentRoster.IsValid()) OpponentRoster->SetVisibility(ESlateVisibility::Collapsed);
   if (CompactRoster.IsValid()) {
     CompactRoster->SetVisibility(ESlateVisibility::Collapsed);
   }
@@ -536,6 +550,8 @@ void UBattleHUDWidget::SetHighlightedLockedInFighter(AFighterPawn *Fighter) {
     if (ULockedInFighterEntryWidget *Entry = Pair.Value) {
       const bool bIsSelected = (Pair.Key.Get() == Fighter && Fighter != nullptr);
       Entry->SetIsSelected(bIsSelected);
+      if (bIsSelected && CompactRoster.IsValid() && ScrollBox_LockedInFightersList)
+        ScrollBox_LockedInFightersList->ScrollWidgetIntoView(Entry, false);
     }
   }
 }
@@ -548,6 +564,8 @@ void UBattleHUDWidget::SetHighlightedEnemyLockedInFighter(AFighterPawn *Fighter)
     if (ULockedInFighterEntryWidget *Entry = Pair.Value) {
       const bool bIsSelected = (Pair.Key.Get() == Fighter && Fighter != nullptr);
       Entry->SetIsSelected(bIsSelected);
+      if (bIsSelected && OpponentRoster.IsValid() && ScrollBox_EnemyLockedInFightersList)
+        ScrollBox_EnemyLockedInFightersList->ScrollWidgetIntoView(Entry, false);
     }
   }
 }
@@ -617,7 +635,10 @@ void UBattleHUDWidget::SetActiveEnemyLockedInFighter(AFighterPawn *Fighter) {
     }
   }
 
-  if (Fighter) {
+  if (CompactEnemySheet.IsValid() && HighlightedEnemyLockedInFighter.IsValid() &&
+      !bDiceResolutionActive && !bManualAttackRollPromptActive) {
+    UpdateEnemyStatPanel(HighlightedEnemyLockedInFighter.Get());
+  } else if (Fighter) {
     UpdateEnemyStatPanel(Fighter);
   } else if (!bDiceResolutionActive) {
     ClearEnemyStatPanel();
@@ -743,6 +764,7 @@ UBattleHUDWidget::FindOrCreateLockedInEntry(AFighterPawn *Fighter) {
       CreateWidget<ULockedInFighterEntryWidget>(GetOwningPlayer(),
                                                 LockedInFighterEntryClass);
   if (NewEntry) {
+    if (CompactRoster.IsValid()) NewEntry->BuildCompactRow(false);
     NewEntry->OnEntryClicked.AddDynamic(
         this, &UBattleHUDWidget::HandleLockedInEntryClicked);
     NewEntry->OnEntryRemoved.AddDynamic(
@@ -778,6 +800,7 @@ UBattleHUDWidget::FindOrCreateEnemyLockedInEntry(AFighterPawn *Fighter) {
       CreateWidget<ULockedInFighterEntryWidget>(GetOwningPlayer(),
                                                 LockedInFighterEntryClass);
   if (NewEntry) {
+    if (OpponentRoster.IsValid()) NewEntry->BuildCompactRow(true);
     NewEntry->OnEntryClicked.AddDynamic(
         this, &UBattleHUDWidget::HandleEnemyLockedInEntryClicked);
     NewEntry->OnEntryRemoved.AddDynamic(
@@ -911,7 +934,7 @@ void UBattleHUDWidget::ShowInitiativePrompt(const FText &PromptText) {
     World->GetTimerManager().ClearTimer(InitiativeRollButtonDelayTimer);
     World->GetTimerManager().SetTimer(
         InitiativeRollButtonDelayTimer, this,
-        &UBattleHUDWidget::RevealInitiativeRollButton, 1.0f, false);
+        &UBattleHUDWidget::RevealInitiativeRollButton, .35f, false);
   }
 }
 
@@ -970,8 +993,16 @@ void UBattleHUDWidget::BindToFighter(AFighterPawn *Fighter) {
 
   const bool bShouldDisplayAsFriendly = IsFriendlyCandidate(Fighter);
 
+  if (CompactFriendlySheet.IsValid() && BoundFighter != Fighter) {
+    StopRangePreview();
+    CloseCompactSheet();
+  }
   BoundFighter = Fighter;
   bBoundFighterIsFriendly = bShouldDisplayAsFriendly;
+  if (CompactEnemySheet.IsValid() && Fighter && !bBoundFighterIsFriendly &&
+      !bDiceResolutionActive && !bManualAttackRollPromptActive) {
+    UpdateEnemyStatPanel(Fighter);
+  }
 
   if (UWorld *World = GetWorld()) {
     World->GetTimerManager().ClearTimer(AbilityTriggerHideTimer);
@@ -1013,7 +1044,10 @@ void UBattleHUDWidget::BindToFighter(AFighterPawn *Fighter) {
 }
 
 void UBattleHUDWidget::HandleMovePressed() {
+  StopRangePreview();
   OnMovePressed.Broadcast();
+  // The controller owns committed highlights. A second HUD toggle would erase them.
+  if (UsesBattlePointer()) return;
   bAttackSelected = false;
   bDisengageSelected = false;
   if (!BoundFighter || BoundFighter->IsEngaged()) {
@@ -1031,7 +1065,10 @@ void UBattleHUDWidget::HandleMovePressed() {
 }
 
 void UBattleHUDWidget::HandleDisengagePressed() {
+  StopRangePreview();
   OnDisengagePressed.Broadcast();
+  // The controller owns committed highlights. A second HUD toggle would erase them.
+  if (UsesBattlePointer()) return;
   bMoveSelected = false;
   bAttackSelected = false;
   if (!BoundFighter || !BoundFighter->IsEngaged()) {
@@ -1052,7 +1089,10 @@ void UBattleHUDWidget::HandleDisengagePressed() {
 }
 
 void UBattleHUDWidget::HandleAttackPressed() {
+  StopRangePreview();
   OnAttackPressed.Broadcast();
+  // The controller owns committed highlights. A second HUD toggle would erase them.
+  if (UsesBattlePointer()) return;
   bMoveSelected = false;
   bDisengageSelected = false;
   if (!BoundFighter) {
@@ -2429,7 +2469,7 @@ void UBattleHUDWidget::ShowAttackResultFloater(AFighterPawn *Target,
       const FText CritLabel = Result.CriticalHitCount > 1
                                   ? FText::Format(NSLOCTEXT("SkaldBattle",
                                                              "CritFloaterPlural",
-                                                             "CRIT ×{0}"),
+                                                             "CRIT Ã—{0}"),
                                                   FText::AsNumber(
                                                       Result.CriticalHitCount))
                                   : NSLOCTEXT("SkaldBattle",
@@ -2439,7 +2479,7 @@ void UBattleHUDWidget::ShowAttackResultFloater(AFighterPawn *Target,
       SpawnFloater(CritLabel, CritTint, CritScale, false);
     } else if (Result.HitCount > 1) {
       const FText HitLabel = FText::Format(
-          NSLOCTEXT("SkaldBattle", "HitFloaterPlural", "Hits ×{0}"),
+          NSLOCTEXT("SkaldBattle", "HitFloaterPlural", "Hits Ã—{0}"),
           FText::AsNumber(Result.HitCount));
       SpawnFloater(HitLabel, HitFloaterColor, 0.95f, false);
     }
@@ -2448,7 +2488,7 @@ void UBattleHUDWidget::ShowAttackResultFloater(AFighterPawn *Target,
     const FText MissLabel = MissCount > 1
                                 ? FText::Format(NSLOCTEXT("SkaldBattle",
                                                            "MissFloaterPlural",
-                                                           "Miss ×{0}"),
+                                                           "Miss Ã—{0}"),
                                                 FText::AsNumber(MissCount))
                                 : NSLOCTEXT("SkaldBattle",
                                             "MissFloaterSingular", "Miss");
@@ -2458,7 +2498,7 @@ void UBattleHUDWidget::ShowAttackResultFloater(AFighterPawn *Target,
   const int32 StartingHealth = FMath::Max(Result.StartingHealth, 0);
   const int32 EndingHealth = FMath::Max(Result.EndingHealth, 0);
   const FText HealthLabel = FText::Format(
-      NSLOCTEXT("SkaldBattle", "HealthFloaterLabel", "HP {0} → {1}"),
+      NSLOCTEXT("SkaldBattle", "HealthFloaterLabel", "HP {0} â†’ {1}"),
       FText::AsNumber(StartingHealth), FText::AsNumber(EndingHealth));
   SpawnFloater(HealthLabel, HealthFloaterColor, 0.95f, false, 2.1f);
 
@@ -2529,61 +2569,57 @@ void UBattleHUDWidget::ProcessNextDiceResolution() {
                               ActiveDiceResolution.Defender.Get());
   UpdateEnemyStatPanel(EnemyForDisplay);
 
-  if (!DiceResolutionPanel) {
-    OnResolutionComplete.Broadcast(ActiveDiceResolution.Attacker.Get(),
-                                   ActiveDiceResolution.Defender.Get(),
-                                   ActiveDiceResolution.Result);
-    ReleaseHealthTextHold(ActiveDiceResolution.Defender.Get());
-    bDiceResolutionActive = false;
-    bManualDiceResolutionActive = false;
-    UpdateStatPanel();
-    RefreshEnemyDisplayAfterResolution();
-    ProcessNextDiceResolution();
-    return;
+  // Keep the combat queue and per-die FX callbacks, without rendering a
+  // second board or waiting for the passive recap to finish fading.
+  HideDiceRoller();
+  SetAttackRollButtonVisibility(false);
+  if (DiceBoardImage) DiceBoardImage->SetVisibility(ESlateVisibility::Collapsed);
+  if (DiceResolutionPanel) DiceResolutionPanel->SetVisibility(ESlateVisibility::Collapsed);
+  if (GetOwningLocalPlayer()) {
+    if (!AttackFeedback) AttackFeedback = CreateWidget<UAttackFeedback>(GetOwningPlayer());
+    if (AttackFeedback) {
+      if (!AttackFeedback->IsInViewport()) AttackFeedback->AddToViewport(47);
+      const auto *Target = ActiveDiceResolution.Defender.Get();
+      AttackFeedback->Present(ActiveDiceResolution.Result,
+          Target ? Target->GetFighterId().ToString() : FString());
+    }
   }
+  FeedbackIndex = 0;
+  AdvanceAttackFeedback();
+}
 
-  const FDiceResolutionPanelLayout Layout = ResolveDiceResolutionPanelLayout(
-      ActiveDiceResolution.Attacker.Get(), ActiveDiceResolution.Defender.Get(),
-      ActiveDiceResolution.Result);
-  ApplyDiceResolutionPanelLayoutInternal(Layout);
-
-  DiceResolutionPanel->SetManualRevealEnabled(bManualDiceResolutionActive);
-
-  DiceResolutionPanel->BeginResolution(ActiveDiceResolution.Result);
-
-  if (bManualDiceResolutionActive &&
-      ActiveDiceResolution.PendingManualReveals > 0) {
-    SetAttackRollButtonVisibility(true);
-  } else {
-    SetAttackRollButtonVisibility(false);
+void UBattleHUDWidget::AdvanceAttackFeedback() {
+  if (!bDiceResolutionActive) return;
+  const auto &Outcomes = ActiveDiceResolution.Result.DiceOutcomes;
+  while (Outcomes.IsValidIndex(FeedbackIndex)) {
+    const int32 Index = FeedbackIndex++;
+    const FDiceRollOutcome Outcome = Outcomes[Index];
+    HandleDiceOutcomeRevealed(Outcome, Index);
+    if (!bDiceResolutionActive) return;
+    if (UWorld *World = GetWorld()) {
+      const float Gap = FMath::Min(.14f, .60f / Outcomes.Num());
+      World->GetTimerManager().SetTimer(AttackFeedbackTimer, this,
+          &UBattleHUDWidget::AdvanceAttackFeedback, Gap, false);
+      return;
+    }
   }
+  HandleDicePanelResolved(ActiveDiceResolution.Result);
 }
 
 void UBattleHUDWidget::HandleDicePanelResolved(
     const FDiceRollResult &Result) {
+  if (!bDiceResolutionActive) return;
+  if (UWorld *World = GetWorld()) World->GetTimerManager().ClearTimer(AttackFeedbackTimer);
   HideDiceRoller();
-
-  if (!bDiceResolutionActive) {
-    SetAttackRollButtonVisibility(false);
-    ReleaseHealthTextHold(nullptr);
-    OnResolutionComplete.Broadcast(nullptr, nullptr, Result);
-    UpdateStatPanel();
-    RefreshEnemyDisplayAfterResolution();
-    return;
-  }
-
-  OnResolutionComplete.Broadcast(ActiveDiceResolution.Attacker.Get(),
-                                 ActiveDiceResolution.Defender.Get(),
-                                 ActiveDiceResolution.Result);
-
-  ReleaseHealthTextHold(ActiveDiceResolution.Defender.Get());
-
+  const FBattleQueuedDiceResolution Completed = ActiveDiceResolution;
+  ReleaseHealthTextHold(Completed.Defender.Get());
   bDiceResolutionActive = false;
   ActiveDiceResolution = FBattleQueuedDiceResolution();
   bManualDiceResolutionActive = false;
   SetAttackRollButtonVisibility(false);
   UpdateStatPanel();
   RefreshEnemyDisplayAfterResolution();
+  OnResolutionComplete.Broadcast(Completed.Attacker.Get(), Completed.Defender.Get(), Completed.Result);
 
   ProcessNextDiceResolution();
 }
@@ -2591,7 +2627,6 @@ void UBattleHUDWidget::HandleDicePanelResolved(
 void UBattleHUDWidget::HandleDiceOutcomeRevealed(
     const FDiceRollOutcome &Outcome, int32 RevealIndex) {
   if (!bDiceResolutionActive) {
-    OnDiceOutcomeRevealed.Broadcast(nullptr, nullptr, Outcome, RevealIndex);
     return;
   }
 
@@ -2615,7 +2650,9 @@ void UBattleHUDWidget::HandleDiceOutcomeRevealed(
 }
 
 bool UBattleHUDWidget::IsCombatPresentationActive() const {
-  return bDiceResolutionActive || ActiveFloaters.Num() > 0;
+  // Floating damage text is passive and its animation may not tick in a
+  // hidden or headless viewport. Only the ordered outcome queue gates combat.
+  return bDiceResolutionActive;
 }
 
 void UBattleHUDWidget::BeginHealthTextHold(AFighterPawn *Fighter,

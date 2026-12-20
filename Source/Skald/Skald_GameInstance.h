@@ -103,6 +103,7 @@ public:
   virtual void Init() override;
 
   virtual void Shutdown() override;
+  bool IsShuttingDown() const { return bIsShuttingDown; }
 
   /** Resolve the configured colour for a given faction. */
   UFUNCTION(BlueprintCallable, Category = "Player")
@@ -415,6 +416,21 @@ public:
   UFUNCTION(BlueprintCallable, Category = "Skald|Menu")
   void ReturnToMainMenu();
 
+  void RecordTerminalMatchResult(int32 WinnerId, int32 LocalPlayerId);
+  bool HasTerminalMatchResult() const { return FinalMatchWinnerId >= 0; }
+
+  UFUNCTION(BlueprintPure, Category = "Skald|Match")
+  int32 GetFinalMatchWinnerId() const { return FinalMatchWinnerId; }
+
+  UFUNCTION(BlueprintPure, Category = "Skald|Match")
+  bool IsFinalMatchDraw() const { return FinalMatchWinnerId == 0; }
+
+  UFUNCTION(BlueprintPure, Category = "Skald|Match")
+  bool DidLocalPlayerWinMatch() const {
+    return FinalMatchWinnerId > 0 && FinalMatchWinnerId == FinalMatchLocalPlayerId;
+  }
+
+
   /** Reset lobby and travel state so a fresh session can be configured. */
   UFUNCTION(BlueprintCallable, Category = "Skald|Menu")
   void ResetSessionData();
@@ -424,6 +440,8 @@ public:
   USkaldSaveGame *LoadedSaveGame = nullptr;
 
 private:
+  bool bIsShuttingDown = false;
+
   UPROPERTY()
   FSkaldTravelState TravelState;
 
@@ -441,6 +459,11 @@ private:
   void HandleCacheWorldMapSnapshotRetry();
 
   void HandleWorldBeginPlay(UWorld *LoadedWorld);
+  void ShowTerminalMatchResult(UWorld *LoadedWorld);
+  int32 FinalMatchWinnerId = INDEX_NONE;
+  int32 FinalMatchLocalPlayerId = INDEX_NONE;
+  TSharedPtr<SWidget> TerminalMatchWidget;
+
   void HandleDeferredTravelResume(UWorld *LoadedWorld);
   void InitialiseDiceManager();
   bool ShouldAttemptTravelResume() const;
@@ -452,6 +475,7 @@ private:
   void ResetSessionState();
 
   TWeakObjectPtr<UWorld> PendingResumeWorld;
+  FTimerHandle PendingWorldInitHandle;
   FTimerHandle PendingResumeDelayHandle;
   FTimerHandle PendingResumeRetryHandle;
 

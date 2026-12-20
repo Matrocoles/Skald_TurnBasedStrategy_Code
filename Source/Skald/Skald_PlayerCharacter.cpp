@@ -1,4 +1,6 @@
 #include "Skald_PlayerCharacter.h"
+#include "Skald_GameUserSettings.h"
+#include "UI/BattleHUDWidget.h"
 #include "Abilities/SkaldAbilityTypes.h"
 #include "Skald.h"
 #include "SkaldLogging.h"
@@ -9,6 +11,7 @@
 #include "Engine/World.h"
 #include "Components/InputComponent.h"
 #include "InputCoreTypes.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "Skald_GameMode.h"
 #include "Skald_GameState.h"
@@ -20,6 +23,14 @@
 #include "TimerManager.h"
 
 // Sets default values
+namespace {
+float SkaldCameraFactor(float USkaldGameUserSettings::*Property, bool bPitch = false) {
+    const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings();
+    if (!Prefs) return 1.f;
+    return FMath::Clamp(Prefs->*Property,.25f,2.5f) * (bPitch && Prefs->bInvertPitch ? -1.f : 1.f);
+}
+}
+
 ASkald_PlayerCharacter::ASkald_PlayerCharacter()
 {
         PrimaryActorTick.bCanEverTick = true;
@@ -99,7 +110,7 @@ void ASkald_PlayerCharacter::BeginPlay()
                 OverviewDefaultPitch = OverviewTopDownPitch;
                 DesiredOverviewRotation = FRotator(OverviewDefaultPitch, GetActorRotation().Yaw, 0.f);
                 DesiredOverviewRotation.Pitch = FMath::Clamp(DesiredOverviewRotation.Pitch, OverviewMinPitch, OverviewMaxPitch);
-                DesiredOverviewRotation.Yaw = FMath::Clamp(DesiredOverviewRotation.Yaw, OverviewMinYaw, OverviewMaxYaw);
+                DesiredOverviewRotation.Yaw = FRotator::NormalizeAxis(DesiredOverviewRotation.Yaw);
                 DesiredOverviewRotation.Roll = 0.f;
                 CurrentOverviewRotation = DesiredOverviewRotation;
         }
@@ -202,6 +213,16 @@ void ASkald_PlayerCharacter::ApplyBattleMouseDragInput()
                 return;
         }
 
+        // The compact HUD handles the pointer in Slate, including release.
+        if (const auto* PC = Cast<ASkaldPlayerController>(PlayerController))
+        {
+                const UBattleHUDWidget* HUD = PC->GetBattleInteractionHUD();
+                if (HUD && HUD->IsVisible() && HUD->IsInViewport() && HUD->UsesBattlePointer())
+                {
+                        bBattleRightMouseDragActive = false;
+                        return;
+                }
+        }
         float MouseX = 0.f;
         float MouseY = 0.f;
         if (!PlayerController->GetMousePosition(MouseX, MouseY))
@@ -221,36 +242,33 @@ void ASkald_PlayerCharacter::ApplyBattleMouseDragInput()
         const FVector2D MouseDelta = CurrentMousePosition - LastBattleRightMousePosition;
         LastBattleRightMousePosition = CurrentMousePosition;
 
-        if (MouseDelta.IsNearlyZero())
+        OrbitBattleCamera(MouseDelta);
+}
+
+void ASkald_PlayerCharacter::OrbitBattleCamera(const FVector2D& MouseDelta)
+{
+        if (!bBattleCameraActive || MouseDelta.IsNearlyZero())
         {
                 return;
         }
 
-        if (bBattleCameraLocked)
-        {
-                bHasManuallyRotatedWhileLocked = true;
-        }
-
+        if (bCameraTransitionActive) ClearBattleCameraLock();
+        bHasManuallyRotatedWhileLocked = true;
         DesiredBattleRotation.Yaw = FRotator::NormalizeAxis(
-                DesiredBattleRotation.Yaw + (MouseDelta.X * BattleMouseYawSpeed));
+                DesiredBattleRotation.Yaw + (MouseDelta.X * BattleMouseYawSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit)));
         DesiredBattleRotation.Pitch = FMath::Clamp(
-                DesiredBattleRotation.Pitch + (MouseDelta.Y * BattleMousePitchSpeed),
+                DesiredBattleRotation.Pitch + (MouseDelta.Y * BattleMousePitchSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit, true)),
                 MinBattlePitch, MaxBattlePitch);
 }
 
 bool ASkald_PlayerCharacter::ShouldProcessOverviewMouseInput() const
 {
-        if (bBattleCameraActive)
-        {
-                return false;
-        }
-
-        if (const APlayerController* PlayerController = Cast<APlayerController>(Controller))
-        {
-                return PlayerController->IsInputKeyDown(EKeys::RightMouseButton);
-        }
-
-        return false;
+        const auto* PC = Cast<APlayerController>(Controller);
+        return !bBattleCameraActive && !OverviewDiceCameraState.bActive && PC &&
+                PC->IsLocalController() && !PC->IsLookInputIgnored() &&
+                PC->IsInputKeyDown(EKeys::RightMouseButton) &&
+                FSlateApplication::IsInitialized() && FSlateApplication::Get().IsActive() &&
+                FSlateApplication::Get().GetPressedMouseButtons().Contains(EKeys::RightMouseButton);
 }
 
 FVector2D ASkald_PlayerCharacter::GetLockedOverviewPitchRange() const
@@ -279,12 +297,12 @@ void ASkald_PlayerCharacter::InitializeOverviewCamera()
         if (Controller)
         {
                 FRotator ControlRotation = Controller->GetControlRotation();
-                TargetRotation.Yaw = FMath::Clamp(ControlRotation.Yaw, OverviewMinYaw, OverviewMaxYaw);
+                TargetRotation.Yaw = FRotator::NormalizeAxis(ControlRotation.Yaw);
                 TargetRotation.Roll = 0.f;
                 Controller->SetControlRotation(TargetRotation);
         }
 
-        TargetRotation.Yaw = FMath::Clamp(TargetRotation.Yaw, OverviewMinYaw, OverviewMaxYaw);
+        TargetRotation.Yaw = FRotator::NormalizeAxis(TargetRotation.Yaw);
         TargetRotation.Roll = 0.f;
         DesiredOverviewRotation = TargetRotation;
         CurrentOverviewRotation = TargetRotation;
@@ -313,6 +331,7 @@ void ASkald_PlayerCharacter::Tick(float DeltaTime)
         {
                 if (bCameraTransitionActive)
                 {
+                        ApplyBattleMouseDragInput();
                         UpdateCameraTransition(DeltaTime);
                 }
                 else
@@ -342,8 +361,6 @@ void ASkald_PlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerIn
         PlayerInputComponent->BindAxis("MoveForward", this, &ASkald_PlayerCharacter::MoveForward);
         PlayerInputComponent->BindAxis("MoveRight", this, &ASkald_PlayerCharacter::MoveRight);
         PlayerInputComponent->BindAxis("MoveUp", this, &ASkald_PlayerCharacter::MoveUp);
-        PlayerInputComponent->BindAxis("Turn", this, &ASkald_PlayerCharacter::Turn);
-        PlayerInputComponent->BindAxis("LookUp", this, &ASkald_PlayerCharacter::LookUp);
         PlayerInputComponent->BindAxis("BattleRotate", this, &ASkald_PlayerCharacter::BattleRotateCamera);
         PlayerInputComponent->BindAxis("BattleZoom", this, &ASkald_PlayerCharacter::AdjustZoom);
 
@@ -365,25 +382,7 @@ void ASkald_PlayerCharacter::MoveForward(float Value)
                 return;
         }
 
-        if (FMath::IsNearlyZero(Value))
-        {
-                return;
-        }
-
-        const float DeltaTime = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f;
-        if (DeltaTime <= 0.f)
-        {
-                return;
-        }
-
-        const float PitchDelta = Value * OverviewKeyboardPitchSpeed * DeltaTime;
-        const float NewPitch = FMath::Clamp(DesiredOverviewRotation.Pitch + PitchDelta, OverviewMinPitch, OverviewMaxPitch);
-        DesiredOverviewRotation.Pitch = NewPitch;
-
-        if (!bOverviewCameraLocked)
-        {
-                OverviewDefaultPitch = NewPitch;
-        }
+        OverviewPanInput.X = Value;
 }
 
 void ASkald_PlayerCharacter::MoveRight(float Value)
@@ -399,20 +398,7 @@ void ASkald_PlayerCharacter::MoveRight(float Value)
                 return;
         }
 
-        if (FMath::IsNearlyZero(Value))
-        {
-                return;
-        }
-
-        const float DeltaTime = GetWorld() ? GetWorld()->GetDeltaSeconds() : 0.f;
-        if (DeltaTime <= 0.f)
-        {
-                return;
-        }
-
-        const float YawDelta = Value * OverviewKeyboardYawSpeed * DeltaTime;
-        const float NewYaw = FMath::Clamp(DesiredOverviewRotation.Yaw + YawDelta, OverviewMinYaw, OverviewMaxYaw);
-        DesiredOverviewRotation.Yaw = NewYaw;
+        OverviewPanInput.Y = Value;
 }
 
 void ASkald_PlayerCharacter::MoveUp(float Value)
@@ -455,8 +441,8 @@ void ASkald_PlayerCharacter::Turn(float Value)
                 return;
         }
 
-        const float YawDelta = Value * OverviewMouseYawSpeed;
-        const float NewYaw = FMath::Clamp(DesiredOverviewRotation.Yaw + YawDelta, OverviewMinYaw, OverviewMaxYaw);
+        const float YawDelta = Value * OverviewMouseYawSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit);
+        const float NewYaw = FRotator::NormalizeAxis(DesiredOverviewRotation.Yaw + YawDelta);
         DesiredOverviewRotation.Yaw = NewYaw;
 }
 
@@ -480,7 +466,7 @@ void ASkald_PlayerCharacter::LookUp(float Value)
                 return;
         }
 
-        const float PitchDelta = Value * OverviewMousePitchSpeed;
+        const float PitchDelta = Value * OverviewMousePitchSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit, true);
         const FVector2D PitchBounds = bOverviewCameraLocked
                 ? GetLockedOverviewPitchRange()
                 : FVector2D(OverviewMinPitch, OverviewMaxPitch);
@@ -496,7 +482,7 @@ void ASkald_PlayerCharacter::LookUp(float Value)
 
 void ASkald_PlayerCharacter::BattleRotateCamera(float Value)
 {
-        if (!bBattleCameraActive || FMath::IsNearlyZero(Value))
+        if (FMath::IsNearlyZero(Value))
         {
                 return;
         }
@@ -507,11 +493,18 @@ void ASkald_PlayerCharacter::BattleRotateCamera(float Value)
                 return;
         }
 
-        if (bBattleCameraLocked)
+        if (!bBattleCameraActive)
         {
-                bHasManuallyRotatedWhileLocked = true;
+                if (!OverviewDiceCameraState.bActive && Controller && !Controller->IsLookInputIgnored())
+                {
+                        DesiredOverviewRotation.Yaw = FRotator::NormalizeAxis(
+                                DesiredOverviewRotation.Yaw + Value * OverviewKeyboardYawSpeed * DeltaTime);
+                }
+                return;
         }
 
+        if (bCameraTransitionActive) ClearBattleCameraLock();
+        bHasManuallyRotatedWhileLocked = true;
         const float YawDelta = Value * BattleKeyboardYawSpeed * DeltaTime;
         DesiredBattleRotation.Yaw = FRotator::NormalizeAxis(DesiredBattleRotation.Yaw + YawDelta);
 }
@@ -529,7 +522,7 @@ void ASkald_PlayerCharacter::Select()
         {
                 if (Cast<ATerritory>(Hit.GetActor()))
                 {
-                        // ATerritory::HandleClicked already issues the RPC with toggle state
+                        // Overview presses are routed by the controller.
                         return;
                 }
         }
@@ -537,6 +530,11 @@ void ASkald_PlayerCharacter::Select()
 
 void ASkald_PlayerCharacter::HandleTerritorySelected(ATerritory* Territory)
 {
+        const auto* PC = Cast<ASkaldPlayerController>(Controller);
+        if (!PC || !PC->IsLocalController() || !PC->IsMyTurn() || bBattleCameraActive || OverviewDiceCameraState.bActive)
+        {
+                return;
+        }
         ATerritory* LocalSelection = Territory;
         if (Territory && !Territory->IsSelectionVisibleToLocalPlayer())
         {
@@ -588,12 +586,14 @@ void ASkald_PlayerCharacter::AdjustZoom(float Value)
 
 	if (bBattleCameraActive)
 {
-		const float TargetZoom = DesiredBattleZoom - (Value * BattleZoomStep);
+		if (bCameraTransitionActive) ClearBattleCameraLock();
+                bManualBattleZoom = true;
+                const float TargetZoom = DesiredBattleZoom - (Value * BattleZoomStep * SkaldCameraFactor(&USkaldGameUserSettings::CameraZoom));
 		DesiredBattleZoom = FMath::Clamp(TargetZoom, MinBattleZoom, MaxBattleZoom);
 	}
 	else
 {
-		const float TargetZoom = DesiredOverviewZoom - (Value * OverviewZoomStep);
+		const float TargetZoom = DesiredOverviewZoom - (Value * OverviewZoomStep * SkaldCameraFactor(&USkaldGameUserSettings::CameraZoom));
 		DesiredOverviewZoom = FMath::Clamp(TargetZoom, OverviewMinZoom, OverviewMaxZoom);
 	        }
 }
@@ -625,32 +625,9 @@ void ASkald_PlayerCharacter::ClearOverviewCameraFocus()
 {
         bOverviewCameraLocked = false;
         LockedOverviewTerritory.Reset();
-        RefreshOverviewPivot();
-        OverviewFocusLocation = OverviewWorldPivot;
-        DesiredOverviewRotation.Pitch = FMath::Clamp(OverviewDefaultPitch, OverviewMinPitch, OverviewMaxPitch);
-
-        if (!bBattleCameraActive && !OverviewDiceCameraState.bActive)
-        {
-                SetActorLocation(OverviewWorldPivot);
-
-                if (UCharacterMovementComponent* MovementComponent = GetCharacterMovement())
-                {
-                        MovementComponent->StopMovementImmediately();
-                }
-        }
-
-        if (Controller)
-        {
-                FRotator ControlRotation = Controller->GetControlRotation();
-                ControlRotation.Pitch = DesiredOverviewRotation.Pitch;
-                ControlRotation.Yaw = FMath::Clamp(ControlRotation.Yaw, OverviewMinYaw, OverviewMaxYaw);
-                ControlRotation.Roll = 0.f;
-                Controller->SetControlRotation(ControlRotation);
-
-                DesiredOverviewRotation.Yaw = ControlRotation.Yaw;
-                DesiredOverviewRotation.Roll = 0.f;
-                CurrentOverviewRotation = DesiredOverviewRotation;
-        }
+        // Deselect without jumping back to the original map centre.
+        OverviewFocusLocation = GetActorLocation();
+        OverviewDefaultPitch = DesiredOverviewRotation.Pitch;
 }
 
 bool ASkald_PlayerCharacter::BeginStrategicInitiativeCameraView()
@@ -686,12 +663,12 @@ bool ASkald_PlayerCharacter::BeginStrategicInitiativeCameraView()
                 FRotator ControlRotation = OverviewDiceCameraState.OriginalControlRotation;
                 ControlRotation.Pitch = OverviewDiceCameraPitch;
                 ControlRotation.Roll = 0.f;
-                ControlRotation.Yaw = FMath::Clamp(ControlRotation.Yaw, OverviewMinYaw, OverviewMaxYaw);
+                ControlRotation.Yaw = FRotator::NormalizeAxis(ControlRotation.Yaw);
                 Controller->SetControlRotation(ControlRotation);
 
                 DesiredOverviewRotation = ControlRotation;
                 DesiredOverviewRotation.Pitch = FMath::Clamp(DesiredOverviewRotation.Pitch, OverviewMinPitch, OverviewMaxPitch);
-                DesiredOverviewRotation.Yaw = FMath::Clamp(DesiredOverviewRotation.Yaw, OverviewMinYaw, OverviewMaxYaw);
+                DesiredOverviewRotation.Yaw = FRotator::NormalizeAxis(DesiredOverviewRotation.Yaw);
                 DesiredOverviewRotation.Roll = 0.f;
                 CurrentOverviewRotation = DesiredOverviewRotation;
         }
@@ -724,7 +701,7 @@ void ASkald_PlayerCharacter::EndStrategicInitiativeCameraView()
         {
                 FRotator ControlRotation = OverviewDiceCameraState.OriginalControlRotation;
                 ControlRotation.Pitch = FMath::Clamp(ControlRotation.Pitch, OverviewMinPitch, OverviewMaxPitch);
-                ControlRotation.Yaw = FMath::Clamp(ControlRotation.Yaw, OverviewMinYaw, OverviewMaxYaw);
+                ControlRotation.Yaw = FRotator::NormalizeAxis(ControlRotation.Yaw);
                 ControlRotation.Roll = 0.f;
                 Controller->SetControlRotation(ControlRotation);
 
@@ -766,12 +743,56 @@ void ASkald_PlayerCharacter::UpdateOverviewCamera(float DeltaTime)
         const float InterpZoom = FMath::FInterpTo(CurrentArmLength, DesiredOverviewZoom, DeltaTime, OverviewZoomInterpSpeed);
         CameraBoom->TargetArmLength = FMath::Clamp(InterpZoom, OverviewMinZoom, OverviewMaxZoom);
 
+        // Consume one frame of axes so a UI-only dialog cannot leave the camera drifting.
+        const FVector2D Pan = OverviewPanInput.SizeSquared() > 1.0 ? OverviewPanInput.GetSafeNormal() : OverviewPanInput;
+        OverviewPanInput = FVector2D::ZeroVector;
+        auto* PC = Cast<APlayerController>(Controller);
+        if (!PC || !PC->IsLocalController() || OverviewDiceCameraState.bActive)
+        {
+                bTrackingOverviewPointer = false;
+                return;
+        }
+
+        // Sample the visible pointer once. Captured mouse axes may be absent in GameAndUI.
+        float X = 0.f, Y = 0.f;
+        if (ShouldProcessOverviewMouseInput() && PC->GetMousePosition(X, Y))
+        {
+                const FVector2D Pointer(X, Y);
+                if (bTrackingOverviewPointer)
+                {
+                        const FVector2D Delta = Pointer - PreviousOverviewPointer;
+                        Turn(Delta.X * 0.25f);
+                        LookUp(-Delta.Y * 0.20f);
+                }
+                PreviousOverviewPointer = Pointer;
+                bTrackingOverviewPointer = true;
+        }
+        else
+        {
+                bTrackingOverviewPointer = false;
+        }
+
+        if (!Pan.IsNearlyZero() && !PC->IsMoveInputIgnored())
+        {
+                // Release auto-focus in place and retain the selected territory.
+                bOverviewCameraLocked = false;
+                LockedOverviewTerritory.Reset();
+                const FVector Direction = FRotator(0.f, CurrentOverviewRotation.Yaw, 0.f)
+                        .RotateVector(FVector(Pan.X, Pan.Y, 0.f));
+                const float ZoomAlpha = FMath::GetRangePct(OverviewMinZoom, OverviewMaxZoom, CameraBoom->TargetArmLength);
+                AddActorWorldOffset(Direction * OverviewPanSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraPan) * (1.f + ZoomAlpha) * DeltaTime);
+        }
+
         if (bOverviewCameraLocked)
         {
                 FVector DesiredLocation = OverviewFocusLocation;
                 if (ATerritory* Territory = LockedOverviewTerritory.Get())
                 {
-                        DesiredLocation = Territory->GetActorLocation() + (FVector::UpVector * OverviewFocusHeight);
+                        // Project the elevated boom pivot back along the camera's view ray.
+                        // This keeps the selected territory centred when rotating or tilting.
+                        const FVector View = CurrentOverviewRotation.Vector();
+                        DesiredLocation = Territory->GetActorLocation() -
+                                View * (OverviewFocusHeight / FMath::Max(0.1, -double(View.Z)));
                 }
                 else
                 {
@@ -793,7 +814,7 @@ void ASkald_PlayerCharacter::UpdateOverviewCamera(float DeltaTime)
                 DesiredOverviewRotation.Pitch = FMath::Clamp(DesiredOverviewRotation.Pitch, OverviewMinPitch, OverviewMaxPitch);
         }
 
-        DesiredOverviewRotation.Yaw = FMath::Clamp(DesiredOverviewRotation.Yaw, OverviewMinYaw, OverviewMaxYaw);
+        DesiredOverviewRotation.Yaw = FRotator::NormalizeAxis(DesiredOverviewRotation.Yaw);
         DesiredOverviewRotation.Roll = 0.f;
 
         CurrentOverviewRotation = FMath::RInterpTo(CurrentOverviewRotation, DesiredOverviewRotation, DeltaTime, OverviewRotationInterpSpeed);
@@ -820,6 +841,8 @@ void ASkald_PlayerCharacter::SetBattleCameraActive(bool bActive)
                 }
                 return;
         }
+        bTrackingOverviewPointer = false;
+        OverviewPanInput = FVector2D::ZeroVector;
 
         if (!CameraBoom)
         {
@@ -831,6 +854,8 @@ void ASkald_PlayerCharacter::SetBattleCameraActive(bool bActive)
         if (bActive)
         {
                 ClearOverviewCameraFocus();
+                bManualBattleZoom = false;
+                bHasManuallyRotatedWhileLocked = false;
 
                 CachedDefaultArmLength = CameraBoom->TargetArmLength;
                 CachedDefaultBoomRotation = CameraBoom->GetRelativeRotation();
@@ -910,27 +935,35 @@ void ASkald_PlayerCharacter::FocusCameraOnActor(AActor* FocusActor)
                 return;
         }
 
+        // Reconciliation often re-sends the same focus. Respect manual orbit.
+        if (bBattleCameraLocked && LockedBattleActor.Get() == FocusActor)
+        {
+                return;
+        }
+        const bool KeepOrbit = bHasManuallyRotatedWhileLocked;
         LockedBattleActor = FocusActor;
         bBattleCameraLocked = true;
-        bHasManuallyRotatedWhileLocked = false;
         BattleCameraVelocity = FVector::ZeroVector;
-
-        DesiredBattleZoom = FMath::Clamp(LockedBattleZoom, MinBattleZoom, MaxBattleZoom);
-
-        if (bAutoFaceLockTarget)
+        const FVector Target = FocusActor->GetActorLocation() + GetBattleLockWorldOffset(FocusActor);
+        const float Distance = FVector::Dist2D(GetActorLocation(), Target);
+        const float Zoom = FMath::Clamp(bManualBattleZoom ? DesiredBattleZoom : LockedBattleZoom,
+                                          MinBattleZoom, MaxBattleZoom);
+        FRotator Facing = CurrentBattleRotation;
+        if (!KeepOrbit)
         {
-                const FRotator TargetRotation = FocusActor->GetActorRotation();
-                DesiredBattleRotation.Yaw = TargetRotation.Yaw + LockedBattleYawOffset;
+                if (bAutoFaceLockTarget) Facing.Yaw = FocusActor->GetActorRotation().Yaw + LockedBattleYawOffset;
+                Facing.Pitch = FMath::Clamp(LockedBattlePitch, MinBattlePitch, MaxBattlePitch);
         }
-
-        const float ClampedPitch = FMath::Clamp(LockedBattlePitch, MinBattlePitch, MaxBattlePitch);
-        DesiredBattleRotation.Pitch = ClampedPitch;
-        DesiredBattleRotation.Roll = 0.f;
+        Facing.Roll = 0.f;
+        const float Duration = FMath::Clamp(.26f + Distance / 3600.f, .26f, .88f);
+        StartCameraTransition(Target, Facing, Zoom, Duration);
+        FocusLift = FMath::Min(FMath::Max(0.f, MaxBattleZoom - FMath::Max(CameraTransitionStartZoom, Zoom)),
+                               FMath::Clamp((Distance - 325.f) * .48f, 0.f, 780.f));
 }
 
 void ASkald_PlayerCharacter::ClearCameraFocus()
 {
-        ClearBattleCameraLock();
+        if (bBattleCameraLocked) ClearBattleCameraLock();
 }
 
 float ASkald_PlayerCharacter::GetCurrentBattleCameraZoom() const
@@ -952,6 +985,7 @@ void ASkald_PlayerCharacter::StartCameraTransition(const FVector& TargetLocation
         CameraTransitionTargetRotation = TargetRotation;
         CameraTransitionStartZoom = GetCurrentBattleCameraZoom();
         CameraTransitionTargetZoom = FMath::Clamp(TargetZoom, MinBattleZoom, MaxBattleZoom);
+        FocusLift = 0.f;
         CameraTransitionElapsed = 0.f;
         CameraTransitionDuration = SanitisedDuration;
         bCameraTransitionActive = true;
@@ -971,19 +1005,29 @@ void ASkald_PlayerCharacter::UpdateCameraTransition(float DeltaTime)
         const float Duration = FMath::Max(CameraTransitionDuration, KINDA_SMALL_NUMBER);
         const float Alpha = FMath::Clamp(CameraTransitionElapsed / Duration, 0.f, 1.f);
 
-        const FVector NewLocation = FMath::Lerp(CameraTransitionStartLocation, CameraTransitionTargetLocation, Alpha);
+        if (bBattleCameraLocked)
+        {
+                AActor* Target = LockedBattleActor.Get();
+                if (!Target) { ClearBattleCameraLock(); return; }
+                CameraTransitionTargetLocation = Target->GetActorLocation() + GetBattleLockWorldOffset(Target);
+        }
+        const float Delay = FocusLift > 0.f ? .18f : 0.f;
+        const float Progress = FMath::SmoothStep(Delay, 1.f, Alpha);
+        const FVector NewLocation = FMath::Lerp(CameraTransitionStartLocation, CameraTransitionTargetLocation, Progress);
         SetActorLocation(NewLocation);
 
         const FQuat StartQuat = CameraTransitionStartRotation.Quaternion();
         const FQuat TargetQuat = CameraTransitionTargetRotation.Quaternion();
-        const FQuat BlendedQuat = FQuat::Slerp(StartQuat, TargetQuat, Alpha).GetNormalized();
+        const FQuat BlendedQuat = FQuat::Slerp(StartQuat, TargetQuat, Progress).GetNormalized();
         const FRotator NewRotation = BlendedQuat.Rotator();
 
         DesiredBattleRotation = NewRotation;
         CurrentBattleRotation = NewRotation;
 
-        const float NewZoom = FMath::Lerp(CameraTransitionStartZoom, CameraTransitionTargetZoom, Alpha);
-        DesiredBattleZoom = NewZoom;
+        const float Arc = FMath::SmoothStep(0.f, .36f, Alpha) * (1.f - FMath::SmoothStep(.48f, 1.f, Alpha));
+        const float NewZoom = FMath::Lerp(CameraTransitionStartZoom, CameraTransitionTargetZoom, Progress)
+                            + FocusLift * Arc;
+        DesiredBattleZoom = CameraTransitionTargetZoom;
 
         if (CameraBoom)
         {
@@ -998,7 +1042,7 @@ void ASkald_PlayerCharacter::UpdateCameraTransition(float DeltaTime)
                 DesiredBattleRotation = CameraTransitionTargetRotation;
                 CurrentBattleRotation = CameraTransitionTargetRotation;
 
-                        if (CameraBoom)
+                if (CameraBoom)
                 {
                         CameraBoom->SetWorldRotation(CameraTransitionTargetRotation);
                         CameraBoom->TargetArmLength = CameraTransitionTargetZoom;
@@ -1052,7 +1096,7 @@ void ASkald_PlayerCharacter::UpdateBattleCamera(float DeltaTime)
         const FRotator YawRotation(0.f, CurrentBattleRotation.Yaw, 0.f);
         const FVector ForwardVector = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::X);
         const FVector RightVector = FRotationMatrix(YawRotation).GetUnitAxis(EAxis::Y);
-        FVector DesiredVelocity = (ForwardVector * BattleMoveInput.X + RightVector * BattleMoveInput.Y) * BattlePanSpeed;
+        const FVector DesiredVelocity = (ForwardVector * BattleMoveInput.X + RightVector * BattleMoveInput.Y).GetClampedToMaxSize(1.f) * BattlePanSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraPan);
 
         BattleCameraVelocity = FMath::VInterpTo(BattleCameraVelocity, DesiredVelocity, DeltaTime, BattlePanSmoothing);
 
@@ -1072,13 +1116,11 @@ void ASkald_PlayerCharacter::ClearBattleCameraLock()
         bBattleCameraLocked = false;
         LockedBattleActor = nullptr;
         BattleCameraVelocity = FVector::ZeroVector;
-        bHasManuallyRotatedWhileLocked = false;
-        bBattleRightMouseDragActive = false;
-
-        DesiredBattleZoom = FMath::Clamp(DefaultBattleZoom, MinBattleZoom, MaxBattleZoom);
-        const float ClampedPitch = FMath::Clamp(DefaultBattlePitch, MinBattlePitch, MaxBattlePitch);
-        DesiredBattleRotation.Pitch = ClampedPitch;
-        DesiredBattleRotation.Roll = 0.f;
+        bCameraTransitionActive = false;
+        FocusLift = 0.f;
+        // Releasing a fighter must not pull the view back to its spawn pose.
+        DesiredBattleZoom = GetCurrentBattleCameraZoom();
+        DesiredBattleRotation = CurrentBattleRotation;
 }
 
 FVector ASkald_PlayerCharacter::GetBattleLockWorldOffset(const AActor* FocusActor) const

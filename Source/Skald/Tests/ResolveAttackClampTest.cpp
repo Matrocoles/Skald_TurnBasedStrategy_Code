@@ -7,7 +7,7 @@
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldResolveAttackClampTest, "Skald.GridBattle.ResolveAttackClamp", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSkaldResolveAttackClampTest::RunTest(const FString& Parameters) {
   FFighter Attacker;
-  Attacker.Stats.AttackDice = 1;
+  Attacker.Stats.AttackDice = 6;
   Attacker.Stats.AttackDamage = 6;
 
   FFighter Defender;

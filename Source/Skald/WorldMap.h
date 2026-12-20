@@ -136,7 +136,7 @@ public:
 
   /** Generate territories from the assigned data table. */
   UFUNCTION(BlueprintCallable, Category = "WorldMap")
-  bool GenerateTerritoriesFromTable();
+  bool GenerateTerritoriesFromTable(bool bCanonicalAtlas = false);
 
   /** Find a path across friendly territories from one territory to another. */
   UFUNCTION(BlueprintCallable, Category = "WorldMap")

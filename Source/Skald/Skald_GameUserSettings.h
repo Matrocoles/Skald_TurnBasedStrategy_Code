@@ -5,7 +5,7 @@
 #include "Skald_GameUserSettings.generated.h"
 
 /**
- * Custom user settings storing pacing options for AI behaviour.
+ * Persistent local presentation, camera, volume and host AI timing options.
  */
 UCLASS()
 class SKALD_API USkaldGameUserSettings : public UGameUserSettings {
@@ -34,6 +34,28 @@ public:
   float GetEnemyTurnStepDelay() const { return EnemyTurnStepDelay; }
   float GetBattleActionDelay() const { return BattleActionDelay; }
 
+  UPROPERTY(Config)
+  float MasterGain = 1.f;
+  UPROPERTY(Config)
+  float CameraPan = 1.f;
+  UPROPERTY(Config)
+  float CameraOrbit = 1.f;
+  UPROPERTY(Config)
+  float CameraZoom = 1.f;
+  UPROPERTY(Config)
+  float CameraShakeScale = 1.f;
+  UPROPERTY(Config)
+  bool bInvertPitch = false;
+  UPROPERTY(Config)
+  bool bFocusedDice = true;
+  UPROPERTY(Config)
+  float FaceHold = 1.10f;
+
+  UPROPERTY(Config)
+  bool bAppliedDicePacing = false;
+
+  virtual void LoadSettings(bool bForceReload = false) override;
+  void ApplyAudio(UWorld *World) const;
   void SetEnemyTurnStepDelay(float InDelay);
   void SetBattleActionDelay(float InDelay);
 

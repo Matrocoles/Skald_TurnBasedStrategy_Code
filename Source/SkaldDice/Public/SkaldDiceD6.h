@@ -25,12 +25,15 @@ public:
     void InitialiseFromConfig(const UDiceRollConfig* InConfig);
     void SetOwningRollId(const FGuid& InRollId) { OwningRollId = InRollId; }
     FGuid GetOwningRollId() const { return OwningRollId; }
-    void SetDesiredFaceValue(int32 InDesiredValue);
-    void SetShouldSnapToDesired(bool bEnable);
     void ApplyTint(const FLinearColor& Tint, FName TintParameterName);
     void LaunchDie(const FVector& Position, const FRotator& Rotation, const FVector& LinearImpulse, const FVector& AngularImpulse);
-    void ForceFaceValue(int32 TargetValue, bool bBroadcastResult = true);
+    void PreparePresentation();
+    void SetPresentationPose(const FTransform& Pose, bool bImmediate);
+    bool HasValidFaceMappings() const;
+    void FinalizePhysicalFace(int32 FaceValue);
     int32 SampleFaceValue() const;
+    int32 FaceAlongAxis(const FVector& Axis) const;
+    FLinearColor GetPresentationTint() const { return PresentationTint; }
 
     bool HasSettled() const { return bSettled; }
     int32 GetResolvedValue() const { return ResolvedValue; }
@@ -50,8 +53,6 @@ protected:
 
     bool bSettled = false;
     int32 ResolvedValue = 1;
-    int32 DesiredValue = INDEX_NONE;
-    bool bBroadcastSettlement = false;
 
     UPROPERTY()
     const UDiceRollConfig* CachedConfig;
@@ -70,6 +71,10 @@ private:
     void ValidateFaceMappings();
     void StabiliseAfterSettlement();
 
+    FLinearColor PresentationTint = FLinearColor::White;
     bool bHasValidatedFaceMappings = false;
-    bool bSnapToDesiredValue = true;
+    bool bPresentationOnly = false;
+    float PresentationAlpha = 1.f;
+    FTransform PresentationFrom;
+    FTransform PresentationTarget;
 };

@@ -8,6 +8,9 @@
 #include "WorldMap.h"
 #include "Territory.h"
 #include "Skald_PlayerState.h"
+#include "Skald_TurnManager.h"
+#include "Skald_GameMode.h"
+#include "Skald_GameState.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
     FSkaldDeployUnitsValidationFeedbackTest,
@@ -34,6 +37,42 @@ bool FSkaldDeployUnitsValidationFeedbackTest::RunTest(const FString&)
     UTestHUDWidget* HUD = NewObject<UTestHUDWidget>(PC);
     PC->SetHUD(HUD);
 
+    ATurnManager* TM = World->SpawnActor<ATurnManager>();
+    ASkaldPlayerState* PS1 = World->SpawnActor<ASkaldPlayerState>();
+    if (!TestNotNull(TEXT("TurnManager"), TM) ||
+        !TestNotNull(TEXT("PlayerState"), PS1))
+    {
+        return false;
+    }
+    PC->PlayerState = PS1;
+    PS1->SetPlayerId(1);
+    PS1->SetOwner(PC);
+    TM->RegisterController(PC);
+    ASkaldGameMode* GameMode = World->SpawnActor<ASkaldGameMode>();
+    if (!TestNotNull(TEXT("GameMode"), GameMode))
+    {
+        return false;
+    }
+    Skald::Tests::AttachGameModeToWorld(World, GameMode);
+    ASkaldGameState* GameState = GameMode->GetGameState<ASkaldGameState>();
+    if (!TestNotNull(TEXT("GameState"), GameState))
+    {
+        return false;
+    }
+    GameState->AddPlayerState(PS1);
+    AWorldMap* InitialMap = World->SpawnActor<AWorldMap>();
+    ATerritory* Terr = World->SpawnActor<ATerritory>();
+    if (!TestNotNull(TEXT("Initial world map"), InitialMap) ||
+        !TestNotNull(TEXT("Territory"), Terr))
+    {
+        return false;
+    }
+    Terr->TerritoryID = 42;
+    InitialMap->Territories = {Terr};
+    TM->StartTurns(PC);
+    InitialMap->Destroy();
+    PS1->DeployableUnits = 5;
+
     // Missing world map
     PC->ServerDeployUnits(1, 1);
     TestTrue(TEXT("Missing map error"), HUD->LastError.Contains(TEXT("World map")));
@@ -47,13 +86,8 @@ bool FSkaldDeployUnitsValidationFeedbackTest::RunTest(const FString&)
 
     // Setup players and territory for ownership/units tests
     HUD->LastError.Empty();
-    ATerritory* Terr = World->SpawnActor<ATerritory>();
-    ASkaldPlayerState* PS1 = World->SpawnActor<ASkaldPlayerState>();
     ASkaldPlayerState* PS2 = World->SpawnActor<ASkaldPlayerState>();
-    PC->PlayerState = PS1;
-    PS1->SetPlayerId(1);
     PS2->SetPlayerId(2);
-    Terr->TerritoryID = 42;
     Terr->OwningPlayer = PS2;
     WM->Territories = {Terr};
     PS1->DeployableUnits = 5;

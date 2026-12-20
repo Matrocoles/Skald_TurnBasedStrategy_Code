@@ -15,6 +15,7 @@
 #include "WorldMap.h"
 #include "Math/UnrealMathUtility.h"
 
+#include "Engine/Level.h"
 #include "Engine/World.h"
 
 namespace {
@@ -41,6 +42,10 @@ void ConfigureController(ASkaldPlayerController *Controller, ASkaldPlayerState *
                          int32 PlayerId, const FString &DisplayName, int32 Initiative) {
   if (!Controller || !PlayerState) {
     return;
+  }
+  if (APlayerState *ExistingState = Controller->PlayerState;
+      ExistingState && ExistingState != PlayerState) {
+    ExistingState->Destroy();
   }
   Controller->PlayerState = PlayerState;
   PlayerState->SetOwner(Controller);
@@ -89,7 +94,6 @@ bool FArmyPlacementInitiativeOrderTest::RunTest(const FString &Parameters) {
   }
 
   Skald::Tests::AttachGameModeToWorld(World, GameMode);
-  GameMode->InitGameState();
   ASkaldGameState *GameState = GameMode->GetGameState<ASkaldGameState>();
   TestNotNull(TEXT("GameState initialised"), GameState);
   if (!GameState) {
@@ -213,7 +217,6 @@ bool FAIArmyPlacementAutoAdvanceTest::RunTest(const FString &Parameters) {
   }
 
   Skald::Tests::AttachGameModeToWorld(World, GameMode);
-  GameMode->InitGameState();
   ASkaldGameState *GameState = GameMode->GetGameState<ASkaldGameState>();
   TestNotNull(TEXT("GameState initialised"), GameState);
   if (!GameState) {
@@ -246,6 +249,7 @@ bool FAIArmyPlacementAutoAdvanceTest::RunTest(const FString &Parameters) {
   TurnManager->RegisterController(HumanController);
 
   FSkaldGameModeAutomationAccessor::BeginArmyPlacementPhase(GameMode);
+  Skald::Tests::TickAutomationTimers(*World, 4, 0.1f);
 
   const int32 HumanIndex = GameState->FindTurnIndexForStableId(HumanState->GetStablePlayerId());
   TestTrue(TEXT("Human player index valid"), HumanIndex != INDEX_NONE);
@@ -317,7 +321,6 @@ bool FAIArmyPlacementFailsafeRespectsHumanTest::RunTest(
   }
 
   Skald::Tests::AttachGameModeToWorld(World, GameMode);
-  GameMode->InitGameState();
   ASkaldGameState *GameState = GameMode->GetGameState<ASkaldGameState>();
   TestNotNull(TEXT("GameState initialised"), GameState);
   if (!GameState) {
@@ -350,6 +353,7 @@ bool FAIArmyPlacementFailsafeRespectsHumanTest::RunTest(
   TurnManager->RegisterController(HumanController);
 
   FSkaldGameModeAutomationAccessor::BeginArmyPlacementPhase(GameMode);
+  Skald::Tests::TickAutomationTimers(*World, 4, 0.1f);
 
   const int32 HumanIndex = GameState->FindTurnIndexForStableId(HumanState->GetStablePlayerId());
   TestTrue(TEXT("Human player index valid"), HumanIndex != INDEX_NONE);
@@ -426,7 +430,6 @@ bool FInitializeWorldSingleInitiativeRollTest::RunTest(const FString &Parameters
   }
 
   Skald::Tests::AttachGameModeToWorld(World, GameMode);
-  GameMode->InitGameState();
   ASkaldGameState *GameState = GameMode->GetGameState<ASkaldGameState>();
   TestNotNull(TEXT("GameState initialised"), GameState);
   if (!GameState) {
@@ -483,6 +486,55 @@ bool FInitializeWorldSingleInitiativeRollTest::RunTest(const FString &Parameters
   return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+    FSkaldGameModeShutdownInitializationTest,
+    "Skald.GameMode.ShutdownBlocksInitialization",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldGameModeShutdownInitializationTest::RunTest(const FString &Parameters) {
+  Skald::Tests::FScopedAutomationTestWorld TestWorld;
+  UWorld *World = TestWorld.Get();
+  if (!TestNotNull(TEXT("World"), World)) {
+    return false;
+  }
+
+  ASkaldGameMode *GameMode = World->SpawnActor<ASkaldGameMode>();
+  ASkaldPlayerController *Controller = World->SpawnActor<ASkaldPlayerController>();
+  AWorldMap *Map = World->SpawnActor<AWorldMap>();
+  if (!TestNotNull(TEXT("Game mode"), GameMode) ||
+      !TestNotNull(TEXT("Controller"), Controller) ||
+      !TestNotNull(TEXT("World map"), Map)) {
+    return false;
+  }
+
+  TestTrue(TEXT("Live world permits initialization"),
+           GameMode->CanAdvanceWorldInitialization());
+  Map->GetLevel()->bIsBeingRemoved = true;
+  TestFalse(TEXT("Map refuses to spawn into a removed level"),
+            Map->GenerateTerritoriesFromTable());
+  Map->GetLevel()->bIsBeingRemoved = false;
+
+  GameMode->bAwaitingStrategicInitiativeInput = true;
+  World->BeginTearingDown();
+  GameMode->Logout(Controller);
+  GameMode->ResolveStrategicInitiativePhase();
+  GameMode->RequestWorldMapRetry();
+  GameMode->HandleWorldMapRetry();
+  GameMode->TryInitializeWorldAndStart();
+
+  TestTrue(TEXT("Shutdown leaves initiative unresolved"),
+           GameMode->bAwaitingStrategicInitiativeInput);
+  TestFalse(TEXT("Shutdown rejects direct initialization"),
+            GameMode->InitializeWorld());
+  TestFalse(TEXT("Shutdown does not schedule world-map retries"),
+            World->GetTimerManager().TimerExists(GameMode->WorldMapRetryHandle));
+  TestFalse(TEXT("Shutdown does not schedule initialization retries"),
+            World->GetTimerManager().TimerExists(GameMode->RetryInitTimerHandle));
+  TestFalse(TEXT("World map refuses to spawn during teardown"),
+            Map->GenerateTerritoriesFromTable());
+  return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldGameModeRetryInitTimerTest,
                                  "Skald.GameMode.RetryInitTimerPersists",
                                  EAutomationTestFlags::EditorContext |
@@ -511,7 +563,6 @@ bool FSkaldGameModeRetryInitTimerTest::RunTest(const FString &Parameters) {
   }
 
   Skald::Tests::AttachGameModeToWorld(World, GameMode);
-  GameMode->InitGameState();
   ASkaldGameState *GameState = GameMode->GetGameState<ASkaldGameState>();
   TestNotNull(TEXT("GameState initialised"), GameState);
   if (!GameState) {
@@ -520,6 +571,10 @@ bool FSkaldGameModeRetryInitTimerTest::RunTest(const FString &Parameters) {
 
   SetObjectProperty(GameMode, TEXT("TurnManager"), TurnManager);
 
+  if (APlayerState *ExistingState = Controller->PlayerState;
+      ExistingState && ExistingState != PlayerState) {
+    ExistingState->Destroy();
+  }
   Controller->PlayerState = PlayerState;
   PlayerState->SetOwner(Controller);
   PlayerState->bIsAI = true;

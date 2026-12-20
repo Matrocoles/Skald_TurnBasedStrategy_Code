@@ -145,8 +145,7 @@ ASkald_BattleGameMode *ASkaldAIController::ResolveBattleGameMode() const {
   return nullptr;
 }
 
-void ASkaldAIController::BeginPlay() {
-  Super::BeginPlay();
+void ASkaldAIController::RefreshPacing() {
 
   if (const USkaldGameUserSettings *Settings =
           USkaldGameUserSettings::GetSkaldGameUserSettings()) {
@@ -157,6 +156,11 @@ void ASkaldAIController::BeginPlay() {
         FMath::Max(Settings->GetBattleActionDelay(),
                    USkaldGameUserSettings::MinimumBattleActionDelay);
   }
+}
+
+void ASkaldAIController::BeginPlay() {
+  Super::BeginPlay();
+  RefreshPacing();
 
   USkaldGameInstance *GameInstance = GetGameInstance<USkaldGameInstance>();
   if (GameInstance) {
@@ -238,7 +242,8 @@ void ASkaldAIController::HandlePrepareForBattlePromptDirect(
 void ASkaldAIController::ProcessPrepareForBattlePrompt(
     const FPrepareForBattlePromptData &PromptData) {
   
-  if (bAutoRetreatPending) {
+  ATurnManager* Manager = GetTurnManager();
+  if (bAutoRetreatPending || !HasAuthority() || !IsValid(Manager)) {
     return;
   }
 
@@ -250,12 +255,25 @@ void ASkaldAIController::ProcessPrepareForBattlePrompt(
            TEXT("AI controller %s initiating retreat from prepare-for-battle prompt."),
            *GetName());
     bAutoRetreatPending = true;
-    ServerRequestRetreat();
+    GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this,
+        [this, Manager = TWeakObjectPtr<ATurnManager>(Manager), PromptData]() {
+          if (Manager.IsValid()) {
+            const FS_BattlePayload& Pending = Manager->GetPendingBattlePreparation();
+            if (Pending.FromTerritoryID == PromptData.AttackingTerritoryID &&
+                Pending.TargetTerritoryID == PromptData.DefendingTerritoryID) {
+              Manager->RequestDefenderRetreat(this);
+            }
+          }
+          bAutoRetreatPending = false;
+        }));
     break;
   case EAIPrepareForBattleDecision::Ready:
     UE_LOG(LogSkaldReady, Verbose,
            TEXT("AI controller %s auto-readying for battle."), *GetName());
-    ServerSetReadyForBattle(true);
+    if (const ASkaldPlayerState* State = GetPlayerState<ASkaldPlayerState>()) {
+      const int32 StableId = State->GetStablePlayerId();
+      Manager->NotifyPlayerReadyForBattle(StableId > 0 ? StableId : State->GetPlayerId(), true);
+    }
     break;
   default:
     break;
@@ -284,7 +302,10 @@ void ASkaldAIController::EndTurn() {
   bPostBattlePauseActive = false;
   AttacksInitiatedThisPhase = 0;
   ClearEnemyTurnStatus();
-  Super::EndTurn();
+  if (HasAuthority() && IsValid(TurnManager) &&
+      TurnManager->GetActiveController() == this) {
+    TurnManager->AdvanceTurn();
+  }
 }
 
 void ASkaldAIController::MakeAIDecision() { ProcessCurrentPhase(); }
@@ -416,6 +437,14 @@ void ASkaldAIController::ProcessCurrentPhase() {
     bAwaitingBattleTransition = false;
   }
 
+  const ETurnPhase Phase = TurnManager->GetCurrentPhase();
+  if (Phase == ETurnPhase::Revolt) {
+    UE_LOG(LogSkald, Log, TEXT("AI decision completed in %d steps"),
+           DecisionIterationCount);
+    EndTurn();
+    return;
+  }
+
   if (DecisionIterationCount >= MaxAIIterations) {
     UE_LOG(LogSkald, Warning,
            TEXT("AI decision hit iteration limit (%d)"), MaxAIIterations);
@@ -442,6 +471,7 @@ void ASkaldAIController::ProcessCurrentPhase() {
     return;
   }
 
+  if (PS->bTabletopSetup) return;
   if (bAnimatingArmyPlacement) {
     return;
   }
@@ -450,17 +480,10 @@ void ASkaldAIController::ProcessCurrentPhase() {
     return;
   }
 
-  const ETurnPhase Phase = TurnManager->GetCurrentPhase();
   if (Phase != ETurnPhase::Attack) {
     bPostBattleEvaluationPending = false;
     bPostBattlePauseActive = false;
     AttacksInitiatedThisPhase = 0;
-  }
-  if (Phase == ETurnPhase::Revolt) {
-    UE_LOG(LogSkald, Log, TEXT("AI decision completed in %d steps"),
-           DecisionIterationCount);
-    EndTurn();
-    return;
   }
 
   if (Phase == ETurnPhase::ArmyPlacement) {
@@ -1058,7 +1081,8 @@ void ASkaldAIController::ExecuteStrategicReinforcements(
   Targets.Reserve(CachedStrategicContext.OwnedTerritories.Num());
 
   for (ATerritory *Territory : CachedStrategicContext.OwnedTerritories) {
-    if (!Territory) {
+    // Apply the same reinforcement location rule as ServerDeployUnits.
+    if (!Territory || !Territory->bIsCapital) {
       continue;
     }
 
@@ -1131,11 +1155,12 @@ bool ASkaldAIController::EvaluateBestStrategicAttack(
 
   for (ATerritory *Source : CachedStrategicContext.OwnedTerritories) {
     if (!Source || Source->OwningPlayer != InPlayerState ||
-        Source->ArmyUnits <= 1) {
+        Source->MobilePoints() <= 0) {
       continue;
     }
 
-    const int32 SourceUnits = Source->ArmyUnits;
+    // DetermineArmyToSend reserves one unit internally.
+    const int32 SourceUnits = Source->MobilePoints() + 1;
     const int32 SourceEnemyPressure =
         CachedStrategicContext.EnemyPressure.FindRef(Source);
     const bool bSourceBorder =
@@ -1390,12 +1415,12 @@ bool ASkaldAIController::ExecuteStrategicMovement(AWorldMap *WorldMap,
 
   for (ATerritory *Source : CachedStrategicContext.OwnedTerritories) {
     if (!Source || Source->OwningPlayer != InPlayerState ||
-        Source->ArmyUnits <= 1) {
+        Source->MobilePoints() <= 0) {
       continue;
     }
 
     const int32 SourceReserve = ComputeSourceReserve(Source);
-    const int32 MaxMovable = Source->ArmyUnits - SourceReserve;
+    const int32 MaxMovable = FMath::Min(Source->MobilePoints(), Source->ArmyUnits - SourceReserve);
     if (MaxMovable <= 0) {
       continue;
     }
@@ -2326,8 +2351,12 @@ ASkaldAIController::TryUseFactionAbilityBeforeAttack(AFighterPawn *Fighter,
     return EAIAttackAbilityResult::None;
   }
 
-  if (!ShouldTriggerAbilityForAttack(Fighter, Target, *AbilityState,
-                                     Targeting)) {
+  const bool bAttackWithAbility =
+      Targeting.bPerformAttack &&
+      (Targeting.CommandMode == EBattleCommandMode::AbilityTargetEnemy ||
+       Targeting.CommandMode == EBattleCommandMode::AbilityTargetCell);
+  if ((bAttackWithAbility && !Fighter->CanStartAbilityAttack(Target, Targeting.RangeOverride)) ||
+      !ShouldTriggerAbilityForAttack(Fighter, Target, *AbilityState, Targeting)) {
     AbilityComponent->ClearPendingAbilityContext();
     return EAIAttackAbilityResult::None;
   }
@@ -2342,19 +2371,13 @@ ASkaldAIController::TryUseFactionAbilityBeforeAttack(AFighterPawn *Fighter,
     return EAIAttackAbilityResult::None;
   }
 
-  if (AbilityCost == ESkaldAbilityCostType::Action) {
-    Fighter->TryRestoreAction();
-  }
-
   UE_LOG(LogSkaldBattle, Verbose,
          TEXT("[AI] Triggered ability %s before attack for %s"),
          *AbilityId.ToString(), *Fighter->GetHumanReadableName());
 
-  if (Targeting.CommandMode == EBattleCommandMode::AbilityTargetEnemy) {
-    Fighter->PerformAttack(Target);
-    if (AbilityId == TEXT("Ability_Elf_Line")) {
-      Fighter->TryRestoreAction();
-    }
+  if (bAttackWithAbility) {
+    Fighter->PerformAbilityAttack(Target, Targeting.RangeOverride,
+                                  AbilityCost == ESkaldAbilityCostType::Action);
     return EAIAttackAbilityResult::AbilityTriggeredAttackExecuted;
   }
 
@@ -2379,7 +2402,6 @@ bool ASkaldAIController::TryUseMovementAbility(AFighterPawn *Fighter,
   }
 
   const FName AbilityId = AbilityState->Definition.AbilityId;
-  const ESkaldAbilityCostType AbilityCost = AbilityState->Definition.CostType;
   if (ResolveFactionAbilityCategory(AbilityId, AbilityCategoryTable) !=
       EAIFactionAbilityCategory::MovementBuff) {
     return false;
@@ -2440,10 +2462,6 @@ bool ASkaldAIController::TryUseMovementAbility(AFighterPawn *Fighter,
     return false;
   }
 
-  if (AbilityCost == ESkaldAbilityCostType::Action) {
-    Fighter->TryRestoreAction();
-  }
-
   UE_LOG(LogSkaldBattle, Verbose,
          TEXT("[AI] Triggered movement ability %s for %s"),
          *AbilityId.ToString(), *Fighter->GetHumanReadableName());
@@ -2457,8 +2475,7 @@ ASkaldAIController::ResolveAIAbilityTargeting(FName AbilityId) const {
 
   static const TMap<FName, FSkaldAbilityTargetingInfo> TargetingPresets = {
       {TEXT("Ability_Human_Skirmish"),
-       {EBattleCommandMode::AbilityTargetAlly, INDEX_NONE, false, false, false,
-        false}},
+       {EBattleCommandMode::AbilityTargetEnemy, INDEX_NONE, true, false, false}},
       {TEXT("Ability_Orc_Skirmish"),
        {EBattleCommandMode::AbilityTargetEnemy, INDEX_NONE, true, false, false}},
       {TEXT("Ability_Inflicted_Skirmish"),
@@ -3606,7 +3623,9 @@ void ASkaldAIController::OnBeginRetreatSelection(
     UE_LOG(LogSkaldReady, Log,
            TEXT("AI controller %s confirming retreat to territory %d."),
            *GetName(), ChosenTerritory);
-    ServerConfirmRetreatDestination(ChosenTerritory);
+    if (ATurnManager* Manager = GetTurnManager()) {
+      Manager->ConfirmDefenderRetreatDestination(this, ChosenTerritory);
+    }
   } else {
     UE_LOG(LogSkaldReady, Warning,
            TEXT("AI controller %s could not determine a retreat destination."),
@@ -3617,6 +3636,13 @@ void ASkaldAIController::OnBeginRetreatSelection(
 }
 
 void ASkaldAIController::NotifyRetreatFailed(const FText &Message) {
+  const ASkaldPlayerState* State = GetPlayerState<ASkaldPlayerState>();
+  if (bAutoRetreatPending && State) {
+    if (ATurnManager* Manager = GetTurnManager()) {
+      const int32 StableId = State->GetStablePlayerId();
+      Manager->NotifyPlayerReadyForBattle(StableId > 0 ? StableId : State->GetPlayerId(), true);
+    }
+  }
   bAutoRetreatPending = false;
   Super::NotifyRetreatFailed(Message);
 }
@@ -3629,7 +3655,8 @@ ASkaldAIController::DeterminePrepareForBattleDecision(
     return EAIPrepareForBattleDecision::None;
   }
 
-  const int32 PlayerId = PS->GetPlayerId();
+  const int32 StableId = PS->GetStablePlayerId();
+  const int32 PlayerId = StableId > 0 ? StableId : PS->GetPlayerId();
   const bool bIsDefender = PlayerId == PromptData.DefenderPlayerID;
   const bool bIsAttacker = PlayerId == PromptData.AttackerPlayerID;
 

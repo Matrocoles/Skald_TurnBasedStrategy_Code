@@ -21,6 +21,19 @@ ADiceRollArena::ADiceRollArena()
     Bounds->SetCollisionProfileName(UCollisionProfile::NoCollision_ProfileName);
     Bounds->SetGenerateOverlapEvents(false);
 
+    for (int32 Index = 0; Index < 6; ++Index)
+    {
+        auto* Wall = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("DiceWall%d"), Index));
+        Wall->SetupAttachment(RootComponent);
+        Wall->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+        Wall->SetCollisionResponseToAllChannels(ECR_Ignore);
+        Wall->SetCollisionResponseToChannel(ECC_PhysicsBody, ECR_Block);
+        Wall->SetGenerateOverlapEvents(false);
+        Wall->SetCanEverAffectNavigation(false);
+        Wall->SetHiddenInGame(true);
+        Walls.Add(Wall);
+    }
+
     FloorVisual = CreateDefaultSubobject<UDecalComponent>(TEXT("Floor"));
     FloorVisual->SetupAttachment(RootComponent);
     FloorVisual->DecalSize = FVector(100.f, 128.f, 128.f);
@@ -60,8 +73,19 @@ void ADiceRollArena::ConfigureArena(const UDiceRollConfig* Config)
 
     const FVector Extent = Config->ArenaBounds.GetExtent();
     Bounds->SetBoxExtent(Extent);
-    const FVector Center = Config->ArenaBounds.GetCenter();
-    SetActorLocation(Center);
+    Bounds->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    // Six slabs outside the interior, including floor and ceiling.
+    constexpr double Thickness = 32.0;
+    for (int32 Index = 0; Index < Walls.Num(); ++Index)
+    {
+        const int32 Axis = Index / 2;
+        FVector Half = Extent + FVector(Thickness);
+        Half[Axis] = Thickness * .5;
+        FVector Offset = FVector::ZeroVector;
+        Offset[Axis] = (Index % 2 ? 1.0 : -1.0) * (Extent[Axis] + Half[Axis]);
+        Walls[Index]->SetBoxExtent(Half);
+        Walls[Index]->SetRelativeLocation(Offset);
+    }
 
     if (FloorVisual)
     {
@@ -71,6 +95,7 @@ void ADiceRollArena::ConfigureArena(const UDiceRollConfig* Config)
 
     if (FloorMesh)
     {
+        FloorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         const float SafeScale = 0.01f;
         const float ScaleX = FMath::Max((Extent.X * 2.f) / 100.f, SafeScale);
         const float ScaleY = FMath::Max((Extent.Y * 2.f) / 100.f, SafeScale);

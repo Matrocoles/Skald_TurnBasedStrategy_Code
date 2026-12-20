@@ -39,6 +39,9 @@ public:
             Category = "PlayerState")
   int32 DeployableUnits;
 
+  UPROPERTY(Replicated)
+  bool bTabletopSetup = false;
+
   /** Initiative roll determining turn order. */
   UPROPERTY(BlueprintReadWrite, Replicated, Category = "PlayerState")
   int32 InitiativeRoll;
@@ -118,6 +121,7 @@ private:
 
   virtual void OnRep_PlayerId() override;
   virtual void CopyProperties(APlayerState *NewPlayerState) override;
+  virtual void OverrideWith(APlayerState *OldPlayerState) override;
 
   UFUNCTION()
   void OnRep_StablePlayerId();
@@ -158,6 +162,8 @@ public:
   void RefreshStablePlayerId();
 
 private:
+  void CopyMatchStateTo(ASkaldPlayerState &Target) const;
+
   /** Tracks deployments per territory during the army placement phase. */
   UPROPERTY()
   TMap<int32, int32> ArmyPlacementDeployments;

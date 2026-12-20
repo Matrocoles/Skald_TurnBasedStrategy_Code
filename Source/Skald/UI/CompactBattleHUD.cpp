@@ -1,16 +1,24 @@
 #include "UI/BattleHUDWidget.h"
 #include "Blueprint/WidgetTree.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
+#include "Components/Border.h"
+#include "Components/ProgressBar.h"
+#include "Components/CapsuleComponent.h"
+#include "UI/LockedInFighterEntryWidget.h"
 #include "Components/Button.h"
 #include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/Image.h"
 #include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Engine/Texture2D.h"
 #include "FighterPawn.h"
+#include "Skald_PlayerController.h"
+#include "Styling/CoreStyle.h"
 #include "HAL/IConsoleManager.h"
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
@@ -24,6 +32,34 @@ static TAutoConsoleVariable<int32> LayoutMode(
 constexpr auto Passive = ESlateVisibility::HitTestInvisible;
 constexpr auto Children = ESlateVisibility::SelfHitTestInvisible;
 constexpr auto Gone = ESlateVisibility::Collapsed;
+
+// The short axis sets the scale. Expand the other axis instead of
+// centering the controls in a letterboxed 16:9 rectangle.
+struct FViewportLayout {
+  float Width = 1440.f;
+  float Height = 810.f;
+  float DockOffset = 0.f;
+
+  FViewportLayout(float ViewWidth, float ViewHeight, bool bInspecting) {
+    if (ViewWidth > 0.f && ViewHeight > 0.f) {
+      const float Scale = FMath::Min(ViewWidth / Width, ViewHeight / Height);
+      Width = ViewWidth / Scale;
+      Height = ViewHeight / Scale;
+    }
+    // Reserve the right sheet and opponent portrait when inspecting.
+    // On ultrawide displays the dock can remain centered.
+    DockOffset = bInspecting ? FMath::Min(0.f, Width * .5f - 869.f) : 0.f;
+  }
+};
+
+static void AnchorControl(UWidget *Widget, float X, float Y, float OffsetX, float OffsetY) {
+  if (!Widget) return;
+  auto *Cell = Cast<UCanvasPanelSlot>(Widget->Slot);
+  if (!Cell) return;
+  Cell->SetAnchors(FAnchors(X, Y));
+  Cell->SetAlignment(FVector2D(X, Y));
+  Cell->SetPosition(FVector2D(OffsetX, OffsetY));
+}
 
 struct FLayout {
   UWidgetTree *Tree;
@@ -56,6 +92,33 @@ struct FLayout {
     return Cell;
   }
 
+  // Keep the normal type size for short strings. Only shrink when a
+  // fighter name, localized command or value exceeds its own rectangle.
+  void Fit(UCanvasPanel *Parent, UWidget *Child, float X, float Y,
+           float W, float H) const {
+    if (!Child) return;
+    Child->RemoveFromParent();
+    Child->SetRenderTransform(FWidgetTransform());
+    auto *Box = Make<UScaleBox>();
+    Box->SetVisibility(Children);
+    Box->SetStretch(EStretch::ScaleToFit);
+    Box->SetStretchDirection(EStretchDirection::DownOnly);
+    Box->SetContent(Child);
+    if (auto *Inner = Cast<UScaleBoxSlot>(Child->Slot)) {
+      Inner->SetHorizontalAlignment(HAlign_Center);
+      Inner->SetVerticalAlignment(VAlign_Center);
+    }
+    Place(Parent, Box, X, Y, W, H);
+  }
+
+  void Rule(UCanvasPanel *Parent, float X, float Y, float W, float H,
+            FLinearColor Tint = FLinearColor(.49f, .27f, .08f, .85f)) const {
+    auto *Line = Make<UImage>();
+    Line->SetVisibility(Passive);
+    Line->SetColorAndOpacity(Tint);
+    Place(Parent, Line, X, Y, W, H);
+  }
+
   UTextBlock *Text(const TCHAR *Value, int32 Size) const {
     auto *Label = Make<UTextBlock>();
     Label->SetText(FText::FromString(Value));
@@ -69,7 +132,7 @@ struct FLayout {
     auto Face = Font;
     Face.Size = Size;
     Label->SetFont(Face);
-    Label->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, .85f, .61f)));
+    Label->SetColorAndOpacity(FSlateColor(FLinearColor(1.f, .91f, .73f)));
     Label->SetJustification(ETextJustify::Center);
     Label->SetAutoWrapText(false);
     Label->SetClipping(EWidgetClipping::ClipToBounds);
@@ -99,7 +162,10 @@ struct FLayout {
     Place(Parent, Button, X, Y, W, H);
     Skin(Button, 78, Attack);
     if (Symbol < 0 || !Symbols) {
-      Button->SetContent(Text(Title, 13));
+      auto *Face = Make<UCanvasPanel>();
+      Face->SetVisibility(Passive);
+      FillButton(Button, Face);
+      Fit(Face, Text(Title, 16), 4, 0, W - 14, H - 6);
     } else {
       auto *Face = Make<UCanvasPanel>();
       Face->SetVisibility(Passive);
@@ -111,8 +177,8 @@ struct FLayout {
       const FVector2D UV((Symbol % 2) * .5, (Symbol / 2) * .5);
       Art.SetUVRegion(FBox2D(UV, UV + FVector2D(.5, .5)));
       Glyph->SetBrush(Art);
-      Place(Face, Glyph, W / 2 - 19, 0, 32, 32);
-      Place(Face, Text(Title, 12), 0, 32, W - 6, 22);
+      Place(Face, Glyph, W / 2 - 24, 1, 42, 42);
+      Fit(Face, Text(Title, 17), 4, 43, W - 14, H - 50);
     }
     return Button;
   }
@@ -186,6 +252,25 @@ void UBattleHUDWidget::BuildCompactLayout() {
   Board->SetVisibility(Children);
   Size->SetContent(Board);
 
+  // Only unoccupied battlefield pixels can start an orbit. UI panels and
+  // scroll boxes stay above this transparent surface in the hit-test grid.
+  auto *Surface = L.Make<UBorder>();
+  Surface->SetBrushColor(FLinearColor::Transparent);
+  Surface->SetVisibility(ESlateVisibility::Visible);
+  auto *SurfaceSlot = L.Place(Root, Surface, 0, 0, 0, 0, -1);
+  SurfaceSlot->SetAnchors(FAnchors(0, 0, 1, 1));
+  SurfaceSlot->SetOffsets(FMargin(0));
+  BattleSurface = Surface;
+
+  auto *Marker = L.Make<UCanvasPanel>();
+  Marker->SetVisibility(Gone);
+  L.Place(Root, Marker, 0, 0, 220, 34, -1)->SetAlignment(FVector2D(.5f, 1.f));
+  L.Rule(Marker, 0, 0, 220, 34, FLinearColor(.16f,.009f,.004f,.96f));
+  L.Rule(Marker, 0, 32, 220, 2);
+  TargetLabel = L.Text(TEXT(""), 15);
+  L.Fit(Marker, TargetLabel.Get(), 6, 0, 208, 32);
+  TargetMarker = Marker;
+
   // Dice positions are expressed in viewport units by the existing HUD.
   auto MoveDice = [&](UWidget *Part, int32 Z) {
     if (!Part) return;
@@ -212,25 +297,93 @@ void UBattleHUDWidget::BuildCompactLayout() {
   if (!FighterImage) FighterImage = L.Make<UImage>();
   if (!EnemyFighterImage) EnemyFighterImage = L.Make<UImage>();
 
-  auto *Strip = L.Panel(Board, 328, 6, 784, 48);
-  L.StyleText(RoundText, 15);
-  L.Place(Strip, RoundText, 18, 11, 170, 30);
+  auto *Strip = L.Panel(Board, 0, 0, 770, 56);
+  AnchorControl(Strip, .5f, 0, 0, 4);
+  L.StyleText(RoundText, 18);
+  L.Fit(Strip, RoundText, 22, 7, 154, 42);
+  L.Rule(Strip, 186, 14, 1, 28);
   auto TitleFont = TerritoryText->GetFont();
-  TitleFont.Size = 17;
-  L.StyleText(TerritoryText, 17);
+  TitleFont.Size = 20;
+  L.StyleText(TerritoryText, 20);
   TerritoryText->SetFont(TitleFont);
-  L.Place(Strip, TerritoryText, 190, 9, 354, 34);
-  L.StyleText(PlayersTurnText, 15);
+  L.Fit(Strip, TerritoryText, 198, 6, 318, 44);
+  L.Rule(Strip, 528, 14, 1, 28);
+  L.StyleText(PlayersTurnText, 18);
+  PlayersTurnText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 17));
+  PlayersTurnText->SetColorAndOpacity(FSlateColor(FLinearColor(1.f,.76f,.35f)));
   PlayersTurnText->SetVisibility(Passive);
-  L.Place(Strip, PlayersTurnText, 546, 11, 216, 30);
-  L.StyleText(InitiativeText, 17);
-  L.Place(Board, InitiativeText, 334, 60, 772, 36);
-  L.StyleText(InitiativePromptText, 15);
-  L.Place(Board, InitiativePromptText, 334, 98, 772, 36);
-  L.StyleText(AbilityTriggeredText, 16);
-  L.Place(Board, AbilityTriggeredText, 334, 138, 772, 36);
+  L.Fit(Strip, PlayersTurnText, 540, 7, 208, 42);
 
-  auto *Dock = L.Panel(Board, 326, 709, 788, 94);
+  auto *Notices = L.Make<UCanvasPanel>();
+  Notices->SetVisibility(Passive);
+  L.Place(Board, Notices, 0, 0, 770, 120);
+  AnchorControl(Notices, .5f, 0, 0, 64);
+  L.StyleText(InitiativeText, 20);
+  L.Fit(Notices, InitiativeText, 0, 0, 770, 40);
+  L.StyleText(InitiativePromptText, 18);
+  L.Fit(Notices, InitiativePromptText, 0, 40, 770, 40);
+  L.StyleText(AbilityTriggeredText, 18);
+  L.Fit(Notices, AbilityTriggeredText, 0, 80, 770, 40);
+
+  auto *Hint = L.Panel(Notices, 42, 39, 686, 44);
+  CommandHintPanel = Hint;
+  CommandHintText = L.Text(TEXT(""),18);
+  CommandHintText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",18));
+  CommandHintText->SetColorAndOpacity(FSlateColor(FLinearColor(1,.81f,.42f)));
+  L.Fit(Hint, CommandHintText.Get(), 28, 3, 630, 38);
+  Hint->SetVisibility(Gone);
+
+  auto *DockAnchor = L.Make<UCanvasPanel>();
+  DockAnchor->SetVisibility(Children);
+  L.Place(Board, DockAnchor, 0, 0, 976, 224);
+  AnchorControl(DockAnchor, .5f, 1, -48, -6);
+  auto *Commands = L.Make<UCanvasPanel>();
+  Commands->SetVisibility(Children);
+  L.Place(DockAnchor, Commands, 0, 0, 976, 224);
+  auto *Dock = L.Panel(Commands, 0, 68, 880, 112);
+  auto *Rail = L.Panel(Commands, 0, 180, 880, 44);
+  StatRail = Rail;
+  QuickStatValues.Reset();
+  const TCHAR *StatNames[] = {TEXT("STR"), TEXT("DEF"), TEXT("MOVE"), TEXT("RANGE"),
+                              TEXT("DICE"), TEXT("DMG"), TEXT("CRIT")};
+  for (int32 I = 0; I < UE_ARRAY_COUNT(StatNames); ++I) {
+    const float Left = 20.f + I * 120.f;
+    if (I) L.Rule(Rail, Left, 11, 1, 22);
+    auto *Caption = L.Text(StatNames[I], 13);
+    Caption->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 13));
+    Caption->SetColorAndOpacity(FSlateColor(FLinearColor(.91f,.66f,.31f)));
+    L.Fit(Rail, Caption, Left + 6, 4, 68, 36);
+    auto *Number = L.Text(TEXT(""), 17);
+    Number->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 17));
+    L.Fit(Rail, Number, Left + 75, 4, 38, 36);
+    QuickStatValues.Add(Number);
+  }
+  Rail->SetVisibility(Gone);
+  HoverDescription = L.Text(TEXT(""), 16);
+  L.Fit(Notices, HoverDescription.Get(), 0, 80, 770, 40);
+  HoverDescription->SetVisibility(Gone);
+  auto *Summary = L.Make<UCanvasPanel>();
+  L.Place(Dock, Summary, 418, 14, 292, 84);
+  auto TacticalField = [&](UCanvasPanel *Parent, int32 Size, float X, float Y, float Width, FLinearColor Ink) {
+    auto *Label = L.Text(TEXT(""), Size);
+    Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", Size));
+    Label->SetColorAndOpacity(FSlateColor(Ink));
+    L.Fit(Parent, Label, X, Y, Width, 36);
+    return Label;
+  };
+  const FLinearColor Gold(1.f,.73f,.32f), Ivory(1.f,.94f,.80f);
+  L.Rule(Summary, 9, 41, 274, 1);
+  TacticalTitle = TacticalField(Summary, 16, 4, 3, 284, Gold);
+  TacticalDetail = TacticalField(Summary, 15, 4, 44, 284, Ivory);
+  Summary->SetVisibility(Gone);
+  TacticalSummary = Summary;
+  auto *Badge = L.Make<UCanvasPanel>();
+  L.Place(Dock, Badge, 722, 15, 138, 82);
+  L.Rule(Badge, 0, 7, 1, 68);
+  BadgeLabel = TacticalField(Badge, 13, 7, 1, 126, Gold);
+  BadgeValue = TacticalField(Badge, 20, 7, 36, 126, Ivory);
+  Badge->SetVisibility(Gone);
+  TacticalBadge = Badge;
   auto MakePortrait = [&](UButton *Button, TWeakObjectPtr<UImage> &Image,
                           const TCHAR *Hint) {
     L.Skin(Button);
@@ -241,74 +394,88 @@ void UBattleHUDWidget::BuildCompactLayout() {
     Image = Pic;
   };
   auto *Ally = L.Make<UButton>();
-  L.Place(Dock, Ally, 16, 11, 72, 72);
+  L.Place(Dock, Ally, 14, 8, 96, 96);
   MakePortrait(Ally, CompactPortrait, TEXT("Inspect fighter"));
   Ally->OnClicked.AddDynamic(this, &UBattleHUDWidget::ToggleFriendlySheet);
   CompactFriendlyButton = Ally;
   auto *Enemy = L.Make<UButton>();
-  L.Place(Board, Enemy, 1130, 720, 72, 72);
+  L.Place(Commands, Enemy, 892, 82, 84, 84);
   MakePortrait(Enemy, CompactEnemyPortrait, TEXT("Inspect opponent"));
   Enemy->OnClicked.AddDynamic(this, &UBattleHUDWidget::ToggleEnemySheet);
   CompactEnemyButton = Enemy;
 
-  CompactName = L.Text(TEXT(""), 15);
-  L.Place(Dock, CompactName.Get(), 94, 14, 250, 30);
+  CompactName = L.Text(TEXT(""), 20);
+  CompactName->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 19));
+  L.Fit(Dock, CompactName.Get(), 118, 11, 280, 42);
+  L.Rule(Dock, 120, 60, 151, 34);
+  L.Rule(Dock, 121, 61, 149, 32, FLinearColor(.04f, .004f, .002f));
   auto *Blood = L.Make<UImage>();
-  Blood->SetColorAndOpacity(FLinearColor(.39f,.013f,.009f));
+  Blood->SetColorAndOpacity(FLinearColor(.46f,.015f,.009f));
   Blood->SetVisibility(Passive);
   Blood->SetRenderTransformPivot(FVector2D(0,.5));
-  L.Place(Dock, Blood, 98, 49, 126, 24);
+  L.Place(Dock, Blood, 121, 61, 149, 32);
   CompactHealthFill = Blood;
-  CompactHealth = L.Text(TEXT(""), 13);
-  L.Place(Dock, CompactHealth.Get(), 98, 49, 126, 26);
-  CompactActions = L.Text(TEXT(""), 13);
-  L.Place(Dock, CompactActions.Get(), 228, 49, 116, 26);
+  CompactHealth = L.Text(TEXT(""), 16);
+  CompactHealth->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 16));
+  L.Fit(Dock, CompactHealth.Get(), 124, 61, 143, 32);
+  CompactActions = L.Text(TEXT(""), 16);
+  CompactActions->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 15));
+  L.Fit(Dock, CompactActions.Get(), 277, 60, 120, 34);
+  L.Rule(Dock, 405, 18, 1, 76);
 
-  L.Command(Dock, MoveButton, TEXT("Move"), 354, 17, 132, 60, false, 0);
-  L.Command(Dock, DisengageButton, TEXT("Disengage"), 354, 17, 132, 60, false, 3);
-  L.Command(Dock, AttackButton, TEXT("Attack"), 496, 17, 130, 60, true, 1);
-  L.Command(Dock, EndTurnButton, TEXT("End Turn"), 636, 17, 132, 60, false, 2);
-  L.Command(Board, ActivateButton, TEXT("Activate"), 328, 648, 140, 52);
-  L.Command(Board, RollInitiativeButton, TEXT("Roll Initiative"), 628, 580, 184, 54);
-  L.Command(Board, AttackRollButton, TEXT("Roll Attack"), 628, 580, 184, 54, true);
+  L.Command(Dock, MoveButton, TEXT("Move"), 418, 15, 142, 82, false, 0);
+  L.Command(Dock, DisengageButton, TEXT("Disengage"), 418, 15, 142, 82, false, 3);
+  L.Command(Dock, AttackButton, TEXT("Attack"), 570, 15, 142, 82, true, 1);
+  // A locked fighter may still need End Turn after the selection is cleared.
+  L.Command(DockAnchor, EndTurnButton, TEXT("End Turn"), 722, 83, 142, 82, false, 2);
+  L.Command(Commands, ActivateButton, TEXT("Activate"), 0, 0, 156, 60, true);
+  L.Command(Board, RollInitiativeButton, TEXT("Roll Initiative"), 0, 0, 216, 60);
+  L.Command(Board, AttackRollButton, TEXT("Roll Attack"), 0, 0, 216, 60, true);
+  AnchorControl(RollInitiativeButton, .5f, 1, 0, -240);
+  AnchorControl(AttackRollButton, .5f, 1, 0, -240);
 
   auto Ability = [&](UButton *Button, UImage *Icon, UTextBlock *Label, int32 X) {
     if (!Button) return;
-    L.Place(Board, Button, X, 648, 206, 52);
+    L.Place(Commands, Button, X, 0, 232, 60);
     L.Skin(Button);
     auto *Content = L.Make<UCanvasPanel>();
     Content->SetVisibility(Passive);
     L.FillButton(Button, Content);
-    L.Place(Content, Icon, 6, 4, 38, 38);
-    L.StyleText(Label, 11);
-    L.Place(Content, Label, 46, 13, 150, 26);
+    L.Place(Content, Icon, 6, 5, 44, 44);
+    L.StyleText(Label, 15);
+    L.Fit(Content, Label, 54, 4, 166, 46);
   };
-  Ability(AbilityButton1, AbilityIcon1, AbilityLabel1, 478);
-  Ability(AbilityButton2, AbilityIcon2, AbilityLabel2, 692);
-  Ability(AbilityButton3, AbilityIcon3, AbilityLabel3, 906);
+  Ability(AbilityButton1, AbilityIcon1, AbilityLabel1, 168);
+  Ability(AbilityButton2, AbilityIcon2, AbilityLabel2, 408);
+  Ability(AbilityButton3, AbilityIcon3, AbilityLabel3, 648);
 
   // Use the original stat fields so damage holds, deltas and tooltips stay live.
   auto Sheet = [&](bool bEnemy) {
-    auto *Card = L.Panel(Board, 1126, 12, 306, 692, 5);
+    auto *Card = L.Panel(Board, 0, 0, 324, 802, 5);
+    AnchorControl(Card, 1, .5f, -4, 0);
     Card->SetVisibility(Gone);
-    auto *Close = L.Command(Card, L.Make<UButton>(), TEXT("X"), 250, 18, 38, 38);
+    auto *Close = L.Command(Card, L.Make<UButton>(), TEXT("X"), 266, 10, 46, 46);
     Close->OnClicked.AddDynamic(this, &UBattleHUDWidget::CloseCompactSheet);
-    L.Place(Card, L.Text(bEnemy ? TEXT("OPPONENT") : TEXT("FIGHTER"), 14),
-            28, 23, 210, 30);
-    L.Place(Card, bEnemy ? EnemyFighterImage : FighterImage, 56, 60, 194, 194);
+    L.Place(Card, L.Text(bEnemy ? TEXT("OPPONENT") : TEXT("FIGHTER"), 16),
+            58, 20, 200, 32);
+    L.Place(Card, bEnemy ? EnemyFighterImage : FighterImage, 34, 58, 256, 256);
     auto *NameField = bEnemy ? EnemyFighterNameText : FighterNameText;
-    L.StyleText(NameField, 16);
-    L.Place(Card, NameField, 16, 260, 274, 32);
-    int32 Y = 297;
+    L.StyleText(NameField, 21);
+    L.Fit(Card, NameField, 14, 316, 296, 42);
+    L.Rule(Card, 16, 359, 292, 1);
+    int32 Y = 364;
     auto Row = [&](const TCHAR *Caption, UTextBlock *Field, UImage *Icon) {
       if (!Field) return;
-      L.Place(Card, Icon, 24, Y, 22, 22);
-      auto *Title = L.Text(Caption, 13);
+      if (Field == HealthText || Field == EnemyHealthText) {
+        L.Rule(Card, 16, Y, 292, 31, FLinearColor(.23f,.009f,.005f));
+      }
+      L.Place(Card, Icon, 22, Y + 2, 26, 26);
+      auto *Title = L.Text(Caption, 16);
       Title->SetJustification(ETextJustify::Left);
-      L.Place(Card, Title, 54, Y, 164, 26);
-      L.StyleText(Field, 13);
-      L.Place(Card, Field, 220, Y, 60, 26);
-      Y += 30;
+      L.Place(Card, Title, 56, Y + 1, 192, 31);
+      L.StyleText(Field, 16);
+      L.Fit(Card, Field, 248, Y, 56, 32);
+      Y += 33;
     };
     Row(TEXT("Health"), bEnemy ? EnemyHealthText : HealthText,
         bEnemy ? nullptr : HealthImage);
@@ -326,41 +493,70 @@ void UBattleHUDWidget::BuildCompactLayout() {
         bEnemy ? EnemyDefenceImage : DefenceImage);
     Row(TEXT("Movement"), bEnemy ? EnemyMoveText : MoveText,
         bEnemy ? EnemyMovementImage : MovementImage);
-    L.Place(Card, bEnemy ? EnemyPassiveAbilityIcon : PassiveAbilityIcon, 22, 574, 42, 42);
+    L.Rule(Card, 16, 665, 292, 1);
+    L.Place(Card, bEnemy ? EnemyPassiveAbilityIcon : PassiveAbilityIcon, 18, 680, 48, 48);
     if (bEnemy) {
-      L.StyleText(EnemyAbilityText, 12);
-      L.Place(Card, EnemyAbilityText, 66, 577, 222, 56);
+      L.StyleText(EnemyAbilityText, 15);
+      L.Fit(Card, EnemyAbilityText, 72, 673, 234, 64);
     } else {
-      CompactAbilities = L.Text(TEXT(""), 12);
+      CompactAbilities = L.Text(TEXT(""), 15);
       CompactAbilities->SetAutoWrapText(true);
-      L.Place(Card, CompactAbilities.Get(), 66, 570, 220, 76);
+      auto *AbilityList = L.Make<UScrollBox>();
+      AbilityList->SetAllowRightClickDragScrolling(false);
+      L.Place(Card, AbilityList, 72, 670, 234, 76);
+      AbilityList->AddChild(CompactAbilities.Get());
     }
     auto *Dismiss = L.Command(Card, L.Make<UButton>(), TEXT("Esc   Close"),
-                              80, 642, 146, 36);
+                              80, 750, 164, 44);
     Dismiss->OnClicked.AddDynamic(this, &UBattleHUDWidget::CloseCompactSheet);
     return Card;
   };
   CompactFriendlySheet = Sheet(false);
   CompactEnemySheet = Sheet(true);
 
-  if (ScrollBox_LockedInFightersList || ScrollBox_EnemyLockedInFightersList) {
-    auto *Roster = L.Panel(Board, 8, 66, 302, 632);
-    Roster->SetVisibility(Gone);
-    CompactRoster = Roster;
-    L.Place(Roster, L.Text(TEXT("ALLIES"), 14), 22, 18, 258, 28);
-    L.Place(Roster, ScrollBox_LockedInFightersList, 16, 50, 270, 250);
-    L.Place(Roster, L.Text(TEXT("OPPONENTS"), 14), 22, 320, 258, 28);
-    L.Place(Roster, ScrollBox_EnemyLockedInFightersList, 16, 352, 270, 252);
-    auto *Toggle = L.Command(Board, L.Make<UButton>(), TEXT("Roster"), 12, 735, 120, 48);
-    Toggle->OnClicked.AddDynamic(this, &UBattleHUDWidget::ToggleCompactRoster);
-  }
+  // The native row has a known width and no fixed-size designer backdrop.
+  LockedInFighterEntryClass = ULockedInFighterEntryWidget::StaticClass();
+  auto RosterPanel = [&](bool bEnemy, UScrollBox *&List) {
+    if (!List) List = L.Make<UScrollBox>();
+    List->SetOrientation(Orient_Vertical);
+    List->SetAllowRightClickDragScrolling(false);
+    List->SetVisibility(ESlateVisibility::Visible);
+    auto *Panel = L.Panel(Board, 0, 0, 326, 548, 2);
+    AnchorControl(Panel, bEnemy ? 1.f : 0.f, 0.f, bEnemy ? -6.f : 6.f, 68);
+    L.Rule(Panel, 16, 12, 294, 38, bEnemy ? FLinearColor(.22f,.013f,.007f)
+                                         : FLinearColor(.012f,.055f,.16f));
+    L.Fit(Panel, L.Text(bEnemy ? TEXT("OPPONENTS") : TEXT("ALLIES"), 17),
+          24, 13, 278, 36);
+    L.Place(Panel, List, 13, 58, 300, 474);
+    Panel->SetVisibility(Gone);
+    return Panel;
+  };
+  CompactRoster = RosterPanel(false, ScrollBox_LockedInFightersList);
+  OpponentRoster = RosterPanel(true, ScrollBox_EnemyLockedInFightersList);
+  auto *Toggle = L.Command(Board, L.Make<UButton>(), TEXT("Rosters"), 0, 0, 116, 54);
+  AnchorControl(Toggle, 0, 1, 10, -34);
+  Toggle->OnClicked.AddDynamic(this, &UBattleHUDWidget::ToggleCompactRoster);
   SyncCompactLayout();
 }
 
 void UBattleHUDWidget::SyncCompactLayout() {
   using namespace SkaldCompact;
-  AFighterPawn *Unit = DisplayedFriendlyStatFighter.Get();
+  AFighterPawn *Friendly = DisplayedFriendlyStatFighter.Get();
   AFighterPawn *Opponent = DisplayedEnemyStatFighter.Get();
+  const bool bInspectEnemy = Opponent && Opponent == BoundFighter &&
+                             !bBoundFighterIsFriendly && Opponent->IsAlive();
+  AFighterPawn *Unit = bInspectEnemy ? Opponent : Friendly;
+  // Preserve the live command slots. Inspection and idle states use the
+  // same space for tactical information instead of repeating the stat rail.
+  auto Visible = [](const UWidget *Control) {
+    return Control && Control->GetVisibility() != Gone &&
+           Control->GetVisibility() != ESlateVisibility::Hidden;
+  };
+  const bool bInspect = IsValid(Unit) && Unit->IsAlive() &&
+      !Visible(MoveButton) && !Visible(DisengageButton) && !Visible(AttackButton);
+  TacticalSummary->SetVisibility(bInspect ? Passive : Gone);
+  TacticalBadge->SetVisibility(bInspect && !Visible(EndTurnButton) ? Passive : Gone);
+
   auto SyncPortrait = [](UButton *Button, UImage *Dest, UImage *Source, AFighterPawn *Pawn) {
     Button->SetVisibility(Pawn ? ESlateVisibility::Visible : Gone);
     if (!Pawn) return;
@@ -379,18 +575,109 @@ void UBattleHUDWidget::SyncCompactLayout() {
     }
     Dest->SetVisibility(Texture ? Passive : Gone);
   };
-  SyncPortrait(CompactFriendlyButton.Get(), CompactPortrait.Get(), FighterImage, Unit);
-  SyncPortrait(CompactEnemyButton.Get(), CompactEnemyPortrait.Get(), EnemyFighterImage, Opponent);
+  SyncPortrait(CompactFriendlyButton.Get(), CompactPortrait.Get(), bInspectEnemy ? EnemyFighterImage : FighterImage, Unit);
+  SyncPortrait(CompactEnemyButton.Get(), CompactEnemyPortrait.Get(), EnemyFighterImage, bInspectEnemy ? nullptr : Opponent);
   if (!Opponent) CompactEnemySheet->SetVisibility(Gone);
-  if (!Unit) CompactFriendlySheet->SetVisibility(Gone);
+  if (!Friendly || bInspectEnemy) CompactFriendlySheet->SetVisibility(Gone);
+  const bool bSheet = CompactFriendlySheet->IsVisible() || CompactEnemySheet->IsVisible();
+  OpponentRoster->SetVisibility(CompactRoster->IsVisible() && !bSheet ? Children : Gone);
+  UpdateRangePreview(Unit, bInspectEnemy ? nullptr : Opponent);
+
+  // Use the existing HUD refresh after layout and on window/DPI changes.
+  // The opponent portrait stays in the commands group even when collapsed.
+  auto *Commands = CompactEnemyButton->GetParent();
+  auto *Board = CompactFriendlySheet->GetParent();
+  auto *Size = Board ? Cast<USizeBox>(Board->GetParent()) : nullptr;
+  // Stat caches can still hold the last combatants after deselection.
+  // The roll prompts and roster toggle are siblings and stay available.
+  if (Commands) {
+    const bool bSelected = IsValid(BoundFighter) && BoundFighter->IsAlive();
+    Commands->SetVisibility(bSelected ? Children : Gone);
+    if (!bSelected && bSheet) CloseCompactSheet();
+  }
+  auto *DockAnchor = Commands ? Commands->GetParent() : nullptr;
+  if (Size && DockAnchor) {
+    const FVector2D Extent = GetCachedGeometry().GetLocalSize();
+    const FViewportLayout Layout(Extent.X, Extent.Y,
+        CompactFriendlySheet->IsVisible() || CompactEnemySheet->IsVisible());
+    if (!FMath::IsNearlyEqual(Size->GetWidthOverride(), Layout.Width, .01f))
+      Size->SetWidthOverride(Layout.Width);
+    if (!FMath::IsNearlyEqual(Size->GetHeightOverride(), Layout.Height, .01f))
+      Size->SetHeightOverride(Layout.Height);
+    if (auto *Cell = Cast<UCanvasPanelSlot>(DockAnchor->Slot)) {
+      // Extra 96 units at the right hold the opposing portrait.
+      const FVector2D Position(Layout.DockOffset - 48.f, -6.f);
+      if (!Cell->GetPosition().Equals(Position, .01)) Cell->SetPosition(Position);
+    }
+  }
 
   auto Write = [](UTextBlock *Field, const FString &Value) {
     if (Field->GetText().ToString() != Value) Field->SetText(FText::FromString(Value));
   };
-  Write(CompactName.Get(), Unit ? (FighterNameText ? FighterNameText->GetText().ToString()
-                                                   : Unit->GetFighterId().ToString())
-                                : FString());
-  const FString HP = HealthText->GetText().ToString();
+  const bool bHasUnit = IsValid(Unit) && Unit->IsAlive();
+  StatRail->SetVisibility(bHasUnit ? Passive : Gone);
+  if (bHasUnit) {
+    if (bInspect) {
+      AFighterPawn *Source = ActiveLockedInFighter.Get();
+      const bool bMatch = bInspectEnemy && IsValid(Source) && Source->IsAlive() &&
+          Source->bIsAttacker != Unit->bIsAttacker && Source->Stats.AttackDice > 0;
+      const bool bActive = Unit == Source || Unit == ActiveEnemyLockedInFighter.Get();
+      const bool bSpent = !bActive && Unit->HasActivatedThisRound();
+      FString Title = bInspectEnemy ? TEXT("ENEMY") : TEXT("ALLY");
+      Title += bActive ? TEXT("    /    ACTIVE") : bSpent ? TEXT("    /    SPENT") : TEXT("    /    READY");
+      TacticalTitle->SetColorAndOpacity(FSlateColor(bInspectEnemy ?
+          FLinearColor(1.f,.49f,.32f) : FLinearColor(.49f,.80f,1.f)));
+      FString Detail = Unit->GetBattleEffectSummary();
+      FString BadgeText = TEXT("CRITICAL");
+      FString Value = FString::Printf(TEXT("%d+"), FMath::Clamp(Unit->GetCriticalHitThreshold(),1,6));
+      if (bMatch) {
+        const int32 Distance = Source->GetFootprintDistanceToFighter(Unit);
+        const int32 Hit = AFighterPawn::HitTarget(Source->Stats, Unit->Stats, Source->GetCriticalHitThreshold());
+        auto *Grid = FindGridOverlay();
+        const bool bTooFar = Distance > Source->Stats.AttackRange;
+        const bool bBlocked = !bTooFar && Grid &&
+            !Source->HasLineOfSightToFighter(Unit, Source->Stats.AttackRange, Grid);
+        BadgeText = bTooFar ? TEXT("TOO FAR") : bBlocked ? TEXT("SIGHT") : TEXT("HIT / DIE");
+        Value = bTooFar ? FString::Printf(TEXT("%d tiles"), Distance) :
+            bBlocked ? FString(TEXT("Blocked")) :
+            FString::Printf(TEXT("%d+   %d%%"), Hit, FMath::RoundToInt((7-Hit)*100.f/6.f));
+        if (Visible(EndTurnButton)) Title = FString(TEXT("ENEMY    /    ")) + BadgeText + TEXT("  ") + Value;
+        if (Detail.IsEmpty()) Detail = FString::Printf(TEXT("%s    /    %d tiles"),
+            *Source->GetFighterId().ToString(), Distance);
+      }
+      if (Detail.IsEmpty()) {
+        if (Unit->IsEngaged()) Detail = TEXT("Engaged in melee");
+        else if (Unit->IsAwaitingPhysicalAttackRoll()) Detail = TEXT("Attack roll pending");
+        else if (bSpent) Detail = TEXT("Acts again next round");
+        else if (!bInspectEnemy && Visible(ActivateButton)) Detail = TEXT("Activate to give orders");
+        else Detail = Unit->Stats.AttackRange > 1 ? TEXT("Ranged    /    Unengaged") : TEXT("Melee    /    Unengaged");
+      }
+      Write(TacticalTitle.Get(), Title);
+      Write(TacticalDetail.Get(), Detail);
+      Write(BadgeLabel.Get(), BadgeText);
+      Write(BadgeValue.Get(), Value);
+    }
+    const auto &Values = Unit->Stats;
+    const int32 Stats[] = {int32(Values.Strength), int32(Values.Defence), int32(Values.Movement),
+                           int32(Values.AttackRange), int32(Values.AttackDice), int32(Values.AttackDamage),
+                           int32(Values.AttackDamage + Values.CriticalBonusDamage)};
+    for (int32 I = 0; I < QuickStatValues.Num(); ++I)
+      if (auto *Number = QuickStatValues[I].Get()) Write(Number, FString::FromInt(Stats[I]));
+  }
+  FString Hint;
+  if (!bOrbitPressed && CanUseBattlePointer()) {
+    if (auto *PC = Cast<ASkaldPlayerController>(GetOwningPlayer())) {
+      Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered());
+    }
+  }
+  CommandHintPanel->SetVisibility(Hint.IsEmpty() ? Gone : Passive);
+  if (!Hint.IsEmpty()) Write(CommandHintText.Get(), Hint);
+  UTextBlock *NameSource = bInspectEnemy ? EnemyFighterNameText : FighterNameText;
+  Write(CompactName.Get(), !Unit ? FString() : NameSource && !NameSource->GetText().IsEmpty()
+      ? NameSource->GetText().ToString() : Unit->GetFighterId().ToString());
+  UTextBlock *HPSource = bInspectEnemy ? EnemyHealthText : HealthText;
+  const FString HP = HPSource ? HPSource->GetText().ToString()
+                             : Unit ? FString::FromInt(Unit->Stats.Health) : FString();
   const int32 MaxHP = Unit ? Unit->GetMaxHealth() : 0;
   Write(CompactHealth.Get(), !Unit ? FString() : MaxHP > 0
           ? FString::Printf(TEXT("%s / %d HP"), *HP, MaxHP) : HP + TEXT(" HP"));
@@ -398,8 +685,9 @@ void UBattleHUDWidget::SyncCompactLayout() {
   if (CompactHealthFill->GetRenderTransform().Scale.X != Ratio) {
     CompactHealthFill->SetRenderScale(FVector2D(Ratio, 1));
   }
-  Write(CompactActions.Get(), Unit ? FString::Printf(TEXT("%d Actions"), Unit->ActionsRemaining)
-                                   : FString());
+  const int32 Remaining = Unit ? Unit->ActionsRemaining : 0;
+  Write(CompactActions.Get(), !Unit ? FString() : Remaining == 1
+      ? FString(TEXT("1 Action")) : FString::Printf(TEXT("%d Actions"), Remaining));
   if (CompactFriendlySheet->IsVisible()) {
     TArray<FString> Names;
     if (!PassiveAbilityDefinition.AbilityName.IsEmpty()) {
@@ -408,7 +696,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
     for (const auto &Entry : AbilitySlotDefinitions) {
       Names.Add(Entry.Definition.AbilityName.ToString());
     }
-    Write(CompactAbilities.Get(), FString::Join(Names, TEXT("  /  ")));
+    Write(CompactAbilities.Get(), FString::Join(Names, TEXT("\n")));
   }
 }
 
@@ -418,6 +706,10 @@ void UBattleHUDWidget::CloseCompactSheet() {
 }
 
 void UBattleHUDWidget::ToggleFriendlySheet() {
+  if (BoundFighter && !bBoundFighterIsFriendly && DisplayedEnemyStatFighter.Get() == BoundFighter) {
+    ToggleEnemySheet();
+    return;
+  }
   const bool Open = !CompactFriendlySheet->IsVisible();
   CloseCompactSheet();
   if (Open && DisplayedFriendlyStatFighter.IsValid()) {
@@ -431,12 +723,15 @@ void UBattleHUDWidget::ToggleEnemySheet() {
   CloseCompactSheet();
   if (Open && DisplayedEnemyStatFighter.IsValid()) {
     CompactEnemySheet->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+    SyncCompactLayout();
   }
 }
 
 void UBattleHUDWidget::ToggleCompactRoster() {
-  CompactRoster->SetVisibility(CompactRoster->IsVisible() ? ESlateVisibility::Collapsed
-                                                          : ESlateVisibility::SelfHitTestInvisible);
+  const bool bOpen = !CompactRoster->IsVisible();
+  if (bOpen) CloseCompactSheet();
+  CompactRoster->SetVisibility(bOpen ? SkaldCompact::Children : SkaldCompact::Gone);
+  OpponentRoster->SetVisibility(CompactRoster->GetVisibility());
 }
 
 FReply UBattleHUDWidget::NativeOnPreviewKeyDown(const FGeometry &Geometry,
@@ -452,4 +747,74 @@ FReply UBattleHUDWidget::NativeOnPreviewKeyDown(const FGeometry &Geometry,
     }
   }
   return Super::NativeOnPreviewKeyDown(Geometry, Event);
+}
+
+void ULockedInFighterEntryWidget::BuildCompactRow(bool bOpponent) {
+  using namespace SkaldCompact;
+  if (!WidgetTree) return;
+  NameText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+  SkaldCompact::FLayout L{WidgetTree, FSlateBrush(), NameText->GetFont(), nullptr};
+  auto *Row = L.Make<USizeBox>();
+  WidgetTree->RootWidget = Row;
+  Row->SetHeightOverride(78);
+  Row->SetVisibility(Children);
+  ClickButton = L.Make<UButton>();
+  Row->SetContent(ClickButton);
+  ClickButton->SetBackgroundColor(bOpponent ? FLinearColor(.28f,.06f,.035f)
+                                           : FLinearColor(.035f,.10f,.22f));
+  auto *Face = L.Make<UCanvasPanel>();
+  Face->SetVisibility(Passive);
+  L.FillButton(ClickButton, Face);
+  PortraitImage = L.Make<UImage>();
+  L.Place(Face, PortraitImage, 8, 8, 54, 54);
+  L.StyleText(NameText, 14);
+  L.Fit(Face, NameText, 68, 6, 198, 28);
+  HealthProgress = L.Make<UProgressBar>();
+  HealthProgress->SetFillColorAndOpacity(bOpponent ? FLinearColor(.78f,.075f,.035f)
+                                                  : FLinearColor(.05f,.50f,.25f));
+  L.Rule(Face, 69, 41, 121, 14, FLinearColor(.025f,.018f,.012f));
+  FProgressBarStyle BarStyle;
+  BarStyle.BackgroundImage = *FCoreStyle::Get().GetBrush("WhiteBrush");
+  BarStyle.FillImage = BarStyle.BackgroundImage;
+  BarStyle.BackgroundImage.TintColor = FSlateColor(FLinearColor(.06f,.048f,.041f));
+  HealthProgress->SetWidgetStyle(BarStyle);
+  L.Place(Face, HealthProgress, 70, 42, 119, 12);
+  HealthText = L.Text(TEXT(""), 13);
+  HealthText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 13));
+  L.Fit(Face, HealthText, 191, 34, 76, 28);
+  auto *Selected = L.Make<UImage>();
+  Selected->SetColorAndOpacity(FLinearColor(1.f,.68f,.12f));
+  L.Place(Face, Selected, 0, 2, 6, 64);
+  SelectedHighlight = Selected;
+  auto *Active = L.Make<UImage>();
+  Active->SetColorAndOpacity(FLinearColor(.92f,.82f,.50f));
+  L.Place(Face, Active, 8, 65, 258, 2);
+  ActiveHighlight = Active;
+  SpentOpacity = .78f;
+  ApplyVisualState();
+}
+
+void UBattleHUDWidget::UpdateTargetMarker(AFighterPawn *Target) {
+  using namespace SkaldCompact;
+  FVector2D Screen;
+  APlayerController *PC = GetOwningPlayer();
+  if (!TargetMarker.IsValid() || !TargetLabel.IsValid()) return;
+  if (!PC || !IsValid(Target) || !Target->IsAlive()) {
+    TargetMarker->SetVisibility(Gone);
+    return;
+  }
+  const auto *Capsule = Target->FindComponentByClass<UCapsuleComponent>();
+  const float Height = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f;
+  const FVector Above = Target->GetActorLocation() + FVector::UpVector * (Height + 12.f);
+  if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Above, Screen, true) ||
+      !GetCachedGeometry().IsUnderLocation(GetCachedGeometry().LocalToAbsolute(Screen))) {
+    TargetMarker->SetVisibility(Gone);
+    return;
+  }
+  if (auto *Cell = Cast<UCanvasPanelSlot>(TargetMarker->Slot)) {
+    Cell->SetPosition(Screen);
+  }
+  const FText Name = FText::FromName(Target->GetFighterId());
+  if (!TargetLabel->GetText().EqualTo(Name)) TargetLabel->SetText(Name);
+  TargetMarker->SetVisibility(Passive);
 }

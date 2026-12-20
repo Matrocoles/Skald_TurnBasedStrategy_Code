@@ -22,6 +22,8 @@ class SKALD_API UPrepareForBattleWidget : public UUserWidget {
   GENERATED_BODY()
 
 public:
+  void SetBriefing(bool bAttack, bool bDefend, const FText &LeftFaction, const FText &RightFaction);
+  void MarkReady();
   virtual void NativeOnInitialized() override;
   virtual void SynchronizeProperties() override;
   virtual void NativeDestruct() override;
@@ -141,8 +143,9 @@ protected:
 
   void RefreshTextWidgets();
 
-  /** Builds a minimal widget tree when no Blueprint is provided. */
-  void BuildFallbackWidgetTree();
+  void BuildBriefing();
+  TWeakObjectPtr<UTextBlock> LeftRole, RightRole, LeftArmy, RightArmy, Instructions;
+  TWeakObjectPtr<class UBorder> LeftAccent, RightAccent;
 
   /** Cached texture references used when updating emblem widgets. */
   TWeakObjectPtr<UTexture2D> AttackingFactionTexture;

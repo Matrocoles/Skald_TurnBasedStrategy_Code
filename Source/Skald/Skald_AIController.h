@@ -37,6 +37,7 @@ class SKALD_API ASkaldAIController : public ASkaldPlayerController {
   GENERATED_BODY()
 
 public:
+  void RefreshPacing();
   virtual void BeginPlay() override;
   virtual void StartTurn() override;
   virtual void EndTurn() override;

@@ -19,6 +19,8 @@ class SKALD_API UDeployWidget : public UUserWidget {
   GENERATED_BODY()
 
 public:
+  virtual TSharedRef<SWidget> RebuildWidget() override;
+  bool bBuiltDialog = false;
   virtual void NativeConstruct() override;
 
   /** Configure the widget for deploying reinforcements to a territory. */

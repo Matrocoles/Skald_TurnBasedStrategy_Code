@@ -5,8 +5,11 @@
 #include "Skald.h"
 #include "SkaldLogging.h"
 #include "SkaldSaveGame.h"
+#include "SkaldSaveGameLibrary.h"
+#include "SkaldDiceManager.h"
 #include "Skald_GameInstance.h"
 #include "Skald_GameMode.h"
+#include "Skald_TurnManager.h"
 #include "Skald_PlayerController.h"
 #include "SlotNameConstants.h"
 #include "Templates/UnrealTemplate.h"
@@ -92,6 +95,23 @@ void USaveGameWidget::HandleSaveSlot(int32 SlotIndex)
         return;
     }
 
+    USkaldGameInstance* GI = GetGameInstance<USkaldGameInstance>();
+    ASkaldGameMode* GM = Cast<ASkaldGameMode>(UGameplayStatics::GetGameMode(this));
+    ATurnManager* Turns = GM ? GM->GetTurnManager() : nullptr;
+    const USkaldDiceManager* Dice = GI ? GI->GetSubsystem<USkaldDiceManager>() : nullptr;
+    if (!GI || !GetWorld() || GetWorld()->GetNetMode() != NM_Standalone ||
+        !GM || GM->InTabletopOpening() || !GM->IsWorldInitialized() || !Turns || !Turns->CanAcceptStrategicCommand() ||
+        GI->IsTravelPending() || GI->LoadedSaveGame || GI->bPendingBattleResolution ||
+        GI->PendingBattleResolution.bValid || (Dice && Dice->HasActiveRolls()))
+    {
+        if (GI)
+        {
+            GI->ShowGlobalStatusMessage(NSLOCTEXT("SkaldSave", "SaveUnavailable",
+                "Saving is available during stable single-player overworld turns."), 4.f, false);
+        }
+        return;
+    }
+
     ShowSavingIndicator();
 
     USkaldSaveGame* SaveGameObject = Cast<USkaldSaveGame>(UGameplayStatics::CreateSaveGameObject(USkaldSaveGame::StaticClass()));
@@ -102,12 +122,11 @@ void USaveGameWidget::HandleSaveSlot(int32 SlotIndex)
         return;
     }
 
-    if (ASkaldGameMode* GM = Cast<ASkaldGameMode>(UGameplayStatics::GetGameMode(this)))
-    {
-        GM->FillSaveGame(SaveGameObject);
-    }
+    GM->FillSaveGame(SaveGameObject);
 
-    if (UGameplayStatics::SaveGameToSlot(SaveGameObject, SlotNames[SlotIndex], 0))
+    FText Error;
+    if (USkaldSaveGameLibrary::ValidateMatchSnapshot(*SaveGameObject, Error) &&
+        USkaldSaveGameLibrary::SaveSkaldGame(SaveGameObject, SlotNames[SlotIndex], 0))
     {
         HideSavingIndicator();
         ReturnToOwningMenu();
@@ -116,6 +135,9 @@ void USaveGameWidget::HandleSaveSlot(int32 SlotIndex)
     {
         UE_LOG(LogSkald, Error, TEXT("Failed to save slot %s"), SlotNames[SlotIndex]);
         HideSavingIndicator();
+        GI->ShowGlobalStatusMessage(Error.IsEmpty() ?
+            NSLOCTEXT("SkaldSave", "WriteFailed", "The save could not be written.") : Error,
+            4.f, false);
     }
 }
 

@@ -92,6 +92,17 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dice|Settle")
     float SettleHoldTime = 0.3f;
 
+    /** Reject dice resting on an edge or corner. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dice|Settle", meta=(ClampMin="0.8", ClampMax="1.0"))
+    float MinimumFaceUpDot = 0.9f;
+
+    /** Maximum simulation time per throw before retrying unsettled dice. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dice|Settle", meta=(ClampMin="1.0"))
+    float PhysicalThrowTimeout = 5.f;
+
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dice|Settle", meta=(ClampMin="0", ClampMax="4"))
+    int32 MaxPhysicalRetries = 2;
+
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dice|Tint")
     FLinearColor PlayerTint = FLinearColor(0.0f, 0.45f, 1.0f);
 

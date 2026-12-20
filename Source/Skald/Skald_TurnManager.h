@@ -48,6 +48,8 @@ public:
 
   UFUNCTION(BlueprintCallable, Category = "Turn")
   void RegisterController(ASkaldPlayerController *Controller);
+  void HandleControllerDisconnected(ASkaldPlayerController *Controller,
+                                    int32 StablePlayerId);
 
   void RestoreControllerOrderFromSnapshots(const TArray<FS_PlayerData> &Snapshots);
 
@@ -57,6 +59,7 @@ public:
   /** Begin the pre-game army placement phase. */
   UFUNCTION(BlueprintCallable, Category = "Turn")
   void StartArmyPlacementPhase();
+  void SelectBatchPlayer(ASkaldPlayerController *Player);
 
   UFUNCTION(BlueprintCallable, Category = "Turn")
   void StartTurns(ASkaldPlayerController *StartingController = nullptr);
@@ -170,6 +173,9 @@ public:
   /** Retrieve the index of the currently active controller. */
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Turn")
   int32 GetCurrentControllerIndex() const { return CurrentIndex; }
+  ASkaldPlayerController *GetActiveController() const;
+  bool CanAcceptStrategicCommand() const;
+  bool TryRecordCapitalEngineering(int32 TerritoryID);
 
   /** Retrieve the current phase of play. */
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Turn")
@@ -178,6 +184,12 @@ public:
   /** Returns true when the turn sequence has already been initialised. */
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Turn")
   bool HasTurnsStarted() const { return bHasTurnsStarted; }
+  int32 GetStrategicTurnNumber() const { return StrategicTurnNumber; }
+  int32 GetStrategicRoundNumber() const { return StrategicRoundNumber; }
+  void RestoreStrategicCounters(int32 TurnNumber, int32 RoundNumber) {
+    StrategicTurnNumber = FMath::Max(1, TurnNumber);
+    StrategicRoundNumber = FMath::Max(1, RoundNumber);
+  }
 
   /** Returns true when AI controllers must wait for players to close battle results. */
   bool IsAwaitingBattleResultAcknowledgement() const
@@ -270,12 +282,17 @@ protected:
   FS_BattlePayload DeferredPendingBattle;
   /** Last battle payload hash processed by TriggerGridBattle for duplicate suppression. */
   uint32 LastTriggeredBattlePayloadHash = 0;
+  FString BattleTravelSessionToken;
 
   UPROPERTY()
   AWorldMap *CachedWorldMap;
 
   /** Retry handle used when deferring battle resolution until the world map has been restored. */
   FTimerHandle PendingBattleResolutionRetryHandle;
+  bool bApplyingBattleResolution = false;
+  FString BattleResolutionRetryToken;
+  double BattleResolutionWaitStarted = -1.0;
+  bool bBattleResolutionTimeoutLogged = false;
 
   /** Retry handle used when a battle stream request must wait for a territory snapshot. */
   FTimerHandle PendingBattleStreamRetryHandle;
@@ -334,6 +351,7 @@ protected:
 
   /** Reset any pending acknowledgements for battle results. */
   void ClearBattleResultAcknowledgements();
+  void ExpireBattleResultAcknowledgements();
 
   /** Begin waiting for acknowledgements when AI turns must pause. */
   bool BeginBattleResultAcknowledgementWindow();
@@ -359,6 +377,8 @@ protected:
                                   FString &OutReturnMapSource) const;
 
   /** True while streamed battle flow owns input/state and overworld turns must not mutate. */
+  bool IsMatchComplete() const;
+  TSet<int32> CapitalsEngineeredThisTurn;
   bool ShouldSuspendOverworldTurnFlow() const;
 
   /** Notify controllers and HUDs of a phase change. */
@@ -401,7 +421,15 @@ protected:
 
   /** Player IDs that still need to close the battle results widget. */
   TSet<int32> PendingBattleResultAckPlayerIds;
+  TSet<int32> EarlyBattleResultAckPlayerIds;
+  FTimerHandle BattleResultAckTimeoutHandle;
+
+#if WITH_AUTOMATION_TESTS
+  friend class FSkaldBattleResultAcknowledgementTest;
+#endif
 
   /** Tracks whether StartTurns (or a resume) has successfully kicked off the turn loop. */
   bool bHasTurnsStarted = false;
+  int32 StrategicTurnNumber = 1;
+  int32 StrategicRoundNumber = 1;
 };

@@ -5,6 +5,7 @@
 #include "Misc/AutomationTest.h"
 #include "Tests/SkaldAutomationTestHelpers.h"
 #include "Skald_TurnManager.h"
+#include "Skald_GameState.h"
 #include "Skald_PlayerState.h"
 #include "Territory.h"
 #include "WorldMap.h"
@@ -38,6 +39,13 @@ bool FSkaldBattleResolutionSyncTest::RunTest(const FString& Parameters) {
 
   PS1->SetPlayerId(1);
   PS2->SetPlayerId(2);
+  ASkaldGameState* GameState = World->SpawnActor<ASkaldGameState>();
+  if (!TestNotNull(TEXT("Game state"), GameState)) {
+    return false;
+  }
+  World->SetGameState(GameState);
+  GameState->AddPlayerState(PS1);
+  GameState->AddPlayerState(PS2);
 
   Source->TerritoryID = 1;
   Source->ArmyUnits = 10;

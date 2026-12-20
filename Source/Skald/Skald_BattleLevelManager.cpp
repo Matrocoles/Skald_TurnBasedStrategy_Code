@@ -135,7 +135,7 @@ bool USkaldBattleLevelManager::RequestBattleLevel(
   TSoftObjectPtr<UWorld> LevelToStream = BattleLevel;
   if (LevelToStream.IsNull()) {
     LevelToStream = TSoftObjectPtr<UWorld>(
-        FSoftObjectPath(TEXT("/Game/Blueprints/Maps/BattleMap.BattleMap")));
+        FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Skald_BM_Desert_01.Skald_BM_Desert_01")));
   }
 
   if (!LevelToStream.ToSoftObjectPath().IsValid()) {
@@ -185,7 +185,7 @@ bool USkaldBattleLevelManager::RequestBattleLevel(
 
   FString MapName = LevelToStream.ToString();
   if (MapName.IsEmpty()) {
-    MapName = TEXT("/Game/Blueprints/Maps/BattleMap");
+    MapName = TEXT("/Game/Blueprints/Maps/Skald_BM_Desert_01");
   }
 
   ULevelStreaming *StreamingLevel = nullptr;
@@ -295,6 +295,22 @@ bool USkaldBattleLevelManager::RequestBattleLevel(
   UE_LOG(LogSkald, Log,
          TEXT("BattleLevelManager: Streaming battle level %s"), *MapName);
   return true;
+}
+
+void USkaldBattleLevelManager::ResetForMatchExit() {
+  // The old world is leaving. Do not let its asynchronous unload complete
+  // in the next session or request another return trip to the overview.
+  UnregisterWorldDelegates();
+  UnregisterStreamingTicker();
+  if (auto *Dice = ActiveDiceStreamingLevel.Get()) {
+    Dice->SetShouldBeVisible(false);
+  }
+  ActiveDiceStreamingLevel.Reset();
+  if (auto *Battle = ActiveStreamingLevel.Get()) {
+    Battle->SetShouldBeVisible(false);
+    Battle->SetShouldBeLoaded(false);
+  }
+  HandleLevelUnloaded(false);
 }
 
 void USkaldBattleLevelManager::ReleaseBattleLevel() {

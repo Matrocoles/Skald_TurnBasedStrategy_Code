@@ -10,6 +10,7 @@
 #include "Containers/Map.h"
 #include "UObject/WeakObjectPtr.h"
 #include "Skald_GameMode.generated.h"
+class ATerritory;
 class ATurnManager;
 class ASkaldAIController;
 class ASkaldGameState;
@@ -17,6 +18,7 @@ class ASkaldPlayerController;
 class ASkaldPlayerState;
 class USkaldDiceManager;
 class AWorldMap;
+class ATerritory;
 class APlayerController;
 class USkaldSaveGame;
 
@@ -41,6 +43,7 @@ class SKALD_API ASkaldGameMode : public AGameModeBase {
   friend class FArmyPlacementInitiativeOrderTest;
   friend class FAIArmyPlacementAutoAdvanceTest;
   friend class FInitializeWorldSingleInitiativeRollTest;
+  friend class FSkaldGameModeShutdownInitializationTest;
 #endif // WITH_AUTOMATION_TESTS
   friend struct FSkaldGameModeAutomationAccessor;
   friend class ASkaldAIController;
@@ -62,6 +65,19 @@ public:
 
   /** Advance army placement to the next controller. */
   void AdvanceArmyPlacement();
+
+  // Fresh duels only. Existing saves and larger matches use their own flow.
+  UPROPERTY(EditDefaultsOnly, Category="Campaign")
+  bool bUseTabletopDuel = true;
+
+  // Optional local data-table spelling to printed territory name.
+  UPROPERTY(EditDefaultsOnly, Category="Campaign")
+  TMap<FString,FString> TabletopTerritoryAliases;
+
+  static constexpr int32 StartingResources = 100;
+  bool InTabletopOpening() const { return Opening != EOpening::None; }
+  void ChooseFirst(ASkaldPlayerController *Caller, bool bCampaign, bool bSelf);
+  bool PlaceBatch(ASkaldPlayerController *Caller, ATerritory *Territory, int32 Amount);
 
   /** Populate a save game object with the current match state. */
   UFUNCTION(BlueprintCallable, Category = "SaveGame")
@@ -167,8 +183,15 @@ protected:
 
 public:
   /** Build siege equipment during the engineering phase. */
-  UFUNCTION(BlueprintCallable, Category = "Siege")
+  UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Siege")
   int32 BuildSiegeAtTerritory(int32 TerritoryID, ESiegeWeapon Type);
+
+  int32 BuildSiegeForPlayer(ASkaldPlayerController *Requester, int32 TerritoryID,
+                            ESiegeWeapon Type, FString &OutError);
+  bool DigTreasureForPlayer(ASkaldPlayerController *Requester, int32 TerritoryID,
+                            FString &OutError);
+  bool ApplyCapitalEngineering(ASkaldPlayerController *Requester, int32 TerritoryID,
+                               uint8 UpgradeType, FString &OutError);
 
   /** Consume a built siege from a territory for an attack. */
   UFUNCTION(BlueprintCallable, Category = "Siege")
@@ -195,6 +218,11 @@ protected:
 
 private:
   /** Attempt to resolve the world map actor, retrying until it becomes available. */
+  bool CanAdvanceWorldInitialization() const;
+  ATerritory *ValidateStrategicTerritoryCommand(ASkaldPlayerController *Requester,
+      int32 TerritoryID, ETurnPhase Phase, FString &OutError);
+
+
   void RequestWorldMapRetry();
 
   /** Find the world map actor if available. */
@@ -220,6 +248,18 @@ private:
 
   /** Index of the controller currently placing armies. */
   int32 PlacementIndex = 0;
+
+  enum class EOpening : uint8 { None, Deal, DeploymentRoll, DeploymentChoice, Placement, CampaignRoll, CampaignChoice, InvalidMap, Interrupted };
+  EOpening Opening = EOpening::None;
+  TWeakObjectPtr<ASkaldPlayerController> ChoosingPlayer;
+  TWeakObjectPtr<ASkaldPlayerController> PlacingPlayer;
+  FTimerHandle OpeningTimer;
+  bool DealTabletop();
+  void ResolveOpeningChoice();
+  void PromptOpeningChoice();
+  void BeginBatch(ASkaldPlayerController *Player);
+  void PlaceComputerBatch();
+  void FinishBatches();
 
   /** Controller that opened army placement with the highest initiative roll. */
   TWeakObjectPtr<ASkaldPlayerController> ArmyPlacementLeader;

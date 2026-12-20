@@ -86,6 +86,7 @@ void ASkaldPlayerState::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ASkaldPlayerState, bIsActiveBattlePlayer);
   DOREPLIFETIME(ASkaldPlayerState, bIsAI);
   DOREPLIFETIME(ASkaldPlayerState, DeployableUnits);
+  DOREPLIFETIME(ASkaldPlayerState, bTabletopSetup);
   DOREPLIFETIME(ASkaldPlayerState, InitiativeRoll);
   DOREPLIFETIME(ASkaldPlayerState, Resources);
   DOREPLIFETIME(ASkaldPlayerState, bHasLockedIn);
@@ -202,23 +203,37 @@ void ASkaldPlayerState::OnRep_PlayerId() {
 
 void ASkaldPlayerState::CopyProperties(APlayerState *NewPlayerState) {
   Super::CopyProperties(NewPlayerState);
-
-  if (ASkaldPlayerState *SkaldPS = Cast<ASkaldPlayerState>(NewPlayerState)) {
-    SkaldPS->PlayerDisplayName = PlayerDisplayName;
-    SkaldPS->Faction = Faction;
-    SkaldPS->PendingArmy = PendingArmy;
-    SkaldPS->PendingArmyBudget = PendingArmyBudget;
-    SkaldPS->bArmyLockedIn = bArmyLockedIn;
-    SkaldPS->bIsActiveBattlePlayer = bIsActiveBattlePlayer;
-    SkaldPS->bIsAI = bIsAI;
-    SkaldPS->DeployableUnits = DeployableUnits;
-    SkaldPS->InitiativeRoll = InitiativeRoll;
-    SkaldPS->Resources = Resources;
-    SkaldPS->bHasLockedIn = bHasLockedIn;
-    SkaldPS->IsEliminated = IsEliminated;
-    SkaldPS->StablePlayerId = StablePlayerId;
-    SkaldPS->SelectedTerritory = SelectedTerritory;
+  if (ASkaldPlayerState *Target = Cast<ASkaldPlayerState>(NewPlayerState)) {
+    CopyMatchStateTo(*Target);
   }
+}
+
+void ASkaldPlayerState::OverrideWith(APlayerState *OldPlayerState) {
+  Super::OverrideWith(OldPlayerState);
+  if (const ASkaldPlayerState *Previous = Cast<ASkaldPlayerState>(OldPlayerState)) {
+    Previous->CopyMatchStateTo(*this);
+  }
+}
+
+void ASkaldPlayerState::CopyMatchStateTo(ASkaldPlayerState &Target) const {
+  Target.PlayerDisplayName = PlayerDisplayName;
+  Target.Faction = Faction;
+  Target.PendingArmy = PendingArmy;
+  Target.PendingArmyBudget = PendingArmyBudget;
+  Target.bArmyLockedIn = bArmyLockedIn;
+  Target.bIsActiveBattlePlayer = bIsActiveBattlePlayer;
+  Target.bIsAI = bIsAI;
+  Target.DeployableUnits = DeployableUnits;
+  Target.InitiativeRoll = InitiativeRoll;
+  Target.Resources = Resources;
+  Target.bHasLockedIn = bHasLockedIn;
+  Target.IsEliminated = IsEliminated;
+  Target.StablePlayerId = StablePlayerId;
+  Target.ArmyPlacementDeployments = ArmyPlacementDeployments;
+  Target.SelectedTerritory =
+      IsValid(SelectedTerritory.Get()) && SelectedTerritory->GetWorld() == Target.GetWorld()
+          ? SelectedTerritory.Get()
+          : nullptr;
 }
 
 void ASkaldPlayerState::ResetArmyPlacementDeployments() {

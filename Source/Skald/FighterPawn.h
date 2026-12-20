@@ -9,6 +9,7 @@
 #include "TimerManager.h"
 #include "Abilities/SkaldAbilityComponent.h"
 #include "Abilities/SkaldAbilityTypes.h"
+#include "SkaldGameplayQueryTypes.h"
 #include "FighterPawn.generated.h"
 
 class UGridOverlayComponent;
@@ -236,6 +237,19 @@ public:
   UFUNCTION(BlueprintCallable, Category = "Fighter")
   void PerformAttack(AFighterPawn *Target);
 
+  bool CanStartAbilityAttack(AFighterPawn *Target, int32 RangeOverride) const;
+  UFUNCTION(BlueprintPure, Category="Skald|Tactical")
+  FSkaldAttackPreview PreviewBasicAttack(AFighterPawn* Target) const;
+
+  /** Base independent fair D6 model, before conditional effects or health clipping. */
+  UFUNCTION(BlueprintPure, Category="Skald|Tactical")
+  FSkaldBaseAttackOdds PreviewBaseAttackOdds(AFighterPawn* Target) const;
+
+  UFUNCTION(BlueprintPure, Category="Skald|Tactical")
+  FSkaldMovePreview PreviewMove(FIntPoint TargetCell) const;
+  void PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverride,
+                            bool bActionAlreadyPaid);
+
   /** True while queued attack rolls are still being processed. */
   bool IsResolvingQueuedAttack() const;
 
@@ -385,6 +399,9 @@ public:
   /** Remaining actions for the active turn. */
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Fighter")
   int32 GetActionsRemaining() const { return ActionsRemaining; }
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+  bool CanPreviewAutomationMove(FIntPoint TargetCell) const;
+#endif
 
   /** True to override the incoming spawn rotation with SpawnFacingYaw. */
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fighter|Appearance")
@@ -609,6 +626,8 @@ public:
 
   /** Determine the roll value required for this fighter to score a critical hit. */
   int32 GetCriticalHitThreshold() const;
+  static int32 HitTarget(const FFighterStats &Attack, const FFighterStats &Guard, int32 Critical);
+  FString GetBattleEffectSummary() const;
 
   /** Maximum health for this fighter. */
   int32 GetMaxHealth() const { return MaxHealth; }
@@ -653,7 +672,11 @@ protected:
   bool ValidateMovementDestination(
       const FIntPoint &TargetCell, int32 MaxDistance,
       TArray<FIntPoint> &OutPreviousCells, TArray<FIntPoint> &OutTargetCells,
-      UGridOverlayComponent *&OutGrid) const;
+      UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview = nullptr) const;
+  ESkaldTacticalBlock GetMoveRestriction() const;
+  ESkaldTacticalBlock CheckAttackGeometry(AFighterPawn* Target, int32 Range,
+                                         FIntPoint& SelfCell, FIntPoint& TargetCell,
+                                         int32& Distance) const;
 
   /** Finalize movement updates and optionally consume an action. */
   bool CommitMovementToCell(const FIntPoint &PreviousCell,
@@ -951,10 +974,6 @@ private:
 
   void ProcessPhysicalDiceRollResults(const FGuid &RollId,
                                       const TArray<int32> &Results);
-
-  UFUNCTION(Server, Reliable)
-  void ServerSubmitPhysicalDiceRoll(const FGuid &RollId,
-                                    const TArray<int32> &Results);
 
   UFUNCTION()
   void HandleDiceRollCompleted(const FGuid &RollId, const TArray<int32> &Results);

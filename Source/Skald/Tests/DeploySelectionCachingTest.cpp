@@ -4,6 +4,8 @@
 #if WITH_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Tests/SkaldAutomationTestHelpers.h"
 #include "Skald_PlayerController.h"
 #include "Skald_PlayerState.h"
@@ -49,6 +51,13 @@ bool FSkaldDeploySelectionCachingTest::RunTest(const FString& Parameters)
     PC->SetTurnManager(TM);
     TM->RegisterController(PC);
 
+    FString LocalPlayerError;
+    ULocalPlayer* LocalPlayer = World->GetGameInstance()->CreateLocalPlayer(0, LocalPlayerError, false);
+    if (!TestNotNull(TEXT("Local player"), LocalPlayer)) {
+      return false;
+    }
+    PC->SetPlayer(LocalPlayer);
+
     UTestSkaldMainHUDWidget* HUD = NewObject<UTestSkaldMainHUDWidget>(PC);
     HUD->SetOwningPlayer(PC);
     HUD->DeployWidgetClass = UDeployWidget::StaticClass();
@@ -56,8 +65,10 @@ bool FSkaldDeploySelectionCachingTest::RunTest(const FString& Parameters)
     Terr->TerritoryID = 7;
     Terr->OwningPlayer = PS;
     Terr->ArmyUnits = 2;
+    Terr->bIsCapital = true;
     Map->Territories = {Terr};
 
+    PC->PlayerState = nullptr;
     // Simulate clicking the territory before the player state is assigned to the controller
     HUD->OnTerritoryClickedUI(Terr);
     TestEqual(TEXT("Selection stored without local player state"), HUD->SelectedSourceID, Terr->TerritoryID);
@@ -68,7 +79,11 @@ bool FSkaldDeploySelectionCachingTest::RunTest(const FString& Parameters)
     PS->DeployableUnits = 1;
 
     HUD->HandleDeployClicked();
-    TestNotNull(TEXT("Deploy widget created"), HUD->GetActiveDeployWidget());
+    UDeployWidget* DeployWidget = HUD->GetActiveDeployWidget();
+    if (TestNotNull(TEXT("Deploy widget created"), DeployWidget))
+    {
+        DeployWidget->RemoveFromParent();
+    }
 
     return true;
 }

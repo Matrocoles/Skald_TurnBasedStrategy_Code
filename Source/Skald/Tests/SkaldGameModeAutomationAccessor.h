@@ -8,6 +8,25 @@
 
 struct FSkaldGameModeAutomationAccessor
 {
+    static int32 GetNextSiegeId(const ASkaldGameMode& GameMode) { return GameMode.NextSiegeID; }
+
+    static void SetMatchWorld(ASkaldGameMode& GameMode, AWorldMap* Map, ATurnManager* Manager)
+    {
+        GameMode.WorldMap = Map;
+        GameMode.TurnManager = Manager;
+        MarkWorldInitialized(GameMode);
+    }
+
+    static void TryInitializeWorldAndStart(ASkaldGameMode& GameMode)
+    {
+        GameMode.TryInitializeWorldAndStart();
+    }
+
+    static void MarkWorldInitialized(ASkaldGameMode& GameMode)
+    {
+        GameMode.bWorldInitialized = true;
+    }
+
     static void BeginArmyPlacementPhase(ASkaldGameMode* GameMode)
     {
         if (GameMode)

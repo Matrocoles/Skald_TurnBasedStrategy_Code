@@ -1,6 +1,8 @@
 #include "StartGameWidget.h"
 
 #include "Components/Button.h"
+#include "Components/VerticalBox.h"
+#include "Styling/CoreStyle.h"
 #include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
 #include "Components/SpinBox.h"
@@ -26,29 +28,32 @@ void UStartGameWidget::SetLobbyMenu(ULobbyMenuWidget *InMenu) {
 
 void UStartGameWidget::NativeConstruct() {
   Super::NativeConstruct();
+  if (SetupGroup.IsValid()) SetupGroup->SetVisibility(ESlateVisibility::Collapsed);
+  if (NetworkGroup.IsValid()) NetworkGroup->SetVisibility(ESlateVisibility::Collapsed);
+  if (SetupError.IsValid()) SetupError->SetVisibility(ESlateVisibility::Collapsed);
 
   if (SingleplayerButton) {
-    SingleplayerButton->OnClicked.AddDynamic(
+    SingleplayerButton->OnClicked.AddUniqueDynamic(
         this, &UStartGameWidget::OnSingleplayer);
     SingleplayerButton->SetIsEnabled(true);
     SingleplayerButton->SetVisibility(ESlateVisibility::Visible);
   }
 
   if (MultiplayerButton) {
-    MultiplayerButton->OnClicked.AddDynamic(
+    MultiplayerButton->OnClicked.AddUniqueDynamic(
         this, &UStartGameWidget::OnMultiplayer);
     MultiplayerButton->SetIsEnabled(true);
     MultiplayerButton->SetVisibility(ESlateVisibility::Visible);
   }
 
   if (HostButton) {
-    HostButton->OnClicked.AddDynamic(this, &UStartGameWidget::OnHost);
+    HostButton->OnClicked.AddUniqueDynamic(this, &UStartGameWidget::OnHost);
     HostButton->SetIsEnabled(true);
     HostButton->SetVisibility(ESlateVisibility::Collapsed);
   }
 
   if (JoinButton) {
-    JoinButton->OnClicked.AddDynamic(this, &UStartGameWidget::OnJoin);
+    JoinButton->OnClicked.AddUniqueDynamic(this, &UStartGameWidget::OnJoin);
     JoinButton->SetIsEnabled(true);
     JoinButton->SetVisibility(ESlateVisibility::Collapsed);
   }
@@ -104,17 +109,18 @@ void UStartGameWidget::NativeConstruct() {
   }
 
   if (LockInButton) {
-    LockInButton->OnClicked.AddDynamic(this, &UStartGameWidget::OnLockIn);
+    LockInButton->OnClicked.AddUniqueDynamic(this, &UStartGameWidget::OnLockIn);
     LockInButton->SetIsEnabled(true);
     LockInButton->SetVisibility(ESlateVisibility::Collapsed);
   }
 
   if (MainMenuButton) {
-    MainMenuButton->OnClicked.AddDynamic(this, &UStartGameWidget::OnMainMenu);
+    MainMenuButton->OnClicked.AddUniqueDynamic(this, &UStartGameWidget::OnMainMenu);
   }
 }
 
 void UStartGameWidget::OnSingleplayer() {
+  if (SetupGroup.IsValid()) SetupGroup->SetVisibility(ESlateVisibility::Visible);
   if (SingleplayerButton) {
     SingleplayerButton->SetVisibility(ESlateVisibility::Collapsed);
   }
@@ -136,6 +142,7 @@ void UStartGameWidget::OnSingleplayer() {
 }
 
 void UStartGameWidget::OnMultiplayer() {
+  if (NetworkGroup.IsValid()) NetworkGroup->SetVisibility(ESlateVisibility::Visible);
   if (SingleplayerButton) {
     SingleplayerButton->SetVisibility(ESlateVisibility::Collapsed);
   }
@@ -165,6 +172,7 @@ void UStartGameWidget::OnLockIn() {
                            Option != FactionPlaceholderOption;
 
   if (!bHasName || !bHasFaction) {
+    if (SetupError.IsValid()) SetupError->SetVisibility(ESlateVisibility::HitTestInvisible);
     if (GEngine) {
       GEngine->AddOnScreenDebugMessage(
           -1, 4.f, FColor::Yellow,
@@ -200,9 +208,12 @@ UWidget *UStartGameWidget::GenerateFactionOptionWidget(const FString &Option) {
   if (TextBlock) {
     TextBlock->SetText(FText::FromString(Option));
     const bool bIsPlaceholder = Option == FactionPlaceholderOption;
-    TextBlock->SetIsEnabled(!bIsPlaceholder);
+    TextBlock->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",17));
+    TextBlock->SetShadowOffset(FVector2D(1,1));
+    TextBlock->SetShadowColorAndOpacity(FLinearColor::Black);
+    TextBlock->SetColorAndOpacity(FSlateColor(FLinearColor(1,.94f,.81f)));
     if (bIsPlaceholder) {
-      TextBlock->SetColorAndOpacity(FSlateColor(FLinearColor::Gray));
+
       if (FactionComboBox && FactionComboBox->IsOpen()) {
         TextBlock->SetVisibility(ESlateVisibility::Collapsed);
       } else {

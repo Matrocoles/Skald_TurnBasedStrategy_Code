@@ -25,6 +25,8 @@ class SKALD_API UChoosePlayerWidget : public UUserWidget
     GENERATED_BODY()
 
 public:
+  virtual TSharedRef<SWidget> RebuildWidget() override;
+  bool bBuiltDialog = false;
     virtual void NativeConstruct() override;
 
     /** Handle the player locking in their choices. */

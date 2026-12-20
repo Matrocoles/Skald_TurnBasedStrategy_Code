@@ -19,8 +19,12 @@ class SKALDDICE_API USkaldDiceManager : public UGameInstanceSubsystem
     GENERATED_BODY()
 
 public:
+    bool HasActiveRolls() const { return !ActiveRolls.IsEmpty(); }
+
+public:
     virtual void Initialize(FSubsystemCollectionBase& Collection) override;
     virtual void Deinitialize() override;
+    void ResetMatchRolls();
 
     UPROPERTY(BlueprintAssignable, Category = "Dice")
     FOnDiceRollStarted OnDiceRollStarted;
@@ -37,11 +41,27 @@ public:
         FLinearColor EnemyColor = FLinearColor::Transparent,
         FGuid OverrideRollId = FGuid());
 
+    using FSendRollSnapshot = TFunction<void(const TArray<FTransform>&, const TArray<int32>&)>;
+    FGuid StartAuthoritativeRoll(int32 PlayerDice, int32 EnemyDice, bool bForInitiative,
+        FLinearColor PlayerColor, FLinearColor EnemyColor, const FGuid& RollId,
+        FSendRollSnapshot SendSnapshot);
+    bool GetRollPoses(const FGuid& RollId, TArray<FTransform>& Poses) const;
+    void StartRemoteRoll(const FGuid& RollId, int32 PlayerDice, int32 EnemyDice,
+        bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor,
+        const TArray<FTransform>& InitialPoses);
+    void UpdateRemoteRoll(const FGuid& RollId, const TArray<FTransform>& Poses);
+    void FinishRemoteRoll(const FGuid& RollId, const TArray<FTransform>& Poses,
+        const TArray<int32>& Results);
+
     /** Returns whether a given roll is still tracked by the dice manager. */
     bool IsRollActive(const FGuid& RollId) const;
 
     /** Returns whether a given roll spawned physical dice actors. */
     bool DidRollUsePhysicalDice(const FGuid& RollId) const;
+
+    /** Read-only handles to the current simulation for local HUD capture. */
+    bool GetRollScene(const FGuid& Id, TArray<AActor*>& Actors, FVector& Extent,
+                      bool& bInitiative) const;
 
     /**
      * Schedule authoritative roll callbacks for results rendered elsewhere.
@@ -94,6 +114,7 @@ private:
     struct FActiveRoll
     {
         FGuid RollId;
+        TWeakObjectPtr<UWorld> World;
         int32 TotalDice = 0;
         int32 PlayerDice = 0;
         int32 EnemyDice = 0;
@@ -101,7 +122,11 @@ private:
         float Duration = 0.f;
         FTimerHandle CompletionTimerHandle;
         FTimerHandle UpdateTimerHandle;
-        bool bUseScriptedResults = false;
+        bool bRemotePresentation = false;
+        bool bFinalReceived = false;
+        int32 PhysicalRetries = 0;
+        float ThrowStarted = 0.f;
+        FSendRollSnapshot SendSnapshot;
         bool bIsInitiative = false;
         bool bSpawnedPhysicalDice = false;
         TArray<int32> ScriptedResults;
@@ -112,33 +137,36 @@ private:
         struct FDieState
         {
             TWeakObjectPtr<ASkaldDiceD6> Actor;
-            int32 DesiredValue = INDEX_NONE;
             int32 ResolvedValue = INDEX_NONE;
-            bool bIsPlayerDie = false;
-            bool bSnapToDesiredValue = true;
         };
 
         TArray<FDieState> Dice;
     };
 
     FRandomStream DeterministicStream;
+    FRandomStream LaunchStream;
     bool bDeterministic = false;
 
     FActiveRoll& AddRoll(int32 PlayerDice, int32 EnemyDice, float Duration, const FGuid& RollId,
         bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor);
     void CompleteRoll(FGuid RollId);
+    void OnWorldCleanup(UWorld* World, bool bSessionEnded, bool bCleanupResources);
     void BroadcastInterim(FGuid RollId);
-    bool SpawnPhysicalRoll(FActiveRoll& Roll, const TArray<int32>* PlayerResults = nullptr, const TArray<int32>* EnemyResults = nullptr);
+    bool SpawnPhysicalRoll(FActiveRoll& Roll);
+    void LaunchDie(ASkaldDiceD6& Die, const ADiceRollArena& Arena);
+    void PollPhysicalRoll(FGuid RollId, FActiveRoll& Roll, float Now);
+    void ApplyRemotePoses(FActiveRoll& Roll, const TArray<FTransform>& Poses, bool bImmediate);
+    bool HasTrackedRoll(const FGuid& RollId) const;
     void CleanupRollActors(FActiveRoll& Roll);
     void QueueDeferredInitiativeCleanup(FActiveRoll& Roll);
     void FinalizeDeferredInitiativeCleanup();
     bool ShouldReuseInitiativeArena() const;
     ADiceRollArena* ResolveInitiativeArenaForRoll(FActiveRoll& Roll);
 
-    UFUNCTION()
-    void HandleDieSettled(ASkaldDiceD6* Dice, int32 FaceValue);
-
     TMap<FGuid, FActiveRoll> ActiveRolls;
+    TArray<FGuid> RecentlyCompletedRolls;
+    // A completed roll may still have a physical arena during its cleanup delay.
+    TArray<TWeakObjectPtr<ADiceRollArena>> PresentationArenas;
 
     struct FDeferredInitiativeCleanup
     {

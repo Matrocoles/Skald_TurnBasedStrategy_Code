@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Blueprint/UserWidget.h"
+#include "Components/Button.h"
 #include "CoreMinimal.h"
 #include "GridBattleManager.h"
 #include "SkaldTypes.h"
@@ -29,6 +30,18 @@ class UTexture2D;
 class UW_FloatingText;
 class UW_DiceResolutionPanel;
 class AFighterPawn;
+
+/** One explicit destination per button, including for territories with duplicate names. */
+UCLASS()
+class USkaldRetreatChoiceButton : public UButton {
+  GENERATED_BODY()
+public:
+  TWeakObjectPtr<class USkaldMainHUDWidget> Host;
+  int32 Destination = INDEX_NONE;
+
+  UFUNCTION()
+  void Choose();
+};
 
 struct FSkaldActiveFloater {
   TWeakObjectPtr<UW_FloatingText> Floater;
@@ -244,6 +257,12 @@ public:
   /** Hide the prepare for battle widget if active. */
   UFUNCTION(BlueprintCallable, Category = "Skald|HUD|Battle")
   void HidePrepareForBattleDialog();
+
+  void InspectOverviewTerritory(ATerritory *Territory);
+  void ReportOverviewMove(const FString &FromName, const FString &ToName, int32 Units);
+
+  bool IsPickingRetreatDestination() const { return bSelectingRetreatDestination; }
+  void PickRetreatDestination(int32 TerritoryID);
 
   /** Begin selecting a territory to retreat into. */
   void BeginRetreatSelection(int32 DefendingTerritoryID,
@@ -556,6 +575,8 @@ public:
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skald|Widgets")
   TSubclassOf<UDeployWidget> DeployWidgetClass;
 
+  bool HasTroopDialog() const;
+
 protected:
   /** Ensure the broadcast text widget is positioned and styled for readability. */
   void ConfigureBroadcastText();
@@ -644,6 +665,63 @@ protected:
   UPrepareForBattleWidget *ActivePrepareForBattleWidget = nullptr;
 
   bool bPrepareForBattleReadySent = false;
+  void BuildOverviewLayout();
+  void TickOverview(const FVector2D &Viewport, float Seconds);
+  void ReleaseOverviewTags();
+  void RefreshOverviewOrder();
+  void AddOverviewEvent(const FString &Message, FLinearColor Color);
+
+  UPROPERTY(Transient)
+  class UCanvasPanel *OverviewLayer = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *PhaseHeading = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *StatusLine = nullptr;
+  UPROPERTY(Transient)
+  UVerticalBox *OrderRows = nullptr;
+  UPROPERTY(Transient)
+  UVerticalBox *EventRows = nullptr;
+  UPROPERTY(Transient)
+  UWidget *EventFrame = nullptr;
+  UPROPERTY(Transient)
+  UWidget *ActionFrame = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OrderHeading = nullptr;
+  UPROPERTY(Transient)
+  UTexture2D *OverviewTexture = nullptr;
+
+  struct FMapTag {
+    TWeakObjectPtr<ATerritory> Territory;
+    TWeakObjectPtr<class UBorder> Plate;
+    TWeakObjectPtr<UTextBlock> Caption;
+    int32 Units = 0;
+    bool bDetailed = false;
+    bool bHighlighted = false;
+    FString Name;
+  };
+  TArray<FMapTag> MapTags;
+  TWeakObjectPtr<ATerritory> InspectedTerritory;
+  TWeakObjectPtr<class AWorldMap> OverviewMap;
+  float OverviewPoll = 0.f;
+  float ActivityRemaining = 0.f;
+  FString LastOrderKey;
+  bool bOverviewBaseline = false;
+  bool EnsureOverviewCard();
+  void ShowRetreatChoices();
+
+  UPROPERTY(Transient)
+  class UBorder *OverviewCard = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OverviewTitle = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OverviewOwner = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OverviewArmy = nullptr;
+  UPROPERTY(Transient)
+  class UScrollBox *RetreatChoices = nullptr;
+  UPROPERTY(Transient)
+  class USizeBox *ChoiceBounds = nullptr;
+
   bool bRetreatRequestPending = false;
   bool bSelectingRetreatDestination = false;
   bool bAwaitingRetreatConfirmation = false;

@@ -28,6 +28,9 @@ protected:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dice")
     TObjectPtr<UBoxComponent> Bounds;
 
+    UPROPERTY()
+    TArray<TObjectPtr<UBoxComponent>> Walls;
+
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Dice")
     TObjectPtr<UPointLightComponent> KeyLight;
 

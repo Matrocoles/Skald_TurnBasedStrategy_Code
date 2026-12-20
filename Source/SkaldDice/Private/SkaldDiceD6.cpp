@@ -15,6 +15,7 @@ ASkaldDiceD6::ASkaldDiceD6()
 {
     PrimaryActorTick.bCanEverTick = true;
     PrimaryActorTick.bStartWithTickEnabled = true;
+    PrimaryActorTick.TickGroup = TG_PostPhysics;
 
     DiceMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DiceMesh"));
     RootComponent = DiceMesh;
@@ -47,13 +48,23 @@ void ASkaldDiceD6::BeginPlay()
     Super::BeginPlay();
     SettleTimer = 0.f;
     bSettled = false;
-    bBroadcastSettlement = false;
     ResolvedValue = 1;
 }
 
 void ASkaldDiceD6::Tick(float DeltaSeconds)
 {
     Super::Tick(DeltaSeconds);
+    if (bPresentationOnly)
+    {
+        if (PresentationAlpha < 1.f)
+        {
+            PresentationAlpha = FMath::Min(1.f, PresentationAlpha + DeltaSeconds / 0.1f);
+            FTransform Pose;
+            Pose.Blend(PresentationFrom, PresentationTarget, PresentationAlpha);
+            SetActorTransform(Pose);
+        }
+        return;
+    }
     UpdateSettleState(DeltaSeconds);
 }
 
@@ -62,25 +73,14 @@ void ASkaldDiceD6::InitialiseFromConfig(const UDiceRollConfig* InConfig)
     CachedConfig = InConfig;
     SettleTimer = 0.f;
     bSettled = false;
-    bBroadcastSettlement = false;
     ResolvedValue = 1;
-    bSnapToDesiredValue = true;
 
     ValidateFaceMappings();
 }
 
-void ASkaldDiceD6::SetDesiredFaceValue(int32 InDesiredValue)
-{
-    DesiredValue = InDesiredValue;
-}
-
-void ASkaldDiceD6::SetShouldSnapToDesired(bool bEnable)
-{
-    bSnapToDesiredValue = bEnable;
-}
-
 void ASkaldDiceD6::ApplyTint(const FLinearColor& Tint, FName TintParameterName)
 {
+    PresentationTint = Tint;
     if (!DiceMesh)
     {
         return;
@@ -111,8 +111,7 @@ void ASkaldDiceD6::LaunchDie(const FVector& Position, const FRotator& Rotation, 
         return;
     }
 
-    const FTransform SpawnTransform(Rotation, Position);
-    SetActorTransform(SpawnTransform, false, nullptr, ETeleportType::TeleportPhysics);
+    SetActorLocationAndRotation(Position, Rotation, false, nullptr, ETeleportType::TeleportPhysics);
 
     DiceMesh->SetPhysicsLinearVelocity(FVector::ZeroVector);
     DiceMesh->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
@@ -130,107 +129,73 @@ void ASkaldDiceD6::LaunchDie(const FVector& Position, const FRotator& Rotation, 
     }
 
     bSettled = false;
-    bBroadcastSettlement = false;
     SettleTimer = 0.f;
 }
 
-void ASkaldDiceD6::ForceFaceValue(int32 TargetValue, bool bBroadcastResult)
+void ASkaldDiceD6::PreparePresentation()
 {
-    if (!DiceMesh)
-    {
-        return;
-    }
-
-    int32 Resolved = TargetValue;
-    if (Resolved <= 0 && DesiredValue > 0)
-    {
-        Resolved = DesiredValue;
-    }
-
-    if (Resolved <= 0)
-    {
-        Resolved = ResolveFaceValue();
-    }
-
-    const FSkaldDiceFaceMapping* Mapping = nullptr;
-    if (CachedConfig)
-    {
-        for (const FSkaldDiceFaceMapping& Entry : CachedConfig->FaceLookup)
-        {
-            if (Entry.FaceValue == Resolved)
-            {
-                Mapping = &Entry;
-                break;
-            }
-        }
-    }
-
-    FQuat TargetQuat = FQuat::Identity;
-    if (Mapping)
-    {
-        const FVector MappingLocalNormal = GetFaceLocalNormal(*Mapping);
-        if (!MappingLocalNormal.IsNearlyZero())
-        {
-            const FVector NormalisedLocalNormal = MappingLocalNormal.GetSafeNormal();
-            TargetQuat = FQuat::FindBetweenNormals(NormalisedLocalNormal, FVector::UpVector);
-        }
-    }
-
-    const float RandomYaw = FMath::FRandRange(0.f, 360.f);
-    if (!FMath::IsNearlyZero(RandomYaw))
-    {
-        const FQuat YawQuat(FVector::UpVector, FMath::DegreesToRadians(RandomYaw));
-        TargetQuat = YawQuat * TargetQuat;
-    }
-
-    if (TargetQuat.ContainsNaN())
-    {
-        TargetQuat = FQuat::Identity;
-    }
-
-    const FRotator TargetRot = TargetQuat.Rotator();
-    const FVector Location = GetActorLocation();
-
+    bPresentationOnly = true;
     DiceMesh->SetSimulatePhysics(false);
-    DiceMesh->SetPhysicsLinearVelocity(FVector::ZeroVector);
-    DiceMesh->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
-    SetActorLocationAndRotation(Location, TargetRot, false, nullptr, ETeleportType::TeleportPhysics);
-    DiceMesh->SetWorldRotation(TargetRot, false, nullptr, ETeleportType::TeleportPhysics);
+    DiceMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+}
 
-    StabiliseAfterSettlement();
-
-    bSettled = true;
-    ResolvedValue = FMath::Clamp(Resolved, 1, 6);
-    if (bBroadcastResult)
+void ASkaldDiceD6::SetPresentationPose(const FTransform& Pose, bool bImmediate)
+{
+    PresentationFrom = GetActorTransform();
+    PresentationTarget = Pose;
+    PresentationTarget.SetScale3D(GetActorScale3D());
+    PresentationAlpha = bImmediate ? 1.f : 0.f;
+    if (bImmediate)
     {
-        if (!bBroadcastSettlement)
-        {
-            bBroadcastSettlement = true;
-            OnDiceSettled.Broadcast(this, ResolvedValue);
-        }
-        else
-        {
-            OnDiceSettled.Broadcast(this, ResolvedValue);
-        }
+        SetActorTransform(PresentationTarget);
     }
-    else
+}
+
+bool ASkaldDiceD6::HasValidFaceMappings() const
+{
+    if (!CachedConfig || CachedConfig->FaceLookup.Num() != 6)
     {
-        bBroadcastSettlement = true;
+        return false;
+    }
+
+    uint8 Faces = 0;
+    TArray<FVector, TInlineAllocator<6>> Normals;
+    for (const FSkaldDiceFaceMapping& Mapping : CachedConfig->FaceLookup)
+    {
+        const FVector Normal = GetFaceLocalNormal(Mapping);
+        if (Mapping.FaceValue < 1 || Mapping.FaceValue > 6 ||
+            Normal.ContainsNaN() || Normal.IsNearlyZero() ||
+            Normals.ContainsByPredicate([&](const FVector& Other) {
+                return FVector::DotProduct(Other, Normal) > 0.95f;
+            }))
+        {
+            return false;
+        }
+        Faces |= 1 << (Mapping.FaceValue - 1);
+        Normals.Add(Normal);
+    }
+    return Faces == 0x3f;
+}
+
+void ASkaldDiceD6::FinalizePhysicalFace(int32 FaceValue)
+{
+    ResolvedValue = FaceValue;
+    StabiliseAfterSettlement();
+    SetActorTickEnabled(false);
+    if (FaceValue >= 1 && FaceValue <= 6)
+    {
+        OnDiceSettled.Broadcast(this, FaceValue);
     }
 }
 
 int32 ASkaldDiceD6::SampleFaceValue() const
 {
-    if (bSettled)
-    {
-        return ResolvedValue;
-    }
     return ResolveFaceValue();
 }
 
 void ASkaldDiceD6::UpdateSettleState(float DeltaSeconds)
 {
-    if (bSettled || !DiceMesh)
+    if (!DiceMesh || !DiceMesh->IsSimulatingPhysics())
     {
         return;
     }
@@ -251,34 +216,8 @@ void ASkaldDiceD6::UpdateSettleState(float DeltaSeconds)
         SettleTimer = 0.f;
     }
 
-    if (SettleTimer >= HoldTime)
-    {
-        bSettled = true;
-        int32 PhysicalValue = ResolveFaceValue();
-        if (PhysicalValue <= 0 && DesiredValue > 0)
-        {
-            PhysicalValue = DesiredValue;
-        }
-
-        ResolvedValue = FMath::Clamp(PhysicalValue, 1, 6);
-
-        if (DesiredValue > 0 && ResolvedValue != DesiredValue)
-        {
-            if (bSnapToDesiredValue)
-            {
-                ForceFaceValue(DesiredValue, true);
-                return;
-            }
-        }
-
-        StabiliseAfterSettlement();
-
-        if (!bBroadcastSettlement)
-        {
-            bBroadcastSettlement = true;
-            OnDiceSettled.Broadcast(this, ResolvedValue);
-        }
-    }
+    const bool bResting = SettleTimer >= .10f && !DiceMesh->IsAnyRigidBodyAwake();
+    bSettled = bResting || SettleTimer >= FMath::Max(HoldTime, 0.05f);
 }
 
 void ASkaldDiceD6::StabiliseAfterSettlement()
@@ -294,52 +233,36 @@ void ASkaldDiceD6::StabiliseAfterSettlement()
     DiceMesh->SetSimulatePhysics(false);
 }
 
+int32 ASkaldDiceD6::FaceAlongAxis(const FVector& Axis) const
+{
+    if (CachedConfig)
+    {
+        for (const auto& Face : CachedConfig->FaceLookup)
+            if (FVector::DotProduct(GetFaceLocalNormal(Face), Axis) > .95)
+                return Face.FaceValue;
+    }
+    return INDEX_NONE;
+}
+
 int32 ASkaldDiceD6::ResolveFaceValue() const
 {
-    if (!DiceMesh)
+    if (!DiceMesh || !CachedConfig)
     {
-        return 1;
+        return INDEX_NONE;
     }
 
-    const FVector ComponentUp = DiceMesh->GetComponentTransform().GetUnitAxis(EAxis::Z);
-
-    int32 BestValue = 1;
-    float BestScore = -2.f;
-    bool bFoundFace = false;
-
-    if (CachedConfig && CachedConfig->FaceLookup.Num() > 0)
+    int32 BestValue = INDEX_NONE;
+    float BestScore = FMath::Clamp(CachedConfig->MinimumFaceUpDot, 0.8f, 1.f);
+    for (const FSkaldDiceFaceMapping& Mapping : CachedConfig->FaceLookup)
     {
-        for (const FSkaldDiceFaceMapping& Mapping : CachedConfig->FaceLookup)
+        const float Score = FVector::DotProduct(GetFaceWorldNormal(Mapping), FVector::UpVector);
+        if (Score >= BestScore)
         {
-            const FVector FaceNormal = GetFaceWorldNormal(Mapping);
-            if (FaceNormal.IsNearlyZero())
-            {
-                continue;
-            }
-
-            const float Score = FVector::DotProduct(FaceNormal, FVector::UpVector);
-            if (Score > 0.f && Score > BestScore)
-            {
-                BestScore = Score;
-                BestValue = Mapping.FaceValue;
-                bFoundFace = true;
-            }
+            BestScore = Score;
+            BestValue = Mapping.FaceValue;
         }
     }
-    else
-    {
-        const FVector WorldUp = FVector::UpVector;
-        const float Alignment = FVector::DotProduct(ComponentUp, WorldUp);
-        BestValue = Alignment > 0.f ? 1 : 6;
-    }
-
-    if (!bFoundFace)
-    {
-        const float Alignment = FVector::DotProduct(ComponentUp, FVector::UpVector);
-        BestValue = Alignment > 0.f ? 1 : 6;
-    }
-
-    return FMath::Clamp(BestValue, 1, 6);
+    return BestValue;
 }
 
 FVector ASkaldDiceD6::GetFaceLocalNormal(const FSkaldDiceFaceMapping& Mapping) const

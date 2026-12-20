@@ -277,6 +277,24 @@ public:
     UPROPERTY(BlueprintReadOnly, ReplicatedUsing=OnRep_ActivePlayerId, Category="GameState|Turn")
     int32 ActivePlayerId = INDEX_NONE;
 
+    /** Server initiative order, independent of PlayerArray join order. */
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="GameState|Turn")
+    TArray<int32> OverviewTurnOrder;
+
+    /** The authoritative strategic turn counter, independent of seat index. */
+    UPROPERTY(Replicated, BlueprintReadOnly, Category="GameState|Turn")
+    int32 OverviewTurnNumber = 1;
+
+    UFUNCTION(NetMulticast, Reliable)
+    void MulticastOverviewMove(const FString &FromName, const FString &ToName, int32 Units);
+
+    UPROPERTY(BlueprintReadOnly, Replicated, Category="GameState|Match")
+    int32 MatchWinnerId = INDEX_NONE;
+
+    // INDEX_NONE is unresolved, zero is a draw, and positive IDs identify winners.
+    bool HasTerminalMatchResult() const { return MatchWinnerId >= 0; }
+
+
     /** Broadcast whenever ActivePlayerId changes (server + clients). */
     UPROPERTY(BlueprintAssignable, Category="GameState|Events")
     FSkaldActivePlayerChanged OnActivePlayerChanged;

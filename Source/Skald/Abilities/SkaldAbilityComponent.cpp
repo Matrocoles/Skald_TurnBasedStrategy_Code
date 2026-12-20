@@ -78,6 +78,12 @@ void ApplyDefaultModifierDuration(FSkaldActiveAbilityModifier& Modifier)
     Modifier.RemainingRounds = 1;
 }
 
+int32 GetActionCost(const FSkaldAbilityDefinition& Definition)
+{
+    return Definition.AbilityId == TEXT("Ability_Orc_Elite") ||
+           Definition.AbilityId == TEXT("Ability_Empire_Elite") ? 2 : 1;
+}
+
 const FName LowHealthPenaltyId(TEXT("Ability_Global_LowHealthPenalty"));
 const FName TacticalReservesAttackBuffId(TEXT("Ability_Human_Elite_AttackBuff"));
 const FName FrogLineAbilityId(TEXT("Ability_Frog_Line"));
@@ -96,7 +102,6 @@ USkaldAbilityComponent::USkaldAbilityComponent()
     bApplyViralLashOnNextAttack = false;
     bApplyScrapperFeintOnNextMiss = false;
     bApplyRallyingShotOnNextAttack = false;
-    RallyingShotDesignatedAlly.Reset();
     bBrutalChargeActive = false;
     BrutalChargeDistanceMoved = 0;
     bRuneRiposteReady = false;
@@ -116,7 +121,6 @@ USkaldAbilityComponent::USkaldAbilityComponent()
     bStarfallInvocationPending = false;
     bGraveGraspPending = false;
     bSoulHarvestActive = false;
-    bSoulHarvestKillSecured = false;
     bHarrierDashActive = false;
     bHarrierDashDefencePenaltyConsumed = false;
     bSuppressingFireActive = false;
@@ -229,7 +233,6 @@ void USkaldAbilityComponent::RefreshAbilityLoadout(const FFighterStats& InStats,
     bApplyViralLashOnNextAttack = false;
     bApplyScrapperFeintOnNextMiss = false;
     bApplyRallyingShotOnNextAttack = false;
-    RallyingShotDesignatedAlly.Reset();
     bBrutalChargeActive = false;
     BrutalChargeDistanceMoved = 0;
     bRuneRiposteReady = false;
@@ -340,7 +343,6 @@ void USkaldAbilityComponent::HandleRoundStarted()
 
     ReactionsRemaining = ReactionsPerRound;
     bApplyRallyingShotOnNextAttack = false;
-    RallyingShotDesignatedAlly.Reset();
     bBrutalChargeActive = false;
     BrutalChargeDistanceMoved = 0;
     bRuneRiposteReady = false;
@@ -357,7 +359,6 @@ void USkaldAbilityComponent::HandleRoundStarted()
     bStarfallInvocationPending = false;
     bGraveGraspPending = false;
     bSoulHarvestActive = false;
-    bSoulHarvestKillSecured = false;
     bHarrierDashActive = false;
     bSuppressingFireActive = false;
     bRendAndTearActive = false;
@@ -424,7 +425,6 @@ void USkaldAbilityComponent::HandleActivationStarted()
     bStarfallInvocationPending = false;
     bGraveGraspPending = false;
     bSoulHarvestActive = false;
-    bSoulHarvestKillSecured = false;
     bHarrierDashActive = false;
     bSuppressingFireActive = false;
     bRendAndTearActive = false;
@@ -522,7 +522,6 @@ void USkaldAbilityComponent::HandleActivationFinished()
         bApplyViralLashOnNextAttack = false;
         bApplyScrapperFeintOnNextMiss = false;
         bApplyRallyingShotOnNextAttack = false;
-        RallyingShotDesignatedAlly.Reset();
         bBrutalChargeActive = false;
         BrutalChargeDistanceMoved = 0;
         bVeilStepBonusActive = false;
@@ -537,7 +536,6 @@ void USkaldAbilityComponent::HandleActivationFinished()
         bStarfallInvocationPending = false;
         bGraveGraspPending = false;
         bSoulHarvestActive = false;
-        bSoulHarvestKillSecured = false;
         bHarrierDashActive = false;
         bSuppressingFireActive = false;
         bRendAndTearActive = false;
@@ -563,16 +561,18 @@ bool USkaldAbilityComponent::TryBeginAbility(ESkaldAbilitySlot Slot, FText& OutF
         return false;
     }
 
-    if (!ConsumeCost(State->Definition))
+    // Some effects remove their own slot while the multicast runs.
+    const FSkaldAbilityDefinition Definition = State->Definition;
+    if (!ConsumeCost(Definition))
     {
         OutFailureReason = NSLOCTEXT("SkaldAbilities", "AbilityCostFailed", "Unable to pay the ability cost.");
         return false;
     }
 
     State->bHasBeenUsed = true;
-    if (State->Definition.CooldownRounds > 0)
+    if (Definition.CooldownRounds > 0)
     {
-        State->CooldownRemaining = State->Definition.CooldownRounds;
+        State->CooldownRemaining = Definition.CooldownRounds;
         State->bIsOnCooldown = true;
     }
 
@@ -583,7 +583,7 @@ bool USkaldAbilityComponent::TryBeginAbility(ESkaldAbilitySlot Slot, FText& OutF
     FIntPoint ContextCell(INDEX_NONE, INDEX_NONE);
     if (const FSkaldAbilityContext* PendingContext = GetPendingAbilityContext())
     {
-        if (PendingContext->AbilityId == State->Definition.AbilityId)
+        if (PendingContext->AbilityId == Definition.AbilityId)
         {
             ContextTarget = PendingContext->TargetFighter.Get();
             bHasContextCell = PendingContext->bHasTargetCell;
@@ -596,15 +596,21 @@ bool USkaldAbilityComponent::TryBeginAbility(ESkaldAbilitySlot Slot, FText& OutF
 
     if (GetOwnerRole() == ROLE_Authority)
     {
-        MulticastAbilityTriggered(State->Definition, ContextTarget, bHasContextCell, ContextCell);
+        MulticastAbilityTriggered(Definition, ContextTarget, bHasContextCell, ContextCell);
     }
     else
     {
-        HandleAbilityTriggeredLocal(State->Definition);
+        HandleAbilityTriggeredLocal(Definition);
     }
 
     BroadcastStateChanged();
     return true;
+}
+
+bool USkaldAbilityComponent::PreviewAbilityAvailability(ESkaldAbilitySlot Slot, FText& FailureReason) const
+{
+    FailureReason = FText::GetEmpty();
+    return CanActivateAbility(Slot, &FailureReason);
 }
 
 bool USkaldAbilityComponent::CanActivateAbility(ESkaldAbilitySlot Slot, FText* OutFailureReason) const
@@ -710,18 +716,30 @@ void USkaldAbilityComponent::BroadcastStateChanged()
 bool USkaldAbilityComponent::CanPayCost(const FSkaldAbilityDefinition& Definition, FText& OutError) const
 {
     const AFighterPawn* Fighter = CachedFighter.Get();
-    if (!Fighter)
+    if (!Fighter || !Fighter->IsAlive())
     {
-        OutError = NSLOCTEXT("SkaldAbilities", "AbilityNoOwner", "Ability owner missing.");
+        OutError = NSLOCTEXT("SkaldAbilities", "AbilityNoOwner", "Ability requires a living fighter.");
+        return false;
+    }
+
+    if (!Fighter->IsCurrentlyActive())
+    {
+        OutError = NSLOCTEXT("SkaldAbilities", "AbilityRequiresActivation", "Activate this fighter before using an ability.");
+        return false;
+    }
+    if (Fighter->IsResolvingQueuedAttack() ||
+        (CachedBattleManager.IsValid() && CachedBattleManager->IsAwaitingAttackPresentation()))
+    {
+        OutError = NSLOCTEXT("SkaldAbilities", "AbilityWaitForAttack", "Wait for the current attack to finish.");
         return false;
     }
 
     switch (Definition.CostType)
     {
     case ESkaldAbilityCostType::Action:
-        if (!Fighter->IsCurrentlyActive() || Fighter->GetActionsRemaining() <= 0)
+        if (Fighter->GetActionsRemaining() < GetActionCost(Definition))
         {
-            OutError = NSLOCTEXT("SkaldAbilities", "AbilityNeedsAction", "No actions remaining.");
+            OutError = NSLOCTEXT("SkaldAbilities", "AbilityNeedsAction", "Not enough actions to use this ability.");
             return false;
         }
         break;
@@ -751,7 +769,14 @@ bool USkaldAbilityComponent::ConsumeCost(const FSkaldAbilityDefinition& Definiti
     switch (Definition.CostType)
     {
     case ESkaldAbilityCostType::Action:
-        return Fighter->ConsumeAction();
+        for (int32 Action = 0; Action < GetActionCost(Definition); ++Action)
+        {
+            if (!Fighter->ConsumeAction())
+            {
+                return false;
+            }
+        }
+        return true;
     case ESkaldAbilityCostType::Reaction:
         if (ReactionsRemaining > 0)
         {
@@ -994,16 +1019,6 @@ void USkaldAbilityComponent::ApplyAbilityEffects(const FSkaldAbilityDefinition& 
         if (GetOwnerRole() == ROLE_Authority)
         {
             bApplyRallyingShotOnNextAttack = true;
-            AFighterPawn* OwnerFighter = CachedFighter.Get();
-            RallyingShotDesignatedAlly.Reset();
-            if (OwnerFighter)
-            {
-                AFighterPawn* PreferredAlly = ResolveAbilityTargetFromContext(Definition.AbilityId);
-                if (IsValidRallyingShotAlly(OwnerFighter, PreferredAlly))
-                {
-                    RallyingShotDesignatedAlly = PreferredAlly;
-                }
-            }
         }
     }
     else if (Definition.AbilityId == TEXT("Ability_Orc_Skirmish"))
@@ -1280,7 +1295,6 @@ void USkaldAbilityComponent::ApplyAbilityEffects(const FSkaldAbilityDefinition& 
                 }
             }
 
-            ConsumeOncePerBattleAbility(Definition.AbilityId);
         }
     }
     else if (Definition.AbilityId == TEXT("Ability_Dwarf_Skirmish"))
@@ -1410,7 +1424,7 @@ void USkaldAbilityComponent::ApplyAbilityEffects(const FSkaldAbilityDefinition& 
         {
             if (AFighterPawn* Fighter = CachedFighter.Get())
             {
-                const int32 HealAmount = FMath::RandRange(1, 3);
+                constexpr int32 HealAmount = 3;
                 HealFighter(Fighter, HealAmount);
 
                 for (int32 Index = ActiveModifiers.Num() - 1; Index >= 0; --Index)
@@ -1438,7 +1452,11 @@ void USkaldAbilityComponent::ApplyAbilityEffects(const FSkaldAbilityDefinition& 
         if (GetOwnerRole() == ROLE_Authority)
         {
             bSoulHarvestActive = true;
-            bSoulHarvestKillSecured = false;
+            FSkaldActiveAbilityModifier Modifier;
+            Modifier.SourceAbilityId = Definition.AbilityId;
+            Modifier.Delta.AttackDice = 1;
+            Modifier.bRemoveOnActivationEnd = true;
+            AddActiveModifier(MoveTemp(Modifier));
         }
     }
     else if (Definition.AbilityId == TEXT("Ability_Gnoll_Skirmish"))
@@ -1542,12 +1560,19 @@ void USkaldAbilityComponent::ApplyAbilityEffects(const FSkaldAbilityDefinition& 
             AFighterPawn* OwnerFighter = CachedFighter.Get();
             if (OwnerFighter && CachedBattleManager.IsValid())
             {
-                const TArray<AFighterPawn*> Fighters = CachedBattleManager->GetInitiativeOrderSnapshot();
-                AFighterPawn* BestAlly = nullptr;
+                AFighterPawn* BestAlly = ResolveAbilityTargetFromContext(Definition.AbilityId);
+                if (BestAlly && (!BestAlly->IsAlive() || BestAlly == OwnerFighter ||
+                    BestAlly->bIsAttacker != OwnerFighter->bIsAttacker ||
+                    OwnerFighter->GetFootprintDistanceToFighter(BestAlly) > 1))
+                {
+                    BestAlly = nullptr;
+                }
+                const TArray<AFighterPawn*> Fighters = BestAlly
+                    ? TArray<AFighterPawn*>() : CachedBattleManager->GetInitiativeOrderSnapshot();
                 int32 BestDistance = TNumericLimits<int32>::Max();
                 for (AFighterPawn* Fighter : Fighters)
                 {
-                    if (!Fighter || Fighter == OwnerFighter || Fighter->Faction != OwnerFighter->Faction)
+                    if (!Fighter || Fighter == OwnerFighter || !Fighter->IsAlive() || Fighter->bIsAttacker != OwnerFighter->bIsAttacker)
                     {
                         continue;
                     }
@@ -1664,12 +1689,19 @@ void USkaldAbilityComponent::ApplyAbilityEffects(const FSkaldAbilityDefinition& 
             AFighterPawn* OwnerFighter = CachedFighter.Get();
             if (OwnerFighter && CachedBattleManager.IsValid())
             {
-                const TArray<AFighterPawn*> Fighters = CachedBattleManager->GetInitiativeOrderSnapshot();
-                AFighterPawn* BestAlly = nullptr;
+                AFighterPawn* BestAlly = ResolveAbilityTargetFromContext(Definition.AbilityId);
+                if (BestAlly && (!BestAlly->IsAlive() || BestAlly == OwnerFighter ||
+                    BestAlly->bIsAttacker != OwnerFighter->bIsAttacker ||
+                    OwnerFighter->GetFootprintDistanceToFighter(BestAlly) > 3))
+                {
+                    BestAlly = nullptr;
+                }
+                const TArray<AFighterPawn*> Fighters = BestAlly
+                    ? TArray<AFighterPawn*>() : CachedBattleManager->GetInitiativeOrderSnapshot();
                 int32 BestDistance = TNumericLimits<int32>::Max();
                 for (AFighterPawn* Fighter : Fighters)
                 {
-                    if (!Fighter || Fighter->Faction != OwnerFighter->Faction || Fighter == OwnerFighter)
+                    if (!Fighter || !Fighter->IsAlive() || Fighter->bIsAttacker != OwnerFighter->bIsAttacker || Fighter == OwnerFighter)
                     {
                         continue;
                     }
@@ -3023,23 +3055,9 @@ void USkaldAbilityComponent::HandleBattleAttackResolved(AFighterPawn* Attacker, 
 
         if (bSoulHarvestActive)
         {
-            if (Defender && Result.HitCount > 0 && Result.EndingHealth <= 0)
-            {
-                FSkaldActiveAbilityModifier Modifier;
-                Modifier.SourceAbilityId = TEXT("Ability_Undead_Line");
-                Modifier.Delta.AttackDice = 1;
-                Modifier.RemainingRounds = 1;
-                Modifier.bRemoveOnRoundStart = true;
-                AddActiveModifier(MoveTemp(Modifier));
-                HealFighter(OwnerFighter, 1);
-                bSoulHarvestKillSecured = true;
-            }
-            else if (!bSoulHarvestKillSecured)
-            {
-                OwnerFighter->TryRestoreAction();
-            }
-
             bSoulHarvestActive = false;
+            RemoveModifiersByAbilityId(TEXT("Ability_Undead_Line"));
+            HealFighter(OwnerFighter, Result.HitCount);
         }
 
         if (bHarrierDashActive)
@@ -3281,46 +3299,32 @@ void USkaldAbilityComponent::HandleRallyingShotResolved(const FDiceRollResult& R
 {
     if (Result.HitCount <= 0)
     {
-        RallyingShotDesignatedAlly.Reset();
         return;
     }
 
     AFighterPawn* OwnerFighter = CachedFighter.Get();
     if (!OwnerFighter || !CachedBattleManager.IsValid())
     {
-        RallyingShotDesignatedAlly.Reset();
         return;
     }
 
-    AFighterPawn* SelectedAlly = RallyingShotDesignatedAlly.Get();
-    if (!IsValidRallyingShotAlly(OwnerFighter, SelectedAlly))
+    AFighterPawn* SelectedAlly = nullptr;
+    int32 BestDistance = MAX_int32;
+    for (AFighterPawn* Fighter : CachedBattleManager->GetInitiativeOrderSnapshot())
     {
-        const int32 Range = OwnerFighter->Stats.AttackRange;
-        AFighterPawn* BestAlly = nullptr;
-        int32 BestDistance = TNumericLimits<int32>::Max();
-
-        const TArray<AFighterPawn*> Fighters = CachedBattleManager->GetInitiativeOrderSnapshot();
-        for (AFighterPawn* Fighter : Fighters)
+        if (IsValidRallyingShotAlly(OwnerFighter, Fighter))
         {
-            if (!IsValidRallyingShotAlly(OwnerFighter, Fighter))
-            {
-                continue;
-            }
-
             const int32 Distance = OwnerFighter->GetFootprintDistanceToFighter(Fighter);
-            if (Distance <= Range && Distance < BestDistance)
+            if (Distance < BestDistance)
             {
-                BestAlly = Fighter;
+                SelectedAlly = Fighter;
                 BestDistance = Distance;
             }
         }
-
-        SelectedAlly = BestAlly;
     }
 
     if (!SelectedAlly)
     {
-        RallyingShotDesignatedAlly.Reset();
         return;
     }
 
@@ -3332,7 +3336,6 @@ void USkaldAbilityComponent::HandleRallyingShotResolved(const FDiceRollResult& R
     ApplyModifierToTarget(SelectedAlly, MoveTemp(Modifier));
 
     TryShiftFighterOneCell(SelectedAlly, OwnerFighter);
-    RallyingShotDesignatedAlly.Reset();
 }
 
 bool USkaldAbilityComponent::IsValidRallyingShotAlly(AFighterPawn* Owner, AFighterPawn* Candidate) const
@@ -3342,7 +3345,7 @@ bool USkaldAbilityComponent::IsValidRallyingShotAlly(AFighterPawn* Owner, AFight
         return false;
     }
 
-    if (Candidate->Faction != Owner->Faction || Candidate->Stats.Health <= 0)
+    if (Candidate->bIsAttacker != Owner->bIsAttacker || !Candidate->IsAlive())
     {
         return false;
     }

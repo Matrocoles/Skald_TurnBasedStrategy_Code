@@ -22,5 +22,8 @@ public:
     /** Load a game object from the given slot. */
     UFUNCTION(BlueprintCallable, Category="Skald|SaveGame")
     static USkaldSaveGame* LoadSkaldGame(const FString& SlotName, int32 UserIndex);
+
+    static bool ValidateMatchSnapshot(const USkaldSaveGame& Save, FText& OutError);
+    static bool HasSkaldSave(const FString& SlotName, int32 UserIndex);
 };
 

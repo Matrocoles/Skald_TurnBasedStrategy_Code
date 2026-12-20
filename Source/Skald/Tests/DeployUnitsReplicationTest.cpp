@@ -6,6 +6,8 @@
 
 #include "Tests/SkaldAutomationTestHelpers.h"
 #include "Skald_TurnManager.h"
+#include "Skald_GameMode.h"
+#include "Skald_GameState.h"
 #include "Skald_PlayerState.h"
 #include "WorldMap.h"
 #include "Territory.h"
@@ -57,6 +59,20 @@ bool FSkaldDeployReplicationTest::RunTest(const FString& Parameters)
     Terr->ArmyUnits = 5;
     Terr->bIsCapital = true;
     WM->Territories = {Terr};
+    ASkaldGameMode* GameMode = World->SpawnActor<ASkaldGameMode>();
+    if (!TestNotNull(TEXT("GameMode"), GameMode))
+    {
+        return false;
+    }
+    Skald::Tests::AttachGameModeToWorld(World, GameMode);
+    ASkaldGameState* GameState = GameMode->GetGameState<ASkaldGameState>();
+    if (!TestNotNull(TEXT("GameState"), GameState))
+    {
+        return false;
+    }
+    GameState->AddPlayerState(PS1);
+    GameState->AddPlayerState(PS2);
+    TM->StartTurns(PC1);
     PS1->DeployableUnits = 10;
 
     UDeployTestHUDWidget* HUD1 = NewObject<UDeployTestHUDWidget>(PC1);
@@ -64,12 +80,13 @@ bool FSkaldDeployReplicationTest::RunTest(const FString& Parameters)
     PC1->SetHUD(HUD1);
     PC2->SetHUD(HUD2);
 
+    const int32 OtherPlayerUnits = PS2->DeployableUnits;
     PC1->ServerDeployUnits(Terr->TerritoryID, 3);
 
     TestEqual(TEXT("Territory army updated"), Terr->ArmyUnits, 8);
     TestEqual(TEXT("Player deployable units updated"), PS1->DeployableUnits, 7);
     TestEqual(TEXT("HUD1 updated"), HUD1->LastUnits, 7);
-    TestEqual(TEXT("HUD2 updated"), HUD2->LastUnits, 7);
+    TestEqual(TEXT("Other player HUD retains its own unit count"), HUD2->LastUnits, OtherPlayerUnits);
 
     return true;
 }

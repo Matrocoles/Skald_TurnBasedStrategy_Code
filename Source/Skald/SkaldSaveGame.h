@@ -127,6 +127,9 @@ struct FSkaldGameFlowSaveData
     UPROPERTY(BlueprintReadWrite, EditAnywhere, SaveGame)
     int32 TurnNumber = 1;
 
+    UPROPERTY(BlueprintReadWrite, EditAnywhere, SaveGame)
+    int32 RoundNumber = 1;
+
     /** Index into TurnOrder representing the active participant. */
     UPROPERTY(BlueprintReadWrite, EditAnywhere, SaveGame)
     int32 ActiveTurnIndex = 0;
@@ -208,7 +211,7 @@ class SKALD_API USkaldSaveGame : public USaveGame
 
 public:
     /** Current native save schema version used for backward compatibility checks. */
-    static constexpr int32 CurrentSchemaVersion = 1;
+    static constexpr int32 CurrentSchemaVersion = 2;
     USkaldSaveGame();
 
     /** Name of the save slot. */

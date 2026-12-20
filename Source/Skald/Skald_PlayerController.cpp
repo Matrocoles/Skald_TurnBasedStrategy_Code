@@ -1,4 +1,6 @@
 #include "Skald_PlayerController.h"
+#include "UI/OpeningChoiceWidget.h"
+#include "Skald_GameUserSettings.h"
 #include "Skald_AIController.h"
 
 #include "Engine/World.h"
@@ -45,6 +47,7 @@
 #include "SkaldDiceResultWidget.h"
 #include "UI/BattleHUDWidget.h"
 #include "UI/BattleResultWidget.h"
+#include "UI/PhysicalDiceView.h"
 #include "UI/FighterSelectionWidget.h"
 #include "UI/InGameMenuWidget.h"
 #include "UI/SkaldMainHUDWidget.h"
@@ -173,7 +176,7 @@ constexpr int32 VeilStepRange = 3;
 const FColor VeilStepHighlightColor(128, 64, 255, 215);
 const FName VeilStepAbilityId(TEXT("Ability_Elf_Skirmish"));
 
-bool IsCursorOverInteractableSlateWidget() {
+bool IsCursorOverInteractableSlateWidget(const UWidget *OverviewHUD = nullptr) {
   if (!FSlateApplication::IsInitialized()) {
     return false;
   }
@@ -198,9 +201,15 @@ bool IsCursorOverInteractableSlateWidget() {
     // Ignore the underlying viewport; everything else should block world
     // clicks so UI buttons don't lose their press/release sequence.
     if (Widget->GetTypeAsString() == TEXT("SViewport")) {
+      if (OverviewHUD) {
+        break; // PIE editor ancestors above the viewport cannot consume a map press.
+      }
       continue;
     }
 
+    if (OverviewHUD && OverviewHUD->GetCachedWidget().Get() == &Widget.Get()) {
+      continue; // The focusable main HUD itself is not a control.
+    }
     // Treat only interactive/focusable widgets as input blockers. Using
     // IsEnabled() here is too broad because many layout-only Slate widgets are
     // enabled by default, which can incorrectly swallow world-map/battle clicks.
@@ -221,65 +230,80 @@ bool HasUsableLocalViewport(const ASkaldPlayerController* Controller) {
 }
 }
 
-void ASkaldPlayerController::BroadcastPhysicalDiceRoll(
-    UWorld *World, const FGuid &RollId, int32 PlayerDice, int32 EnemyDice,
-    bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor) {
-  if (!World || World->GetNetMode() == NM_Client || !RollId.IsValid()) {
-    return;
-  }
-
-  USkaldDiceManager *DiceManager = nullptr;
-  if (UGameInstance *GI = World->GetGameInstance()) {
-    DiceManager = GI->GetSubsystem<USkaldDiceManager>();
-  }
-
-  auto GenerateResults = [](int32 Count, USkaldDiceManager *Mgr) {
-    TArray<int32> Out;
-    if (Count > 0) {
-      if (Mgr) {
-        Out = Mgr->RollDiceBlocking_D6(Count);
-      } else {
-        for (int32 Index = 0; Index < Count; ++Index) {
-          Out.Add(FMath::RandRange(1, 6));
-        }
-      }
-    }
-    return Out;
-  };
-
-  const TArray<int32> PlayerResults = GenerateResults(PlayerDice, DiceManager);
-  const TArray<int32> EnemyResults = GenerateResults(EnemyDice, DiceManager);
-
-  UE_LOG(LogSkald, Log,
-         TEXT("[DiceArena] Broadcasting roll %s (PlayerDice=%d EnemyDice=%d)"),
-         *RollId.ToString(), PlayerDice, EnemyDice);
-
-  // If another authoritative flow already started this RollId (for example
-  // initiative via RollDice_D6), leave that roll alone. Replaying it here would
-  // spawn a second server-side arena and overwrite the active roll, causing
-  // duplicate dice in overview/battle initiative and orphaned actors. Dedicated
-  // servers only need authoritative callbacks, but standalone/listen hosts also
-  // need visible physical dice because their authority RPC implementation skips
-  // the client-side duplicate presentation below.
-  if (DiceManager && !DiceManager->IsRollActive(RollId)) {
-    const bool bCanPresentOnAuthority = World->GetNetMode() != NM_DedicatedServer;
-    const FGuid ServerRollId = bCanPresentOnAuthority
-        ? DiceManager->PlayScriptedRoll(PlayerResults, EnemyResults, bForInitiative,
-                                        -1.f, PlayerColor, EnemyColor, RollId)
-        : DiceManager->PlayScriptedRollWithoutPresentation(
-              PlayerResults, EnemyResults, bForInitiative, -1.f, RollId);
-    ensure(!ServerRollId.IsValid() || ServerRollId == RollId);
-  }
-
-  for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It;
-       ++It) {
-    if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(*It)) {
-      PC->ClientStartPhysicalDiceRoll(RollId, PlayerResults, EnemyResults,
-                                      bForInitiative, PlayerColor, EnemyColor);
-    }
+void ASkaldPlayerController::ClientRecordTerminalMatchResult_Implementation(
+    int32 WinnerId, int32 LocalPlayerId) {
+  if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
+    GI->RecordTerminalMatchResult(WinnerId, LocalPlayerId);
   }
 }
 
+bool ASkaldPlayerController::BroadcastPhysicalDiceRoll(
+    UWorld *World, const FGuid &RollId, int32 PlayerDice, int32 EnemyDice,
+    bool bForInitiative, FLinearColor PlayerColor, FLinearColor EnemyColor,
+    int32 HitTarget, int32 StrategicRound, const FString &Roller) {
+  if (!World || World->bIsTearingDown || World->GetNetMode() == NM_Client ||
+      !RollId.IsValid()) {
+    return false;
+  }
+
+  UGameInstance *GameInstance = World->GetGameInstance();
+  USkaldDiceManager *DiceManager =
+      GameInstance ? GameInstance->GetSubsystem<USkaldDiceManager>() : nullptr;
+  if (!DiceManager) {
+    return false;
+  }
+  if (DiceManager->IsRollActive(RollId)) {
+    return true;
+  }
+
+  // Only remote owning connections need pose messages. The host sees the server dice.
+  TArray<TWeakObjectPtr<ASkaldPlayerController>> Recipients;
+  for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It) {
+    if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(*It);
+        PC && PC->GetNetConnection() && !PC->IsLocalController()) {
+      Recipients.Add(PC);
+    }
+  }
+
+  USkaldDiceManager::FSendRollSnapshot SendSnapshot;
+  if (!Recipients.IsEmpty()) {
+    SendSnapshot = [Recipients, RollId](const TArray<FTransform> &Poses,
+                                        const TArray<int32> &Results) {
+      for (const auto &Recipient : Recipients) {
+        if (ASkaldPlayerController *PC = Recipient.Get()) {
+          if (Results.IsEmpty()) {
+            PC->ClientUpdatePhysicalDiceRoll(RollId, Poses);
+          } else {
+            PC->ClientFinishPhysicalDiceRoll(RollId, Poses, Results);
+          }
+        }
+      }
+    };
+  }
+
+  const FGuid ServerRollId = DiceManager->StartAuthoritativeRoll(
+      PlayerDice, EnemyDice, bForInitiative, PlayerColor, EnemyColor, RollId,
+      MoveTemp(SendSnapshot));
+  if (!ServerRollId.IsValid()) {
+    return false;
+  }
+
+  for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It) {
+    if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(*It);
+        PC && PC->IsLocalController() && PC->DiceView) {
+      PC->DiceView->Describe(RollId, HitTarget, StrategicRound, Roller);
+    }
+  }
+  TArray<FTransform> InitialPoses;
+  DiceManager->GetRollPoses(RollId, InitialPoses);
+  for (const auto &Recipient : Recipients) {
+    if (ASkaldPlayerController *PC = Recipient.Get()) {
+      PC->ClientStartPhysicalDiceRoll(RollId, PlayerDice, EnemyDice,
+                                     bForInitiative, PlayerColor, EnemyColor, InitialPoses, HitTarget, StrategicRound, Roller);
+    }
+  }
+  return true;
+}
 
 ASkald_BattleGameMode *ASkaldPlayerController::ResolveBattleGameMode() {
   if (UWorld *World = GetWorld()) {
@@ -524,16 +548,12 @@ bool ASkaldPlayerController::TryUseAbilitySlot(ESkaldAbilitySlot Slot) {
     const FName AbilityId = AbilityState && AbilityState->Definition.IsValid()
                                 ? AbilityState->Definition.AbilityId
                                 : NAME_None;
-    const ESkaldAbilityCostType CostType =
-        AbilityState && AbilityState->Definition.IsValid()
-            ? AbilityState->Definition.CostType
-            : ESkaldAbilityCostType::Free;
-
-    if (AbilityComponent->TryBeginAbility(Slot, FailureReason)) {
+    if (IsVeilStepAbility(AbilityComponent, Slot) ||
+        GetAbilityTargetingInfo(AbilityId).CommandMode != EBattleCommandMode::None) {
+      FailureReason = NSLOCTEXT("SkaldAbilities", "AbilityRequiresTarget",
+                               "Select a valid target.");
+    } else if (AbilityComponent->TryBeginAbility(Slot, FailureReason)) {
       if (IsImmediateMovementAbilityId(AbilityId)) {
-        if (CostType == ESkaldAbilityCostType::Action) {
-          SelectedFighter->TryRestoreAction();
-        }
         if (SelectedFighter->IsCurrentlyActive()) {
           LockedActiveFighter = SelectedFighter;
           BeginMoveMode();
@@ -778,6 +798,15 @@ bool ASkaldPlayerController::ExecuteVeilStepInternal(
     return false;
   }
 
+  if (!Fighter->IsAlive() || !IsFriendlyFighter(Fighter) ||
+      Fighter->GetWorld() != GetWorld()) {
+    if (OutError) {
+      *OutError = NSLOCTEXT("SkaldAbilities", "AbilityInvalidSource",
+                           "Select a living fighter you control.");
+    }
+    return false;
+  }
+
   USkaldAbilityComponent *AbilityComponent = Fighter->GetAbilityComponent();
   if (!AbilityComponent || !IsVeilStepAbility(AbilityComponent, Slot)) {
     if (OutError) {
@@ -1016,7 +1045,7 @@ void ASkaldPlayerController::HighlightAbilityCommandOptions(
         continue;
       }
 
-      const bool bIsEnemy = Candidate->Faction != Source->Faction;
+      const bool bIsEnemy = Candidate->bIsAttacker != Source->bIsAttacker;
       if (bTargetEnemy != bIsEnemy) {
         continue;
       }
@@ -1104,12 +1133,17 @@ FSkaldAbilityTargetingInfo ASkaldPlayerController::GetAbilityTargetingInfo(
   // range exceeds their standard attack stat.
   static const TMap<FName, FAbilityTargetingPreset> TargetingPresets = {
       {TEXT("Ability_Human_Skirmish"),
-       {EBattleCommandMode::AbilityTargetAlly, INDEX_NONE, false, false, false,
-        false}},
+       {EBattleCommandMode::AbilityTargetEnemy, INDEX_NONE}},
       {TEXT("Ability_Human_Line"),
        {EBattleCommandMode::AbilityTargetAlly, 1, false}},
       {TEXT("Ability_Human_Elite"),
        {EBattleCommandMode::AbilityTargetAlly, 5, false, false, false, false}},
+      {TEXT("Ability_Empire_Line"),
+       {EBattleCommandMode::AbilityTargetAlly, 1, false, false, false, false}},
+      {TEXT("Ability_Frog_Line"),
+       {EBattleCommandMode::AbilityTargetAlly, 3, false, false, false, false}},
+      {TEXT("Ability_Frogfolk_Line"),
+       {EBattleCommandMode::AbilityTargetAlly, 3, false, false, false, false}},
       // Brutal Charge is consumed first, then immediately hands the fighter
       // back to normal movement with its temporary Movement bonus applied.
       {TEXT("Ability_Orc_Skirmish"),
@@ -1178,6 +1212,12 @@ bool ASkaldPlayerController::ValidateAbilityTargetFighter(
     return false;
   }
 
+  if (!Target->IsAlive() || Target->GetWorld() != Source->GetWorld()) {
+    OutError = NSLOCTEXT("SkaldAbilities", "AbilityInvalidFighter",
+                         "Select a living fighter in this battle.");
+    return false;
+  }
+
   if (Target == Source && !Command.Targeting.bAllowSelfTarget) {
     OutError = NSLOCTEXT("SkaldAbilities", "AbilitySelfInvalid",
                          "Cannot target the source fighter with this ability.");
@@ -1186,7 +1226,7 @@ bool ASkaldPlayerController::ValidateAbilityTargetFighter(
 
   const bool bExpectEnemy = Command.Targeting.CommandMode ==
                             EBattleCommandMode::AbilityTargetEnemy;
-  const bool bIsEnemy = Target->Faction != Source->Faction;
+  const bool bIsEnemy = Target->bIsAttacker != Source->bIsAttacker;
   if (bExpectEnemy != bIsEnemy) {
     OutError = bExpectEnemy
                    ? NSLOCTEXT("SkaldAbilities", "AbilityEnemyRequired",
@@ -1295,6 +1335,15 @@ bool ASkaldPlayerController::ExecuteAbilityCommandInternal(
     if (OutError) {
       *OutError = NSLOCTEXT("SkaldAbilities", "AbilityNoSelection",
                              "Select a fighter before using abilities.");
+    }
+    return false;
+  }
+
+  if (!Source->IsAlive() || !IsFriendlyFighter(Source) ||
+      Source->GetWorld() != GetWorld()) {
+    if (OutError) {
+      *OutError = NSLOCTEXT("SkaldAbilities", "AbilityInvalidSource",
+                           "Select a living fighter you control.");
     }
     return false;
   }
@@ -1473,8 +1522,16 @@ bool ASkaldPlayerController::TryExecuteAbilityOnFighter(
     return false;
   }
 
+  const FSkaldAbilityDefinition Definition = State->Definition;
+  const int32 RangeOverride = GetAbilityTargetingInfo(Definition.AbilityId).RangeOverride;
+  if (bPerformAttack && !Source->CanStartAbilityAttack(Target, RangeOverride)) {
+    OutError = NSLOCTEXT("SkaldAbilities", "AbilityAttackUnavailable",
+                         "This ability attack cannot start right now.");
+    return false;
+  }
+
   FSkaldAbilityContext AbilityContext;
-  AbilityContext.AbilityId = State->Definition.AbilityId;
+  AbilityContext.AbilityId = Definition.AbilityId;
   AbilityContext.TargetFighter = Target;
   AbilityComponent->SetPendingAbilityContext(AbilityContext);
 
@@ -1486,26 +1543,15 @@ bool ASkaldPlayerController::TryExecuteAbilityOnFighter(
   }
 
   if (!bPerformAttack) {
-    if (State->Definition.CostType == ESkaldAbilityCostType::Action &&
-        State->Definition.AbilityId == TEXT("Ability_Human_Skirmish")) {
-      Source->TryRestoreAction();
-    }
     return true;
   }
 
-  if (State->Definition.AbilityId == TEXT("Ability_Gnoll_Skirmish")) {
+  if (Definition.AbilityId == TEXT("Ability_Gnoll_Skirmish")) {
     AbilityComponent->TryPerformHarrierDashAdvance(Target);
   }
 
-  if (State->Definition.CostType == ESkaldAbilityCostType::Action) {
-    Source->TryRestoreAction();
-  }
-
-  Source->PerformAttack(Target);
-
-  if (State->Definition.AbilityId == TEXT("Ability_Elf_Line")) {
-    Source->TryRestoreAction();
-  }
+  Source->PerformAbilityAttack(Target, RangeOverride,
+                               Definition.CostType == ESkaldAbilityCostType::Action);
   return true;
 }
 
@@ -1537,6 +1583,7 @@ bool ASkaldPlayerController::TryExecuteAbilityAtCell(
   }
 
   const FName AbilityId = State->Definition.AbilityId;
+  const bool bActionAlreadyPaid = State->Definition.CostType == ESkaldAbilityCostType::Action;
   const bool bHasPendingTrap =
       AbilityComponent->HasPendingTrapForAbility(AbilityId);
 
@@ -1544,9 +1591,10 @@ bool ASkaldPlayerController::TryExecuteAbilityAtCell(
   const bool bPerformAttack = Command.Targeting.bPerformAttack;
   if (bPerformAttack) {
     AttackTarget = ResolveCellAbilityPrimaryTarget(Command, Cell);
-    if (!AttackTarget) {
+    if (!AttackTarget ||
+        !Source->CanStartAbilityAttack(AttackTarget, Command.Targeting.RangeOverride)) {
       OutError = NSLOCTEXT("SkaldAbilities", "AbilityCellNoEnemy",
-                           "No enemies are threatened by that location.");
+                           "No enemy at that location can be attacked.");
       return false;
     }
   }
@@ -1579,15 +1627,8 @@ bool ASkaldPlayerController::TryExecuteAbilityAtCell(
     return true;
   }
 
-  if (State->Definition.CostType == ESkaldAbilityCostType::Action) {
-    Source->TryRestoreAction();
-  }
-
-  Source->PerformAttack(AttackTarget);
-
-  if (AbilityId == TEXT("Ability_Elf_Line")) {
-    Source->TryRestoreAction();
-  }
+  Source->PerformAbilityAttack(AttackTarget, Command.Targeting.RangeOverride,
+                               bActionAlreadyPaid);
 
   return true;
 }
@@ -1611,7 +1652,7 @@ AFighterPawn *ASkaldPlayerController::FindCellAbilityAttackTarget(
       BattleManager->GetInitiativeOrderSnapshot();
   for (AFighterPawn *Fighter : Fighters) {
     if (!Fighter || !Fighter->IsAlive() ||
-        Fighter->Faction == Source->Faction) {
+        Fighter->bIsAttacker == Source->bIsAttacker) {
       continue;
     }
 
@@ -1699,7 +1740,7 @@ void ASkaldPlayerController::InitializeHUDWidget() {
     BuildPlayerDataArray(Players);
     const ASkaldPlayerState *CurrentPS = CachedGameState->GetCurrentPlayer();
     const int32 CurrentID = CurrentPS ? ResolveStablePlayerId(CurrentPS) : -1;
-    MainHUD->RefreshFromState(CurrentID, /*TurnNumber*/ 1,
+    MainHUD->RefreshFromState(CurrentID, CachedGameState->OverviewTurnNumber,
                               ETurnPhase::Reinforcement, Players);
   }
 
@@ -1730,8 +1771,7 @@ void ASkaldPlayerController::InitializeHUDWidget() {
       this, &ASkaldPlayerController::HandleStrategicInitiativeRollRequested);
 
   if (bAwaitingStrategicInitiativeRoll) {
-    const FText PromptText = NSLOCTEXT("Skald", "StrategicInitiativePrompt",
-                                       "Roll for initiative");
+    const FText PromptText = OpeningPrompt();
     MainHUD->ShowStrategicInitiativePrompt(PromptText);
   } else if (PendingStrategicInitiativeRoll > 0) {
     ShowPendingStrategicInitiativeResult();
@@ -1757,6 +1797,11 @@ void ASkaldPlayerController::InitializeHUDWidget() {
 }
 
 bool ASkaldPlayerController::CanCreateLocalUIWidget() const {
+  const UWorld *World = GetWorld();
+  if (!World || World->bIsTearingDown) {
+    return false;
+  }
+
   ULocalPlayer *LocalPlayer = GetLocalPlayer();
 
   // UI widgets owned by a player controller require that controller to be
@@ -1885,6 +1930,7 @@ void ASkaldPlayerController::AutoInitializeFromLobbySelection() {
 
 void ASkaldPlayerController::BeginPlay() {
   Super::BeginPlay();
+  if (IsLocalController()) EnsureDiceManagerBindings();
 
   if (PostWorldBeginPlayHandle.IsValid()) {
 #if UE_VERSION_OLDER_THAN(5, 5, 0)
@@ -1963,6 +2009,10 @@ void ASkaldPlayerController::BeginPlay() {
 }
 
 void ASkaldPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason) {
+  if (OpeningChoice) {
+    OpeningChoice->RemoveFromParent();
+    OpeningChoice = nullptr;
+  }
   if (PostWorldBeginPlayHandle.IsValid()) {
 #if UE_VERSION_OLDER_THAN(5, 5, 0)
     FWorldDelegates::OnWorldBeginPlay.Remove(PostWorldBeginPlayHandle);
@@ -2065,6 +2115,11 @@ void ASkaldPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason) {
     World->GetTimerManager().ClearTimer(WorldMapSearchHandle);
   }
 
+  if (DiceView) {
+    DiceView->Stop();
+    DiceView->RemoveFromParent();
+    DiceView = nullptr;
+  }
   if (bDiceDelegatesBound) {
     if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
       DiceManager->OnDiceRollCompleted.RemoveDynamic(
@@ -2082,6 +2137,7 @@ void ASkaldPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason) {
 }
 
 void ASkaldPlayerController::ShowMainHUD() {
+  if (BattleResultWidget && BattleResultWidget->IsInViewport()) return;
   if (!CanCreateLocalUIWidget()) {
     return;
   }
@@ -2124,7 +2180,8 @@ bool ASkaldPlayerController::ShowBattleResultWidget(
     return false;
   }
 
-  if (!VictoryWidgetClass) {
+  if (!VictoryWidgetClass || !VictoryWidgetClass->IsChildOf(UBattleResultWidget::StaticClass()) ||
+      VictoryWidgetClass->HasAnyClassFlags(CLASS_Abstract)) {
     VictoryWidgetClass = UBattleResultWidget::StaticClass();
   }
 
@@ -2143,6 +2200,13 @@ bool ASkaldPlayerController::ShowBattleResultWidget(
   }
 
   if (UUserWidget *Widget = CreateWidget<UUserWidget>(this, VictoryWidgetClass)) {
+    BattleResultWidget = Widget;
+    BattleResultWidget->SetVisibility(ESlateVisibility::Visible);
+    BattleResultWidget->AddToViewport(120);
+    if (!BattleResultWidget->IsInViewport()) {
+      ClearBattleResultWidget(false);
+      return false;
+    }
     if (UBattleResultWidget *ResultWidget = Cast<UBattleResultWidget>(Widget)) {
       ResultWidget->SetBattleOutcome(
           DisplayData.bPlayerWon, DisplayData.bPlayerLost,
@@ -2150,13 +2214,16 @@ bool ASkaldPlayerController::ShowBattleResultWidget(
           DisplayData.PlayerFactionColor, DisplayData.PlayerNameText,
           DisplayData.PlayerFactionText, DisplayData.EnemyNameText,
           DisplayData.EnemyFactionText, DisplayData.bPlayerWasAttacker);
+      if (DisplayData.AttackerCommitted != INDEX_NONE) {
+        ResultWidget->SetCampaignSummary(DisplayData.Territory, DisplayData.Disposition,
+            DisplayData.AttackerCommitted, DisplayData.DefenderCommitted,
+            DisplayData.bPlayerWasAttacker, DisplayData.bObserver);
+      }
       ResultWidget->OnBattleResultClosed.RemoveAll(this);
       ResultWidget->OnBattleResultClosed.AddDynamic(
           this, &ASkaldPlayerController::HandleBattleResultWidgetClosed);
     }
 
-    BattleResultWidget = Widget;
-    BattleResultWidget->AddToViewport();
     if (MainHUD) {
       MainHUD->SetVisibility(ESlateVisibility::Collapsed);
     }
@@ -2190,10 +2257,14 @@ void ASkaldPlayerController::ClearBattleResultWidget(bool bNotifyAcknowledgement
 }
 
 void ASkaldPlayerController::HandleBattleResultWidgetClosed() {
+  if (!BattleResultWidget) return;
   ClearBattleResultWidget();
-
-  if (!bIsBattleMap) {
+  if (!bIsBattleMap || (CachedGameInstance && !CachedGameInstance->bIsInBattleMap)) {
     ShowMainHUD();
+    RefreshTurnDataFromState();
+    HandleReplicatedTurnOwnership();
+  } else {
+    ApplyBattleInteractionInputState(TEXT("ReportDismissed"));
   }
 }
 
@@ -2600,6 +2671,18 @@ void ASkaldPlayerController::PlayerTick(float DeltaTime) {
   }
   if (!CachedGameState && GetWorld()) {
     CachedGameState = GetWorld()->GetGameState<ASkaldGameState>();
+  }
+
+  if (bAwaitingBattleResultCloseAck && CachedBattleResultDisplayData.bValid &&
+      (!IsValid(BattleResultWidget) || !BattleResultWidget->IsInViewport())) {
+    bPendingOverworldBattleResults = true;
+  }
+  if (bPendingOverworldBattleResults && (ReportRetryDelay -= DeltaTime) <= 0.f) {
+    PresentCachedReport();
+  }
+  if (BattleResultWidget && BattleResultWidget->IsInViewport()) {
+    UpdateCursorFX();
+    return;
   }
 
   const bool bTickPendingBattleTravelContext =
@@ -3503,6 +3586,9 @@ void ASkaldPlayerController::HandleActiveFighterChanged(
   const bool bHasValidNewFighter = NewFighter && NewFighter->IsAlive();
   const bool bHadActiveFighter = PreviousActiveFighter != nullptr;
   const bool bActiveFighterChanged = PreviousActiveFighter != NewFighter;
+  if (BattleHudWidget && bHadActiveFighter && bActiveFighterChanged) {
+    BattleHudWidget->HideInitiativeText();
+  }
 
   if (bHasValidNewFighter) {
     LockedActiveFighter = NewFighter;
@@ -3531,7 +3617,7 @@ void ASkaldPlayerController::HandleActiveFighterChanged(
 
   if (IsLocalController()) {
     if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
-      if (bIsBattleMap && bHasValidNewFighter) {
+      if (bIsBattleMap && bHasValidNewFighter && bActiveFighterChanged) {
         CameraPawn->FocusCameraOnActor(NewFighter);
       } else if (bHadActiveFighter && bActiveFighterChanged) {
         CameraPawn->ClearCameraFocus();
@@ -3900,7 +3986,8 @@ void ASkaldPlayerController::DetectBattleMap() {
     // streamed level callbacks can re-run DetectBattleMap in between. If a
     // previous pass already consumed bBattleHUDReadyToShow, still restore the
     // HUD once there is an active battle manager and no modal selection widget.
-    if (CachedGameInstance && CachedGameInstance->GridBattleManager &&
+    if ((GetBattleManager() || (!HasAuthority() && CachedGameState &&
+         CachedGameState->BattlePhase == EBattlePhase::Deploy)) &&
         !bSelectionVisible && bBattlePhaseAllowsHud &&
         (bBattleHUDReadyToShow || !bBattleHUDVisible)) {
       EnsureBattleHUDVisible();
@@ -4007,7 +4094,9 @@ bool ASkaldPlayerController::IsMyTurn() const {
 
   const ASkaldGameState *GameState = World->GetGameState<ASkaldGameState>();
   const ASkaldPlayerState *MyPlayerState = GetPlayerState<ASkaldPlayerState>();
-  if (!GameState || !MyPlayerState) {
+  const USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
+  if (!GameState || !MyPlayerState || MyPlayerState->IsEliminated ||
+      GameState->HasTerminalMatchResult() || (GI && GI->HasTerminalMatchResult())) {
     return false;
   }
 
@@ -4116,8 +4205,6 @@ void ASkaldPlayerController::ExecuteLocalTurnStart() {
 }
 
 void ASkaldPlayerController::EndTurn() {
-  UWidgetBlueprintLibrary::SetInputMode_GameOnly(this);
-  bShowMouseCursor = false;
   if (!EnsureTurnManager(TEXT("EndTurn"))) {
     return;
   }
@@ -4200,7 +4287,8 @@ void ASkaldPlayerController::ServerAcknowledgeBattleResults_Implementation() {
   }
 
   if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>()) {
-    const int32 PlayerId = ResolveStablePlayerId(PS);
+    const int32 StableId = PS->GetStablePlayerId();
+    const int32 PlayerId = StableId > 0 ? StableId : PS->GetPlayerId();
     if (PlayerId > 0) {
       TurnManager->NotifyBattleResultAcknowledged(PlayerId);
     }
@@ -4262,6 +4350,10 @@ void ASkaldPlayerController::HandleEndPhaseInternal() {
   ETurnPhase Phase = TurnManager->GetCurrentPhase();
   if (Phase == ETurnPhase::ArmyPlacement) {
     if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>()) {
+      if (PS->bTabletopSetup) {
+        NotifyActionError(TEXT("Confirm a deployment of 1 to 5 points to pass the turn."));
+        return;
+      }
       if (HasAuthority() && PS->DeployableUnits > 0) {
         const int32 Distributed = TurnManager->DistributeArmyPlacementUnits(PS);
         if (Distributed > 0) {
@@ -4363,7 +4455,7 @@ bool ASkaldPlayerController::ValidateAttack(int32 FromID, int32 ToID,
     return false;
   }
 
-  if (ArmySent <= 0 || ArmySent >= Source->ArmyUnits) {
+  if (ArmySent <= 0 || ArmySent > Source->MobilePoints()) {
     if (OutError) {
       *OutError = TEXT("Invalid army count for attack");
     }
@@ -4410,7 +4502,7 @@ bool ASkaldPlayerController::ValidateMoveRequest(
     return false;
   }
 
-  const int32 MaxMovable = OutSource->ArmyUnits - 1;
+  const int32 MaxMovable = OutSource->MobilePoints();
   if (Troops <= 0 || Troops > MaxMovable) {
     OutError = TEXT("Invalid troop count for movement");
     return false;
@@ -4564,7 +4656,7 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
             }
         }
 
-        // Hand off to turn managers battle flow and exit.
+        // Hand off to turn managerÂ’s battle flow and exit.
         TurnManager->HandleAttackConfirmed(Battle);
         return;
     }
@@ -4620,22 +4712,8 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
     Source->RefreshAppearance();
     Target->RefreshAppearance();
 
-    if (TurnManager)
-    {
-        for (ASkaldPlayerController* Controller : TurnManager->GetControllers())
-        {
-            if (USkaldMainHUDWidget* HUD =
-                Controller ? Controller->GetHUDWidget() : nullptr)
-            {
-                const FString OwnerName =
-                    ResolvePlayerName(Target->OwningPlayer,
-                        TEXT("ServerHandleAttack_Update"));
-                HUD->UpdateTerritoryInfo(Target->TerritoryName,
-                    OwnerName,
-                    Target->ArmyUnits);
-            }
-        }
-    }
+    // Refresh only an existing inspection of the changed territory.
+    // The overview tracks source and target independently on each client.
 }
 
 // ============================================================
@@ -4682,6 +4760,8 @@ void ASkaldPlayerController::ServerRequestRetreat_Implementation() {
 void ASkaldPlayerController::ServerConfirmRetreatDestination_Implementation(
     int32 TerritoryID) {
   if (!EnsureTurnManager(TEXT("ServerConfirmRetreatDestination"))) {
+    ClientRetreatFailed(NSLOCTEXT("SkaldHUD", "RetreatManagerUnavailable",
+        "Unable to confirm retreat. Please try again."));
     return;
   }
 
@@ -4795,27 +4875,17 @@ void ASkaldPlayerController::ServerHandleMove_Implementation(int32 FromID,
 
   ClientHandleMoveOutcome(true, FromID, ToID, SuccessMessage);
 
-  if (TurnManager) {
-    for (ASkaldPlayerController *Controller : TurnManager->GetControllers()) {
-      if (USkaldMainHUDWidget *HUD =
-              Controller ? Controller->GetHUDWidget() : nullptr) {
-        const FString SourceOwner =
-            ResolvePlayerName(Source->OwningPlayer, TEXT("ServerHandleMove_Source"));
-        HUD->UpdateTerritoryInfo(Source->TerritoryName, SourceOwner,
-                                 Source->ArmyUnits);
-        const FString TargetOwner =
-            ResolvePlayerName(Target->OwningPlayer, TEXT("ServerHandleMove_Target"));
-        HUD->UpdateTerritoryInfo(Target->TerritoryName, TargetOwner,
-                                 Target->ArmyUnits);
-      }
-    }
-  }
+  // Territory replication refreshes each viewer's own selection. A remote
+  // movement must never replace the host's inspection card.
+
 }
 
 void ASkaldPlayerController::ServerBuildSiege_Implementation(
     int32 TerritoryID, ESiegeWeapon SiegeType) {
-  if (CachedGameMode) {
-    CachedGameMode->BuildSiegeAtTerritory(TerritoryID, SiegeType);
+  FString Error = TEXT("The match is unavailable.");
+  ASkaldGameMode *Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ASkaldGameMode>() : nullptr;
+  if (!Mode || Mode->BuildSiegeForPlayer(this, TerritoryID, SiegeType, Error) == 0) {
+    NotifyActionError(Error);
   }
 }
 
@@ -4882,6 +4952,13 @@ void ASkaldPlayerController::ServerDeployUnits_Implementation(int32 TerritoryID,
     return;
   }
 
+  if (PS->bTabletopSetup) {
+    auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>();
+    if (!bIsArmyPlacementPhase || !Mode || !Mode->PlaceBatch(this, Terr, Amount))
+      NotifyActionError(TEXT("Place up to five remaining points on your turn."));
+    return;
+  }
+
   if (!bIsArmyPlacementPhase && !Terr->bIsCapital) {
     UE_LOG(LogSkald, Warning,
            TEXT("ServerDeployUnits: Territory %d is not a capital"),
@@ -4935,6 +5012,18 @@ void ASkaldPlayerController::ServerDeployUnits_Implementation(int32 TerritoryID,
   }
 }
 
+void ASkaldPlayerController::HandleOverviewTerritoryPress(ATerritory *Territory) {
+  if (MainHUD && MainHUD->HasTroopDialog()) return;
+  // The mesh click delegate and controller trace can fire for the same press.
+  if (!IsLocalController() || !IsValid(Territory) || LastOverviewPressFrame == GFrameCounter ||
+      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap) ||
+      IsCursorOverInteractableSlateWidget(MainHUD.Get())) {
+    return;
+  }
+  LastOverviewPressFrame = GFrameCounter;
+  RequestSelectTerritory(Territory);
+}
+
 void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
   if (!IsLocalController()) {
     return;
@@ -4947,6 +5036,15 @@ void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
     return;
   }
 
+  // The defender chooses during the attacker's turn. Only an explicit
+  // local pick may issue the existing server-validated retreat RPC.
+  if (MainHUD && MainHUD->IsPickingRetreatDestination()) {
+    if (IsValid(Territory)) {
+      MainHUD->OnTerritoryClickedUI(Territory);
+    }
+    return;
+  }
+
   const FString TerrDesc = IsValid(Territory)
                                ? FString::Printf(TEXT("%s (%d)"),
                                                  *Territory->GetName(),
@@ -4955,15 +5053,19 @@ void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
 
   if (!IsMyTurn()) {
     if (ATerritory *PreviousVisual = VisualOnlySelectedTerritory.Get()) {
-      PreviousVisual->SetLocalVisualSelection(false);
+      if (PreviousVisual != Territory) {
+        PreviousVisual->SetLocalVisualSelection(false);
+      }
     }
-
-    ATerritory *NewVisualSelection = nullptr;
-    if (IsValid(Territory) && VisualOnlySelectedTerritory.Get() != Territory) {
-      NewVisualSelection = Territory;
-      NewVisualSelection->SetLocalVisualSelection(true);
+    VisualOnlySelectedTerritory = IsValid(Territory) ? Territory : nullptr;
+    if (ATerritory *Inspected = VisualOnlySelectedTerritory.Get()) {
+      Inspected->SetLocalVisualSelection(true);
+      if (MainHUD) {
+        MainHUD->InspectOverviewTerritory(Inspected);
+      }
+    } else if (MainHUD) {
+      MainHUD->ClearTerritoryInfo();
     }
-    VisualOnlySelectedTerritory = NewVisualSelection;
 
     UE_LOG(LogSkald, Verbose,
            TEXT("RequestSelectTerritory applied visual-only off-turn selection of %s for %s"),
@@ -5207,27 +5309,35 @@ void ASkaldPlayerController::ClientApplyPendingBattleState_Implementation(
 }
 
 void ASkaldPlayerController::ClientStartPhysicalDiceRoll_Implementation(
-    const FGuid &RollId, const TArray<int32> &PlayerResults,
-    const TArray<int32> &EnemyResults, bool bForInitiative,
-    FLinearColor PlayerColor, FLinearColor EnemyColor) {
-  if (!RollId.IsValid()) {
+    const FGuid &RollId, int32 PlayerDice, int32 EnemyDice, bool bForInitiative,
+    FLinearColor PlayerColor, FLinearColor EnemyColor, const TArray<FTransform> &InitialPoses,
+    int32 HitTarget, int32 StrategicRound, const FString &Roller) {
+  if (!RollId.IsValid() || HasAuthority()) {
     return;
   }
-
-  const bool bIsAuthority = HasAuthority();
-  if (bForInitiative && !bIsBattleMap && !bIsAuthority) {
+  if (bForInitiative && !bIsBattleMap) {
     CacheStrategicInitiativeRollId(RollId);
   }
 
-  if (bIsAuthority) {
-    return;
-  }
-
   if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
-    const FGuid LocalRollId = DiceManager->PlayScriptedRoll(
-        PlayerResults, EnemyResults, bForInitiative, -1.f, PlayerColor,
-        EnemyColor, RollId);
-    ensure(!LocalRollId.IsValid() || LocalRollId == RollId);
+    EnsureDiceManagerBindings();
+    DiceManager->StartRemoteRoll(RollId, PlayerDice, EnemyDice, bForInitiative,
+                                PlayerColor, EnemyColor, InitialPoses);
+    if (DiceView) DiceView->Describe(RollId, HitTarget, StrategicRound, Roller);
+  }
+}
+
+void ASkaldPlayerController::ClientUpdatePhysicalDiceRoll_Implementation(
+    const FGuid &RollId, const TArray<FTransform> &Poses) {
+  if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
+    DiceManager->UpdateRemoteRoll(RollId, Poses);
+  }
+}
+
+void ASkaldPlayerController::ClientFinishPhysicalDiceRoll_Implementation(
+    const FGuid &RollId, const TArray<FTransform> &Poses, const TArray<int32> &Results) {
+  if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
+    DiceManager->FinishRemoteRoll(RollId, Poses, Results);
   }
 }
 
@@ -5279,12 +5389,15 @@ void ASkaldPlayerController::HandleEndMovementRequested(bool bConfirmed) {
 
 void ASkaldPlayerController::HandleEngineeringRequested(int32 CapitalID,
                                                         uint8 UpgradeType) {
-  if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>()) {
-    const int32 Cost = 10;
-    PS->Resources = FMath::Max(0, PS->Resources - Cost);
-    if (TurnManager) {
-      TurnManager->BroadcastResources(PS);
-    }
+  ServerRequestCapitalEngineering(CapitalID, UpgradeType);
+}
+
+void ASkaldPlayerController::ServerRequestCapitalEngineering_Implementation(
+    int32 TerritoryID, uint8 UpgradeType) {
+  FString Error = TEXT("The match is unavailable.");
+  ASkaldGameMode *Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ASkaldGameMode>() : nullptr;
+  if (!Mode || !Mode->ApplyCapitalEngineering(this, TerritoryID, UpgradeType, Error)) {
+    NotifyActionError(Error);
   }
 }
 
@@ -5297,28 +5410,11 @@ void ASkaldPlayerController::HandleDigTreasureRequested(int32 TerritoryID) {
   ServerDigTreasure(TerritoryID);
 }
 
-void ASkaldPlayerController::ServerDigTreasure_Implementation(
-    int32 TerritoryID) {
-  AWorldMap *WorldMap = Cast<AWorldMap>(
-      UGameplayStatics::GetActorOfClass(GetWorld(), AWorldMap::StaticClass()));
-  if (!WorldMap) {
-    return;
-  }
-
-  ATerritory *Terr = WorldMap->GetTerritoryById(TerritoryID);
-  if (!Terr) {
-    return;
-  }
-
-  if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>()) {
-    if (Terr->OwningPlayer == PS && Terr->bHasTreasure) {
-      Terr->bHasTreasure = false;
-      Terr->RefreshAppearance();
-      PS->Resources += 5;
-      if (TurnManager) {
-        TurnManager->BroadcastResources(PS);
-      }
-    }
+void ASkaldPlayerController::ServerDigTreasure_Implementation(int32 TerritoryID) {
+  FString Error = TEXT("The match is unavailable.");
+  ASkaldGameMode *Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ASkaldGameMode>() : nullptr;
+  if (!Mode || !Mode->DigTreasureForPlayer(this, TerritoryID, Error)) {
+    NotifyActionError(Error);
   }
 }
 
@@ -5507,7 +5603,7 @@ void ASkaldPlayerController::ClientHandlePhaseChanged_Implementation(
 }
 
 void ASkaldPlayerController::HandleTerritorySelected(ATerritory *Terr) {
-  if (!MainHUD) {
+  if (!MainHUD || MainHUD->IsPickingRetreatDestination() || !IsMyTurn()) {
     return;
   }
 
@@ -5520,10 +5616,7 @@ void ASkaldPlayerController::HandleTerritorySelected(ATerritory *Terr) {
     return;
   }
 
-  const FString OwnerName = ResolvePlayerName(Terr->OwningPlayer,
-                                              TEXT("HandleTerritorySelected"));
-  MainHUD->UpdateTerritoryInfo(Terr->TerritoryName, OwnerName,
-                               Terr->ArmyUnits);
+  MainHUD->InspectOverviewTerritory(Terr);
   MainHUD->OnTerritoryClickedUI(Terr);
 }
 
@@ -5562,6 +5655,13 @@ void ASkaldPlayerController::ClientHandleMoveOutcome_Implementation(
 bool ASkaldPlayerController::EnsureTurnManager(const TCHAR *Caller) {
   if (!CachedGameInstance) {
     CachedGameInstance = GetGameInstance<USkaldGameInstance>();
+  }
+  if (CachedGameInstance && CachedGameInstance->HasTerminalMatchResult()) {
+    return false;
+  }
+  const ASkaldGameState *State = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr;
+  if (State && State->HasTerminalMatchResult()) {
+    return false;
   }
   const bool bBattleMapActive =
       bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap);
@@ -5756,6 +5856,11 @@ void ASkaldPlayerController::HandleTurnIndexChanged(int32 NewIndex) {
 
 void ASkaldPlayerController::HandleActivePlayerChanged(
     int32 NewActivePlayerId) {
+  const UWorld *World = GetWorld();
+  if (!World || World->bIsTearingDown) {
+    return;
+  }
+
   UE_LOG(LogSkald, Log,
          TEXT("[TurnState] Controller %s observed active player id %d"),
          *GetName(), NewActivePlayerId);
@@ -5842,6 +5947,7 @@ void ASkaldPlayerController::HandleReplicatedBattlePayload() {
 }
 
 void ASkaldPlayerController::HandleReplicatedTurnOwnership() {
+  if (BattleResultWidget && BattleResultWidget->IsInViewport()) return;
   CacheGameReferences();
 
   // Turn-ownership UI updates must never run on controllers without an attached
@@ -6005,6 +6111,9 @@ void ASkaldPlayerController::HandleReplicatedTurnOwnership() {
     if (ATerritory *PreviousVisual = VisualOnlySelectedTerritory.Get()) {
       PreviousVisual->SetLocalVisualSelection(false);
       VisualOnlySelectedTerritory.Reset();
+      if (MainHUD) {
+        MainHUD->ClearTerritoryInfo();
+      }
     }
   }
 
@@ -6073,6 +6182,12 @@ void ASkaldPlayerController::HandleReplicatedTurnOwnership() {
       // player in a non-interactive state.
       SetIgnoreMoveInput(false);
       SetIgnoreLookInput(false);
+    } else if (MainHUD && MainHUD->IsInViewport() && MainHUD->IsVisible() &&
+               !bIsBattleMap && !(CachedGameInstance && CachedGameInstance->bIsInBattleMap)) {
+      // Keep navigation and inspection available. Phase actions remain disabled.
+      if (!bShowMouseCursor || !bEnableClickEvents || !bEnableMouseOverEvents) {
+        ShowMainHUD();
+      }
     } else {
       ApplyHudCapturePolicy(/*bModalUIActive*/ false);
       // Ensure non-active players fully release world input and phase buttons
@@ -6157,7 +6272,7 @@ void ASkaldPlayerController::RefreshTurnDataFromState() {
     CurrentStableId = CurrentPS->GetStablePlayerId();
   }
 
-  const int32 TurnNumber = CachedGameState->CurrentTurnIndex + 1;
+  const int32 TurnNumber = CachedGameState->OverviewTurnNumber;
   MainHUD->UpdateTurnBanner(CurrentStableId, TurnNumber);
   MainHUD->SyncPhaseButtons(CurrentStableId == MainHUD->LocalPlayerID);
 
@@ -6233,21 +6348,13 @@ void ASkaldPlayerController::HandleWorldStateChanged() {
   HandleReplicatedTurnOwnership();
   HandleReplicatedTurnStart();
 
-  if (!bIsBattleMap && bPendingOverworldBattleResults &&
-      CachedBattleResultDisplayData.bValid) {
-    const bool bResultWidgetShown =
-        ShowBattleResultWidget(CachedBattleResultDisplayData);
-    bPendingOverworldBattleResults = !bResultWidgetShown;
-    bAwaitingBattleResultCloseAck = bResultWidgetShown;
-  }
+  if (bPendingOverworldBattleResults) PresentCachedReport();
 
   // Update territory info for the currently selected territory if available.
-  if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>()) {
-    if (ATerritory *Terr = PS->SelectedTerritory.Get()) {
-      const FString OwnerName = ResolvePlayerName(
-          Terr->OwningPlayer, TEXT("HandleWorldStateChanged"));
-      MainHUD->UpdateTerritoryInfo(Terr->TerritoryName, OwnerName,
-                                         Terr->ArmyUnits);
+  if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>();
+      PS && !MainHUD->IsPickingRetreatDestination()) {
+    if (ATerritory *Terr = IsMyTurn() ? PS->SelectedTerritory.Get() : VisualOnlySelectedTerritory.Get()) {
+      MainHUD->InspectOverviewTerritory(Terr);
     }
   }
 
@@ -6383,6 +6490,7 @@ void ASkaldPlayerController::UpdateBattleCameraMode() {
   // on replicated phase ordering or fighter selection state; those systems can
   // lag behind streaming and make the camera appear frozen even though the
   // player has already entered battle flow.
+  const bool bEnteringBattle = bBattleCameraContext && !CameraPawn->IsBattleCameraActive();
   CameraPawn->SetBattleCameraActive(bBattleCameraContext);
 
   if (bBattleCameraContext && GetViewTarget() != CameraPawn) {
@@ -6394,11 +6502,9 @@ void ASkaldPlayerController::UpdateBattleCameraMode() {
     return;
   }
 
-  if (LockedActiveFighter && LockedActiveFighter->IsAlive()) {
+  // A routine HUD refresh must not undo free pan or enemy inspection.
+  if (bEnteringBattle && LockedActiveFighter && LockedActiveFighter->IsAlive()) {
     CameraPawn->FocusCameraOnActor(LockedActiveFighter.Get());
-  } else if (bBattleHUDReadyToShow || bBattleHUDVisible ||
-             (BattleHudWidget && BattleHudWidget->IsInViewport())) {
-    CameraPawn->ClearCameraFocus();
   }
 }
 
@@ -6784,42 +6890,9 @@ void ASkaldPlayerController::HandleBattleHudWorldClick() {
   HandleGridClick();
 }
 
-void ASkaldPlayerController::HandleGridClick() {
-  if (!IsLocalController())
-    return;
-
-  DetectBattleMap();
-  const bool bBattleMapActive =
-      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap);
-
-  if (!bHandlingBattleHudForwardedClick &&
-      IsCursorOverInteractableSlateWidget()) {
-    return;
-  }
-
-  // Non-battle map handling
-  FHitResult Hit;
-  if (!bBattleMapActive) {
-    if (!HasResolvedLocalPlayerId()) {
-      UE_LOG(LogSkald, Verbose,
-             TEXT("HandleGridClick ignoring world map click until the controller finishes registration."));
-      return;
-    }
-
-    GetHitResultUnderCursor(ECC_Visibility, /*bTraceComplex*/ true, Hit);
-    if (ATerritory *Terr = Cast<ATerritory>(Hit.GetActor())) {
-      RequestSelectTerritory(Terr);
-    }
-    return;
-  }
-
-  ApplyBattleInteractionInputState(TEXT("HandleGridClickBattle"));
-
-  UGridOverlayComponent *Grid = FindGridOverlay();
-  if (!Grid) {
-    return;
-  }
-
+// Hover and click use exactly the same fighter, footprint and terrain hits.
+bool ASkaldPlayerController::PickBattleCell(UGridOverlayComponent *Grid, FHitResult &Hit,
+    FIntPoint &Cell, AFighterPawn *&CellFighter) const {
   // Terrain/grid clicks can arrive while the viewport is in Game+UI mode and no
   // visible actor blocks the cursor trace. Trace the whole cursor ray so fighter
   // capsules on streamed battle sublevels win over terrain, while stale
@@ -6829,8 +6902,7 @@ void ASkaldPlayerController::HandleGridClick() {
   FVector MouseWorldLocation = FVector::ZeroVector;
   FVector MouseWorldDirection = FVector::ZeroVector;
   if (!DeprojectMousePositionToWorld(MouseWorldLocation, MouseWorldDirection)) {
-    ApplyBattleInteractionInputState(TEXT("HandleGridClickTraceFailed"));
-    return;
+    return false;
   }
 
   FVector TraceStart = MouseWorldLocation;
@@ -6881,16 +6953,14 @@ void ASkaldPlayerController::HandleGridClick() {
 
   if (!bHasUsableBattleHit) {
     if (FMath::IsNearlyZero(MouseWorldDirection.Z)) {
-      ApplyBattleInteractionInputState(TEXT("HandleGridClickTraceFailed"));
-      return;
+      return false;
     }
 
     const float GridPlaneZ = Grid->GetOrigin().Z;
     const float DistanceAlongRay =
         (GridPlaneZ - MouseWorldLocation.Z) / MouseWorldDirection.Z;
     if (DistanceAlongRay < 0.f) {
-      ApplyBattleInteractionInputState(TEXT("HandleGridClickBehindCamera"));
-      return;
+      return false;
     }
 
     WorldLocation = MouseWorldLocation + MouseWorldDirection * DistanceAlongRay;
@@ -6900,14 +6970,173 @@ void ASkaldPlayerController::HandleGridClick() {
     Hit.ImpactPoint = WorldLocation;
   }
 
-  FIntPoint Cell = DirectHitFighter ? DirectHitFighter->GetCurrentCell()
-                                   : Grid->WorldToGrid(WorldLocation);
+  Cell = DirectHitFighter ? DirectHitFighter->GetCurrentCell()
+                          : Grid->WorldToGrid(WorldLocation);
   if (!Grid->IsCellInBounds(Cell)) {
+    return false;
+  }
+
+  CellFighter = DirectHitFighter ? DirectHitFighter
+                                 : FindFighterAtCell(Cell);
+  return true;
+}
+
+AFighterPawn *ASkaldPlayerController::PickEnemy(UGridOverlayComponent *Grid,
+    const FHitResult &Hit, AFighterPawn *CellFighter) const {
+  const auto IsValidEnemyTarget = [&](AFighterPawn *Candidate) {
+    return Candidate && Candidate != LockedActiveFighter &&
+           Candidate->IsAlive() && !IsFriendlyFighter(Candidate);
+  };
+
+  AFighterPawn *TargetPawn = CellFighter;
+
+  if (!IsValidEnemyTarget(TargetPawn)) {
+    TargetPawn = nullptr;
+
+    FVector AttackTraceStart = Hit.TraceStart;
+    FVector AttackTraceEnd = Hit.TraceEnd;
+
+    if (AttackTraceStart == AttackTraceEnd) {
+      FVector AttackMouseWorldLocation = FVector::ZeroVector;
+      FVector AttackMouseWorldDirection = FVector::ZeroVector;
+      if (DeprojectMousePositionToWorld(AttackMouseWorldLocation,
+                                        AttackMouseWorldDirection)) {
+        if (APlayerCameraManager *CameraManager = PlayerCameraManager) {
+          AttackTraceStart = CameraManager->GetCameraLocation();
+        } else {
+          AttackTraceStart = AttackMouseWorldLocation;
+        }
+        AttackTraceEnd = AttackTraceStart + AttackMouseWorldDirection * 100000.f;
+      }
+    }
+
+    if (UWorld *World = GetWorld()) {
+      TArray<FHitResult> AdditionalHits;
+      FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(HandleGridClickAttack),
+                                        /*bTraceComplex*/ false);
+      if (LockedActiveFighter) {
+        QueryParams.AddIgnoredActor(LockedActiveFighter);
+      }
+
+      if (World->LineTraceMultiByChannel(AdditionalHits, AttackTraceStart,
+                                         AttackTraceEnd, ECC_Visibility,
+                                         QueryParams)) {
+        for (const FHitResult &CandidateHit : AdditionalHits) {
+          AFighterPawn *CandidatePawn =
+              Cast<AFighterPawn>(CandidateHit.GetActor());
+          if (!IsValidEnemyTarget(CandidatePawn)) {
+            continue;
+          }
+
+          const FIntPoint CandidateCell = CandidatePawn->GetCurrentCell();
+          if (!Grid->IsCellInBounds(CandidateCell)) {
+            continue;
+          }
+
+          TargetPawn = CandidatePawn;
+          break;
+        }
+      }
+    }
+  }
+
+  return IsValidEnemyTarget(TargetPawn) ? TargetPawn : nullptr;
+}
+
+FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
+  if (!IsLocalController() || IsBattlePointerBlocked() || (DiceView && DiceView->IsVisible())) return {};
+  if (CurrentCommandMode == EBattleCommandMode::Attack) {
+    AFighterPawn *Source = LockedActiveFighter;
+    if (!bOverBoard || !IsValid(Source) || !Source->IsAlive() || !IsFriendlyFighter(Source)) return {};
+    UGridOverlayComponent *Grid = FindGridOverlay();
+    FHitResult Hit;
+    FIntPoint Cell;
+    AFighterPawn *Candidate = nullptr;
+    if (!Grid || !PickBattleCell(Grid, Hit, Cell, Candidate)) return {};
+    AFighterPawn *Enemy = PickEnemy(Grid, Hit, Candidate);
+    if (!Enemy) return {};
+    return FString::Printf(TEXT("STR %d    vs    %s    DEF %d      Hit on %d+"),
+        Source->Stats.Strength, *Enemy->GetFighterId().ToString(), Enemy->Stats.Defence,
+        AFighterPawn::HitTarget(Source->Stats, Enemy->Stats, Source->GetCriticalHitThreshold()));
+  }
+
+  if (HasCommittedBattleCommand() || LockedActiveFighter) return {};
+  const UGridBattleManager *Manager = CachedGameInstance ? CachedGameInstance->GridBattleManager : nullptr;
+  const ASkaldGameState *State = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr;
+  bool bAttackerTurn;
+  if (HasAuthority() && Manager) {
+    if (Manager->GetActiveFighter() || Manager->IsAwaitingInitiativeRoll() ||
+        Manager->GetInitiativeWinner() == ESkaldFaction::None) return {};
+    bAttackerTurn = Manager->IsAttackerTurn();
+  } else {
+    if (!State || State->GetReplicatedBattleRound() <= 0 ||
+        State->GetBattleInitiativeWinner() == ESkaldFaction::None) return {};
+    bAttackerTurn = State->IsBattleAttackerTurn();
+    if (State->GetRemainingActivations(bAttackerTurn) <= 0) return {};
+  }
+  if (!(bAttackerTurn ? bControlsAttackerSide : bControlsDefenderSide)) return {};
+  if (IsValid(SelectedFighter) && IsFriendlyFighter(SelectedFighter) &&
+      SelectedFighter->IsAlive() && !SelectedFighter->HasActivatedThisRound() &&
+      SelectedFighter->bIsAttacker == bAttackerTurn &&
+      (!HasAuthority() || (Manager && Manager->CanActivateFighter(SelectedFighter)))) {
+    return TEXT("YOUR TURN     Choose Activate to command this fighter");
+  }
+  if (!HasAuthority()) {
+    return TEXT("YOUR TURN     Select a ready ally on the grid or in Rosters");
+  }
+  if (Manager) {
+    for (AFighterPawn *Unit : Manager->GetInitiativeOrderSnapshot()) {
+      if (IsValid(Unit) && IsFriendlyFighter(Unit) && Unit->IsAlive() &&
+          !Unit->HasActivatedThisRound() && Manager->CanActivateFighter(Unit)) {
+        return TEXT("YOUR TURN     Select a ready ally on the grid or in Rosters");
+      }
+    }
+  }
+  return {};
+}
+
+void ASkaldPlayerController::HandleGridClick() {
+  if (!IsLocalController())
+    return;
+
+  DetectBattleMap();
+  const bool bBattleMapActive =
+      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap);
+
+  if (bBattleMapActive && !bHandlingBattleHudForwardedClick &&
+      IsCursorOverInteractableSlateWidget()) {
     return;
   }
 
-  AFighterPawn *CellFighter = DirectHitFighter ? DirectHitFighter
-                                               : FindFighterAtCell(Cell);
+  // Non-battle map handling
+  FHitResult Hit;
+  if (!bBattleMapActive) {
+    if (!HasResolvedLocalPlayerId()) {
+      UE_LOG(LogSkald, Verbose,
+             TEXT("HandleGridClick ignoring world map click until the controller finishes registration."));
+      return;
+    }
+
+    GetHitResultUnderCursor(ECC_Visibility, /*bTraceComplex*/ true, Hit);
+    if (ATerritory *Terr = Cast<ATerritory>(Hit.GetActor())) {
+      HandleOverviewTerritoryPress(Terr);
+    }
+    return;
+  }
+
+  ApplyBattleInteractionInputState(TEXT("HandleGridClickBattle"));
+
+  UGridOverlayComponent *Grid = FindGridOverlay();
+  if (!Grid) {
+    return;
+  }
+
+  FIntPoint Cell;
+  AFighterPawn *CellFighter = nullptr;
+  if (!PickBattleCell(Grid, Hit, Cell, CellFighter)) {
+    ApplyBattleInteractionInputState(TEXT("HandleGridClickTraceFailed"));
+    return;
+  }
 
   switch (CurrentCommandMode) {
   case EBattleCommandMode::Move: {
@@ -7001,7 +7230,7 @@ void ASkaldPlayerController::HandleGridClick() {
       }
     }
 
-    LockedActiveFighter->MoveToCell(TargetAnchor);
+    ServerExecuteTacticalCommand(LockedActiveFighter, EBattleCommandMode::Move, TargetAnchor, nullptr);
     CancelCommandMode();
     UpdateBattleHUDButtons();
     break;
@@ -7138,7 +7367,7 @@ void ASkaldPlayerController::HandleGridClick() {
       }
     }
 
-    LockedActiveFighter->TryDisengageToCell(TargetAnchor);
+    ServerExecuteTacticalCommand(LockedActiveFighter, EBattleCommandMode::Disengage, TargetAnchor, nullptr);
     CancelCommandMode();
     UpdateBattleHUDButtons();
     break;
@@ -7152,68 +7381,9 @@ void ASkaldPlayerController::HandleGridClick() {
       CancelCommandMode();
       break;
     }
-    const auto IsValidEnemyTarget = [&](AFighterPawn *Candidate) {
-      return Candidate && Candidate != LockedActiveFighter &&
-             Candidate->IsAlive() && !IsFriendlyFighter(Candidate);
-    };
-
-    AFighterPawn *TargetPawn = CellFighter;
-    FIntPoint TargetCell = Cell;
-
-    if (!IsValidEnemyTarget(TargetPawn)) {
-      TargetPawn = nullptr;
-
-      FVector AttackTraceStart = Hit.TraceStart;
-      FVector AttackTraceEnd = Hit.TraceEnd;
-
-      if (AttackTraceStart == AttackTraceEnd) {
-        FVector AttackMouseWorldLocation = FVector::ZeroVector;
-        FVector AttackMouseWorldDirection = FVector::ZeroVector;
-        if (DeprojectMousePositionToWorld(AttackMouseWorldLocation,
-                                          AttackMouseWorldDirection)) {
-          if (APlayerCameraManager *CameraManager = PlayerCameraManager) {
-            AttackTraceStart = CameraManager->GetCameraLocation();
-          } else {
-            AttackTraceStart = AttackMouseWorldLocation;
-          }
-          AttackTraceEnd = AttackTraceStart + AttackMouseWorldDirection * 100000.f;
-        }
-      }
-
-      if (UWorld *World = GetWorld()) {
-        TArray<FHitResult> AdditionalHits;
-        FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(HandleGridClickAttack),
-                                          /*bTraceComplex*/ false);
-        if (LockedActiveFighter) {
-          QueryParams.AddIgnoredActor(LockedActiveFighter);
-        }
-
-        if (World->LineTraceMultiByChannel(AdditionalHits, AttackTraceStart,
-                                           AttackTraceEnd, ECC_Visibility,
-                                           QueryParams)) {
-          for (const FHitResult &CandidateHit : AdditionalHits) {
-            AFighterPawn *CandidatePawn =
-                Cast<AFighterPawn>(CandidateHit.GetActor());
-            if (!IsValidEnemyTarget(CandidatePawn)) {
-              continue;
-            }
-
-            const FIntPoint CandidateCell = CandidatePawn->GetCurrentCell();
-            if (!Grid->IsCellInBounds(CandidateCell)) {
-              continue;
-            }
-
-            TargetPawn = CandidatePawn;
-            TargetCell = CandidateCell;
-            break;
-          }
-        }
-      }
-    }
-
-    if (IsValidEnemyTarget(TargetPawn)) {
+    if (AFighterPawn *TargetPawn = PickEnemy(Grid, Hit, CellFighter)) {
       CellFighter = TargetPawn;
-      LockedActiveFighter->PerformAttack(TargetPawn);
+      ServerExecuteTacticalCommand(LockedActiveFighter, EBattleCommandMode::Attack, TargetPawn->GetCurrentCell(), TargetPawn);
     }
     CancelCommandMode();
     UpdateBattleHUDButtons();
@@ -7355,6 +7525,11 @@ void ASkaldPlayerController::HandleActivatePressed() {
   if (!CachedGameInstance) {
     CachedGameInstance = GetGameInstance<USkaldGameInstance>();
   }
+  if (!HasAuthority()) {
+    ServerSetTacticalActivation(SelectedFighter, true);
+    return;
+  }
+
   if (!CachedGameInstance || !CachedGameInstance->GridBattleManager) {
     UE_LOG(LogSkaldBattle, Warning,
            TEXT("[BattleHUD] Activate failed: Missing GridBattleManager."));
@@ -7415,6 +7590,11 @@ void ASkaldPlayerController::HandleEndTurnPressed() {
   if (!CachedGameInstance) {
     CachedGameInstance = GetGameInstance<USkaldGameInstance>();
   }
+  if (!HasAuthority()) {
+    ServerSetTacticalActivation(LockedActiveFighter, false);
+    return;
+  }
+
   if (!CachedGameInstance || !CachedGameInstance->GridBattleManager) {
     UE_LOG(LogSkaldBattle, Warning,
            TEXT("[BattleHUD] End Turn failed: Missing GridBattleManager."));
@@ -7528,15 +7708,37 @@ void ASkaldPlayerController::HandleReplicatedBattleRound(
     CachedGameInstance = GI;
   }
 
-  if (GI && GI->GridBattleManager) {
+  if (HasAuthority() && GI && GI->GridBattleManager) {
     return;
   }
 
   if (RoundNumber > 0) {
     UpdateBattleRoundDisplay(RoundNumber, InitiativeWinner);
+    if (BattleHudWidget) {
+      if (InitiativeWinner == ESkaldFaction::None) {
+        BattleHudWidget->ShowInitiativePrompt(NSLOCTEXT(
+            "Skald", "BattleInitiativePrompt", "Roll for initiative"));
+      } else {
+        BattleHudWidget->HideInitiativePrompt();
+      }
+    }
   }
-
+  if (LockedActiveFighter && !LockedActiveFighter->IsCurrentlyActive()) {
+    HandleActiveFighterChanged(nullptr);
+  }
+  UpdateBattleHUDButtons();
   UpdateBattlePlayersTurnDisplay();
+}
+
+void ASkaldPlayerController::ClientInitiativeDraw_Implementation(int32 Face) {
+  if (!IsLocalController()) return;
+  if (BattleHudWidget) BattleHudWidget->HideInitiativePrompt();
+  if (!bAutoPresentInitiativeRolls || !FApp::CanEverRender() || !GetLocalPlayer()) return;
+  if (!DiceView) DiceView = CreateWidget<UPhysicalDiceView>(this);
+  if (DiceView) {
+    if (!DiceView->IsInViewport()) DiceView->AddToViewport(42);
+    DiceView->ShowDraw(Face);
+  }
 }
 
 void ASkaldPlayerController::HandleInitiativePhaseStarted(int32 RoundNumber) {
@@ -7545,7 +7747,6 @@ void ASkaldPlayerController::HandleInitiativePhaseStarted(int32 RoundNumber) {
   }
 
   bInitiativeRollPresentationShown = false;
-  ResetInitiativeDiceSequence();
 
   if (IsLocalController() && BattleRoundStartSound) {
     const int32 EffectiveRound = RoundNumber > 0 ? RoundNumber : 1;
@@ -7556,12 +7757,14 @@ void ASkaldPlayerController::HandleInitiativePhaseStarted(int32 RoundNumber) {
   }
 
   LastLocalInitiativeRoll = 0;
+  UpdateBattleRoundDisplay(RoundNumber, ESkaldFaction::None);
+  UpdateBattlePlayersTurnDisplay();
 
   const FText PromptText = NSLOCTEXT("Skald", "BattleInitiativePrompt",
                                      "Roll for initiative");
   BattleHudWidget->ShowInitiativePrompt(PromptText);
 
-  PrimeInitiativeDiceOverview();
+  EnsureDiceManagerBindings();
 }
 
 void ASkaldPlayerController::HandleInitiativeRollCompleted(
@@ -7572,6 +7775,8 @@ void ASkaldPlayerController::HandleInitiativeRollCompleted(
   }
 
   BattleHudWidget->HideInitiativePrompt();
+  UpdateBattleRoundDisplay(RoundNumber, InitiativeWinner);
+  UpdateBattlePlayersTurnDisplay();
 
   bool bShouldTriggerPresentation = true;
   if (bInitiativeRollTriggeredLocally &&
@@ -7581,7 +7786,7 @@ void ASkaldPlayerController::HandleInitiativeRollCompleted(
   }
 
   if (bShouldTriggerPresentation) {
-    StartInitiativeDiceSequence(AttackerRoll, DefenderRoll);
+    TriggerInitiativeDicePresentation(AttackerRoll, DefenderRoll);
   }
 
   bInitiativeRollTriggeredLocally = false;
@@ -7627,6 +7832,70 @@ void ASkaldPlayerController::HandleInitiativeRollCompleted(
   LastLocalInitiativeRoll = 0;
 }
 
+void ASkaldPlayerController::ServerSetTacticalActivation_Implementation(
+    AFighterPawn* Fighter, bool bActivate) {
+  UGridBattleManager* Battle = GetBattleManager();
+  DetermineControlledBattleSide();
+  if (!Battle || !IsValid(Fighter) || !IsFriendlyFighter(Fighter) ||
+      Battle->HasBroadcastBattleConclusion()) {
+    return;
+  }
+  if (bActivate && Battle->ActivateFighter(Fighter)) {
+    ClientSetTacticalActiveFighter(Fighter);
+  } else if (!bActivate && Battle->GetActiveFighter() == Fighter &&
+             !Fighter->IsResolvingQueuedAttack() &&
+             !Battle->IsAwaitingAttackPresentation()) {
+    Battle->FinishActivation(Fighter, EGridActivationFinishReason::Manual);
+    ClientSetTacticalActiveFighter(nullptr);
+  }
+}
+
+void ASkaldPlayerController::ClientSetTacticalActiveFighter_Implementation(
+    AFighterPawn* Fighter) {
+  HandleActiveFighterChanged(Fighter);
+}
+
+void ASkaldPlayerController::ServerExecuteTacticalCommand_Implementation(
+    AFighterPawn* Fighter, EBattleCommandMode Command, FIntPoint Cell,
+    AFighterPawn* Target) {
+  UGridBattleManager* Battle = GetBattleManager();
+  DetermineControlledBattleSide();
+  if (!Battle || !IsValid(Fighter) || !IsFriendlyFighter(Fighter) ||
+      Battle->HasBroadcastBattleConclusion() ||
+      Battle->GetActiveFighter() != Fighter || !Fighter->IsAlive() ||
+      Fighter->IsResolvingQueuedAttack() || Battle->IsAwaitingAttackPresentation()) {
+    return;
+  }
+
+  switch (Command) {
+  case EBattleCommandMode::Move:
+    Fighter->MoveToCell(Cell);
+    break;
+  case EBattleCommandMode::Disengage:
+    Fighter->TryDisengageToCell(Cell);
+    break;
+  case EBattleCommandMode::Attack:
+    if (IsValid(Target) && Target->bIsAttacker != Fighter->bIsAttacker &&
+        Battle->GetInitiativeOrderSnapshot().Contains(Target)) {
+      Fighter->PerformAttack(Target);
+    }
+    break;
+  default:
+    break;
+  }
+}
+
+void ASkaldPlayerController::ServerRequestBattleInitiative_Implementation() {
+  if (UGridBattleManager* Battle = GetBattleManager()) {
+    DetermineControlledBattleSide();
+    if (Battle->IsAwaitingInitiativeRoll() &&
+        (bControlsAttackerSide || bControlsDefenderSide)) {
+      Battle->ConfirmInitiativeRoll(bControlsAttackerSide ? 0 : INDEX_NONE,
+                                    bControlsDefenderSide ? 0 : INDEX_NONE);
+    }
+  }
+}
+
 void ASkaldPlayerController::HandleInitiativeRollRequested() {
   USkaldGameInstance *GI = CachedGameInstance;
   if (!GI) {
@@ -7653,9 +7922,11 @@ void ASkaldPlayerController::HandleInitiativeRollRequested() {
   LastLocalInitiativeDefender = INDEX_NONE;
   ActiveLocalInitiativeRollId.Invalidate();
 
-  PrimeInitiativeDiceOverview();
+  EnsureDiceManagerBindings();
 
-  if (GI && GI->GridBattleManager) {
+  if (!HasAuthority()) {
+    ServerRequestBattleInitiative();
+  } else if (GI && GI->GridBattleManager) {
     GI->GridBattleManager->ConfirmInitiativeRoll(AttackerRequest, DefenderRequest);
   }
 }
@@ -7713,17 +7984,7 @@ void ASkaldPlayerController::ShowPendingStrategicInitiativeResult() {
       PendingStrategicInitiativeEnemyRoll > 0 ? PendingStrategicInitiativeEnemyRoll
                                               : INDEX_NONE;
 
-  ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn());
-  if (CameraPawn && !CameraPawn->IsBattleCameraActive() && CameraPawn->BeginStrategicInitiativeCameraView()) {
-    bStrategicInitiativeCameraActive = true;
-    UE_LOG(LogSkald, Log,
-           TEXT("[StartupAudit] StrategicInitiativeCamera Begin Controller=%s Pawn=%s ActivePlayerId=%d LocalStableId=%d"),
-           *GetNameSafe(this), *GetNameSafe(CameraPawn),
-           CachedGameState ? CachedGameState->ActivePlayerId : INDEX_NONE,
-           GetResolvedLocalPlayerId());
-    EnsureDiceManagerBindings();
-  }
-
+  EnsureDiceManagerBindings();
   FGuid RollId = PendingStrategicInitiativeRollId;
   if (!RollId.IsValid()) {
     RollId = TriggerInitiativeDicePresentation(PendingStrategicInitiativeRoll,
@@ -7733,9 +7994,7 @@ void ASkaldPlayerController::ShowPendingStrategicInitiativeResult() {
     }
   }
 
-  if (bStrategicInitiativeCameraActive && !RollId.IsValid()) {
-    RestoreStrategicInitiativeCamera();
-  }
+  PendingStrategicInitiativeRollId.Invalidate();
 
   if (bPendingStrategicInitiativeWin && InitiativeWinSound && IsLocalController()) {
     UGameplayStatics::PlaySound2D(this, InitiativeWinSound);
@@ -7756,7 +8015,11 @@ void ASkaldPlayerController::ShowPendingStrategicInitiativeResult() {
 }
 
 void ASkaldPlayerController::ClientPromptStrategicInitiative_Implementation(
-    int32 RoundNumber, int32 RollValue, bool bWonInitiative) {
+    int32 RoundNumber, int32 RollValue, bool bWonInitiative, int32 Purpose) {
+  if (DiceView && (PendingStrategicInitiativeRound != RoundNumber || OpeningRollPurpose != Purpose))
+    DiceView->ResetContest();
+  OpeningRollPurpose = Purpose;
+  EnsureDiceManagerBindings();
   // Reset at the start of every new strategic initiative round
   bInitiativeRollPresentationShown = false;
 
@@ -7781,8 +8044,7 @@ void ASkaldPlayerController::ClientPromptStrategicInitiative_Implementation(
   }
 
   if (MainHUD) {
-    const FText PromptText = NSLOCTEXT("Skald", "StrategicInitiativePrompt",
-                                       "Roll for initiative");
+    const FText PromptText = OpeningPrompt();
     MainHUD->ShowStrategicInitiativePrompt(PromptText);
     MainHUD->SetAwaitingStrategicInitiative(true);
   }
@@ -7825,7 +8087,9 @@ void ASkaldPlayerController::ClientDisplayStrategicInitiativeResult_Implementati
 }
 
 void ASkaldPlayerController::ClientClearStrategicInitiativeOverlay_Implementation() {
+  bAwaitingStrategicInitiativeRoll = false;
   ShowMainHUD();
+  if (MainHUD) MainHUD->HideStrategicInitiativePrompt();
 
   if (MainHUD) {
     MainHUD->SetAwaitingStrategicInitiative(false);
@@ -7911,6 +8175,11 @@ bool ASkaldPlayerController::TryShowPendingReadyPrompt() {
 
 void ASkaldPlayerController::BeginRetreatSelectionLocal(
     int32 DefendingTerritoryID, const TArray<int32> &CandidateTerritoryIDs) {
+  if (IsA<ASkaldAIController>()) {
+    OnBeginRetreatSelection(DefendingTerritoryID, CandidateTerritoryIDs);
+    return;
+  }
+
   if (!HasResolvedLocalPlayerId()) {
     UE_LOG(LogSkald, Verbose,
            TEXT("BeginRetreatSelectionLocal cannot clear selection because the controller has not finished registration."));
@@ -7925,6 +8194,7 @@ void ASkaldPlayerController::BeginRetreatSelectionLocal(
 
   if (MainHUD) {
     MainHUD->BeginRetreatSelection(DefendingTerritoryID, CandidateTerritoryIDs);
+    ShowMainHUD();
   }
 
   OnBeginRetreatSelection(DefendingTerritoryID, CandidateTerritoryIDs);
@@ -8386,8 +8656,17 @@ void ASkaldPlayerController::UpdateBattleHUDButtons() {
   }
 
   if (!bAwaitingInitiative && SelectedFighter && !LockedActiveFighter &&
-      IsFriendlyFighter(SelectedFighter) && BattleManager) {
-    bCanActivate = BattleManager->CanActivateFighter(SelectedFighter);
+      IsFriendlyFighter(SelectedFighter)) {
+    if (BattleManager) {
+      bCanActivate = BattleManager->CanActivateFighter(SelectedFighter);
+    } else if (!HasAuthority() && CachedGameState) {
+      const bool bAttacker = SelectedFighter->bIsAttacker;
+      bCanActivate = CachedGameState->GetReplicatedBattleRound() > 0 &&
+          CachedGameState->GetBattleInitiativeWinner() != ESkaldFaction::None &&
+          CachedGameState->IsBattleAttackerTurn() == bAttacker &&
+          CachedGameState->GetRemainingActivations(bAttacker) > 0 &&
+          SelectedFighter->IsAlive() && !SelectedFighter->HasActivatedThisRound();
+    }
   }
 
   BattleHudWidget->SetActivateEnabled(bCanActivate);
@@ -8413,8 +8692,7 @@ void ASkaldPlayerController::UpdateBattleRoundDisplay(
   const FText RoundText = FText::Format(
       NSLOCTEXT("Skald", "BattleRound", "Round {0}"), FText::AsNumber(RoundNumber));
 
-  FText InitiativeText = NSLOCTEXT("Skald", "BattleInitiativeNone",
-                                   "Initiative: None");
+  FText InitiativeText;
   if (InitiativeWinner != ESkaldFaction::None) {
     if (const UEnum *FactionEnum = StaticEnum<ESkaldFaction>()) {
       const FText WinnerText =
@@ -8425,7 +8703,7 @@ void ASkaldPlayerController::UpdateBattleRoundDisplay(
     }
   }
 
-  BattleHudWidget->SetRoundInfo(RoundText, InitiativeText);
+  BattleHudWidget->SetRoundInfo(RoundNumber, RoundText, InitiativeText);
 }
 
 void ASkaldPlayerController::UpdateBattleTerritoryLabel() {
@@ -8495,25 +8773,20 @@ void ASkaldPlayerController::UpdateBattlePlayersTurnDisplay() {
   }
 
   bool bAttackerTurn = true;
-  bool bWaitingForInitiative = false;
-  if (GI->GridBattleManager) {
+  bool bWaitingForInitiative = true;
+  ASkaldGameState* GameState = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr;
+  if (HasAuthority() && GI->GridBattleManager) {
     bWaitingForInitiative = GI->GridBattleManager->IsAwaitingInitiativeRoll() ||
                             GI->GridBattleManager->GetInitiativeWinner() == ESkaldFaction::None;
     bAttackerTurn = GI->GridBattleManager->IsAttackerTurn();
-  } else {
-    ASkaldGameState *GameState = CachedGameState;
-    if (!GameState && GetWorld()) {
-      GameState = GetWorld()->GetGameState<ASkaldGameState>();
-      CachedGameState = GameState;
-    }
-
-    if (GameState && GameState->GetReplicatedBattleRound() > 0) {
-      bWaitingForInitiative =
-          GameState->GetBattleInitiativeWinner() == ESkaldFaction::None;
-      bAttackerTurn = GameState->IsBattleAttackerTurn();
-    } else if (LockedActiveFighter) {
-      bAttackerTurn = LockedActiveFighter->bIsAttacker;
-    }
+  } else if (GameState && GameState->GetReplicatedBattleRound() > 0) {
+    bWaitingForInitiative =
+        GameState->GetBattleInitiativeWinner() == ESkaldFaction::None;
+    bAttackerTurn = GameState->IsBattleAttackerTurn();
+  } else if (const AFighterPawn* Active = LockedActiveFighter.Get();
+             IsValid(Active) && Active->IsAlive() && Active->IsCurrentlyActive()) {
+    bWaitingForInitiative = false;
+    bAttackerTurn = Active->bIsAttacker;
   }
 
   if (bWaitingForInitiative) {
@@ -8523,18 +8796,15 @@ void ASkaldPlayerController::UpdateBattlePlayersTurnDisplay() {
     return;
   }
 
-  const FS_BattlePayload &Battle = GI->PendingBattle;
+  const FS_BattlePayload &Battle = GameState && GameState->GetActiveBattlePayload().AttackerPlayerID > 0 &&
+      GameState->GetActiveBattlePayload().DefenderPlayerID > 0
+      ? GameState->GetActiveBattlePayload() : GI->PendingBattle;
   FString PlayerName =
       bAttackerTurn ? Battle.AttackerDisplayName : Battle.DefenderDisplayName;
   const int32 PlayerId =
       bAttackerTurn ? Battle.AttackerPlayerID : Battle.DefenderPlayerID;
 
   if (PlayerName.IsEmpty()) {
-    ASkaldGameState *GameState = CachedGameState;
-    if (!GameState && GetWorld()) {
-      GameState = GetWorld()->GetGameState<ASkaldGameState>();
-      CachedGameState = GameState;
-    }
     if (GameState) {
       if (ASkaldPlayerState *PS = GameState->GetPlayerById(PlayerId)) {
         PlayerName =
@@ -8553,7 +8823,9 @@ void ASkaldPlayerController::UpdateBattlePlayersTurnDisplay() {
                                  NSLOCTEXT("Skald", "BattlePlayersTurnLabel",
                                            "{0}'s Turn"),
                                  FText::FromString(PlayerName));
-  BattleHudWidget->SetPlayersTurnLabel(Label);
+  const bool bLocalSide = bAttackerTurn ? bControlsAttackerSide : bControlsDefenderSide;
+  BattleHudWidget->SetPlayersTurnLabel(bLocalSide
+      ? NSLOCTEXT("Skald","TacticalLocalTurn","YOUR TURN") : Label);
 }
 
 void ASkaldPlayerController::PlayAttackFeedback(
@@ -8921,9 +9193,74 @@ void ASkaldPlayerController::TriggerHighStakesCritFeedback(
   }
 }
 
+FText ASkaldPlayerController::GetStrategicWaitText() const {
+  const ASkaldGameState* State = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr;
+  const USkaldGameInstance* Game = GetGameInstance<USkaldGameInstance>();
+  if ((State && State->HasTerminalMatchResult()) || (Game && Game->HasTerminalMatchResult())) {
+    return NSLOCTEXT("SkaldStatus", "MatchCompleted", "Match completed");
+  }
+  if (!State) {
+    return NSLOCTEXT("SkaldStatus", "WaitingForMatch", "Waiting for match state");
+  }
+  const FSkaldBattleReadyState& Ready = State->GetPendingBattleReady();
+  if (Ready.AttackerPlayerID > 0 && Ready.DefenderPlayerID > 0) {
+    if (!Ready.bAttackerReady && !Ready.bDefenderReady) {
+      return NSLOCTEXT("SkaldStatus", "WaitingForBoth", "Waiting for attacker and defender");
+    }
+    if (!Ready.bAttackerReady) {
+      return NSLOCTEXT("SkaldStatus", "WaitingForAttacker", "Waiting for attacker");
+    }
+    if (!Ready.bDefenderReady) {
+      return NSLOCTEXT("SkaldStatus", "WaitingForDefender", "Waiting for defender");
+    }
+    return NSLOCTEXT("SkaldStatus", "PreparingBattle", "Preparing battle");
+  }
+  if (bAwaitingBattleResultCloseAck || (TurnManager && TurnManager->IsAwaitingBattleResultAcknowledgement())) {
+    return NSLOCTEXT("SkaldStatus", "ReviewingResults", "Waiting for battle result acknowledgement");
+  }
+  if (Game && (Game->bIsInBattleMap || Game->IsTravelPending())) {
+    return NSLOCTEXT("SkaldStatus", "BattleTransition", "Battle or overworld transition in progress");
+  }
+  const ASkaldPlayerState* Local = GetPlayerState<ASkaldPlayerState>();
+  if (Local && State->ActivePlayerId == Local->GetStablePlayerId()) {
+    return NSLOCTEXT("SkaldStatus", "YourTurn", "Your turn");
+  }
+  if (const ASkaldPlayerState* Active = State->GetPlayerById(State->ActivePlayerId)) {
+    return FText::Format(NSLOCTEXT("SkaldStatus", "OtherTurn", "{0}'s turn"),
+                         FText::FromString(Active->GetResolvedPlayerName()));
+  }
+  return NSLOCTEXT("SkaldStatus", "WaitingForTurn", "Waiting for the active player");
+}
+
+TArray<FSkaldCombatHistoryEntry> ASkaldPlayerController::GetObservedCombatHistory() const {
+  const USkaldGameInstance* Game = GetGameInstance<USkaldGameInstance>();
+  if (!Game || !Game->bIsInBattleMap || CombatHistory.IsEmpty() ||
+      CombatHistory.Last().BattleId != Game->GetTravelSessionToken()) {
+    return {};
+  }
+  return CombatHistory;
+}
+
 void ASkaldPlayerController::HandleAttackResolved(AFighterPawn *Attacker,
                                                   AFighterPawn *Defender,
                                                   const FDiceRollResult &Result) {
+  if (HasAuthority() && IsLocalController() && Attacker && Defender) {
+    if (const USkaldGameInstance* Game = GetGameInstance<USkaldGameInstance>()) {
+      const FString BattleId = Game->GetTravelSessionToken();
+      if (!CombatHistory.IsEmpty() && CombatHistory.Last().BattleId != BattleId) {
+        CombatHistory.Reset();
+      }
+      constexpr int32 HistoryLimit = 16;
+      if (CombatHistory.Num() >= HistoryLimit) {
+        CombatHistory.RemoveAt(0);
+      }
+      FSkaldCombatHistoryEntry& Entry = CombatHistory.AddDefaulted_GetRef();
+      Entry.BattleId = BattleId;
+      Entry.AttackerId = Attacker->GetFighterId();
+      Entry.DefenderId = Defender->GetFighterId();
+      Entry.Resolution = Result;
+    }
+  }
   PlayAttackFeedback(Attacker, Defender, Result);
 
   if (IsLocalController() && bAutoPresentDiceRolls &&
@@ -8977,11 +9314,9 @@ void ASkaldPlayerController::ProcessAttackResolutionPresentation(
     Defender->HoldHealthDisplay(Result.StartingHealth);
   }
 
+  // Only one HUD owns presentation. The overview is the fallback above.
   BattleHudWidget->QueueDiceResolution(Attacker, Defender, Result,
                                        /*bManualReveal*/ false);
-  if (MainHUD) {
-    MainHUD->QueueDiceResolution(Attacker, Defender, Result);
-  }
 
   RefreshLockedInFighterList();
 }
@@ -8991,30 +9326,11 @@ bool ASkaldPlayerController::BeginManualDiceSequence(AFighterPawn *Attacker) {
     return false;
   }
 
-  UpdateBattleCameraMode();
-
-  ASkald_PlayerCharacter *CameraPawn =
-      Cast<ASkald_PlayerCharacter>(GetPawn());
-  if (!CameraPawn) {
-    CameraPawn = Cast<ASkald_PlayerCharacter>(GetViewTarget());
-  }
-  const USkaldBattleLevelManager* BattleLevelManager =
-      CachedGameInstance ? CachedGameInstance->GetBattleLevelManager() : nullptr;
-  const bool bBattleMapActive =
-      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap) ||
-      (BattleLevelManager &&
-       (BattleLevelManager->IsBattleLevelActive() ||
-        BattleLevelManager->IsBattleLevelFullyReady()));
-  const bool bHasBattleCamera =
-      CameraPawn && bBattleMapActive && CameraPawn->IsBattleCameraActive();
-  if (!bHasBattleCamera) {
-    return false;
-  }
-
+  if (PendingManualSequence.bActive) return true;
+  EnsureDiceManagerBindings();
   ResetManualDiceSequence();
 
   PendingManualSequence.bActive = true;
-  PendingManualSequence.bHadBattleCamera = true;
   PendingManualSequence.Attacker = Attacker;
   PendingManualSequence.Defender.Reset();
   PendingManualSequence.Result = FDiceRollResult();
@@ -9025,70 +9341,27 @@ bool ASkaldPlayerController::BeginManualDiceSequence(AFighterPawn *Attacker) {
   PendingManualSequence.bPendingResolutionDispatch = false;
   PendingManualSequence.ActiveRollId.Invalidate();
 
-  PendingManualSequence.OriginalLocation = CameraPawn->GetActorLocation();
-  PendingManualSequence.OriginalRotation =
-      CameraPawn->GetCurrentBattleCameraRotation();
-  PendingManualSequence.OriginalZoom =
-      CameraPawn->GetCurrentBattleCameraZoom();
-  PendingManualSequence.OriginalLockTarget =
-      CameraPawn->GetCurrentBattleCameraLockTarget();
-
-  CameraPawn->ClearCameraFocus();
-
-  FVector OverviewLocation = PendingManualSequence.OriginalLocation;
-  FRotator OverviewRotation = PendingManualSequence.OriginalRotation;
-  float OverviewZoom = 3000.f;
-  if (!ComputeBattlefieldOverviewTransform(
-          PendingManualSequence.OriginalRotation.Yaw, OverviewLocation,
-          OverviewRotation, OverviewZoom)) {
-    ResetManualDiceSequence();
-    return false;
-  }
-
-  const float OverviewDuration = 0.65f;
-  CameraPawn->StartCameraTransition(OverviewLocation, OverviewRotation,
-                                    OverviewZoom, OverviewDuration);
-
-  if (UWorld *World = GetWorld()) {
-    FTimerDelegate OverviewDelegate = FTimerDelegate::CreateUObject(
-        this, &ASkaldPlayerController::HandleManualDiceOverviewReached);
-    World->GetTimerManager().SetTimer(
-        PendingManualSequence.OverviewTimerHandle, OverviewDelegate,
-        OverviewDuration, /*bLoop*/ false);
-  } else {
-    HandleManualDiceOverviewReached();
-  }
-
+  StartManualRoll();
   return true;
 }
 
-void ASkaldPlayerController::HandleManualDiceOverviewReached() {
-  if (!PendingManualSequence.bActive) {
-    return;
-  }
-
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(
-        PendingManualSequence.OverviewTimerHandle);
-  }
-
+void ASkaldPlayerController::StartManualRoll() {
   AFighterPawn *Attacker = PendingManualSequence.Attacker.Get();
   if (!Attacker) {
     ResetManualDiceSequence();
     return;
   }
 
+  // Arm the listener before notifying AI. The acknowledgement can itself
+  // synchronously start the roll on a listen server.
+  PendingManualSequence.bAwaitingRollCompletion = true;
+  PendingManualSequence.bAwaitingRollId = true;
   if (HasAuthority()) {
     Attacker->NotifyAIAttackPresentationReady();
   } else {
     ServerNotifyAIAttackOverviewComplete(Attacker);
   }
-
-  EnsureDiceManagerBindings();
-
-  PendingManualSequence.bAwaitingRollCompletion = true;
-  PendingManualSequence.bAwaitingRollId = true;
-  PendingManualSequence.ActiveRollId.Invalidate();
+  if (PendingManualSequence.ActiveRollId.IsValid()) return;
 
   if (PendingManualSequence.bTriggerServerRoll) {
     ServerTriggerManualAttackRoll(Attacker);
@@ -9107,62 +9380,29 @@ void ASkaldPlayerController::HandleManualDiceCleanupFinished() {
         PendingManualSequence.CleanupDelayHandle);
   }
 
-  ASkald_PlayerCharacter *CameraPawn =
-      Cast<ASkald_PlayerCharacter>(GetPawn());
-  if (!CameraPawn) {
-    CameraPawn = Cast<ASkald_PlayerCharacter>(GetViewTarget());
-  }
-  if (!CameraPawn || !PendingManualSequence.bHadBattleCamera) {
-    HandleManualDiceReturnComplete();
-    return;
-  }
-
-  const float ReturnDuration = 0.6f;
-  CameraPawn->StartCameraTransition(PendingManualSequence.OriginalLocation,
-                                    PendingManualSequence.OriginalRotation,
-                                    PendingManualSequence.OriginalZoom,
-                                    ReturnDuration);
-
-  if (UWorld *World = GetWorld()) {
-    FTimerDelegate ReturnDelegate = FTimerDelegate::CreateUObject(
-        this, &ASkaldPlayerController::HandleManualDiceReturnComplete);
-    World->GetTimerManager().SetTimer(
-        PendingManualSequence.ReturnTimerHandle, ReturnDelegate,
-        ReturnDuration, /*bLoop*/ false);
-  } else {
-    HandleManualDiceReturnComplete();
-  }
-}
-
-void ASkaldPlayerController::HandleManualDiceReturnComplete() {
-  if (!PendingManualSequence.bActive) {
-    return;
-  }
-
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(
-        PendingManualSequence.ReturnTimerHandle);
-  }
-
-  ASkald_PlayerCharacter *CameraPawn =
-      Cast<ASkald_PlayerCharacter>(GetPawn());
-  if (!CameraPawn) {
-    CameraPawn = Cast<ASkald_PlayerCharacter>(GetViewTarget());
-  }
-  if (CameraPawn) {
-    if (PendingManualSequence.Attacker.IsValid()) {
-      CameraPawn->FocusCameraOnActor(PendingManualSequence.Attacker.Get());
-    } else if (PendingManualSequence.OriginalLockTarget.IsValid()) {
-      CameraPawn->FocusCameraOnActor(
-          PendingManualSequence.OriginalLockTarget.Get());
-    }
-  }
-
   PendingManualSequence.bPendingResolutionDispatch = true;
   TryCompleteManualDiceSequence();
 }
 
 void ASkaldPlayerController::HandleDiceRollStarted(const FGuid &RollId) {
+  if (!IsLocalController() || !GetLocalPlayer()) return;
+  TArray<AActor*> Actors;
+  FVector Extent;
+  bool bInitiative = false;
+  auto *Manager = ResolveDiceManager();
+  if (Manager && Manager->GetRollScene(RollId, Actors, Extent, bInitiative)) {
+    if (bInitiative) bInitiativeRollPresentationShown = true;
+    if (FApp::CanEverRender() && (bInitiative ? bAutoPresentInitiativeRolls : bAutoPresentDiceRolls)) {
+      if (!DiceView) DiceView = CreateWidget<UPhysicalDiceView>(this);
+      if (DiceView) {
+        // Use the same viewport layer as the strategic and tactical HUDs.
+        // Its higher Z order prevents the old roll prompt from covering the tray.
+        if (!DiceView->IsInViewport()) DiceView->AddToViewport(42);
+        DiceView->BeginRoll(RollId, Actors, Extent, bInitiative);
+      }
+    }
+  }
+  if (bInitiative) return;
   if (!PendingManualSequence.bActive || !PendingManualSequence.bAwaitingRollId) {
     return;
   }
@@ -9187,11 +9427,7 @@ void ASkaldPlayerController::TryCompleteManualDiceSequence() {
 void ASkaldPlayerController::ResetManualDiceSequence() {
   if (UWorld *World = GetWorld()) {
     World->GetTimerManager().ClearTimer(
-        PendingManualSequence.OverviewTimerHandle);
-    World->GetTimerManager().ClearTimer(
         PendingManualSequence.CleanupDelayHandle);
-    World->GetTimerManager().ClearTimer(
-        PendingManualSequence.ReturnTimerHandle);
   }
 
   PendingManualSequence = FPendingManualDiceSequence();
@@ -9211,27 +9447,6 @@ void ASkaldPlayerController::StartAttackDiceSequence(
 
   EnsureDiceManagerBindings();
 
-  UpdateBattleCameraMode();
-
-  ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn());
-  const USkaldBattleLevelManager* BattleLevelManager =
-      CachedGameInstance ? CachedGameInstance->GetBattleLevelManager() : nullptr;
-  const bool bBattleMapActive =
-      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap) ||
-      (BattleLevelManager &&
-       (BattleLevelManager->IsBattleLevelActive() ||
-        BattleLevelManager->IsBattleLevelFullyReady()));
-  const bool bHasBattleCamera =
-      CameraPawn && bBattleMapActive && CameraPawn->IsBattleCameraActive();
-
-  if (!bHasBattleCamera) {
-    FGuid RollId = TriggerAttackDicePresentation(Attacker, Defender, Result);
-    if (!RollId.IsValid()) {
-      ProcessAttackResolutionPresentation(Attacker, Defender, Result);
-    }
-    return;
-  }
-
   PendingAttackSequence.bActive = true;
   PendingAttackSequence.Attacker = Attacker;
   PendingAttackSequence.Defender = Defender;
@@ -9243,56 +9458,6 @@ void ASkaldPlayerController::StartAttackDiceSequence(
   PendingAttackSequence.DefenderSnapshot =
       Defender ? Defender->Stats : FFighterStats();
   PendingAttackSequence.DefenderSnapshot.Health = Result.StartingHealth;
-  PendingAttackSequence.bHadBattleCamera = true;
-  PendingAttackSequence.OriginalLocation = CameraPawn->GetActorLocation();
-  PendingAttackSequence.OriginalRotation =
-      CameraPawn->GetCurrentBattleCameraRotation();
-  PendingAttackSequence.OriginalZoom = CameraPawn->GetCurrentBattleCameraZoom();
-  PendingAttackSequence.OriginalLockTarget =
-      CameraPawn->GetCurrentBattleCameraLockTarget();
-  PendingAttackSequence.ActiveRollId.Invalidate();
-
-  CameraPawn->ClearCameraFocus();
-
-  FVector OverviewLocation = PendingAttackSequence.OriginalLocation;
-  FRotator OverviewRotation = PendingAttackSequence.OriginalRotation;
-  float OverviewZoom = 3000.f;
-  if (!ComputeBattlefieldOverviewTransform(
-          PendingAttackSequence.OriginalRotation.Yaw, OverviewLocation,
-          OverviewRotation, OverviewZoom)) {
-    ResetAttackDiceSequence();
-    FGuid RollId = TriggerAttackDicePresentation(Attacker, Defender, Result);
-    if (!RollId.IsValid()) {
-      ProcessAttackResolutionPresentation(Attacker, Defender, Result);
-    }
-    return;
-  }
-
-  const float OverviewDuration = 0.65f;
-  CameraPawn->StartCameraTransition(OverviewLocation, OverviewRotation,
-                                    OverviewZoom, OverviewDuration);
-
-  if (UWorld *World = GetWorld()) {
-    FTimerDelegate OverviewDelegate = FTimerDelegate::CreateUObject(
-        this, &ASkaldPlayerController::HandleAttackDiceOverviewReached);
-    World->GetTimerManager().SetTimer(PendingAttackSequence.OverviewTimerHandle,
-                                      OverviewDelegate, OverviewDuration,
-                                      /*bLoop*/ false);
-  } else {
-    HandleAttackDiceOverviewReached();
-  }
-}
-
-void ASkaldPlayerController::HandleAttackDiceOverviewReached() {
-  if (!PendingAttackSequence.bActive) {
-    return;
-  }
-
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(
-        PendingAttackSequence.OverviewTimerHandle);
-  }
-
   PendingAttackSequence.ActiveRollId = TriggerAttackDicePresentation(
       PendingAttackSequence.Attacker.Get(),
       PendingAttackSequence.Defender.Get(), PendingAttackSequence.Result);
@@ -9304,6 +9469,10 @@ void ASkaldPlayerController::HandleAttackDiceOverviewReached() {
 
 void ASkaldPlayerController::HandlePhysicalDiceRollCompleted(
     const FGuid &RollId, const TArray<int32> &Results) {
+  if (!IsLocalController()) return;
+  // Remote bodies interpolate to the final server poses. Keep the confirmed
+  // numerical outcome visible without freezing an in-flight client pose.
+  if (DiceView) DiceView->Reveal(RollId, Results, !HasAuthority());
   if (PendingManualSequence.bActive &&
       PendingManualSequence.bAwaitingRollCompletion) {
     if (PendingManualSequence.ActiveRollId.IsValid() &&
@@ -9316,7 +9485,7 @@ void ASkaldPlayerController::HandlePhysicalDiceRollCompleted(
 
     float CleanupDelay = 0.f;
     if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
-      CleanupDelay = DiceManager->GetCleanupDelay();
+      CleanupDelay = FMath::Min(.22f, DiceManager->GetCleanupDelay());
     }
 
     if (UWorld *World = GetWorld()) {
@@ -9337,42 +9506,6 @@ void ASkaldPlayerController::HandlePhysicalDiceRollCompleted(
     return;
   }
 
-  if (bStrategicInitiativeCameraActive &&
-      (!PendingStrategicInitiativeRollId.IsValid() || PendingStrategicInitiativeRollId == RollId)) {
-    RestoreStrategicInitiativeCamera();
-  }
-
-  if (PendingInitiativeSequence.bActive) {
-    if (PendingInitiativeSequence.ActiveRollId.IsValid() &&
-        PendingInitiativeSequence.ActiveRollId != RollId) {
-      return;
-    }
-
-    PendingInitiativeSequence.ActiveRollId.Invalidate();
-
-    float CleanupDelay = 0.f;
-    if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
-      CleanupDelay = DiceManager->GetCleanupDelay();
-    }
-
-    if (UWorld *World = GetWorld()) {
-      World->GetTimerManager().ClearTimer(
-          PendingInitiativeSequence.CleanupDelayHandle);
-
-      if (CleanupDelay > KINDA_SMALL_NUMBER) {
-        FTimerDelegate CleanupDelegate = FTimerDelegate::CreateUObject(
-            this, &ASkaldPlayerController::HandleInitiativeDiceCleanupFinished);
-        World->GetTimerManager().SetTimer(
-            PendingInitiativeSequence.CleanupDelayHandle, CleanupDelegate,
-            CleanupDelay, /*bLoop*/ false);
-        return;
-      }
-    }
-
-    HandleInitiativeDiceCleanupFinished();
-    return;
-  }
-
   if (!PendingAttackSequence.bActive) {
     return;
   }
@@ -9388,7 +9521,7 @@ void ASkaldPlayerController::HandlePhysicalDiceRollCompleted(
 
   float CleanupDelay = 0.f;
   if (USkaldDiceManager *DiceManager = ResolveDiceManager()) {
-    CleanupDelay = DiceManager->GetCleanupDelay();
+    CleanupDelay = FMath::Min(.22f, DiceManager->GetCleanupDelay());
   }
 
   if (UWorld *World = GetWorld()) {
@@ -9418,49 +9551,6 @@ void ASkaldPlayerController::HandleAttackDiceCleanupFinished() {
         PendingAttackSequence.CleanupDelayHandle);
   }
 
-  ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn());
-  if (!CameraPawn || !PendingAttackSequence.bHadBattleCamera) {
-    HandleAttackDiceReturnComplete();
-    return;
-  }
-
-  const float ReturnDuration = 0.6f;
-  CameraPawn->StartCameraTransition(PendingAttackSequence.OriginalLocation,
-                                    PendingAttackSequence.OriginalRotation,
-                                    PendingAttackSequence.OriginalZoom,
-                                    ReturnDuration);
-
-  if (UWorld *World = GetWorld()) {
-    FTimerDelegate ReturnDelegate = FTimerDelegate::CreateUObject(
-        this, &ASkaldPlayerController::HandleAttackDiceReturnComplete);
-    World->GetTimerManager().SetTimer(PendingAttackSequence.ReturnTimerHandle,
-                                      ReturnDelegate, ReturnDuration,
-                                      /*bLoop*/ false);
-  } else {
-    HandleAttackDiceReturnComplete();
-  }
-}
-
-void ASkaldPlayerController::HandleAttackDiceReturnComplete() {
-  if (!PendingAttackSequence.bActive) {
-    return;
-  }
-
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(
-        PendingAttackSequence.ReturnTimerHandle);
-  }
-
-  ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn());
-  if (CameraPawn) {
-    if (PendingAttackSequence.Attacker.IsValid()) {
-      CameraPawn->FocusCameraOnActor(PendingAttackSequence.Attacker.Get());
-    } else if (PendingAttackSequence.OriginalLockTarget.IsValid()) {
-      CameraPawn->FocusCameraOnActor(
-          PendingAttackSequence.OriginalLockTarget.Get());
-    }
-  }
-
   CompletePendingAttackSequence();
 }
 
@@ -9480,11 +9570,7 @@ void ASkaldPlayerController::CompletePendingAttackSequence() {
 void ASkaldPlayerController::ResetAttackDiceSequence() {
   if (UWorld *World = GetWorld()) {
     World->GetTimerManager().ClearTimer(
-        PendingAttackSequence.OverviewTimerHandle);
-    World->GetTimerManager().ClearTimer(
         PendingAttackSequence.CleanupDelayHandle);
-    World->GetTimerManager().ClearTimer(
-        PendingAttackSequence.ReturnTimerHandle);
   }
 
   PendingAttackSequence = FPendingAttackDiceSequence();
@@ -9519,34 +9605,6 @@ void ASkaldPlayerController::ApplyPendingPhysicalAttackResults() {
   PendingAttackSequence.PhysicalRollResults.Reset();
 }
 
-bool ASkaldPlayerController::ComputeBattlefieldOverviewTransform(
-    float CurrentYaw, FVector &OutLocation, FRotator &OutRotation,
-    float &OutZoom) const {
-  UGridOverlayComponent *Grid = FindGridOverlay();
-  if (!Grid) {
-    return false;
-  }
-
-  const int32 Width = FMath::Max(Grid->GetWidth(), 1);
-  const int32 Length = FMath::Max(Grid->GetLength(), 1);
-
-  const float CenterX = (Width - 1) * 0.5f;
-  const float CenterY = (Length - 1) * 0.5f;
-
-  const FIntPoint FloorCoord(FMath::FloorToInt(CenterX),
-                             FMath::FloorToInt(CenterY));
-  const FIntPoint CeilCoord(FMath::CeilToInt(CenterX),
-                            FMath::CeilToInt(CenterY));
-
-  const FVector FloorLocation = Grid->GridToWorld(FloorCoord);
-  const FVector CeilLocation = Grid->GridToWorld(CeilCoord);
-  OutLocation = (FloorLocation + CeilLocation) * 0.5f;
-
-  OutRotation = FRotator(-85.f, CurrentYaw, 0.f);
-  OutZoom = 3000.f;
-  return true;
-}
-
 void ASkaldPlayerController::EnsureDiceManagerBindings() {
   if (bDiceDelegatesBound) {
     return;
@@ -9564,25 +9622,6 @@ void ASkaldPlayerController::EnsureDiceManagerBindings() {
           this, &ASkaldPlayerController::HandleDiceRollStarted);
     }
     bDiceDelegatesBound = true;
-  }
-}
-
-void ASkaldPlayerController::RestoreStrategicInitiativeCamera() {
-  PendingStrategicInitiativeRollId.Invalidate();
-
-  if (!bStrategicInitiativeCameraActive) {
-    return;
-  }
-  UE_LOG(LogSkald, Log,
-         TEXT("[StartupAudit] StrategicInitiativeCamera Restore Controller=%s ActivePlayerId=%d LocalStableId=%d"),
-         *GetNameSafe(this),
-         CachedGameState ? CachedGameState->ActivePlayerId : INDEX_NONE,
-         GetResolvedLocalPlayerId());
-
-  bStrategicInitiativeCameraActive = false;
-
-  if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
-    CameraPawn->EndStrategicInitiativeCameraView();
   }
 }
 
@@ -9734,7 +9773,9 @@ void ASkaldPlayerController::HandleDiceOutcomeRevealed(
     ShakeScale = 0.45f;
   }
 
-  if (CameraShake) {
+  if (const auto *Prefs = USkaldGameUserSettings::GetSkaldGameUserSettings())
+    ShakeScale *= FMath::Clamp(Prefs->CameraShakeScale,0.f,1.f);
+  if (CameraShake && ShakeScale > 0.f) {
     PlayerCameraManager->StartCameraShake(CameraShake, ShakeScale);
   }
 }
@@ -9940,6 +9981,10 @@ FGuid ASkaldPlayerController::TriggerAttackDicePresentation(
   FGuid RollId = DiceManager->PlayScriptedRoll(PlayerResults, EnemyResults, false,
                                                -1.f, PlayerTint, EnemyTint);
 
+  if (DiceView && Attacker && Defender && RollId.IsValid()) {
+    DiceView->Describe(RollId, AFighterPawn::HitTarget(Attacker->Stats, Defender->Stats,
+        Attacker->GetCriticalHitThreshold()), 0, FString());
+  }
   if (DiceOverlayWidget) {
     DiceOverlayWidget->SetOverlayMode(ESkaldDiceOverlayMode::Attack);
   }
@@ -9958,7 +10003,6 @@ FGuid ASkaldPlayerController::TriggerInitiativeDicePresentation(int32 AttackerRo
 
     bInitiativeRollPresentationShown = true;
 
-    // --- your existing code continues below ---
     EnsureDiceWidgets();
 
     USkaldDiceManager* DiceManager = ResolveDiceManager();
@@ -10034,7 +10078,7 @@ FGuid ASkaldPlayerController::TriggerInitiativeDicePresentation(int32 AttackerRo
     FGuid RollId;
 
     // Only clients show the dice physically.
-    // The server just updates HUDs with results  no duplicate rolls.
+    // The server just updates HUDs with results Â— no duplicate rolls.
     if (HasAuthority())
     {
         // Server: broadcast results (no visual roll)
@@ -10054,277 +10098,6 @@ FGuid ASkaldPlayerController::TriggerInitiativeDicePresentation(int32 AttackerRo
     }
 
     return RollId;
-}
-
-void ASkaldPlayerController::PrimeInitiativeDiceOverview()
-{
-  if (!IsLocalController() || !bAutoPresentInitiativeRolls) {
-    return;
-  }
-
-  if (PendingInitiativeSequence.bActive &&
-      PendingInitiativeSequence.bOverviewPrimed &&
-      PendingInitiativeSequence.bHadBattleCamera) {
-    return;
-  }
-
-  UpdateBattleCameraMode();
-
-  ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn());
-  const USkaldBattleLevelManager* BattleLevelManager =
-      CachedGameInstance ? CachedGameInstance->GetBattleLevelManager() : nullptr;
-  const bool bBattleMapActive =
-      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap) ||
-      (BattleLevelManager &&
-       (BattleLevelManager->IsBattleLevelActive() ||
-        BattleLevelManager->IsBattleLevelFullyReady()));
-  if (!CameraPawn || !bBattleMapActive || !CameraPawn->IsBattleCameraActive()) {
-    return;
-  }
-
-  ResetInitiativeDiceSequence();
-
-  PendingInitiativeSequence.bActive = true;
-  PendingInitiativeSequence.bHadBattleCamera = true;
-  PendingInitiativeSequence.OriginalLocation = CameraPawn->GetActorLocation();
-  PendingInitiativeSequence.OriginalRotation =
-      CameraPawn->GetCurrentBattleCameraRotation();
-  PendingInitiativeSequence.OriginalZoom =
-      CameraPawn->GetCurrentBattleCameraZoom();
-  PendingInitiativeSequence.OriginalLockTarget =
-      CameraPawn->GetCurrentBattleCameraLockTarget();
-  PendingInitiativeSequence.ActiveRollId.Invalidate();
-  PendingInitiativeSequence.AttackerResult = 0;
-  PendingInitiativeSequence.DefenderResult = 0;
-
-  CameraPawn->ClearCameraFocus();
-
-  FVector OverviewLocation = PendingInitiativeSequence.OriginalLocation;
-  FRotator OverviewRotation = PendingInitiativeSequence.OriginalRotation;
-  float OverviewZoom = 3000.f;
-  if (!ComputeBattlefieldOverviewTransform(
-          PendingInitiativeSequence.OriginalRotation.Yaw, OverviewLocation,
-          OverviewRotation, OverviewZoom)) {
-    ResetInitiativeDiceSequence();
-    return;
-  }
-
-  const float OverviewDuration = 0.65f;
-  CameraPawn->StartCameraTransition(OverviewLocation, OverviewRotation,
-                                    OverviewZoom, OverviewDuration);
-
-  PendingInitiativeSequence.bOverviewPrimed = true;
-  PendingInitiativeSequence.OverviewDuration = OverviewDuration;
-
-  if (UWorld *World = GetWorld()) {
-    PendingInitiativeSequence.OverviewStartTime = World->GetTimeSeconds();
-  } else {
-    PendingInitiativeSequence.OverviewStartTime = 0.f;
-  }
-}
-
-void ASkaldPlayerController::StartInitiativeDiceSequence(int32 AttackerRoll,
-                                                         int32 DefenderRoll) {
-  const bool bAlreadyPrimed = PendingInitiativeSequence.bActive &&
-                              PendingInitiativeSequence.bHadBattleCamera &&
-                              PendingInitiativeSequence.bOverviewPrimed;
-
-  if (!bAlreadyPrimed) {
-    ResetInitiativeDiceSequence();
-  }
-
-  if (!IsLocalController() || !bAutoPresentInitiativeRolls) {
-    TriggerInitiativeDicePresentation(AttackerRoll, DefenderRoll);
-    return;
-  }
-
-  EnsureDiceManagerBindings();
-
-  UpdateBattleCameraMode();
-
-  ASkald_PlayerCharacter *CameraPawn =
-      Cast<ASkald_PlayerCharacter>(GetPawn());
-  const USkaldBattleLevelManager* BattleLevelManager =
-      CachedGameInstance ? CachedGameInstance->GetBattleLevelManager() : nullptr;
-  const bool bBattleMapActive =
-      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap) ||
-      (BattleLevelManager &&
-       (BattleLevelManager->IsBattleLevelActive() ||
-        BattleLevelManager->IsBattleLevelFullyReady()));
-  const bool bHasBattleCamera =
-      CameraPawn && bBattleMapActive && CameraPawn->IsBattleCameraActive();
-
-  if (!bHasBattleCamera) {
-    TriggerInitiativeDicePresentation(AttackerRoll, DefenderRoll);
-    return;
-  }
-
-  if (!PendingInitiativeSequence.bActive) {
-    PendingInitiativeSequence.bActive = true;
-    PendingInitiativeSequence.bHadBattleCamera = true;
-    PendingInitiativeSequence.OriginalLocation = CameraPawn->GetActorLocation();
-    PendingInitiativeSequence.OriginalRotation =
-        CameraPawn->GetCurrentBattleCameraRotation();
-    PendingInitiativeSequence.OriginalZoom =
-        CameraPawn->GetCurrentBattleCameraZoom();
-    PendingInitiativeSequence.OriginalLockTarget =
-        CameraPawn->GetCurrentBattleCameraLockTarget();
-  }
-
-  PendingInitiativeSequence.AttackerResult = AttackerRoll;
-  PendingInitiativeSequence.DefenderResult = DefenderRoll;
-  PendingInitiativeSequence.ActiveRollId.Invalidate();
-
-  float RemainingOverview = 0.f;
-
-  if (PendingInitiativeSequence.bOverviewPrimed) {
-    if (UWorld *World = GetWorld()) {
-      const float Now = World->GetTimeSeconds();
-      const float Elapsed = Now - PendingInitiativeSequence.OverviewStartTime;
-      RemainingOverview = FMath::Max(
-          0.f, PendingInitiativeSequence.OverviewDuration - Elapsed);
-    } else {
-      RemainingOverview = PendingInitiativeSequence.OverviewDuration;
-    }
-  } else {
-    CameraPawn->ClearCameraFocus();
-
-    FVector OverviewLocation = PendingInitiativeSequence.OriginalLocation;
-    FRotator OverviewRotation = PendingInitiativeSequence.OriginalRotation;
-    float OverviewZoom = 3000.f;
-    if (!ComputeBattlefieldOverviewTransform(
-            PendingInitiativeSequence.OriginalRotation.Yaw, OverviewLocation,
-            OverviewRotation, OverviewZoom)) {
-      ResetInitiativeDiceSequence();
-      TriggerInitiativeDicePresentation(AttackerRoll, DefenderRoll);
-      return;
-    }
-
-    const float OverviewDuration = 0.65f;
-    CameraPawn->StartCameraTransition(OverviewLocation, OverviewRotation,
-                                      OverviewZoom, OverviewDuration);
-
-    PendingInitiativeSequence.bOverviewPrimed = true;
-    PendingInitiativeSequence.OverviewDuration = OverviewDuration;
-    if (UWorld *World = GetWorld()) {
-      PendingInitiativeSequence.OverviewStartTime = World->GetTimeSeconds();
-    } else {
-      PendingInitiativeSequence.OverviewStartTime = 0.f;
-    }
-
-    RemainingOverview = OverviewDuration;
-  }
-
-  if (RemainingOverview <= KINDA_SMALL_NUMBER) {
-    HandleInitiativeDiceOverviewReached();
-    return;
-  }
-
-  if (UWorld *World = GetWorld()) {
-    FTimerDelegate OverviewDelegate = FTimerDelegate::CreateUObject(
-        this, &ASkaldPlayerController::HandleInitiativeDiceOverviewReached);
-    World->GetTimerManager().SetTimer(
-        PendingInitiativeSequence.OverviewTimerHandle, OverviewDelegate,
-        RemainingOverview, /*bLoop*/ false);
-  } else {
-    HandleInitiativeDiceOverviewReached();
-  }
-}
-
-void ASkaldPlayerController::HandleInitiativeDiceOverviewReached() {
-  if (!PendingInitiativeSequence.bActive) {
-    return;
-  }
-
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(
-        PendingInitiativeSequence.OverviewTimerHandle);
-  }
-
-  PendingInitiativeSequence.ActiveRollId = TriggerInitiativeDicePresentation(
-      PendingInitiativeSequence.AttackerResult,
-      PendingInitiativeSequence.DefenderResult);
-
-  if (!PendingInitiativeSequence.ActiveRollId.IsValid()) {
-    HandleInitiativeDiceCleanupFinished();
-  }
-}
-
-void ASkaldPlayerController::HandleInitiativeDiceCleanupFinished() {
-  if (!PendingInitiativeSequence.bActive) {
-    return;
-  }
-
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(
-        PendingInitiativeSequence.CleanupDelayHandle);
-  }
-
-  ASkald_PlayerCharacter *CameraPawn =
-      Cast<ASkald_PlayerCharacter>(GetPawn());
-  if (!CameraPawn || !PendingInitiativeSequence.bHadBattleCamera) {
-    HandleInitiativeDiceReturnComplete();
-    return;
-  }
-
-  const float ReturnDuration = 0.6f;
-  CameraPawn->StartCameraTransition(PendingInitiativeSequence.OriginalLocation,
-                                    PendingInitiativeSequence.OriginalRotation,
-                                    PendingInitiativeSequence.OriginalZoom,
-                                    ReturnDuration);
-
-  if (UWorld *World = GetWorld()) {
-    FTimerDelegate ReturnDelegate = FTimerDelegate::CreateUObject(
-        this, &ASkaldPlayerController::HandleInitiativeDiceReturnComplete);
-    World->GetTimerManager().SetTimer(
-        PendingInitiativeSequence.ReturnTimerHandle, ReturnDelegate,
-        ReturnDuration, /*bLoop*/ false);
-  } else {
-    HandleInitiativeDiceReturnComplete();
-  }
-}
-
-void ASkaldPlayerController::HandleInitiativeDiceReturnComplete() {
-  if (!PendingInitiativeSequence.bActive) {
-    return;
-  }
-
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(
-        PendingInitiativeSequence.ReturnTimerHandle);
-  }
-
-  ASkald_PlayerCharacter *CameraPawn =
-      Cast<ASkald_PlayerCharacter>(GetPawn());
-  if (CameraPawn) {
-    if (PendingInitiativeSequence.OriginalLockTarget.IsValid()) {
-      CameraPawn->FocusCameraOnActor(
-          PendingInitiativeSequence.OriginalLockTarget.Get());
-    }
-  }
-
-  CompletePendingInitiativeSequence();
-}
-
-void ASkaldPlayerController::CompletePendingInitiativeSequence() {
-  if (!PendingInitiativeSequence.bActive) {
-    return;
-  }
-
-  ResetInitiativeDiceSequence();
-}
-
-void ASkaldPlayerController::ResetInitiativeDiceSequence() {
-  if (UWorld *World = GetWorld()) {
-    World->GetTimerManager().ClearTimer(
-        PendingInitiativeSequence.OverviewTimerHandle);
-    World->GetTimerManager().ClearTimer(
-        PendingInitiativeSequence.CleanupDelayHandle);
-    World->GetTimerManager().ClearTimer(
-        PendingInitiativeSequence.ReturnTimerHandle);
-  }
-
-  PendingInitiativeSequence = FPendingInitiativeDiceSequence();
 }
 
 void ASkaldPlayerController::ShowInitiativeResults(int32 PlayerResult,
@@ -10518,6 +10291,66 @@ void ASkaldPlayerController::HandlePlayerIdUpdated() {
   }
 }
 
+void ASkaldPlayerController::PresentCachedReport() {
+  if (!CachedBattleResultDisplayData.bValid || !IsLocalController() || !GetLocalPlayer()) return;
+  ReportRetryDelay = .25f;
+  if (DiceView) DiceView->Stop();
+  const bool bShown = ShowBattleResultWidget(CachedBattleResultDisplayData);
+  bPendingOverworldBattleResults = !bShown;
+  bAwaitingBattleResultCloseAck = bShown;
+}
+
+void ASkaldPlayerController::ClientPresentBattleReport_Implementation(
+    const FS_BattlePayload &Report, int32 WinnerId, int32 AttackLosses,
+    int32 DefenceLosses, int32 Garrison, bool bCaptured) {
+  if (!IsLocalController() || !GetLocalPlayer()) return;
+  auto *GS = GetWorld()->GetGameState<ASkaldGameState>();
+  const int32 LocalId = ResolveStablePlayerId(GetPlayerState<ASkaldPlayerState>());
+  const bool Attacking = LocalId != INDEX_NONE && LocalId == Report.AttackerPlayerID;
+  const bool Defending = LocalId != INDEX_NONE && LocalId == Report.DefenderPlayerID;
+  const auto Name = [GS](int32 Id, const FString &Fallback, const TCHAR *FallbackRole) {
+    if (GS) {
+      if (auto *PS = GS->GetPlayerByStableId(Id)) {
+        const FString Display = PS->GetResolvedPlayerName(TEXT("BattleReport"));
+        if (!Display.IsEmpty()) return FText::FromString(Display);
+      }
+    }
+    return FText::FromString(Fallback.IsEmpty() ? FString(FallbackRole) : Fallback);
+  };
+  const auto Faction = [GS](int32 Id, ESkaldFaction Value) {
+    if (GS && Value == ESkaldFaction::None) {
+      if (auto *PS = GS->GetPlayerByStableId(Id)) Value = PS->Faction;
+    }
+    return Value == ESkaldFaction::None ? FText::GetEmpty() :
+        StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(Value));
+  };
+  const FText A = Name(Report.AttackerPlayerID, Report.AttackerDisplayName, TEXT("Attacker"));
+  const FText D = Name(Report.DefenderPlayerID, Report.DefenderDisplayName, TEXT("Defender"));
+  const FText AF = Faction(Report.AttackerPlayerID, Report.AttackerFaction);
+  const FText DF = Faction(Report.DefenderPlayerID, Report.DefenderFaction);
+  FBattleResultDisplayData Data;
+  Data.bValid = true;
+  Data.bObserver = !Attacking && !Defending;
+  Data.bPlayerWasAttacker = !Defending;
+  Data.bPlayerWon = !Data.bObserver && WinnerId != INDEX_NONE && LocalId == WinnerId;
+  Data.bPlayerLost = !Data.bObserver && WinnerId != INDEX_NONE && LocalId != WinnerId;
+  Data.PlayerNameText = Defending ? D : A;
+  Data.EnemyNameText = Defending ? A : D;
+  Data.PlayerFactionText = Defending ? DF : AF;
+  Data.EnemyFactionText = Defending ? AF : DF;
+  Data.AttackerCasualties = AttackLosses;
+  Data.DefenderCasualties = DefenceLosses;
+  Data.AttackerCommitted = Report.ArmyCountSent;
+  Data.DefenderCommitted = Report.DefenderArmyCount;
+  Data.Territory = FText::FromString(Report.DefenderTerritoryName);
+  Data.Disposition = FText::Format(bCaptured ?
+      NSLOCTEXT("Report", "Captured", "{0} captured the territory. Garrison   {1}") :
+      NSLOCTEXT("Report", "Held", "{0} retained the territory. Garrison   {1}"),
+      bCaptured ? A : D, FText::AsNumber(Garrison));
+  CachedBattleResultDisplayData = Data;
+  PresentCachedReport();
+}
+
 void ASkaldPlayerController::HandleBattleEnded(ESkaldFaction WinningFaction,
                                                int32 AttackerCasualties,
                                                int32 DefenderCasualties) {
@@ -10550,6 +10383,14 @@ void ASkaldPlayerController::HandleBattleEnded(ESkaldFaction WinningFaction,
 
   UpdateLockedInActiveHighlight();
   UpdateLockedInSelectionHighlight();
+
+  if (DiceView) DiceView->Stop();
+  ResetManualDiceSequence();
+  ResetAttackDiceSequence();
+  // Campaign results come from the turn manager after budgets, losses and
+  // ownership have been reconciled. Standalone arenas still need a local report.
+  if (!IsLocalController() || !GetLocalPlayer() || CachedWorldMap.IsValid() ||
+      (CachedGameInstance && CachedGameInstance->GetTravelState().bValid)) return;
 
   bool bPlayerWon = false;
   bool bPlayerLost = false;
@@ -10679,23 +10520,8 @@ void ASkaldPlayerController::HandleBattleEnded(ESkaldFaction WinningFaction,
   DisplayData.EnemyFactionText = EnemyFactionText;
 
   CachedBattleResultDisplayData = DisplayData;
-  const bool bResultWidgetShown = ShowBattleResultWidget(DisplayData);
-  bPendingOverworldBattleResults = !bResultWidgetShown;
-  bAwaitingBattleResultCloseAck = bResultWidgetShown;
-
-  if (!CachedGameInstance)
-  {
-      CachedGameInstance = GetGameInstance<USkaldGameInstance>();
-  }
-
-  const bool bReadyForOverworldHUD =
-      !bIsBattleMap || (CachedGameInstance && !CachedGameInstance->bIsInBattleMap);
-
-  if (bReadyForOverworldHUD)
-  {
-      ShowOverworldHUD();
-  }
-} // closes the last function, NOT the class
+  PresentCachedReport();
+}
 
 // === Manual Attack Roll UI Flow ===
 
@@ -10753,18 +10579,14 @@ void ASkaldPlayerController::ClientShowAttackRollButton_Implementation(
         return;
     }
 
-    // AI-triggered attack rolls use the same camera overview sequence as a
-    // player-initiated manual roll. The sequence acknowledges the authoritative
-    // fighter only after the local camera has panned/zoomed out, preventing the
-    // dice arena from spawning before the presenter has reached the battlefield
-    // overview.
+    // Use the same acknowledgement and resolution path as a manual throw.
     if (BeginManualDiceSequence(Attacker))
     {
         return;
     }
 
     UE_LOG(LogTemp, Warning,
-        TEXT("[ManualDice] Auto-trigger requested for %s but no camera overview sequence could start; acknowledging directly."),
+        TEXT("[ManualDice] Auto-trigger requested for %s but no local presentation could start; acknowledging directly."),
         *GetNameSafe(Attacker));
     ServerNotifyAIAttackOverviewComplete(Attacker);
 }

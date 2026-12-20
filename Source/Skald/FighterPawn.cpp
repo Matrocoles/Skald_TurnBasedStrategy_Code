@@ -45,17 +45,31 @@ using AEnemyAIController = ASkaldAIController;
 
 namespace
 {
+int32 GetBaseHitThreshold(const FFighterStats& Attacker, const FFighterStats& Target) {
+  return Attacker.Strength > Target.Defence ? 3 : (Attacker.Strength < Target.Defence ? 5 : 4);
+}
+
+FDiceRollOutcome InterpretAttackFace(int32 Face, int32 HitThreshold, int32 CriticalThreshold,
+                                   int32 BaseDamage, int32 CriticalBonus) {
+  FDiceRollOutcome Outcome;
+  Outcome.RollValue = FMath::Clamp(Face, 1, 6);
+  const bool bCriticalFace = Outcome.RollValue >= CriticalThreshold;
+  Outcome.bHit = bCriticalFace || Outcome.RollValue >= HitThreshold;
+  Outcome.Damage = Outcome.bHit ? BaseDamage + (bCriticalFace ? CriticalBonus : 0) : 0;
+  Outcome.bCritical = bCriticalFace && Outcome.Damage > BaseDamage;
+  return Outcome;
+}
 constexpr int32 ActionsPerActivation = 2;
 constexpr float ActivationWidgetScale = 0.1f;
 constexpr float WidgetMirrorSeparation = 0.5f;
 constexpr float AutoHealthHoldFallbackDelay = 2.f;
 // Delay applied before the first queued attack roll resolves so dice feedback
-// appears in sync with the slower UI/VFX reveal cadence after the player
+// appears just after the dice turn face up when the player
 // commits to an attack.
-constexpr float QueuedAttackFirstRollDelaySeconds = 0.48f;
+constexpr float QueuedAttackFirstRollDelaySeconds = 0.32f;
 // Consistent pacing between any additional dice in the same queued attack to
 // mirror the UI reveal spacing.
-constexpr float QueuedAttackAdditionalRollDelaySeconds = 0.4f;
+constexpr float QueuedAttackAdditionalRollDelaySeconds = 0.28f;
 constexpr float VisualAvoidanceFloorNormalThreshold = 0.65f;
 constexpr int32 DisengageMaxDistance = 3;
 constexpr float AIDiceRollOverviewDelaySeconds = 0.7f;
@@ -1710,6 +1724,24 @@ FString AFighterPawn::BuildDeltaFragment(const FSkaldAbilityStatDelta &Delta,
   return Tokens.Num() > 0 ? FString::Join(Tokens, TEXT(" ")) : FString();
 }
 
+FString AFighterPawn::GetBattleEffectSummary() const {
+  // These are the replicated lines used by the floating status widgets.
+  TArray<FText> Buffs, Debuffs;
+  BuildDebuffStatusLines(Debuffs);
+  BuildBuffStatusLines(Buffs);
+  TArray<FString> Effects;
+  for (const auto &Line : Debuffs) Effects.Add(Line.ToString());
+  for (const auto &Line : Buffs) Effects.Add(Line.ToString());
+  if (Effects.IsEmpty()) return {};
+  return Effects.Num() == 1 ? Effects[0] :
+      FString::Printf(TEXT("%s    +%d more"), *Effects[0], Effects.Num()-1);
+}
+
+int32 AFighterPawn::HitTarget(const FFighterStats &Attack, const FFighterStats &Guard, int32 Critical) {
+  const int32 Normal = GetBaseHitThreshold(Attack, Guard);
+  return FMath::Min(Normal, Critical > 0 ? Critical : 6);
+}
+
 FIntPoint AFighterPawn::GetCurrentCell() const { return CurrentCell; }
 
 int32 AFighterPawn::GetFootprintSideLength() const {
@@ -2108,7 +2140,7 @@ int32 AFighterPawn::GetDisengageRange() const {
 bool AFighterPawn::ValidateMovementDestination(
     const FIntPoint &TargetCell, int32 MaxDistance,
     TArray<FIntPoint> &OutPreviousCells, TArray<FIntPoint> &OutTargetCells,
-    UGridOverlayComponent *&OutGrid) const {
+    UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview) const {
   if (MaxDistance <= 0) {
     return false;
   }
@@ -2177,6 +2209,7 @@ bool AFighterPawn::ValidateMovementDestination(
       FIntPoint(1, 1),  FIntPoint(1, -1), FIntPoint(-1, 1), FIntPoint(-1, -1)};
 
   TMap<FIntPoint, int32> BestCost;
+  TMap<FIntPoint, FIntPoint> PreviousAnchor;
   TQueue<TPair<FIntPoint, int32>> Frontier;
   BestCost.Add(StartCell, 0);
   Frontier.Enqueue(TPair<FIntPoint, int32>(StartCell, 0));
@@ -2194,7 +2227,10 @@ bool AFighterPawn::ValidateMovementDestination(
 
     if (Cell == TargetCell) {
       bTargetReachable = true;
-      break;
+      if (!Preview) {
+        break;
+      }
+      continue;
     }
 
     for (const FIntPoint &Dir : Directions) {
@@ -2256,10 +2292,22 @@ bool AFighterPawn::ValidateMovementDestination(
       }
 
       BestCost.Add(Next, NewCost);
+      if (Preview) {
+        PreviousAnchor.Add(Next, Cell);
+      }
       Frontier.Enqueue(TPair<FIntPoint, int32>(Next, NewCost));
     }
   }
 
+  if (Preview && bTargetReachable) {
+    Preview->PathCost = BestCost.FindChecked(TargetCell);
+    Preview->Footprint = OutTargetCells;
+    for (FIntPoint Cell = TargetCell; Cell != StartCell; Cell = PreviousAnchor.FindChecked(Cell)) {
+      Preview->Path.Add(Cell);
+    }
+    Preview->Path.Add(StartCell);
+    Algo::Reverse(Preview->Path);
+  }
   return bTargetReachable;
 }
 
@@ -2408,23 +2456,61 @@ bool AFighterPawn::HasAdjacentEnemyAtAnchor(const FIntPoint &Anchor) const {
   return false;
 }
 
-void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
-  if (!bIsCurrentlyActive || ActionsRemaining <= 0) {
-    return;
+ESkaldTacticalBlock AFighterPawn::GetMoveRestriction() const {
+  if (!bIsCurrentlyActive) {
+    return ESkaldTacticalBlock::Inactive;
+  }
+  if (ActionsRemaining <= 0) {
+    return ESkaldTacticalBlock::NoActions;
   }
   if (bIsEngaged && !CanIgnoreEngagementRestrictions()) {
-    return;
+    return ESkaldTacticalBlock::Engaged;
   }
+  return Stats.Movement > 0 ? ESkaldTacticalBlock::None : ESkaldTacticalBlock::NoMovement;
+}
 
-  const int32 MaxDistance = Stats.Movement;
-  if (MaxDistance <= 0) {
+FSkaldMovePreview AFighterPawn::PreviewMove(FIntPoint TargetCell) const {
+  FSkaldMovePreview Result;
+  Result.MovementBudget = Stats.Movement;
+  Result.Block = GetMoveRestriction();
+  if (Result.Block != ESkaldTacticalBlock::None) {
+    return Result;
+  }
+  if (TargetCell == CurrentCell) {
+    Result.Block = ESkaldTacticalBlock::SameCell;
+    return Result;
+  }
+  UGridOverlayComponent* Grid = nullptr;
+  TArray<FIntPoint> PreviousCells;
+  TArray<FIntPoint> TargetCells;
+  if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells, TargetCells, Grid, &Result)) {
+    Result.Block = Grid ? ESkaldTacticalBlock::Unreachable : ESkaldTacticalBlock::NoGrid;
+  }
+  return Result;
+}
+
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+bool AFighterPawn::CanPreviewAutomationMove(FIntPoint TargetCell) const {
+  if (GetMoveRestriction() != ESkaldTacticalBlock::None || TargetCell == CurrentCell) {
+    return false;
+  }
+  UGridOverlayComponent* Grid = nullptr;
+  TArray<FIntPoint> PreviousCells;
+  TArray<FIntPoint> TargetCells;
+  return ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells,
+                                     TargetCells, Grid);
+}
+#endif
+
+void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
+  if (GetMoveRestriction() != ESkaldTacticalBlock::None) {
     return;
   }
 
   UGridOverlayComponent *Grid = nullptr;
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
-  if (!ValidateMovementDestination(TargetCell, MaxDistance, PreviousCells,
+  if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells,
                                    TargetCells, Grid)) {
     return;
   }
@@ -2897,13 +2983,19 @@ void AFighterPawn::ExecuteManualAttackRoll() {
   }
   const FGuid RollId = FGuid::NewGuid();
 
-  if (UWorld *World = GetWorld()) {
-    ASkaldPlayerController::BroadcastPhysicalDiceRoll(
-        World, RollId, DiceToRoll, 0, false, FactionColor,
-        FLinearColor::Transparent);
-  }
-
   PendingAttackRollId = RollId;
+  if (!ASkaldPlayerController::BroadcastPhysicalDiceRoll(
+          GetWorld(), RollId, DiceToRoll, 0, false, FactionColor,
+          FLinearColor::Transparent, HitTarget(bHasPendingAttackSnapshot ? PendingAttackAttackerSnapshot : Stats,
+              bHasPendingAttackSnapshot ? PendingAttackDefenderSnapshot : Target->Stats, GetCriticalHitThreshold()))) {
+    TArray<int32> Results;
+    Results.Reserve(DiceToRoll);
+    for (int32 Index = 0; Index < DiceToRoll; ++Index) {
+      Results.Add(FMath::RandRange(1, 6));
+    }
+    HandleDiceRollCompleted(RollId, Results);
+    return;
+  }
   UE_LOG(LogTemp, Log,
          TEXT("TriggerManualAttackRoll: Awaiting dice arena completion (RollId=%s, Attacker=%s, Target=%s)"),
          *RollId.ToString(), *GetName(), *GetNameSafe(Target));
@@ -3163,15 +3255,9 @@ void AFighterPawn::ShowAttackRollButtonForPlayer()
 
 void AFighterPawn::HandleDiceRollCompleted(const FGuid &RollId,
                                            const TArray<int32> &Results) {
-  if (!HasAuthority()) {
-    if (bAwaitingPhysicalAttackRoll && PendingAttackRollId.IsValid() &&
-        PendingAttackRollId == RollId) {
-      ServerSubmitPhysicalDiceRoll(RollId, Results);
-    }
-    return;
+  if (HasAuthority()) {
+    ProcessPhysicalDiceRollResults(RollId, Results);
   }
-
-  ProcessPhysicalDiceRollResults(RollId, Results);
 }
 
 void AFighterPawn::ProcessPhysicalDiceRollResults(
@@ -3306,40 +3392,118 @@ void AFighterPawn::ProcessPhysicalDiceRollResults(
   StartQueuedAttack(Target, MoveTemp(DiceResult));
 }
 
-void AFighterPawn::ServerSubmitPhysicalDiceRoll_Implementation(
-    const FGuid &RollId, const TArray<int32> &Results) {
-  if (!bAwaitingPhysicalAttackRoll) {
-    UE_LOG(LogTemp, Verbose,
-           TEXT("ServerSubmitPhysicalDiceRoll ignored for %s: not awaiting a roll."),
-           *GetNameSafe(this));
-    return;
+ESkaldTacticalBlock AFighterPawn::CheckAttackGeometry(
+    AFighterPawn* Target, int32 Range, FIntPoint& SelfCell, FIntPoint& TargetCell,
+    int32& Distance) const {
+  if (!IsValid(Target) || !Target->IsAlive() || Target->GetWorld() != GetWorld()) {
+    return ESkaldTacticalBlock::InvalidTarget;
+  }
+  Distance = GetFootprintDistanceToFighter(Target, &SelfCell, &TargetCell);
+  if (Distance > Range) {
+    return ESkaldTacticalBlock::OutOfRange;
+  }
+  if (UGridOverlayComponent* Grid = GetGrid();
+      Grid && !HasLineOfSightToFighter(Target, Range, Grid, &SelfCell, &TargetCell)) {
+    return ESkaldTacticalBlock::BlockedLineOfSight;
+  }
+  return ESkaldTacticalBlock::None;
+}
+
+FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) const {
+  FSkaldBaseAttackOdds Odds;
+  if (PreviewBasicAttack(Target).Block != ESkaldTacticalBlock::None ||
+      Stats.AttackDice <= 0 || Stats.AttackDice > 64) {
+    return Odds;
   }
 
-  if (!RollId.IsValid() || !PendingAttackRollId.IsValid() ||
-      RollId != PendingAttackRollId) {
-    UE_LOG(LogTemp, Warning,
-           TEXT("ServerSubmitPhysicalDiceRoll rejected for %s: invalid or stale RollId (Received=%s, Pending=%s)."),
-           *GetNameSafe(this), *RollId.ToString(), *PendingAttackRollId.ToString());
-    return;
+  Odds.bAvailable = true;
+  Odds.DiceCount = Stats.AttackDice;
+  Odds.HitThreshold = GetBaseHitThreshold(Stats, Target->Stats);
+  int32 HitFaces = 0;
+  int32 CriticalFaces = 0;
+  double FaceDamageSum = 0;
+  int32 PeakDamage = 0;
+  for (int32 Face = 1; Face <= 6; ++Face) {
+    const FDiceRollOutcome Outcome = InterpretAttackFace(Face, Odds.HitThreshold, 6,
+        FMath::Max(0, Stats.AttackDamage), FMath::Max(0, Stats.CriticalBonusDamage));
+    HitFaces += Outcome.bHit;
+    CriticalFaces += Outcome.bCritical;
+    FaceDamageSum += Outcome.Damage;
+    PeakDamage = FMath::Max(PeakDamage, Outcome.Damage);
   }
 
-  if (!PendingPhysicalAttackTarget.IsValid()) {
-    UE_LOG(LogTemp, Warning,
-           TEXT("ServerSubmitPhysicalDiceRoll rejected for %s: missing pending attack target."),
-           *GetNameSafe(this));
-    CancelAIDiceRollDelay();
-    bAwaitingPhysicalAttackRoll = false;
-    PendingAttackRollId.Invalidate();
-    PendingPhysicalAttackTarget.Reset();
-    PendingAttackTarget.Reset();
-    return;
+  const double Hit = Odds.HitChancePerDie = HitFaces / 6.0;
+  Odds.DamagingCriticalChancePerDie = CriticalFaces / 6.0;
+  Odds.ExpectedHits = Hit * Odds.DiceCount;
+  Odds.ExpectedRawDamage = FaceDamageSum * Odds.DiceCount / 6.0;
+  Odds.MaximumRawDamage = static_cast<int32>(FMath::Min<int64>(
+      static_cast<int64>(PeakDamage) * Odds.DiceCount, MAX_int32));
+  Odds.HitCountProbabilities.Init(0, Odds.DiceCount + 1);
+  Odds.HitCountProbabilities[0] = 1;
+  for (int32 Die = 1; Die <= Odds.DiceCount; ++Die) {
+    for (int32 Hits = Die; Hits > 0; --Hits) {
+      Odds.HitCountProbabilities[Hits] = Odds.HitCountProbabilities[Hits] * (1 - Hit) +
+          Odds.HitCountProbabilities[Hits - 1] * Hit;
+    }
+    Odds.HitCountProbabilities[0] *= 1 - Hit;
+  }
+  Odds.AtLeastOneHitChance = 1 - Odds.HitCountProbabilities[0];
+  return Odds;
+}
+
+FSkaldAttackPreview AFighterPawn::PreviewBasicAttack(AFighterPawn* Target) const {
+  FSkaldAttackPreview Result;
+  Result.Range = Stats.AttackRange;
+  FIntPoint SelfCell = CurrentCell;
+  FIntPoint TargetCell = FIntPoint::ZeroValue;
+  Result.Block = CheckAttackGeometry(Target, Result.Range, SelfCell, TargetCell, Result.Distance);
+  if (Result.Block != ESkaldTacticalBlock::None) {
+    return Result;
+  }
+  if (Target == this || Target->bIsAttacker == bIsAttacker) {
+    Result.Block = ESkaldTacticalBlock::FriendlyTarget;
+  } else if (!IsAlive() || !IsCurrentlyActive()) {
+    Result.Block = ESkaldTacticalBlock::Inactive;
+  } else if (ActionsRemaining <= 0) {
+    Result.Block = ESkaldTacticalBlock::NoActions;
+  } else if (const USkaldGameInstance* Game = GetGameInstance<USkaldGameInstance>()) {
+    if (IsResolvingQueuedAttack() ||
+        (Game->GridBattleManager && Game->GridBattleManager->IsAwaitingAttackPresentation())) {
+      Result.Block = ESkaldTacticalBlock::Busy;
+    }
+  } else {
+    Result.Block = ESkaldTacticalBlock::NoBattleContext;
+  }
+  return Result;
+}
+
+bool AFighterPawn::CanStartAbilityAttack(AFighterPawn *Target,
+                                         int32 RangeOverride) const {
+  if (!IsAlive() || !IsCurrentlyActive() || IsResolvingQueuedAttack() ||
+      !IsValid(Target) || !Target->IsAlive() || Target->GetWorld() != GetWorld()) {
+    return false;
   }
 
-  ProcessPhysicalDiceRollResults(RollId, Results);
+  const USkaldGameInstance *GameInstance = GetGameInstance<USkaldGameInstance>();
+  if (!GameInstance || (GameInstance->GridBattleManager &&
+      GameInstance->GridBattleManager->IsAwaitingAttackPresentation())) {
+    return false;
+  }
+
+  const int32 Range = RangeOverride == INDEX_NONE ? Stats.AttackRange : RangeOverride;
+  FIntPoint SelfCell = CurrentCell;
+  FIntPoint TargetCell = Target->GetCurrentCell();
+  int32 Distance = INDEX_NONE;
+  return CheckAttackGeometry(Target, Range, SelfCell, TargetCell, Distance) == ESkaldTacticalBlock::None;
 }
 
 void AFighterPawn::PerformAttack(AFighterPawn *Target) {
-  if (!bIsCurrentlyActive || ActionsRemaining <= 0 || !Target ||
+  PerformAbilityAttack(Target, INDEX_NONE, false);
+}
+
+void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverride,
+                                        bool bActionAlreadyPaid) {
+  if (!bIsCurrentlyActive || (!bActionAlreadyPaid && ActionsRemaining <= 0) || !Target ||
       !Target->IsAlive()) {
     return;
   }
@@ -3361,16 +3525,9 @@ void AFighterPawn::PerformAttack(AFighterPawn *Target) {
 
   FIntPoint ClosestSelfCell = CurrentCell;
   FIntPoint ClosestTargetCell = Target->GetCurrentCell();
-  const int32 Distance =
-      GetFootprintDistanceToFighter(Target, &ClosestSelfCell, &ClosestTargetCell);
-  if (Distance > Stats.AttackRange) {
-    return;
-  }
-
-  UGridOverlayComponent *Grid = GetGrid();
-  if (Grid &&
-      !HasLineOfSightToFighter(Target, Stats.AttackRange, Grid, &ClosestSelfCell,
-                               &ClosestTargetCell)) {
+  const int32 Range = RangeOverride == INDEX_NONE ? Stats.AttackRange : RangeOverride;
+  int32 Distance = INDEX_NONE;
+  if (CheckAttackGeometry(Target, Range, ClosestSelfCell, ClosestTargetCell, Distance) != ESkaldTacticalBlock::None) {
     return;
   }
 
@@ -3404,13 +3561,15 @@ void AFighterPawn::PerformAttack(AFighterPawn *Target) {
     AbilityComponent->NotifyAttackCommitted();
   }
 
-  ConsumeAction();
+  if (!bActionAlreadyPaid) {
+    ConsumeAction();
+  }
 
   RefreshDisplayMeshYawOffset();
   FaceTowardsCells(CurrentCell, Target->CurrentCell);
   FaceTowardsLocation(Target->GetActorLocation());
 
-  if (Grid) {
+  if (UGridOverlayComponent* Grid = GetGrid()) {
     Grid->ClearHighlights();
   }
 
@@ -3629,11 +3788,7 @@ void AFighterPawn::ApplyPhysicalRollResults(
                                    ? Result.StartingHealth
                                    : FMath::Max(0, DefenderStats.Health);
 
-  const int32 RequiredRoll = AttackerStats.Strength > DefenderStats.Defence
-                                 ? 3
-                                 : (AttackerStats.Strength < DefenderStats.Defence
-                                        ? 5
-                                        : 4);
+  const int32 RequiredRoll = GetBaseHitThreshold(AttackerStats, DefenderStats);
 
   const int32 DiceCount = Result.DiceOutcomes.Num();
   const int32 ValuesToApply =
@@ -3644,30 +3799,8 @@ void AFighterPawn::ApplyPhysicalRollResults(
       FMath::Max(0, AttackerStats.CriticalBonusDamage);
 
   for (int32 Index = 0; Index < ValuesToApply; ++Index) {
-    FDiceRollOutcome &Outcome = Result.DiceOutcomes[Index];
-    const int32 RollValue = FMath::Clamp(SanitizedValues[Index], 1, 6);
-
-    const bool bCriticalRoll = RollValue >= EffectiveCriticalThreshold;
-    const bool bHit = bCriticalRoll || RollValue >= RequiredRoll;
-
-    Outcome.RollValue = RollValue;
-
-    if (!bHit) {
-      Outcome.bHit = false;
-      Outcome.bCritical = false;
-      Outcome.Damage = 0;
-      continue;
-    }
-
-    Outcome.bHit = true;
-
-    int32 NewDamage = BaseDamage;
-    if (bCriticalRoll) {
-      NewDamage += CriticalBonus;
-    }
-
-    Outcome.Damage = FMath::Max(0, NewDamage);
-    Outcome.bCritical = bCriticalRoll && Outcome.Damage > BaseDamage;
+    Result.DiceOutcomes[Index] = InterpretAttackFace(SanitizedValues[Index], RequiredRoll,
+        EffectiveCriticalThreshold, BaseDamage, CriticalBonus);
   }
 
   int32 HitCount = 0;

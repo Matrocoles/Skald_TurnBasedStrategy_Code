@@ -429,6 +429,9 @@ using Skald::PropertyAccess::ReadIntProperty;
 ATurnManager::ATurnManager() {
   PrimaryActorTick.bCanEverTick = false;
   bReplicates = true;
+  // Turn state and battle-return RPCs must reach clients whose cameras are
+  // in a streamed tactical level far away from this strategic actor.
+  bAlwaysRelevant = true;
   CurrentIndex = 0;
   CachedWorldMap = nullptr;
 }
@@ -526,29 +529,24 @@ void ATurnManager::EndPlay(const EEndPlayReason::Type EndPlayReason) {
     FTimerManager &TimerManager = World->GetTimerManager();
     TimerManager.ClearTimer(BattleConclusionDelayHandle);
     TimerManager.ClearTimer(BattleEndBindingRetryHandle);
+    TimerManager.ClearTimer(PendingBattleResolutionRetryHandle);
     TimerManager.ClearTimer(PhaseBroadcastRetryHandle);
   }
   bPhaseBroadcastRetryActive = false;
   bBattleConclusionPending = false;
 
+  ClearBattleResultAcknowledgements();
   Super::EndPlay(EndPlayReason);
 }
 
 void ATurnManager::HandleGridBattleEnded(ESkaldFaction /*WinningFaction*/, int32 /*AttackerCasualties*/, int32 /*DefenderCasualties*/) {
   USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
-  if (GI) {
-    if (!GI->bIsInBattleMap) {
-      UE_LOG(LogSkald, Verbose,
-             TEXT("HandleGridBattleEnded ignored: battle map already inactive."));
-      return;
-    }
-
-    ClearBattleEndBinding(GI);
-  }
-
-  if (bBattleConclusionPending) {
+  if (!HasAuthority() || IsMatchComplete() || !GI || !GI->bIsInBattleMap ||
+      bBattleConclusionPending || !GI->GridBattleManager ||
+      !GI->GridBattleManager->HasBroadcastBattleConclusion()) {
     return;
   }
+  ClearBattleEndBinding(GI);
 
   UWorld *World = GetWorld();
   if (World) {
@@ -558,8 +556,18 @@ void ATurnManager::HandleGridBattleEnded(ESkaldFaction /*WinningFaction*/, int32
   bBattleConclusionPending = true;
 
   if (World && BattleResultReturnDelaySeconds > 0.f) {
+    const FString Token = GI->GetTravelSessionToken();
+    const FTimerDelegate Conclusion =
+        FTimerDelegate::CreateWeakLambda(this, [this, Token]() {
+          const USkaldGameInstance* Game = GetGameInstance<USkaldGameInstance>();
+          if (Game && Game->GetTravelSessionToken() == Token) {
+            CompleteBattleConclusion();
+          } else {
+            bBattleConclusionPending = false;
+          }
+        });
     World->GetTimerManager().SetTimer(
-        BattleConclusionDelayHandle, this, &ATurnManager::CompleteBattleConclusion,
+        BattleConclusionDelayHandle, Conclusion,
         BattleResultReturnDelaySeconds, false);
   } else {
     CompleteBattleConclusion();
@@ -572,52 +580,7 @@ void ATurnManager::CompleteBattleConclusion() {
     World->GetTimerManager().ClearTimer(BattleConclusionDelayHandle);
   }
 
-  USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
-  const bool bHasPendingResolution =
-      GI && GI->bPendingBattleResolution && GI->PendingBattleResolution.bValid;
-  if (GI && !GI->bIsInBattleMap && !bHasPendingResolution) {
-    UE_LOG(LogSkald, Verbose,
-           TEXT("CompleteBattleConclusion aborted: streamed battle map already inactive and no pending resolution was captured."));
-    bBattleConclusionPending = false;
-    return;
-  }
-
-  if (bHasPendingResolution) {
-    UE_LOG(LogSkald, Verbose,
-           TEXT("CompleteBattleConclusion: applying already captured pending battle resolution."));
-  }
-
   ResolveGridBattleResult();
-
-  const bool bResolutionStillPending =
-      GI && GI->bPendingBattleResolution && GI->PendingBattleResolution.bValid;
-  if (bResolutionStillPending) {
-    UE_LOG(LogSkald, Verbose,
-           TEXT("CompleteBattleConclusion: battle resolution is still pending; deferring level cleanup until the retry resolves it."));
-    bBattleConclusionPending = false;
-    return;
-  }
-
-  if (GI) {
-    bool bBattleLevelStillActive = false;
-    if (USkaldBattleLevelManager *BattleLevelManager =
-            GI->GetBattleLevelManager()) {
-      BattleLevelManager->ReleaseBattleLevel();
-      bBattleLevelStillActive = BattleLevelManager->IsBattleLevelActive();
-    }
-
-    if (!bBattleLevelStillActive) {
-      GI->SetTravelPending(false);
-    }
-  }
-
-  if (HasAuthority()) {
-    MulticastSetBattleMapActive(false);
-  }
-
-  UE_LOG(LogSkald, Log,
-         TEXT("CompleteBattleConclusion: resolved battle and released streamed battle sublevel without map travel."));
-
   bBattleConclusionPending = false;
 }
 
@@ -802,6 +765,46 @@ void ATurnManager::RegisterController(ASkaldPlayerController *Controller) {
   }
 }
 
+void ATurnManager::HandleControllerDisconnected(
+    ASkaldPlayerController *Controller, int32 StablePlayerId) {
+  if (!HasAuthority() || !Controller) {
+    return;
+  }
+
+  const TWeakObjectPtr<ASkaldPlayerController> PreviousActive =
+      Controllers.IsValidIndex(CurrentIndex) ? Controllers[CurrentIndex] : nullptr;
+  Controllers.RemoveAll([Controller](const TWeakObjectPtr<ASkaldPlayerController> &Entry) {
+    return !Entry.IsValid() || Entry.Get() == Controller;
+  });
+
+  const bool bWasBattleParticipant = StablePlayerId > 0 &&
+      (StablePlayerId == PendingBattleReadyState.AttackerPlayerID ||
+       StablePlayerId == PendingBattleReadyState.DefenderPlayerID ||
+       (ActiveRetreatContext.IsActive() &&
+        (StablePlayerId == ActiveRetreatContext.BattlePayload.AttackerPlayerID ||
+         StablePlayerId == ActiveRetreatContext.BattlePayload.DefenderPlayerID)));
+  if (bWasBattleParticipant) {
+    PendingBattlePreparation = FS_BattlePayload();
+    PendingBattleReadyState = FSkaldBattleReadyState();
+    ActiveRetreatContext.Reset();
+    if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
+      GI->bTurnStateFrozenForTravel = false;
+    }
+    CommitPendingBattleReadyState(TEXT("ControllerDisconnected"));
+    BroadcastPrepareForBattlePrompt(PendingBattlePreparation,
+                                    TEXT("ControllerDisconnected"));
+  }
+
+  NotifyBattleResultAcknowledged(StablePlayerId);
+  const int32 PreviousActiveIndex = Controllers.IndexOfByKey(PreviousActive);
+  CurrentIndex = PreviousActiveIndex != INDEX_NONE
+      ? PreviousActiveIndex
+      : FMath::Clamp(CurrentIndex, 0, FMath::Max(0, Controllers.Num() - 1));
+  if (bHasTurnsStarted || CurrentPhase == ETurnPhase::ArmyPlacement) {
+    SyncGameStateTurnIndex();
+  }
+}
+
 void ATurnManager::RestoreControllerOrderFromSnapshots(const TArray<FS_PlayerData> &Snapshots) {
   if (Snapshots.Num() == 0 || Controllers.Num() == 0) {
     return;
@@ -851,8 +854,8 @@ void ATurnManager::RestoreControllerOrderFromSnapshots(const TArray<FS_PlayerDat
 
     int32 DesiredIndex = INDEX_NONE;
     if (ASkaldPlayerState *PS = Controller->GetPlayerState<ASkaldPlayerState>()) {
-      if (PS->GetPlayerId() > 0) {
-        if (int32 *FoundIndex = DesiredIndexById.Find(PS->GetPlayerId())) {
+      if (PS->GetStablePlayerId() > 0) {
+        if (int32 *FoundIndex = DesiredIndexById.Find(PS->GetStablePlayerId())) {
           DesiredIndex = *FoundIndex;
         }
       }
@@ -892,7 +895,31 @@ void ATurnManager::RestoreControllerOrderFromSnapshots(const TArray<FS_PlayerDat
 }
 
 
+bool ATurnManager::IsMatchComplete() const {
+  const UWorld *World = GetWorld();
+  const ASkaldGameState *State = World ? World->GetGameState<ASkaldGameState>() : nullptr;
+  const USkaldGameInstance *GI = World ? World->GetGameInstance<USkaldGameInstance>() : nullptr;
+  return (State && State->HasTerminalMatchResult()) || (GI && GI->HasTerminalMatchResult());
+}
+
+bool ATurnManager::TryRecordCapitalEngineering(int32 TerritoryID) {
+  if (CapitalsEngineeredThisTurn.Contains(TerritoryID)) {
+    return false;
+  }
+  CapitalsEngineeredThisTurn.Add(TerritoryID);
+  return true;
+}
+
+bool ATurnManager::CanAcceptStrategicCommand() const {
+  return HasAuthority() && bHasTurnsStarted && !ShouldSuspendOverworldTurnFlow() &&
+      !HasPendingBattlePreparation() && !ActiveRetreatContext.IsActive() &&
+      !IsAwaitingBattleResultAcknowledgement();
+}
+
 bool ATurnManager::ShouldSuspendOverworldTurnFlow() const {
+  if (IsMatchComplete()) {
+    return true;
+  }
   const UWorld *World = GetWorld();
   const USkaldGameInstance *GI =
       World ? World->GetGameInstance<USkaldGameInstance>() : nullptr;
@@ -911,6 +938,15 @@ bool ATurnManager::ShouldSuspendOverworldTurnFlow() const {
 
 bool ATurnManager::AttemptResumeSavedTurnState() {
   return TryResumeSavedTurnState();
+}
+
+void ATurnManager::SelectBatchPlayer(ASkaldPlayerController *Player) {
+  if (!HasAuthority() || CurrentPhase != ETurnPhase::ArmyPlacement) return;
+  const int32 Index = Controllers.IndexOfByPredicate([Player](const auto &Entry){ return Entry.Get() == Player; });
+  if (Index == INDEX_NONE) return;
+  CurrentIndex = Index;
+  SyncGameStateTurnIndex();
+  ForceNetUpdate();
 }
 
 void ATurnManager::StartArmyPlacementPhase() {
@@ -1036,6 +1072,19 @@ void ATurnManager::SyncGameStateTurnIndex() {
     if (!ActivePlayerState && GS->ActivePlayerId != INDEX_NONE) {
       return;
     }
+    if (HasAuthority()) {
+      TArray<int32> Order;
+      for (const auto &Entry : Controllers) {
+        if (auto *PC = Entry.Get()) {
+          if (auto *Member = PC->GetPlayerState<ASkaldPlayerState>()) {
+            const int32 Id = Member->GetStablePlayerId();
+            if (Id != INDEX_NONE && !Member->IsEliminated) Order.AddUnique(Id);
+          }
+        }
+      }
+      GS->OverviewTurnOrder = MoveTemp(Order);
+      GS->OverviewTurnNumber = StrategicTurnNumber;
+    }
     GS->CurrentTurnIndex = NewIndex;
     GS->SetActivePlayerId(NewActivePlayerId);
     UE_LOG(LogSkald, Log,
@@ -1099,7 +1148,6 @@ bool ATurnManager::TryResumeSavedTurnState(USkaldGameInstance *GameInstance) {
   GI->SavedTurnIndex = TargetIndex;
 
   SyncGameStateTurnIndex();
-  Controller->StartTurn();
   bHasTurnsStarted = true;
   const bool bBroadcasted = BroadcastCurrentPhase();
   if (!bBroadcasted) {
@@ -1108,6 +1156,7 @@ bool ATurnManager::TryResumeSavedTurnState(USkaldGameInstance *GameInstance) {
 
   BroadcastPrepareForBattlePrompt(PendingBattlePreparation,
                                   TEXT("TryResumeSavedTurnState"));
+  Controller->StartTurn();
 
   return true;
 }
@@ -1171,6 +1220,7 @@ void ATurnManager::StartTurns(ASkaldPlayerController *StartingController) {
 
   CurrentPhase = ETurnPhase::Reinforcement;
 
+  bHasTurnsStarted = true;
   // Mirror the replicated phase change path locally so the listen server host
   // refreshes HUD, camera, and turn ownership from replicated state rather
   // than host-only UI calls. Remote clients will respond via
@@ -1179,7 +1229,6 @@ void ATurnManager::StartTurns(ASkaldPlayerController *StartingController) {
 
   SyncGameStateTurnIndex();
   CurrentController->StartTurn();
-  bHasTurnsStarted = true;
   if (ASkaldGameMode *GM = GetWorld()->GetAuthGameMode<ASkaldGameMode>()) {
     GM->CheckVictoryConditions();
   }
@@ -1188,6 +1237,8 @@ void ATurnManager::StartTurns(ASkaldPlayerController *StartingController) {
 }
 
 void ATurnManager::AdvanceTurn() {
+  if (auto *Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ASkaldGameMode>() : nullptr)
+    if (Mode->InTabletopOpening()) return;
   if (ShouldSuspendOverworldTurnFlow()) {
     return;
   }
@@ -1242,6 +1293,10 @@ void ATurnManager::AdvanceTurn() {
   }
   if (ASkaldPlayerController *CurrentController =
           Controllers[CurrentIndex].Get()) {
+    ++StrategicTurnNumber;
+    if (CurrentIndex == 0) {
+      ++StrategicRoundNumber;
+    }
     ASkaldPlayerState *PS =
         CurrentController->GetPlayerState<ASkaldPlayerState>();
     ResetMovementActionsForActivePlayer();
@@ -1363,6 +1418,11 @@ int32 ATurnManager::GetActivePlayerId() const {
   return INDEX_NONE;
 }
 
+ASkaldPlayerController *ATurnManager::GetActiveController() const {
+  return Controllers.IsValidIndex(CurrentIndex) ? Controllers[CurrentIndex].Get()
+                                                 : nullptr;
+}
+
 TArray<ASkaldPlayerController *> ATurnManager::GetControllers() const {
   TArray<ASkaldPlayerController *> Result;
   for (const TWeakObjectPtr<ASkaldPlayerController> &Ptr : Controllers) {
@@ -1374,11 +1434,23 @@ TArray<ASkaldPlayerController *> ATurnManager::GetControllers() const {
 }
 
 void ATurnManager::ClearBattleResultAcknowledgements() {
+  if (UWorld *World = GetWorld()) {
+    World->GetTimerManager().ClearTimer(BattleResultAckTimeoutHandle);
+  }
+  EarlyBattleResultAckPlayerIds.Reset();
   PendingBattleResultAckPlayerIds.Reset();
   bAwaitingBattleResultAcknowledgements = false;
 }
 
+void ATurnManager::ExpireBattleResultAcknowledgements() {
+  UE_LOG(LogSkald, Warning,
+         TEXT("Battle result acknowledgement timed out for %d players; resuming the AI turn."),
+         PendingBattleResultAckPlayerIds.Num());
+  ClearBattleResultAcknowledgements();
+}
+
 bool ATurnManager::BeginBattleResultAcknowledgementWindow() {
+  const TSet<int32> AcknowledgedPlayers = MoveTemp(EarlyBattleResultAckPlayerIds);
   ClearBattleResultAcknowledgements();
 
   for (const TWeakObjectPtr<ASkaldPlayerController> &ControllerPtr : Controllers) {
@@ -1388,19 +1460,26 @@ bool ATurnManager::BeginBattleResultAcknowledgementWindow() {
     }
 
     ASkaldPlayerState *PS = Controller->GetPlayerState<ASkaldPlayerState>();
-    if (!PS || PS->bIsAI) {
+    if (!PS || PS->bIsAI || Controller->IsA<ASkaldAIController>()) {
       continue;
     }
 
     const int32 StableId = PS->GetStablePlayerId();
     const int32 PlayerId = StableId > 0 ? StableId : PS->GetPlayerId();
-    if (PlayerId > 0) {
+    if (PlayerId > 0 && !AcknowledgedPlayers.Contains(PlayerId)) {
       PendingBattleResultAckPlayerIds.Add(PlayerId);
     }
   }
 
   bAwaitingBattleResultAcknowledgements =
       PendingBattleResultAckPlayerIds.Num() > 0;
+  if (bAwaitingBattleResultAcknowledgements) {
+    constexpr float ResultAcknowledgementTimeoutSeconds = 30.f;
+    GetWorldTimerManager().SetTimer(
+        BattleResultAckTimeoutHandle, this,
+        &ATurnManager::ExpireBattleResultAcknowledgements,
+        ResultAcknowledgementTimeoutSeconds, false);
+  }
   return bAwaitingBattleResultAcknowledgements;
 }
 
@@ -1428,13 +1507,20 @@ void ATurnManager::NotifyBattleResultAcknowledged(int32 PlayerID) {
   }
 
   if (!bAwaitingBattleResultAcknowledgements) {
+    // The modal can close while the battle level is still returning to the map.
+    if (const USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
+      if (GI->bPendingBattleResolution ||
+          (GI->bIsInBattleMap && GI->GridBattleManager &&
+           GI->GridBattleManager->HasBroadcastBattleConclusion())) {
+        EarlyBattleResultAckPlayerIds.Add(PlayerID);
+      }
+    }
     return;
   }
 
   PendingBattleResultAckPlayerIds.Remove(PlayerID);
   if (PendingBattleResultAckPlayerIds.Num() == 0) {
-    bAwaitingBattleResultAcknowledgements = false;
-    PendingBattleResultAckPlayerIds.Reset();
+    ClearBattleResultAcknowledgements();
     UE_LOG(LogSkald, Verbose,
            TEXT("Battle result acknowledgements complete; resuming AI decisions."));
   } else {
@@ -1458,11 +1544,14 @@ bool ATurnManager::HasPendingBattlePreparation() const {
   return bHasPayload || bHasReadyAssignments || bRetreatInProgress;
 }
 
-static FString GCurrentTravelSessionToken;
-
 void ATurnManager::HandleAttackConfirmed(const FS_BattlePayload &Battle) {
-  if (GCurrentTravelSessionToken.IsEmpty()) { GCurrentTravelSessionToken = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower); }
-  UE_LOG(LogSkald, Log, TEXT("[TravelToken] Token=%s Stage=Create World=%s Ctx=HandleAttackConfirmed PayloadValid=1"), *GCurrentTravelSessionToken, *GetNameSafe(GetWorld()));
+  if (!HasAuthority() || HasPendingBattlePreparation() ||
+      ShouldSuspendOverworldTurnFlow()) {
+    return;
+  }
+  BattleTravelSessionToken = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower);
+  LastTriggeredBattlePayloadHash = 0;
+  UE_LOG(LogSkald, Log, TEXT("[TravelToken] Token=%s Stage=Create World=%s Ctx=HandleAttackConfirmed PayloadValid=1"), *BattleTravelSessionToken, *GetNameSafe(GetWorld()));
   UE_LOG(LogSkaldReady, Log,
          TEXT("AttackConfirmed From=%d To=%d Attacker=%d Defender=%d"),
          Battle.FromTerritoryID, Battle.TargetTerritoryID,
@@ -1585,7 +1674,8 @@ void ATurnManager::RequestDefenderRetreat(
 
   TSet<int32> CandidateIds;
   for (ATerritory *Adjacent : DefendingTerritory->AdjacentTerritories) {
-    if (Adjacent && Adjacent->OwningPlayer == RequestingState) {
+    if (IsValid(Adjacent) && Adjacent != DefendingTerritory &&
+        Adjacent->TerritoryID > 0 && Adjacent->OwningPlayer == RequestingState) {
       CandidateIds.Add(Adjacent->TerritoryID);
     }
   }
@@ -1705,12 +1795,12 @@ void ATurnManager::RequestDefenderRetreat(
     NotifyEnemyRetreated(Controller);
   }
 
-  BeginSelectionForController(RequestingController);
-
   UE_LOG(LogSkaldReady, Log,
          TEXT("Defender %s initiated retreat from territory %d."),
          *GetNameSafe(RequestingController),
          ActiveRetreatContext.DefendingTerritoryId);
+
+  BeginSelectionForController(RequestingController);
 }
 
 void ATurnManager::ConfirmDefenderRetreatDestination(
@@ -1735,7 +1825,7 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
       RequestingController->GetPlayerState<ASkaldPlayerState>();
   const int32 DefenderPlayerId =
       ActiveRetreatContext.BattlePayload.DefenderPlayerID;
-  if (!RequestingState || RequestingState->GetPlayerId() != DefenderPlayerId) {
+  if (!RequestingState || ResolveStableOrPlayerId(RequestingState) != DefenderPlayerId) {
     UE_LOG(LogSkaldReady, Warning,
            TEXT("ConfirmDefenderRetreatDestination rejected: controller %s is not the defender."),
            *GetNameSafe(RequestingController));
@@ -1837,7 +1927,7 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
     }
   }
 
-  const int32 DefenderArmy = FMath::Max(0, DefendingTerritory->ArmyUnits);
+  const int32 DefenderArmy = FMath::Max(0, DefendingTerritory->ArmyUnits - DefendingTerritory->GarrisonPoints());
   const int32 AttackerArmySent =
       FMath::Max(0, ActiveRetreatContext.BattlePayload.ArmyCountSent);
 
@@ -1846,7 +1936,7 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   DefendingTerritory->ArmyUnits = 0;
 
   if (AttackerSource) {
-    int32 ArmyToMove = AttackerArmySent;
+    int32 ArmyToMove = AttackerSource->bAtlasRules ? FMath::Min(AttackerArmySent, AttackerSource->MobilePoints()) : AttackerArmySent;
     if (ArmyToMove > AttackerSource->ArmyUnits) {
       UE_LOG(LogSkaldReady, Warning,
              TEXT("Retreat army adjustment: attacker source only has %d units but %d were committed."),
@@ -1863,10 +1953,18 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   DefendingTerritory->OwningPlayer = AttackerState;
   DefendingTerritory->RefreshAppearance();
 
+  const int32 CapturedTerritoryId = ActiveRetreatContext.DefendingTerritoryId;
+  ClearActiveRetreatContext();
   if (USkaldGameInstance *GameInstance = GetGameInstance<USkaldGameInstance>()) {
     GameInstance->PendingBattle = FS_BattlePayload();
+    GameInstance->bTurnStateFrozenForTravel = false;
   }
   PendingBattle = FS_BattlePayload();
+  BattleTravelSessionToken.Reset();
+  if (ASkaldGameState* State = GetWorld()->GetGameState<ASkaldGameState>()) {
+    State->SetActiveBattlePayload(FS_BattlePayload());
+    State->ResetBattleParticipants();
+  }
 
   auto DispatchToControllerConfirm =
       [](ASkaldPlayerController *Controller,
@@ -1924,9 +2022,6 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
           RemoteController->HandleWorldStateChanged();
         });
   }
-
-  const int32 CapturedTerritoryId = ActiveRetreatContext.DefendingTerritoryId;
-  ClearActiveRetreatContext();
 
   if (ASkaldGameMode *GameMode =
           GetWorld() ? GetWorld()->GetAuthGameMode<ASkaldGameMode>() : nullptr) {
@@ -2329,6 +2424,9 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
 }
 
 void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
+  if (IsMatchComplete()) {
+    return;
+  }
   FS_BattlePayload SeededBattle = Battle;
   SeededBattle.RandomSeed = FMath::Rand();
   const uint32 BattlePayloadHash = GetTypeHash(Battle);
@@ -2345,7 +2443,7 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
   if (GI && GI->bIsInBattleMap) {
     UE_LOG(LogSkald, Warning,
            TEXT("TriggerGridBattle ignored: battle map already active (Token=%s From=%d To=%d)."),
-           *GCurrentTravelSessionToken, Battle.FromTerritoryID,
+           *BattleTravelSessionToken, Battle.FromTerritoryID,
            Battle.TargetTerritoryID);
     return;
   }
@@ -2371,6 +2469,8 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     }
     return;
   }
+
+  ClearBattleResultAcknowledgements();
 
   bool bGameModeHasSnapshotAfterCall = GI && GI->CachedWorldMapTerritories.Num() > 0;
 
@@ -2415,6 +2515,9 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
   }
   PendingBattle = SeededBattle;
   DeferredPendingBattle = FS_BattlePayload();
+  if (BattleTravelSessionToken.IsEmpty()) {
+    BattleTravelSessionToken = FGuid::NewGuid().ToString(EGuidFormats::DigitsWithHyphensLower);
+  }
   LastTriggeredBattlePayloadHash = BattlePayloadHash;
 
   if (GI) {
@@ -2482,7 +2585,7 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     }
     if (SelectedBattleMap.IsNull()) {
       SelectedBattleMap = TSoftObjectPtr<UWorld>(
-          FSoftObjectPath(TEXT("/Game/Blueprints/Maps/BattleMap.BattleMap")));
+          FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Skald_BM_Desert_01.Skald_BM_Desert_01")));
     }
 
     const ENetMode NetMode = World->GetNetMode();
@@ -2804,9 +2907,9 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     PendingBattle = PendingPayload;
     bool bStreamingBattle = false;
     if (GI) {
-      TravelState.TravelSessionToken = GCurrentTravelSessionToken;
+      TravelState.TravelSessionToken = BattleTravelSessionToken;
       uint32 PayloadHash = 0; PayloadHash = HashCombine(PayloadHash, ::GetTypeHash(PendingPayload.FromTerritoryID)); PayloadHash = HashCombine(PayloadHash, ::GetTypeHash(PendingPayload.TargetTerritoryID));
-      UE_LOG(LogSkald, Log, TEXT("[TravelToken] Token=%s Stage=TriggerGridBattle World=%s Ctx=TriggerGridBattle PayloadValid=1 Hash=%u"), *GCurrentTravelSessionToken, *GetNameSafe(World), PayloadHash);
+      UE_LOG(LogSkald, Log, TEXT("[TravelToken] Token=%s Stage=TriggerGridBattle World=%s Ctx=TriggerGridBattle PayloadValid=1 Hash=%u"), *BattleTravelSessionToken, *GetNameSafe(World), PayloadHash);
       GI->SetTravelState(TravelState);
       GI->PendingBattle = PendingPayload;
 
@@ -2950,6 +3053,9 @@ bool ATurnManager::TryAutoReadyAI(const TCHAR *Context) {
 }
 
 void ATurnManager::NotifyPlayerReadyForBattle(int32 PlayerID, bool bReady) {
+  if (IsMatchComplete()) {
+    return;
+  }
   const bool bHasPendingBattle =
       PendingBattlePreparation.FromTerritoryID != 0 ||
       PendingBattlePreparation.TargetTerritoryID != 0;
@@ -3566,6 +3672,9 @@ void ATurnManager::MulticastSetBattleMapActive_Implementation(bool bInBattleMap)
 }
 
 void ATurnManager::ResolveGridBattleResult_Implementation() {
+  if (!HasAuthority() || IsMatchComplete() || bApplyingBattleResolution) {
+    return;
+  }
   USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>();
   if (!GI) {
     return;
@@ -3577,6 +3686,19 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
            TEXT("ResolveGridBattleResult: World unavailable or tearing down; deferring resolution."));
     GI->SetTravelPending(true);
     return;
+  }
+
+  // A callback without a concluded battle must never unload a tactical level.
+  if (!CapturePendingBattleResolution(GI)) {
+    return;
+  }
+  TGuardValue<bool> Applying(bApplyingBattleResolution, true);
+  const FString Token = BattleTravelSessionToken.IsEmpty()
+      ? GI->GetTravelSessionToken() : BattleTravelSessionToken;
+  if (BattleResolutionWaitStarted < 0.0 || BattleResolutionRetryToken != Token) {
+    BattleResolutionRetryToken = Token;
+    BattleResolutionWaitStarted = World->GetTimeSeconds();
+    bBattleResolutionTimeoutLogged = false;
   }
 
   // Start unloading before clearing the battle-map flag. Otherwise local
@@ -3607,16 +3729,9 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
     }
   };
 
-  const bool bHasResolution = CapturePendingBattleResolution(GI);
-
-  if (!bHasResolution) {
-    ClearTravelPendingIfBattleLevelReleased();
-    return;
-  }
-
   ASkaldGameMode *GameMode = World->GetAuthGameMode<ASkaldGameMode>();
 
-  auto QueueRetry = [&]() {
+  auto QueueRetry = [&](const TCHAR *Reason) {
     GI->SetTravelPending(true);
 
     UWorld *RetryWorld = GetWorld();
@@ -3626,20 +3741,39 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
       return;
     }
 
+    const double Elapsed = RetryWorld->GetTimeSeconds() - BattleResolutionWaitStarted;
+    if (Elapsed >= 15.0) {
+      if (!bBattleResolutionTimeoutLogged) {
+        bBattleResolutionTimeoutLogged = true;
+        UE_LOG(LogSkald, Error,
+               TEXT("Battle restore stalled: token=%s elapsed=%.1fs expected=overworld reason=%s recovery=retain result and freeze turn"),
+               *Token, Elapsed, Reason);
+      }
+      return;
+    }
+
     FTimerManager &TimerManager = RetryWorld->GetTimerManager();
     if (!TimerManager.IsTimerActive(PendingBattleResolutionRetryHandle)) {
-      FTimerDelegate RetryDelegate = FTimerDelegate::CreateUObject(
-          this, &ATurnManager::ResolveGridBattleResult);
-      constexpr float RetryDelaySeconds = 0.05f;
-      TimerManager.SetTimer(PendingBattleResolutionRetryHandle, RetryDelegate,
-                            RetryDelaySeconds, false);
+      FTimerDelegate RetryDelegate = FTimerDelegate::CreateWeakLambda(this, [this, Token]() {
+        const USkaldGameInstance *Game = GetGameInstance<USkaldGameInstance>();
+        if (!Game) {
+          return;
+        }
+        const FString CurrentToken = BattleTravelSessionToken.IsEmpty()
+            ? Game->GetTravelSessionToken() : BattleTravelSessionToken;
+        if (CurrentToken == Token && Game->bPendingBattleResolution &&
+            Game->PendingBattleResolution.bValid) {
+          ResolveGridBattleResult();
+        }
+      });
+      TimerManager.SetTimer(PendingBattleResolutionRetryHandle, RetryDelegate, 0.25f, false);
     }
   };
 
   if (GameMode && GameMode->IsA(ASkald_BattleGameMode::StaticClass())) {
     // Still inside a standalone battle game mode; wait until the persistent
     // overworld is available before applying the pending resolution.
-    QueueRetry();
+    QueueRetry(TEXT("Standalone tactical world still active"));
     return;
   }
 
@@ -3651,14 +3785,14 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
     UE_LOG(LogSkald, Verbose,
            TEXT("ResolveGridBattleResult: World not yet initialised; retrying after snapshot restoration."));
 
-    QueueRetry();
+    QueueRetry(TEXT("World initialization incomplete"));
     return;
   }
 
   auto DeferResolution = [&](const TCHAR *Reason) {
     UE_LOG(LogSkald, Verbose,
            TEXT("ResolveGridBattleResult: %s; retrying."), Reason);
-    QueueRetry();
+    QueueRetry(Reason);
   };
 
   AWorldMap *WorldMap = ResolveWorldMap();
@@ -3783,9 +3917,7 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
            GI ? GI->GetTravelState().CachedTerritories.Num() : 0,
            GI ? GI->GetPendingTravelSnapshot().Num() : 0,
            PendingBattle.FromTerritoryID, PendingBattle.TargetTerritoryID);
-    GI->bPendingBattleResolution = false;
-    GI->PendingBattleResolution = FGridBattleResolution();
-    GI->SetTravelPending(false);
+    QueueRetry(TEXT("Territory identifiers could not be resolved"));
     return;
   }
 
@@ -3859,7 +3991,7 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   if (AttackerCommitted <= 0) {
     AttackerCommitted = AttackerBudget;
   }
-  AttackerCommitted = FMath::Clamp(AttackerCommitted, 0, FMath::Min(AttackerBudget, InitialSourceArmy));
+  AttackerCommitted = FMath::Clamp(AttackerCommitted, 0, FMath::Min(AttackerBudget, Source->bAtlasRules ? Source->MobilePoints() : InitialSourceArmy));
 
   const int32 DefenderBudget =
       Battle.DefenderArmyCount > 0 ? Battle.DefenderArmyCount : InitialTargetArmy;
@@ -3923,7 +4055,7 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   DeferredPendingBattle = FS_BattlePayload();
 
   const int32 WinningPlayerID = Resolution.WinningPlayerID;
-  const int32 NewOwnerPlayerID = Resolution.NewOwnerPlayerID;
+  const int32 NewOwnerPlayerID = ResolveStableOrPlayerId(Target->OwningPlayer);
   const int32 AttackerCasualties = Resolution.AttackerCasualties;
   const int32 DefenderCasualties = Resolution.DefenderCasualties;
   const int32 ResolvedFromTerritoryID = Source->TerritoryID;
@@ -3936,7 +4068,9 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   ClearTravelPendingIfBattleLevelReleased();
 
   // Resume the saved turn sequence now that the battle has been resolved.
-  TryResumeSavedTurnState(GI);
+  GI->bTurnStateFrozenForTravel = false;
+  BattleTravelSessionToken.Reset();
+  BattleResolutionWaitStarted = -1.0;
 
   if (IsCurrentControllerAI()) {
     BeginBattleResultAcknowledgementWindow();
@@ -3947,9 +4081,33 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   // Push the resolved world-state values before checking victory conditions.
   // CheckVictoryConditions can ServerTravel to the end screen, so do not touch
   // Source/Target actors or issue the resolution RPC after that point.
+  // Send a self-contained report to each owning client after opening the
+  // acknowledgement window. Do not rely on the battle manager still existing.
+  FS_BattlePayload Report;
+  Report.AttackerPlayerID = Battle.AttackerPlayerID;
+  Report.DefenderPlayerID = Battle.DefenderPlayerID;
+  Report.AttackerFaction = Battle.AttackerFaction;
+  Report.DefenderFaction = Battle.DefenderFaction;
+  Report.AttackerDisplayName = Battle.AttackerDisplayName;
+  Report.DefenderDisplayName = Battle.DefenderDisplayName;
+  Report.DefenderTerritoryName = Target->TerritoryName;
+  Report.ArmyCountSent = AttackerCommitted;
+  Report.DefenderArmyCount = DefenderCommitted;
+  const bool bCaptured = Resolution.AttackerSurvivorArmyCost > 0 &&
+                         Resolution.DefenderSurvivorArmyCost <= 0;
+  const bool bDraw = Resolution.AttackerSurvivorArmyCost <= 0 &&
+                     Resolution.DefenderSurvivorArmyCost <= 0;
   ClientBattleResolved(WinningPlayerID, AttackerCasualties, DefenderCasualties,
                        ResolvedFromTerritoryID, ResolvedTargetTerritoryID,
                        NewOwnerPlayerID, ResolvedSourceArmy, ResolvedTargetArmy);
+
+  for (auto It = World->GetPlayerControllerIterator(); It; ++It) {
+    auto *PC = Cast<ASkaldPlayerController>(It->Get());
+    if (PC && (PC->GetLocalPlayer() || PC->GetNetConnection())) {
+      PC->ClientPresentBattleReport(Report, bDraw ? INDEX_NONE : WinningPlayerID,
+          AttackerCasualties, DefenderCasualties, ResolvedTargetArmy, bCaptured);
+    }
+  }
 
   // The battle result multicast above is the final consumer of the replicated
   // battle context. Clear it before normal overworld play resumes so local
@@ -3964,6 +4122,9 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
 
   if (ASkaldGameMode *GM = World->GetAuthGameMode<ASkaldGameMode>()) {
     GM->CheckVictoryConditions();
+  }
+  if (!IsMatchComplete()) {
+    TryResumeSavedTurnState(GI);
   }
 }
 
@@ -3998,21 +4159,6 @@ void ATurnManager::ClientBattleResolved_Implementation(
            World->GetPlayerControllerIterator();
        It; ++It) {
     if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(It->Get())) {
-      if (USkaldMainHUDWidget *HUD = PC->GetHUDWidget()) {
-        FString WinnerName = TEXT("Unknown");
-        if (ASkaldGameState *GSLocal =
-                World->GetGameState<ASkaldGameState>()) {
-          if (ASkaldPlayerState *WinnerPS =
-                  GSLocal->GetPlayerById(WinningPlayerID)) {
-            WinnerName =
-                GetResolvedPlayerName(WinnerPS, TEXT("ClientBattleResolved"));
-          }
-        }
-        const FString Msg = FString::Printf(
-            TEXT("%s won: A-%d D-%d casualties"), *WinnerName,
-            AttackerCasualties, DefenderCasualties);
-        HUD->UpdateInitiativeText(Msg);
-      }
       PC->HandleWorldStateChanged();
     }
   }
@@ -4057,6 +4203,7 @@ bool ATurnManager::CaptureWorldSnapshot(
       Snapshot.IsCapital = Territory->bIsCapital;
       Snapshot.CapitalOwner = Snapshot.OwnerPlayerID;
     Snapshot.ArmyUnits = Territory->ArmyUnits;
+    Snapshot.bAtlasRules = Territory->bAtlasRules;
     Snapshot.ContinentID = Territory->ContinentID;
     Snapshot.Location = Territory->GetActorLocation();
     Snapshot.HasTreasure = Territory->bHasTreasure;
@@ -4123,7 +4270,8 @@ bool ATurnManager::CapturePendingBattleResolution(
     return true;
   }
 
-  if (!GameInstance->GridBattleManager) {
+  if (!GameInstance->GridBattleManager ||
+      !GameInstance->GridBattleManager->HasBroadcastBattleConclusion()) {
     return false;
   }
 
@@ -4218,6 +4366,7 @@ void ATurnManager::AdvancePhase() {
 
   switch (CurrentPhase) {
   case ETurnPhase::Attack:
+    CapitalsEngineeredThisTurn.Reset();
     CurrentPhase = ETurnPhase::Engineering;
     break;
   case ETurnPhase::Engineering:
@@ -4245,6 +4394,8 @@ void ATurnManager::AdvancePhase() {
 }
 
 void ATurnManager::EndCurrentPhase() {
+  if (auto *Mode = GetWorld() ? GetWorld()->GetAuthGameMode<ASkaldGameMode>() : nullptr)
+    if (Mode->InTabletopOpening()) return;
   const bool bArmyPlacement = CurrentPhase == ETurnPhase::ArmyPlacement;
   bool bBlockAdvance = false;
   ASkaldPlayerState *ActivePS = nullptr;

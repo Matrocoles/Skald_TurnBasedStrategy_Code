@@ -3,11 +3,16 @@
 #if defined(WITH_AUTOMATION_TESTS)
 #if WITH_AUTOMATION_TESTS
 #include "Components/TextBlock.h"
+#include "Skald_GameMode.h"
+#include "Skald_GameState.h"
 #include "Skald_PlayerController.h"
 #include "Skald_PlayerState.h"
 #include "Skald_TurnManager.h"
 #include "Territory.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Tests/SkaldAutomationTestHelpers.h"
+#include "Tests/SkaldGameModeAutomationAccessor.h"
 #include "UI/SkaldMainHUDWidget.h"
 #include "UObject/UnrealType.h"
 #include "WorldMap.h"
@@ -36,9 +41,28 @@ bool FSkaldFullTurnFlowTest::RunTest(const FString &Parameters) {
     return false;
   }
 
+  ASkaldGameMode* GameMode = World->SpawnActor<ASkaldGameMode>();
+  if (!TestNotNull(TEXT("Game mode"), GameMode)) {
+    return false;
+  }
+  Skald::Tests::AttachGameModeToWorld(World, GameMode);
+  ASkaldGameState* GameState = GameMode->GetGameState<ASkaldGameState>();
+  if (!TestNotNull(TEXT("Game state"), GameState)) {
+    return false;
+  }
   PC->PlayerState = PS;
+  PS->SetPlayerId(1);
+  PS->SetOwner(PC);
+  GameState->AddPlayerState(PS);
   PC->SetTurnManager(TM);
   TM->RegisterController(PC);
+
+  FString LocalPlayerError;
+  ULocalPlayer* LocalPlayer = World->GetGameInstance()->CreateLocalPlayer(0, LocalPlayerError, false);
+  if (!TestNotNull(TEXT("Local player"), LocalPlayer)) {
+    return false;
+  }
+  PC->SetPlayer(LocalPlayer);
 
   USkaldMainHUDWidget *HUD = NewObject<USkaldMainHUDWidget>(PC);
   HUD->SetOwningPlayer(PC);
@@ -79,11 +103,27 @@ bool FSkaldFullTurnFlowTest::RunTest(const FString &Parameters) {
   T2->ArmyUnits = 0;
   T1->AdjacentTerritories = {T2};
   T2->AdjacentTerritories = {T1};
-  Map->Territories = {T1, T2};
+  ASkaldPlayerController* Opponent = World->SpawnActor<ASkaldPlayerController>();
+  ASkaldPlayerState* OpponentState = World->SpawnActor<ASkaldPlayerState>();
+  OpponentState->SetPlayerId(2);
+  OpponentState->SetOwner(Opponent);
+  Opponent->PlayerState = OpponentState;
+  GameState->AddPlayerState(OpponentState);
+  TM->RegisterController(Opponent);
+  ATerritory* OpponentTerritory = World->SpawnActor<ATerritory>();
+  OpponentTerritory->TerritoryID = 3;
+  OpponentTerritory->OwningPlayer = OpponentState;
+  Map->Territories = {T1, T2, OpponentTerritory};
 
   PS->Resources = 20;
 
-  TM->StartTurns();
+  // This fixture creates its territories directly, bypassing world startup.
+  // Mark startup complete so the normal phase broadcast reaches the HUD.
+  FSkaldGameModeAutomationAccessor::SetMatchWorld(*GameMode, Map, TM);
+  TM->StartTurns(PC);
+  TestEqual(TEXT("Overview order contains both eligible players"), GameState->OverviewTurnOrder.Num(), 2);
+  TestEqual(TEXT("Overview begins with the authoritative turn counter"), GameState->OverviewTurnNumber,
+            TM->GetStrategicTurnNumber());
   TestEqual(TEXT("Start in reinforcement"), TM->GetCurrentPhase(),
             ETurnPhase::Reinforcement);
 
@@ -123,6 +163,9 @@ bool FSkaldFullTurnFlowTest::RunTest(const FString &Parameters) {
   PC->EndTurn();
   TestEqual(TEXT("Cycle back to reinforcement"), TM->GetCurrentPhase(),
             ETurnPhase::Reinforcement);
+  TestEqual(TEXT("Overview turn counter follows strategic progression"), GameState->OverviewTurnNumber,
+            TM->GetStrategicTurnNumber());
+  TestEqual(TEXT("Second strategic turn"), GameState->OverviewTurnNumber, 2);
 
   return true;
 }

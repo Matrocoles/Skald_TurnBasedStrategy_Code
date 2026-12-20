@@ -1,0 +1,1399 @@
+#include "CoreMinimal.h"
+
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+
+#include "Containers/Ticker.h"
+#include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/TextBlock.h"
+#include "Engine/Engine.h"
+#include "Engine/NetDriver.h"
+#include "HAL/FileManager.h"
+#include "UnrealClient.h"
+#include "EngineUtils.h"
+#include "FighterDataLibrary.h"
+#include "FighterPawn.h"
+#include "GridOverlayComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "SkaldDiceManager.h"
+#include "Tests/NetworkMatchDiceProbe.h"
+#include "UObject/StrongObjectPtr.h"
+#include "LobbyGameState.h"
+#include "Misc/CommandLine.h"
+#include "Misc/DelayedAutoRegister.h"
+#include "Misc/Parse.h"
+#include "Public/LobbyPlayerController.h"
+#include "Skald_BattleLevelManager.h"
+#include "Skald_GameInstance.h"
+#include "Skald_GameState.h"
+#include "Skald_PlayerController.h"
+#include "Skald_PlayerState.h"
+#include "Skald_TurnManager.h"
+#include "Territory.h"
+#include "UI/BattleResultWidget.h"
+#include "UI/PhysicalDiceView.h"
+#include "SettingsWidget.h"
+#include "UI/AttackFeedback.h"
+#include "UI/PrepareForBattleWidget.h"
+#include "UObject/UnrealType.h"
+#include "WorldMap.h"
+
+namespace
+{
+struct FNetworkMatchDriver
+{
+    bool bHost = false;
+    bool bComplete = false;
+    bool bRetreatOnly = false;
+    bool bObserveSync = false;
+    int32 ReturnSamples = 0;
+    double NextReturnSample = 0.0;
+    bool bSawEndScreen = false;
+    double EndScreenObservedAt = 0.0;
+    bool bLoggedMenuReturn = false;
+    bool bLoggedElimination = false;
+    bool bRequestedRetreat = false;
+    bool bVerifiedRetreat = false;
+    bool bRequestedMenuReturn = false;
+    int32 RetreatTargetId = INDEX_NONE;
+    int32 RetreatAttackerId = INDEX_NONE;
+    int32 RetreatDestinationId = INDEX_NONE;
+    int32 ExpectedRetreatDestinationArmy = INDEX_NONE;
+    int32 BattleCount = 0;
+    int32 TurnCount = 0;
+    int32 AttacksThisTurn = 0;
+    int32 LastActivePlayer = INDEX_NONE;
+    int32 LastReturnedAttacker = INDEX_NONE;
+    int32 TacticalAttackerId = INDEX_NONE;
+    int32 RequestedPhase = INDEX_NONE;
+    double NextAttackRequest = 0.0;
+    double NextStrategicDiagnostic = 0.0;
+    FString DisconnectAt;
+    bool bDisconnectRequested = false;
+    bool bConfiguredLobby = false;
+    bool bLaunchRequested = false;
+    bool bPlayerValidated = false;
+    int32 DeploymentTerritoryId = 0;
+    int32 ExpectedDeployableUnits = INDEX_NONE;
+    int32 ExpectedGarrison = 0;
+    bool bFinishedPlacement = false;
+    FString OverviewCapturePath;
+    FString DiceCapturePrefix;
+    TWeakObjectPtr<USettingsWidget> SettingsCaptureWidget;
+    double SettingsCaptureOpenedAt = 0.0;
+    bool bSettingsCaptureRequested = false;
+    bool bSettingsCaptureComplete = false;
+    TSet<FString> RequestedDiceCaptures;
+    TMap<FString, double> DiceCaptureObservedAt;
+    double OverviewCaptureRequestedAt = 0.0;
+    bool bOverviewScreenshotRequested = false;
+    bool bValidatedTerritoryIds = false;
+    bool bRequestedAttack = false;
+    bool bEndedReinforcement = false;
+    bool bSawPreparation = false;
+    double PreparationObservedAt = 0.0;
+    bool bLockedFighters = false;
+    bool bSawBattle = false;
+    bool bLoggedRound = false;
+    bool bIssuedTacticalAttack = false;
+    int32 SmokeRollBaseline = 0;
+    int32 CompletedSmokeAttacks = 0;
+    double NextTacticalRequest = 0.0;
+    bool bReturned = false;
+    double NextReturnDiagnostic = 0.0;
+    bool bAcknowledged = false;
+    double NextResumeRequest = 0.0;
+    double PlacementStarted = 0.0;
+    bool bReportedPlacementWait = false;
+    bool bLoggedResume = false;
+    int32 SourceTerritoryId = 0;
+    int32 TargetTerritoryId = 0;
+    double EarliestBattleConclusion = 0.0;
+    TWeakObjectPtr<AFighterPawn> TacticalAttacker;
+    TWeakObjectPtr<AFighterPawn> LastMovingFighter;
+    FIntPoint LastMoveOrigin = FIntPoint(-1, -1);
+    TOptional<FIntPoint> LastMoveTarget;
+    TSet<FIntPoint> RejectedMoveTargets;
+    TStrongObjectPtr<UNetworkMatchDiceProbe> DiceProbe;
+    FString WatchedBattle;
+    TSet<FString> SeenTacticalPositions;
+    int32 LastTotalHealth = INDEX_NONE;
+    int32 LastCompletedRollCount = 0;
+    bool bReportedTacticalStall = false;
+    double LastTacticalProgress = 0.0;
+    double TacticalStartedAt = 0.0;
+    double AttackObservationDeadline = 0.0;
+    FString TacticalDecision;
+    FString LastConfirmedAction;
+    FString LastUnconfirmedAction;
+    TWeakObjectPtr<AFighterPawn> ObservedFighter;
+    FIntPoint ObservedCell;
+    int32 ObservedActions = INDEX_NONE;
+    FString ObservedAction;
+
+    bool Tick(float)
+    {
+        for (const FWorldContext& Context : GEngine->GetWorldContexts())
+        {
+            UWorld* World = Context.World();
+            if (!World || World->WorldType != EWorldType::Game || World->bIsTearingDown)
+            {
+                continue;
+            }
+            APlayerController* PC = World->GetFirstPlayerController();
+            if (!PC || !PC->IsLocalController())
+            {
+                continue;
+            }
+            if (bHost && !DiceCapturePrefix.IsEmpty() && !bSettingsCaptureComplete)
+            {
+                if (!SettingsCaptureWidget.IsValid()) {
+                    UClass* Class = LoadClass<USettingsWidget>(nullptr,
+                        TEXT("/Game/Blueprints/UI/Skald_SettingsWidget.Skald_SettingsWidget_C"));
+                    if (Class && PC->GetLocalPlayer()) {
+                        auto* Menu = CreateWidget<USettingsWidget>(PC, Class);
+                        if (Menu) {
+                            Menu->AddToViewport(150);
+                            SettingsCaptureWidget = Menu;
+                            SettingsCaptureOpenedAt = FPlatformTime::Seconds();
+                        }
+                    }
+                    if (!SettingsCaptureWidget.IsValid()) bSettingsCaptureComplete = true;
+                    else return true;
+                } else if (!bSettingsCaptureRequested) {
+                    if (FPlatformTime::Seconds() - SettingsCaptureOpenedAt < .5 || FScreenshotRequest::IsScreenshotRequested()) return true;
+                    FScreenshotRequest::RequestScreenshot(DiceCapturePrefix + TEXT("-Settings.png"), true, false);
+                    bSettingsCaptureRequested = true;
+                    return true;
+                } else {
+                    if (FScreenshotRequest::IsScreenshotRequested()) return true;
+                    SettingsCaptureWidget->RemoveFromParent();
+                    SettingsCaptureWidget.Reset();
+                    bSettingsCaptureComplete = true;
+                }
+            }
+            if (!DiceCapturePrefix.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
+            {
+                TArray<UUserWidget*> Views;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PC, Views, UPhysicalDiceView::StaticClass(), true);
+                for (UUserWidget* View : Views)
+                {
+                    if (!View || !View->IsVisible() || View->GetOwningPlayer() != PC) continue;
+                    const auto* HeadingProperty = FindFProperty<FObjectProperty>(UPhysicalDiceView::StaticClass(), TEXT("Heading"));
+                    const auto* Heading = HeadingProperty ? Cast<UTextBlock>(HeadingProperty->GetObjectPropertyValue_InContainer(View)) : nullptr;
+                    if (!Heading) continue;
+                    const FString HeadingText = Heading->GetText().ToString();
+                    if (HeadingText.StartsWith(TEXT("TURN ORDER")) && !RequestedDiceCaptures.Contains(TEXT("Grouped"))) {
+                        const auto* Property = FindFProperty<FObjectProperty>(UPhysicalDiceView::StaticClass(), TEXT("Contest"));
+                        const auto* Row = Property ? Cast<UHorizontalBox>(Property->GetObjectPropertyValue_InContainer(View)) : nullptr;
+                        if (Row && Row->GetChildrenCount() >= 2) {
+                            RequestedDiceCaptures.Add(TEXT("Grouped"));
+                            FScreenshotRequest::RequestScreenshot(DiceCapturePrefix + TEXT("-Grouped.png"), true, false);
+                            break;
+                        }
+                    }
+                    const bool bLive = CastChecked<UPhysicalDiceView>(View)->IsLivePresentation();
+                    const auto* Game = World->GetGameInstance<USkaldGameInstance>();
+                    const FString Kind = HeadingText.StartsWith(TEXT("TURN ORDER")) ? TEXT("Strategic") :
+                        HeadingText.StartsWith(TEXT("INITIATIVE")) || HeadingText.StartsWith(TEXT("TIE"))
+                        ? (Game && Game->bIsInBattleMap ? TEXT("Initiative") : TEXT("Strategic"))
+                        : TEXT("Attack");
+                    const double Now = FPlatformTime::Seconds();
+                    const double& FirstSeen = DiceCaptureObservedAt.FindOrAdd(Kind, Now);
+                    if (bLive && Kind != TEXT("Initiative") && Now - FirstSeen < .5) continue;
+                    FString CaptureKind = Kind;
+                    if (RequestedDiceCaptures.Contains(Kind)) {
+                        if (Now - FirstSeen < 1.25) continue;
+                        CaptureKind += TEXT("-Late");
+                        if (RequestedDiceCaptures.Contains(CaptureKind)) continue;
+                    }
+                    RequestedDiceCaptures.Add(CaptureKind);
+                    FScreenshotRequest::RequestScreenshot(DiceCapturePrefix + TEXT("-") + CaptureKind + TEXT(".png"), true, false);
+                    break;
+                }
+            }
+            if (!DiceCapturePrefix.IsEmpty() && !FScreenshotRequest::IsScreenshotRequested())
+            {
+                auto CaptureVisible = [&](UClass* Class, const FString& Kind) {
+                    if (RequestedDiceCaptures.Contains(Kind) || FScreenshotRequest::IsScreenshotRequested()) return;
+                    TArray<UUserWidget*> Widgets;
+                    UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PC, Widgets, Class, true);
+                    for (UUserWidget* Widget : Widgets) {
+                        if (!IsValid(Widget) || !Widget->IsVisible() || Widget->GetOwningPlayer() != PC) continue;
+                        RequestedDiceCaptures.Add(Kind);
+                        FScreenshotRequest::RequestScreenshot(DiceCapturePrefix + TEXT("-") + Kind + TEXT(".png"), true, false);
+                        break;
+                    }
+                };
+                CaptureVisible(UPrepareForBattleWidget::StaticClass(), TEXT("Preparation"));
+                CaptureVisible(UAttackFeedback::StaticClass(), TEXT("Feedback"));
+            }
+            if ((bComplete || (bHost && !DisconnectAt.IsEmpty())) &&
+                UGameplayStatics::GetCurrentLevelName(World, true) == TEXT("EndScreen"))
+            {
+                if (!bSawEndScreen)
+                {
+                    bSawEndScreen = true;
+                    EndScreenObservedAt = FPlatformTime::Seconds();
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] EndScreen"));
+                    if (const auto* Game = World->GetGameInstance<USkaldGameInstance>();
+                        Game && Game->HasTerminalMatchResult())
+                    {
+                        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TerminalResult Winner=%d Outcome=%s"),
+                            Game->GetFinalMatchWinnerId(), Game->IsFinalMatchDraw() ? TEXT("Draw") :
+                            (Game->DidLocalPlayerWinMatch() ? TEXT("Victory") : TEXT("Defeat")));
+                    }
+                }
+                else if (!bRequestedMenuReturn && FPlatformTime::Seconds() - EndScreenObservedAt >= 2.0)
+                {
+                    if (auto* Game = World->GetGameInstance<USkaldGameInstance>())
+                    {
+                        bRequestedMenuReturn = true;
+                        Game->ReturnToMainMenu();
+                    }
+                }
+                continue;
+            }
+            if (ALobbyPlayerController* Lobby = Cast<ALobbyPlayerController>(PC))
+            {
+                TickLobby(*Lobby);
+            }
+            else if (ASkaldPlayerController* Player = Cast<ASkaldPlayerController>(PC))
+            {
+                TickMatch(*Player);
+            }
+        }
+        return true;
+    }
+
+    void TickLobby(ALobbyPlayerController& PC)
+    {
+        if (bSawEndScreen)
+        {
+            if (!bLoggedMenuReturn)
+            {
+                bLoggedMenuReturn = true;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] MenuReturned"));
+            }
+            return;
+        }
+        const ALobbyGameState* State = PC.GetWorld()->GetGameState<ALobbyGameState>();
+        const APlayerState* Player = PC.PlayerState;
+        if (!State || !Player)
+        {
+            return;
+        }
+        const FLobbyPlayerSlot* Slot = State->GetSlot(State->FindSlotIndexForPlayer(Player->GetPlayerId()));
+        if (!Slot)
+        {
+            return;
+        }
+        const ESkaldFaction Faction = bHost ? ESkaldFaction::Human : ESkaldFaction::Orc;
+        if (!bConfiguredLobby)
+        {
+            PC.RequestDisplayNameUpdate(bHost ? TEXT("Loopback Host") : TEXT("Loopback Client"));
+            PC.RequestFactionSelection(Faction);
+            bConfiguredLobby = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] LobbyJoined PlayerId=%d"), Player->GetPlayerId());
+            return;
+        }
+        if (Slot->Faction == Faction && !Slot->bIsReady)
+        {
+            PC.RequestLockIn();
+        }
+        if (State->AreAllSlotsReady() && !bLaunchRequested)
+        {
+            bLaunchRequested = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] LobbyReady"));
+            if (bHost)
+            {
+                PC.RequestLaunch();
+            }
+        }
+    }
+
+    void TickTacticalBattle(ASkaldPlayerController& PC, ASkaldGameState& State, USkaldGameInstance& Game)
+    {
+        UGridBattleManager* Battle = Game.GridBattleManager;
+        if (!bSawBattle)
+        {
+            const USkaldBattleLevelManager* Levels = Game.GetBattleLevelManager();
+            const FS_BattlePayload& Payload = State.GetActiveBattlePayload();
+            if (!Levels || !Levels->IsBattleLevelFullyReady() ||
+                Payload.FromTerritoryID <= 0 || Payload.TargetTerritoryID <= 0)
+            {
+                return;
+            }
+            bSawBattle = true;
+            LogTraffic(TEXT("BattleLoaded"), *PC.GetWorld());
+            SourceTerritoryId = Payload.FromTerritoryID;
+            TargetTerritoryId = Payload.TargetTerritoryID;
+            TacticalAttackerId = Payload.AttackerPlayerID;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleLoaded From=%d To=%d"),
+                SourceTerritoryId, TargetTerritoryId);
+            UE_CLOG(bComplete, LogTemp, Display, TEXT("[NetworkMatch] BattleOpened Id=%s"),
+                *Game.GetTravelSessionToken());
+        }
+        if (State.GetReplicatedBattleRound() < 1 || State.GetBattleInitiativeWinner() == ESkaldFaction::None)
+        {
+            if (State.BattlePhase == EBattlePhase::Deploy)
+            {
+                PC.ServerRequestBattleInitiative();
+            }
+            return;
+        }
+        if (!bLoggedRound)
+        {
+            bLoggedRound = true;
+            LogTraffic(TEXT("BattleRound"), *PC.GetWorld());
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleRound Round=%d Winner=%d"),
+                State.GetReplicatedBattleRound(), static_cast<int32>(State.GetBattleInitiativeWinner()));
+            if (USkaldDiceManager* Dice = Game.GetSubsystem<USkaldDiceManager>())
+            {
+                DiceProbe.Reset(NewObject<UNetworkMatchDiceProbe>());
+                Dice->OnDiceRollCompleted.AddDynamic(DiceProbe.Get(), &UNetworkMatchDiceProbe::RecordRoll);
+            }
+        }
+        const FS_BattlePayload& Payload = State.GetActiveBattlePayload();
+        const bool bAttacks = Payload.AttackerPlayerID ==
+            PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId();
+        AFighterPawn* LocalFighter = nullptr;
+        for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+        {
+            if (It->IsAlive() && It->bIsAttacker == bAttacks &&
+                (!bComplete || It->IsCurrentlyActive() || !It->HasActivatedThisRound()))
+            {
+                LocalFighter = *It;
+                if (!bComplete || It->IsCurrentlyActive())
+                {
+                    break;
+                }
+            }
+        }
+
+        if (bComplete)
+        {
+            ObserveTacticalProgress(PC, State, Game, LocalFighter);
+            if (!bReportedTacticalStall && LocalFighter && State.IsBattleAttackerTurn() == bAttacks &&
+                FPlatformTime::Seconds() >= NextTacticalRequest)
+            {
+                NextTacticalRequest = FPlatformTime::Seconds() + 0.75;
+                TickCompleteTactical(PC, *LocalFighter);
+            }
+            return;
+        }
+
+        if (LocalFighter && State.IsBattleAttackerTurn() == bAttacks &&
+            FPlatformTime::Seconds() >= NextTacticalRequest)
+        {
+            NextTacticalRequest = FPlatformTime::Seconds() + 1.0;
+            if (!LocalFighter->IsCurrentlyActive() && !LocalFighter->HasActivatedThisRound())
+            {
+                PC.ServerSetTacticalActivation(LocalFighter, true);
+            }
+            else if (LocalFighter->IsCurrentlyActive() &&
+                     LocalFighter->GetActionsRemaining() > 0 &&
+                     (bObserveSync || LocalFighter->GetActionsRemaining() == 2) &&
+                     !LocalFighter->IsResolvingQueuedAttack())
+            {
+                for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+                {
+                    if (It->bIsAttacker != bAttacks && LocalFighter->CanStartAbilityAttack(*It, INDEX_NONE))
+                    {
+                        PC.ServerExecuteTacticalCommand(LocalFighter, EBattleCommandMode::Attack,
+                                                        It->GetCurrentCell(), *It);
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (bComplete || !bHost || !Battle || Battle->HasBroadcastBattleConclusion())
+        {
+            return;
+        }
+        if (bIssuedTacticalAttack)
+        {
+            if (AFighterPawn* Attacker = TacticalAttacker.Get())
+            {
+                if (Attacker->IsResolvingQueuedAttack())
+                {
+                    Attacker->TriggerManualAttackRoll();
+                    return;
+                }
+                if (Battle->IsAwaitingAttackPresentation()) return;
+                const int32 ResolvedAttacks = DiceProbe.IsValid() ? DiceProbe->GetCompletedRollCount() - SmokeRollBaseline : 0;
+                if (ResolvedAttacks > CompletedSmokeAttacks)
+                {
+                    CompletedSmokeAttacks = ResolvedAttacks;
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AttackPresentationCompleted Count=%d Actions=%d"),
+                        CompletedSmokeAttacks, Attacker->GetActionsRemaining());
+                }
+                const int32 RequiredAttacks = bObserveSync ? 2 : 1;
+                if (CompletedSmokeAttacks >= RequiredAttacks && FPlatformTime::Seconds() >= EarliestBattleConclusion)
+                {
+                    Battle->EndBattle();
+                }
+            }
+            return;
+        }
+
+        AFighterPawn* Attacker = Battle->GetActiveFighter();
+        if (!Attacker)
+        {
+            return;
+        }
+        if (Attacker->IsResolvingQueuedAttack())
+        {
+            bIssuedTacticalAttack = true;
+            SmokeRollBaseline = DiceProbe.IsValid() ? DiceProbe->GetCompletedRollCount() : 0;
+            TacticalAttacker = Attacker;
+            EarliestBattleConclusion = FPlatformTime::Seconds() + 6.0;
+            Attacker->TriggerManualAttackRoll();
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalAttackStarted Side=%s"),
+                Attacker->bIsAttacker ? TEXT("attacker") : TEXT("defender"));
+            return;
+        }
+
+        for (AFighterPawn* Defender : Battle->GetInitiativeOrderSnapshot())
+        {
+            if (!Defender || !Defender->IsAlive() || Defender->bIsAttacker == Attacker->bIsAttacker)
+            {
+                continue;
+            }
+            if (!Attacker->CanStartAbilityAttack(Defender, INDEX_NONE))
+            {
+                // Place the test fighters within reach so this scenario does not
+                // depend on the distance between the map's random spawn cells.
+                const FIntPoint Cell = Defender->GetCurrentCell();
+                const FIntPoint Adjacent[] = {Cell + FIntPoint(1, 0), Cell + FIntPoint(-1, 0),
+                    Cell + FIntPoint(0, 1), Cell + FIntPoint(0, -1)};
+                for (const FIntPoint& Position : Adjacent)
+                {
+                    if (Attacker->TryForceMoveToCell(Position) &&
+                        Attacker->CanStartAbilityAttack(Defender, INDEX_NONE))
+                    {
+                        break;
+                    }
+                }
+            }
+            return;
+        }
+    }
+
+    void ObserveTacticalProgress(ASkaldPlayerController& PC, ASkaldGameState& State,
+                                 USkaldGameInstance& Game, AFighterPawn* Fighter)
+    {
+        const double Now = FPlatformTime::Seconds();
+        const FString Token = Game.GetTravelSessionToken();
+        if (WatchedBattle != Token || TacticalStartedAt == 0.0)
+        {
+            WatchedBattle = Token;
+            TacticalStartedAt = LastTacticalProgress = Now;
+            SeenTacticalPositions.Reset();
+            LastTotalHealth = INDEX_NONE;
+            LastCompletedRollCount = 0;
+            bReportedTacticalStall = false;
+            ObservedFighter.Reset();
+            LastMovingFighter.Reset();
+            LastMoveTarget.Reset();
+            RejectedMoveTargets.Reset();
+            TacticalDecision.Reset();
+            LastConfirmedAction.Reset();
+            LastUnconfirmedAction.Reset();
+        }
+        const UNetworkMatchDiceProbe* Probe = DiceProbe.Get();
+        const int32 CompletedRollCount = Probe ? Probe->GetCompletedRollCount() : 0;
+        if (CompletedRollCount != LastCompletedRollCount)
+        {
+            LastCompletedRollCount = CompletedRollCount;
+            if (LastConfirmedAction.StartsWith(TEXT("attack")))
+            {
+                LastTacticalProgress = Now;
+            }
+        }
+        if (AFighterPawn* Observed = ObservedFighter.Get())
+        {
+            if (Observed->GetCurrentCell() != ObservedCell ||
+                Observed->GetActionsRemaining() < ObservedActions)
+            {
+                LastConfirmedAction = ObservedAction;
+                if (ObservedAction.StartsWith(TEXT("attack")))
+                {
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalAttackStarted %s"), *ObservedAction);
+                }
+                ObservedFighter.Reset();
+            }
+        }
+
+        int32 TotalHealth = 0;
+        TArray<FString> Positions;
+        TArray<FString> Details;
+        for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+        {
+            if (!It->IsAlive())
+            {
+                continue;
+            }
+            const FIntPoint Cell = It->GetCurrentCell();
+            TotalHealth += It->Stats.Health;
+            Positions.Add(FString::Printf(TEXT("%s:%d:%d"), *It->GetName(), Cell.X, Cell.Y));
+            Details.Add(FString::Printf(TEXT("%s[%d,%d hp=%d ap=%d move=%d rolling=%d moving=%d]"),
+                *It->GetName(), Cell.X, Cell.Y, It->Stats.Health, It->GetActionsRemaining(),
+                It->Stats.Movement, It->IsAwaitingPhysicalAttackRoll(), It->IsMoving()));
+        }
+        Positions.Sort();
+        const FString PositionKey = FString::Join(Positions, TEXT(";"));
+        if (TotalHealth != LastTotalHealth)
+        {
+            LastTotalHealth = TotalHealth;
+            SeenTacticalPositions.Reset();
+            LastTacticalProgress = Now;
+        }
+        if (!SeenTacticalPositions.Contains(PositionKey))
+        {
+            SeenTacticalPositions.Add(PositionKey);
+            LastTacticalProgress = Now;
+        }
+        if (!bReportedTacticalStall && Now - LastTacticalProgress >= 55.0)
+        {
+            bReportedTacticalStall = true;
+            const ATurnManager* Turns = PC.GetTurnManager();
+            const USkaldDiceManager* Dice = Game.GetSubsystem<USkaldDiceManager>();
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalStall Battle=%s Stage=%d Phase=%d Round=%d Player=%d Fighter=%s Rolling=%d Elapsed=%.1f Idle=%.1f Decision=%s Confirmed=%s Unconfirmed=%s Units=%s"),
+                *Token, static_cast<int32>(State.BattlePhase),
+                Turns ? static_cast<int32>(Turns->GetCurrentPhase()) : INDEX_NONE,
+                State.GetReplicatedBattleRound(), State.ActivePlayerId, *GetNameSafe(Fighter),
+                Dice && Dice->HasActiveRolls(), Now - TacticalStartedAt, Now - LastTacticalProgress,
+                *TacticalDecision, *LastConfirmedAction, *LastUnconfirmedAction,
+                *FString::Join(Details, TEXT(";")));
+        }
+    }
+
+    void TickCompleteTactical(ASkaldPlayerController& PC, AFighterPawn& Fighter)
+    {
+        if (!Fighter.IsCurrentlyActive())
+        {
+            if (!Fighter.HasActivatedThisRound())
+            {
+                TacticalDecision = TEXT("request activation");
+                PC.ServerSetTacticalActivation(&Fighter, true);
+            }
+            return;
+        }
+
+        const double Now = FPlatformTime::Seconds();
+        const FIntPoint Here = Fighter.GetCurrentCell();
+        const int32 Actions = Fighter.GetActionsRemaining();
+        if (Fighter.IsAwaitingPhysicalAttackRoll() || Fighter.IsResolvingQueuedAttack() ||
+            (ObservedFighter.Get() == &Fighter && ObservedAction.StartsWith(TEXT("attack")) &&
+             Actions < ObservedActions))
+        {
+            TacticalDecision = TEXT("wait for authoritative attack resolution");
+            PC.ServerTriggerManualAttackRoll(&Fighter);
+            return;
+        }
+        if (Fighter.IsMoving())
+        {
+            TacticalDecision = TEXT("wait for movement");
+            return;
+        }
+        if (Actions <= 0)
+        {
+            TacticalDecision = TEXT("finish exhausted activation");
+            PC.ServerTriggerManualAttackRoll(&Fighter);
+            PC.ServerSetTacticalActivation(&Fighter, false);
+            return;
+        }
+
+        if (LastMovingFighter.Get() != &Fighter || LastMoveOrigin != Here)
+        {
+            LastMovingFighter = &Fighter;
+            LastMoveOrigin = Here;
+            LastMoveTarget.Reset();
+            RejectedMoveTargets.Reset();
+        }
+        if (LastMoveTarget.IsSet())
+        {
+            RejectedMoveTargets.Add(LastMoveTarget.GetValue());
+            LastUnconfirmedAction = FString::Printf(TEXT("move %s target=%s ap=%d movement=%d no position change; try another legal cell"),
+                *Fighter.GetName(), *LastMoveTarget.GetValue().ToString(), Actions, Fighter.Stats.Movement);
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalUnconfirmed %s"), *LastUnconfirmedAction);
+            LastMoveTarget.Reset();
+        }
+
+        TArray<AFighterPawn*> Enemies;
+        for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+        {
+            if (!It->IsAlive() || It->bIsAttacker == Fighter.bIsAttacker)
+            {
+                continue;
+            }
+            Enemies.Add(*It);
+            if (Fighter.PreviewBasicAttack(*It).Block != ESkaldTacticalBlock::None)
+            {
+                continue;
+            }
+            if (ObservedFighter.Get() == &Fighter && ObservedAction.StartsWith(TEXT("attack")) &&
+                ObservedActions == Actions)
+            {
+                PC.ServerTriggerManualAttackRoll(&Fighter);
+                if (Now < AttackObservationDeadline)
+                {
+                    TacticalDecision = TEXT("wait for attack acknowledgement");
+                    return;
+                }
+                LastUnconfirmedAction = ObservedAction + TEXT(" no action consumed; finish activation");
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalUnconfirmed %s"), *LastUnconfirmedAction);
+                ObservedFighter.Reset();
+                PC.ServerSetTacticalActivation(&Fighter, false);
+                return;
+            }
+            ObserveCommand(Fighter, FString::Printf(TEXT("attack %s target=%s ap=%d"), *Fighter.GetName(),
+                *It->GetName(), Actions));
+            AttackObservationDeadline = Now + 3.0;
+            PC.ServerExecuteTacticalCommand(&Fighter, EBattleCommandMode::Attack, It->GetCurrentCell(), *It);
+            return;
+        }
+
+        FIntPoint Best = Here;
+        if (UGridOverlayComponent* Grid = Fighter.GetGrid(); Grid && !Enemies.IsEmpty())
+        {
+            int32 BestScore = MAX_int32;
+            const int32 Range = Fighter.Stats.AttackRange;
+            const int32 Budget = FMath::Max(0, Fighter.Stats.Movement);
+            const TArray<FIntPoint> CurrentFootprint = Fighter.GetOccupiedCells();
+            TSet<FIntPoint> Walkable;
+            TMap<FIntPoint, int32> RouteToAttack;
+            TArray<FIntPoint> Frontier;
+            for (int32 Y = 0; Y < Grid->GetLength(); ++Y)
+            {
+                for (int32 X = 0; X < Grid->GetWidth(); ++X)
+                {
+                    const FIntPoint Anchor(X, Y);
+                    const auto Footprint = Fighter.GetOccupiedCells(Anchor);
+                    if (Footprint.IsEmpty() || Footprint.ContainsByPredicate([&](const FIntPoint& Cell) {
+                        return !Grid->IsCellInBounds(Cell) || Grid->IsObscured(Cell) ||
+                            (Grid->IsOccupied(Cell) && !CurrentFootprint.Contains(Cell));
+                    }))
+                    {
+                        continue;
+                    }
+                    Walkable.Add(Anchor);
+                    if (Enemies.ContainsByPredicate([&](const AFighterPawn* Enemy) {
+                        const auto TargetCells = Enemy->GetOccupiedCells();
+                        return Footprint.ContainsByPredicate([&](const FIntPoint& From) {
+                            return TargetCells.ContainsByPredicate([&](const FIntPoint& To) {
+                                const int32 Distance = FMath::Max(FMath::Abs(From.X - To.X), FMath::Abs(From.Y - To.Y));
+                                return Distance <= Range && Grid->HasLineOfSight(From, To);
+                            });
+                        });
+                    }))
+                    {
+                        RouteToAttack.Add(Anchor, 0);
+                        Frontier.Add(Anchor);
+                    }
+                }
+            }
+            // Estimate future opportunity across occupied cells. The actual
+            // move still has to pass the fighter's terrain and path validation.
+            for (int32 Index = 0; Index < Frontier.Num(); ++Index)
+            {
+                const FIntPoint From = Frontier[Index];
+                for (const FIntPoint Offset : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+                {
+                    const FIntPoint Neighbor = From + Offset;
+                    if (Walkable.Contains(Neighbor) && !RouteToAttack.Contains(Neighbor))
+                    {
+                        RouteToAttack.Add(Neighbor, RouteToAttack.FindChecked(From) + 1);
+                        Frontier.Add(Neighbor);
+                    }
+                }
+            }
+            for (int32 Y = -Budget; Y <= Budget; ++Y)
+            {
+                for (int32 X = -Budget; X <= Budget; ++X)
+                {
+                    const FIntPoint Cell = Here + FIntPoint(X, Y);
+                    if (RejectedMoveTargets.Contains(Cell) || !Fighter.CanPreviewAutomationMove(Cell))
+                    {
+                        continue;
+                    }
+                    const int32* Route = RouteToAttack.Find(Cell);
+                    const int32 Score = Route ? *Route : MAX_int32;
+                    if (Score < BestScore)
+                    {
+                        BestScore = Score;
+                        Best = Cell;
+                    }
+                }
+            }
+        }
+
+        if (Best != Here)
+        {
+            LastMoveTarget = Best;
+            ObserveCommand(Fighter, FString::Printf(TEXT("move %s target=%s ap=%d"), *Fighter.GetName(),
+                *Best.ToString(), Actions));
+            PC.ServerExecuteTacticalCommand(&Fighter, EBattleCommandMode::Move, Best, nullptr);
+            return;
+        }
+        TacticalDecision = Fighter.GetGrid() ? TEXT("no legal approach or attack; finish activation")
+                                             : TEXT("no visible tactical grid; finish activation");
+        PC.ServerSetTacticalActivation(&Fighter, false);
+    }
+
+    void ObserveCommand(AFighterPawn& Fighter, FString Action)
+    {
+        ObservedFighter = &Fighter;
+        ObservedActions = Fighter.GetActionsRemaining();
+        ObservedCell = Fighter.GetCurrentCell();
+        TacticalDecision = Action;
+        ObservedAction = MoveTemp(Action);
+    }
+
+    void LogTraffic(const TCHAR* Stage, UWorld& World) const
+    {
+        if (const UNetDriver* Driver = World.GetNetDriver(); bObserveSync && Driver)
+        {
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Traffic Stage=%s InBytes=%u OutBytes=%u"),
+                Stage, Driver->InTotalBytes, Driver->OutTotalBytes);
+        }
+    }
+
+    void LogWorldCheckpoint(const TCHAR* Event, const ASkaldGameState& State, const AWorldMap& Map)
+    {
+        TArray<FString> TerritoryValues;
+        TArray<FString> PlayerValues;
+        for (const ATerritory* Territory : Map.Territories)
+        {
+            if (Territory)
+            {
+                TerritoryValues.Add(FString::Printf(TEXT("%d:%d:%d:%d:%d:%d"), Territory->TerritoryID,
+                    Territory->OwningPlayer ? Territory->OwningPlayer->GetStablePlayerId() : INDEX_NONE,
+                    Territory->ArmyUnits, Territory->bIsCapital, Territory->BuiltSiegeID, Territory->bHasTreasure));
+            }
+        }
+        for (const ASkaldPlayerState* PS : State.Players)
+        {
+            if (PS)
+            {
+                PlayerValues.Add(FString::Printf(TEXT("%d:%d:%d:%d:%d"), PS->GetStablePlayerId(),
+                    PS->Resources, PS->DeployableUnits, PS->IsEliminated, static_cast<int32>(PS->Faction)));
+            }
+        }
+        TerritoryValues.Sort();
+        PlayerValues.Sort();
+        const FString Order = FString::JoinBy(State.OverviewTurnOrder, TEXT(","), [](int32 Id) {
+            return FString::FromInt(Id);
+        });
+        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] %s Active=%d Turn=%d Order=%s Players=%s Territories=%s"),
+            Event, State.ActivePlayerId, State.OverviewTurnNumber, *Order,
+            *FString::Join(PlayerValues, TEXT(",")), *FString::Join(TerritoryValues, TEXT(",")));
+    }
+
+    void TickReturn(ASkaldPlayerController& PC, ASkaldGameState& State, ATurnManager& Turns)
+    {
+        if (!bReturned)
+        {
+            const bool bLogWait = FPlatformTime::Seconds() >= NextReturnDiagnostic;
+            if (bLogWait)
+            {
+                NextReturnDiagnostic = FPlatformTime::Seconds() + 5.0;
+            }
+            for (TActorIterator<AWorldMap> Map(PC.GetWorld()); Map; ++Map)
+            {
+                const ATerritory* Source = Map->GetTerritoryById(SourceTerritoryId);
+                const ATerritory* Target = Map->GetTerritoryById(TargetTerritoryId);
+                if (bLogWait)
+                {
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AwaitingOverview Active=%d Territories=%d Source=%s Target=%s"),
+                        Map->IsWorldActive(), Map->GetTerritoryCount(), *GetNameSafe(Source), *GetNameSafe(Target));
+                }
+                if (!Map->IsWorldActive())
+                {
+                    continue;
+                }
+                if (!Source || !Target || !Source->OwningPlayer || !Target->OwningPlayer)
+                {
+                    continue;
+                }
+                bReturned = true;
+                ReturnSamples = 0;
+                NextReturnSample = FPlatformTime::Seconds();
+                LogTraffic(TEXT("BattleReturned"), *PC.GetWorld());
+                if (bComplete)
+                {
+                    ++BattleCount;
+                    LastReturnedAttacker = TacticalAttackerId;
+                    LogWorldCheckpoint(TEXT("BattleReconciliation"), State, **Map);
+                }
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleReturned Source=%d,%d,%d Target=%d,%d,%d Active=%d"),
+                    SourceTerritoryId, Source->OwningPlayer->GetStablePlayerId(), Source->ArmyUnits,
+                    TargetTerritoryId, Target->OwningPlayer->GetStablePlayerId(), Target->ArmyUnits, State.ActivePlayerId);
+                UE_CLOG(bComplete && !WatchedBattle.IsEmpty(), LogTemp, Display,
+                    TEXT("[NetworkMatch] BattleCommitted Id=%s Source=%d,%d,%d Target=%d,%d,%d Active=%d"),
+                    *WatchedBattle, SourceTerritoryId, Source->OwningPlayer->GetStablePlayerId(), Source->ArmyUnits,
+                    TargetTerritoryId, Target->OwningPlayer->GetStablePlayerId(), Target->ArmyUnits, State.ActivePlayerId);
+                break;
+            }
+        }
+        if (!bReturned)
+        {
+            return;
+        }
+        // In the diagnostic run both seats sample the same quiet phase before issuing commands.
+        if (bObserveSync && ReturnSamples < 5)
+        {
+            if (FPlatformTime::Seconds() >= NextReturnSample)
+            {
+                for (TActorIterator<AWorldMap> Map(PC.GetWorld()); Map; ++Map)
+                {
+                    if (Map->IsWorldActive())
+                    {
+                        const FString Event = FString::Printf(TEXT("SyncReturn Phase=%d"),
+                            static_cast<int32>(Turns.GetCurrentPhase()));
+                        LogWorldCheckpoint(*Event, State, **Map);
+                        ++ReturnSamples;
+                        NextReturnSample = FPlatformTime::Seconds() + 0.5;
+                        break;
+                    }
+                }
+            }
+            return;
+        }
+        if (!bHost && DisconnectAt == TEXT("results"))
+        {
+            DisconnectClient(TEXT("results"));
+            return;
+        }
+        if (!bAcknowledged)
+        {
+            if (bObserveSync)
+            {
+                TArray<UUserWidget*> Reports;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC, Reports, UBattleResultWidget::StaticClass(), true);
+                auto** Found = Reports.FindByPredicate([&PC](UUserWidget* Widget) {
+                    return Widget && Widget->IsInViewport() && Widget->GetOwningPlayer() == &PC;
+                });
+                if (!Found) return;
+                auto* Report = *Found;
+                auto ReadText = [Report](const TCHAR* Name) {
+                    const auto* Prop = FindFProperty<FObjectProperty>(UBattleResultWidget::StaticClass(), Name);
+                    const auto* Text = Prop ? Cast<UTextBlock>(Prop->GetObjectPropertyValue_InContainer(Report)) : nullptr;
+                    return Text ? Text->GetText().ToString() : FString();
+                };
+                const FString Territory = ReadText(TEXT("ResultsText"));
+                const FString Aftermath = ReadText(TEXT("Aftermath"));
+                const FString Outcome = ReadText(TEXT("BattleResultText"));
+                if (Territory.IsEmpty() || Aftermath.IsEmpty() || Outcome.IsEmpty()) return;
+                const auto* Prop = FindFProperty<FObjectProperty>(UBattleResultWidget::StaticClass(), TEXT("CloseButton"));
+                auto* Button = Prop ? Cast<UButton>(Prop->GetObjectPropertyValue_InContainer(Report)) : nullptr;
+                if (!Button) return;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleReportDisplayed Territory=%s Aftermath=%s"),
+                    *Territory, *Aftermath);
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleReportLocal Outcome=%s OwnLosses=%s EnemyLosses=%s"),
+                    *Outcome, *ReadText(TEXT("Casualties")), *ReadText(TEXT("EnemyCasualties")));
+                Button->OnClicked.Broadcast();
+                bAcknowledged = !Report->IsInViewport();
+                if (bAcknowledged) UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleReportClosed"));
+                return;
+            }
+            bAcknowledged = true;
+            PC.ServerAcknowledgeBattleResults();
+        }
+        if (bComplete)
+        {
+            if (!Turns.IsAwaitingBattleResultAcknowledgement())
+            {
+                bSawBattle = bLoggedRound = bLockedFighters = bReturned = bAcknowledged = false;
+                bSawPreparation = bRequestedRetreat = bRequestedAttack = false;
+                RequestedPhase = INDEX_NONE;
+                NextAttackRequest = FPlatformTime::Seconds() + 2.0;
+            }
+            return;
+        }
+        if (DisconnectAt.IsEmpty() &&
+            State.ActivePlayerId == PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId() &&
+            !Turns.IsAwaitingBattleResultAcknowledgement() &&
+            Turns.GetCurrentPhase() == ETurnPhase::Attack &&
+            FPlatformTime::Seconds() >= NextResumeRequest)
+        {
+            NextResumeRequest = FPlatformTime::Seconds() + 1.0;
+            PC.EndPhase();
+        }
+        if (!bLoggedResume && Turns.GetCurrentPhase() == ETurnPhase::Engineering)
+        {
+            bLoggedResume = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TurnResumed Active=%d"), State.ActivePlayerId);
+        }
+    }
+
+    void DisconnectClient(const TCHAR* Stage)
+    {
+        if (!bDisconnectRequested)
+        {
+            bDisconnectRequested = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] DisconnectRequested Stage=%s"), Stage);
+            FPlatformMisc::RequestExit(false);
+        }
+    }
+
+    bool ReadyRetreatCompleted(UWorld& World) const
+    {
+        for (TActorIterator<AWorldMap> Map(&World); Map; ++Map)
+        {
+            const ATerritory* Target = Map->GetTerritoryById(RetreatTargetId);
+            const ATerritory* Destination = Map->GetTerritoryById(RetreatDestinationId);
+            if (Target && Target->OwningPlayer && Destination &&
+                Target->OwningPlayer->GetStablePlayerId() == RetreatAttackerId &&
+                Destination->ArmyUnits == ExpectedRetreatDestinationArmy)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void TickMatch(ASkaldPlayerController& PC)
+    {
+        UWorld* World = PC.GetWorld();
+        ASkaldGameState* State = World->GetGameState<ASkaldGameState>();
+        ASkaldPlayerState* Player = PC.GetPlayerState<ASkaldPlayerState>();
+        if (!State || !Player || State->Players.Num() != 2 ||
+            Player->Faction != (bHost ? ESkaldFaction::Human : ESkaldFaction::Orc) ||
+            Player->GetStablePlayerId() <= 0)
+        {
+            return;
+        }
+
+        if (bComplete)
+        {
+            for (const ASkaldPlayerState* Participant : State->Players)
+            {
+                if (Participant && Participant->IsEliminated)
+                {
+                    UE_CLOG(!bLoggedElimination, LogTemp, Display,
+                        TEXT("[NetworkMatch] EliminationObserved Player=%d"), Participant->GetStablePlayerId());
+                    bLoggedElimination = true;
+                }
+            }
+            if (bRequestedRetreat && !bVerifiedRetreat && ReadyRetreatCompleted(*World))
+            {
+                bVerifiedRetreat = true;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] DefenderRetreated Target=%d Owner=%d"),
+                    RetreatTargetId, RetreatAttackerId);
+            }
+        }
+        if (!bPlayerValidated)
+        {
+            bPlayerValidated = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] MatchIdentity PlayerId=%d Faction=%d"),
+                Player->GetStablePlayerId(), static_cast<int32>(Player->Faction));
+        }
+        if (bComplete && State->ActivePlayerId > 0 && LastActivePlayer != State->ActivePlayerId)
+        {
+            LastActivePlayer = State->ActivePlayerId;
+            LastReturnedAttacker = INDEX_NONE;
+            RequestedPhase = INDEX_NONE;
+            AttacksThisTurn = 0;
+            bRequestedAttack = false;
+        }
+        if (Player->InitiativeRoll <= 0)
+        {
+            PC.ServerConfirmStrategicInitiativeRollReady();
+        }
+
+        const auto& Ready = State->GetPendingBattleReady();
+        if (Ready.AttackerPlayerID > 0 && Ready.DefenderPlayerID > 0)
+        {
+            if (!bSawPreparation)
+            {
+                bSawPreparation = true;
+                PreparationObservedAt = FPlatformTime::Seconds();
+                if (bComplete && Ready.AttackerPlayerID == LastReturnedAttacker &&
+                    Ready.AttackerPlayerID == State->ActivePlayerId)
+                {
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] ConsecutiveAttackAccepted"));
+                }
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattlePreparation Attacker=%d Defender=%d"),
+                    Ready.AttackerPlayerID, Ready.DefenderPlayerID);
+            }
+            if (!bHost && DisconnectAt == TEXT("preparation"))
+            {
+                // Give both peers time to record readiness before the client leaves.
+                if (FPlatformTime::Seconds() - PreparationObservedAt >= 1.0)
+                {
+                    DisconnectClient(TEXT("preparation"));
+                }
+                return;
+            }
+            if (bComplete && (bRetreatOnly || BattleCount >= 1) && PC.GetTurnManager() &&
+                !bRequestedRetreat && !bVerifiedRetreat && Ready.DefenderPlayerID == Player->GetStablePlayerId())
+            {
+                const FS_BattlePayload& Pending = PC.GetTurnManager()->GetPendingBattlePreparation();
+                // The ready-state property can arrive before the preparation payload.
+                if (Pending.DefenderPlayerID != Ready.DefenderPlayerID ||
+                    Pending.TargetTerritoryID <= 0)
+                {
+                    return;
+                }
+                for (TActorIterator<AWorldMap> Map(World); Map; ++Map)
+                {
+                    if (const ATerritory* Target = Map->GetTerritoryById(Pending.TargetTerritoryID))
+                    {
+                        for (const ATerritory* Adjacent : Target->AdjacentTerritories)
+                        {
+                            if (Adjacent && Adjacent->OwningPlayer == Player)
+                            {
+                                bRequestedRetreat = true;
+                                RetreatTargetId = Target->TerritoryID;
+                                RetreatAttackerId = Ready.AttackerPlayerID;
+                                RetreatDestinationId = Adjacent->TerritoryID;
+                                ExpectedRetreatDestinationArmy = Adjacent->ArmyUnits + Target->ArmyUnits;
+                                PC.ServerRequestRetreat();
+                                PC.ServerConfirmRetreatDestination(Adjacent->TerritoryID);
+                                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RetreatRequested From=%d To=%d"),
+                                    Target->TerritoryID, Adjacent->TerritoryID);
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            if (!DiceCapturePrefix.IsEmpty() && FPlatformTime::Seconds() - PreparationObservedAt < 1.0)
+            {
+                return;
+            }
+            const int32 PlayerId = Player->GetStablePlayerId();
+            if ((Ready.AttackerPlayerID == PlayerId && !Ready.bAttackerReady) ||
+                (Ready.DefenderPlayerID == PlayerId && !Ready.bDefenderReady))
+            {
+                PC.ServerSetReadyForBattle(true);
+            }
+        }
+
+        if (State->BattlePhase == EBattlePhase::FighterSelection && !bLockedFighters)
+        {
+            const TArray<FFighterDefinition> Available =
+                UFighterDataLibrary::GetFightersForFaction(&PC, Player->Faction);
+            const FFighterDefinition* Choice = Available.FindByPredicate(
+                [](const FFighterDefinition& Candidate) { return Candidate.Stats.ArmyCost == 1; });
+            if (Choice)
+            {
+                bLockedFighters = true;
+                PC.Server_LockInSelection({*Choice});
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] FighterSelectionSubmitted"));
+            }
+        }
+
+        ATurnManager* Turns = PC.GetTurnManager();
+        USkaldGameInstance* Game = PC.GetGameInstance<USkaldGameInstance>();
+        if (bComplete && Turns && Game && !Game->bIsInBattleMap &&
+            FPlatformTime::Seconds() >= NextStrategicDiagnostic)
+        {
+            NextStrategicDiagnostic = FPlatformTime::Seconds() + 10.0;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] StrategicWait Player=%d Active=%d Phase=%d Requested=%d PendingPrep=%d ResultAck=%d Travel=%d Locked=%d SawBattle=%d Returned=%d"),
+                Player->GetStablePlayerId(), State->ActivePlayerId, static_cast<int32>(Turns->GetCurrentPhase()),
+                RequestedPhase, Turns->HasPendingBattlePreparation(), Turns->IsAwaitingBattleResultAcknowledgement(),
+                Game->IsTravelPending(), bLockedFighters, bSawBattle, bReturned);
+        }
+        if (bLockedFighters && Game && Game->bIsInBattleMap)
+        {
+            TickTacticalBattle(PC, *State, *Game);
+            return;
+        }
+        if (bSawBattle && bLoggedRound && Turns)
+        {
+            TickReturn(PC, *State, *Turns);
+            return;
+        }
+        if (!Turns || State->ActivePlayerId != Player->GetStablePlayerId())
+        {
+            return;
+        }
+        for (TActorIterator<AWorldMap> Map(World); Map; ++Map)
+        {
+            if (!Map->IsWorldActive() || Map->Territories.IsEmpty())
+            {
+                continue;
+            }
+            if (Turns->GetCurrentPhase() == ETurnPhase::ArmyPlacement && !bFinishedPlacement)
+            {
+                if (Player->InitiativeRoll < 1 || Player->InitiativeRoll > 6)
+                {
+                    return;
+                }
+                if (!bValidatedTerritoryIds)
+                {
+                    TSet<int32> UniqueIds;
+                    TArray<int32> Ids;
+                    for (const ATerritory* Territory : Map->Territories)
+                    {
+                        if (!IsValid(Territory) || Territory->TerritoryID <= 0 ||
+                            UniqueIds.Contains(Territory->TerritoryID))
+                        {
+                            break;
+                        }
+                        UniqueIds.Add(Territory->TerritoryID);
+                        Ids.Add(Territory->TerritoryID);
+                    }
+                    if (Ids.Num() == Map->Territories.Num() && DeploymentTerritoryId > 0)
+                    {
+                        Ids.Sort();
+                        const FString IdList = FString::JoinBy(Ids, TEXT(","), [](int32 Id)
+                        {
+                            return FString::FromInt(Id);
+                        });
+                        bValidatedTerritoryIds = true;
+                        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TerritoryIds %s"), *IdList);
+                    }
+                }
+                if (DeploymentTerritoryId == 0)
+                {
+                    if (PlacementStarted == 0.0)
+                    {
+                        PlacementStarted = FPlatformTime::Seconds();
+                    }
+                    int32 OwnedTerritories = 0;
+                    int32 OwnedTerritoriesWithId = 0;
+                    for (ATerritory* Territory : Map->Territories)
+                    {
+                        if (!Territory || Territory->OwningPlayer != Player)
+                        {
+                            continue;
+                        }
+                        ++OwnedTerritories;
+                        if (Territory->TerritoryID <= 0)
+                        {
+                            continue;
+                        }
+                        ++OwnedTerritoriesWithId;
+                        if (Player->DeployableUnits > 0)
+                        {
+                            DeploymentTerritoryId = Territory->TerritoryID;
+                            ExpectedDeployableUnits = Player->DeployableUnits - 1;
+                            ExpectedGarrison = Territory->ArmyUnits + 1;
+                            PC.ServerDeployUnits(DeploymentTerritoryId, 1);
+                            return;
+                        }
+                    }
+                    if (!bReportedPlacementWait && FPlatformTime::Seconds() - PlacementStarted >= 5.0)
+                    {
+                        bReportedPlacementWait = true;
+                        UE_LOG(LogTemp, Warning, TEXT("[NetworkMatch] PlacementWaiting PlayerId=%d Owned=%d ValidIds=%d Deployable=%d"),
+                            Player->GetStablePlayerId(), OwnedTerritories, OwnedTerritoriesWithId, Player->DeployableUnits);
+                    }
+                    continue;
+                }
+                const ATerritory* Deployed = Map->GetTerritoryById(DeploymentTerritoryId);
+                if (bValidatedTerritoryIds && Deployed && Deployed->ArmyUnits == ExpectedGarrison &&
+                    Player->DeployableUnits == ExpectedDeployableUnits)
+                {
+                    if (!OverviewCapturePath.IsEmpty())
+                    {
+                        if (OverviewCaptureRequestedAt == 0.0)
+                        {
+                            PC.RequestSelectTerritory(Map->GetTerritoryById(DeploymentTerritoryId));
+                            OverviewCaptureRequestedAt = FPlatformTime::Seconds();
+                            return;
+                        }
+                        if (!bOverviewScreenshotRequested && FPlatformTime::Seconds() - OverviewCaptureRequestedAt >= 1.0)
+                        {
+                            FScreenshotRequest::RequestScreenshot(OverviewCapturePath, true, false);
+                            bOverviewScreenshotRequested = true;
+                        }
+                        if (!IFileManager::Get().FileExists(*OverviewCapturePath)) return;
+                    }
+                    bFinishedPlacement = true;
+                    LogTraffic(TEXT("PlacementEnded"), *World);
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] PlacementEnded PlayerId=%d Roll=%d Territory=%d Garrison=%d"),
+                        Player->GetStablePlayerId(), Player->InitiativeRoll, DeploymentTerritoryId, ExpectedGarrison);
+                    PC.EndPhase();
+                }
+                return;
+            }
+            if (bComplete && bFinishedPlacement)
+            {
+                const ETurnPhase Phase = Turns->GetCurrentPhase();
+                if (Turns->HasPendingBattlePreparation())
+                {
+                    return;
+                }
+                if (Phase == ETurnPhase::Attack && AttacksThisTurn < 2 &&
+                    FPlatformTime::Seconds() >= NextAttackRequest)
+                {
+                    ATerritory* BestSource = nullptr;
+                    ATerritory* BestTarget = nullptr;
+                    int32 BestScore = MIN_int32;
+                    for (ATerritory* Source : Map->Territories)
+                    {
+                        if (!Source || Source->OwningPlayer != Player || Source->ArmyUnits < 2)
+                        {
+                            continue;
+                        }
+                        for (ATerritory* Target : Source->AdjacentTerritories)
+                        {
+                            if (!Target || !Target->OwningPlayer || Target->OwningPlayer == Player ||
+                                !SkaldHelpers::MeetsCapitalAttackRequirement(Target->bIsCapital, Source->ArmyUnits - 1))
+                            {
+                                continue;
+                            }
+                            const bool bOffersRetreat = Target->AdjacentTerritories.ContainsByPredicate(
+                                [Target](const ATerritory* Adjacent) {
+                                    return Adjacent && Adjacent != Target && Adjacent->TerritoryID > 0 &&
+                                        Adjacent->OwningPlayer == Target->OwningPlayer;
+                                });
+                            if (bRetreatOnly && !bOffersRetreat)
+                            {
+                                continue;
+                            }
+                            const int32 Score = Source->ArmyUnits - Target->ArmyUnits +
+                                (BattleCount == 1 && AttacksThisTurn == 1 && bOffersRetreat ? 1000 : 0);
+                            if (Score > BestScore)
+                            {
+                                BestScore = Score;
+                                BestSource = Source;
+                                BestTarget = Target;
+                            }
+                        }
+                    }
+                    if (BestSource)
+                    {
+                        ++AttacksThisTurn;
+                        NextAttackRequest = FPlatformTime::Seconds() + 3.0;
+                        PC.ServerHandleAttack(BestSource->TerritoryID, BestTarget->TerritoryID,
+                            BestSource->ArmyUnits - 1, false);
+                        return;
+                    }
+                }
+                if (Phase == ETurnPhase::Attack && FPlatformTime::Seconds() < NextAttackRequest)
+                {
+                    return;
+                }
+                if (RequestedPhase == static_cast<int32>(Phase))
+                {
+                    return;
+                }
+                RequestedPhase = static_cast<int32>(Phase);
+                if (Phase == ETurnPhase::Reinforcement)
+                {
+                    ++TurnCount;
+                    LogWorldCheckpoint(TEXT("StrategicTurn"), *State, **Map);
+                    if (Player->DeployableUnits > 0)
+                    {
+                        const ATerritory* Rally = nullptr;
+                        for (const ATerritory* Territory : Map->Territories)
+                        {
+                            if (!Territory || !Territory->bIsCapital || Territory->OwningPlayer != Player ||
+                                (Rally && Territory->ArmyUnits <= Rally->ArmyUnits))
+                            {
+                                continue;
+                            }
+                            Rally = Territory;
+                        }
+                        if (Rally)
+                        {
+                            PC.ServerDeployUnits(Rally->TerritoryID, Player->DeployableUnits);
+                        }
+                    }
+                }
+                if (Phase == ETurnPhase::Movement && Turns->GetMovementActionsRemaining(Player->GetStablePlayerId()) > 0)
+                {
+                    // Move one army action from an interior garrison to a friendly border.
+                    for (const ATerritory* Source : Map->Territories)
+                    {
+                        if (!Source || Source->OwningPlayer != Player || Source->ArmyUnits < 2 ||
+                            Source->AdjacentTerritories.ContainsByPredicate([Player](const ATerritory* Neighbor) {
+                                return Neighbor && Neighbor->OwningPlayer && Neighbor->OwningPlayer != Player;
+                            }))
+                        {
+                            continue;
+                        }
+                        const auto* Destination = Source->AdjacentTerritories.FindByPredicate(
+                            [Player](const ATerritory* Neighbor) {
+                                return Neighbor && Neighbor->OwningPlayer == Player &&
+                                    Neighbor->AdjacentTerritories.ContainsByPredicate([Player](const ATerritory* Border) {
+                                        return Border && Border->OwningPlayer && Border->OwningPlayer != Player;
+                                    });
+                            });
+                        if (Destination && *Destination)
+                        {
+                            PC.ServerHandleMove(Source->TerritoryID, (*Destination)->TerritoryID, Source->ArmyUnits - 1);
+                            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] StrategicMoveRequested Player=%d From=%d To=%d"),
+                                Player->GetStablePlayerId(), Source->TerritoryID, (*Destination)->TerritoryID);
+                            break;
+                        }
+                    }
+                }
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] StrategicPhaseRequested Player=%d Phase=%d"),
+                    Player->GetStablePlayerId(), static_cast<int32>(Phase));
+                if (Phase == ETurnPhase::Revolt)
+                {
+                    PC.ServerEndTurn();
+                }
+                else if (Phase != ETurnPhase::ArmyPlacement)
+                {
+                    PC.EndPhase();
+                }
+                return;
+            }
+            if (!bEndedReinforcement && bFinishedPlacement &&
+                Turns->GetCurrentPhase() == ETurnPhase::Reinforcement)
+            {
+                bEndedReinforcement = true;
+                PC.EndPhase();
+                return;
+            }
+            if (!bRequestedAttack && bFinishedPlacement &&
+                Turns->GetCurrentPhase() == ETurnPhase::Attack)
+            {
+                for (ATerritory* Source : Map->Territories)
+                {
+                    if (!Source || Source->TerritoryID <= 0 || Source->OwningPlayer != Player || Source->ArmyUnits < 2)
+                    {
+                        continue;
+                    }
+                    for (ATerritory* Target : Source->AdjacentTerritories)
+                    {
+                        if (!Target || Target->TerritoryID <= 0 || !Target->OwningPlayer || Target->OwningPlayer == Player ||
+                            !SkaldHelpers::MeetsCapitalAttackRequirement(Target->bIsCapital, Source->ArmyUnits - 1))
+                        {
+                            continue;
+                        }
+                        bRequestedAttack = true;
+                        PC.ServerHandleAttack(Source->TerritoryID, Target->TerritoryID, Source->ArmyUnits - 1, false);
+                        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AttackRequested From=%d To=%d"),
+                            Source->TerritoryID, Target->TerritoryID);
+                        return;
+                    }
+                }
+            }
+        }
+    }
+};
+
+FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::EndOfEngineInit, []
+{
+    FString Role;
+    if (!FParse::Value(FCommandLine::Get(), TEXT("SkaldNetworkMatch="), Role) ||
+        (Role != TEXT("Host") && Role != TEXT("Client")))
+    {
+        return;
+    }
+    TSharedRef<FNetworkMatchDriver> Driver = MakeShared<FNetworkMatchDriver>();
+    Driver->bHost = Role == TEXT("Host");
+    Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
+    Driver->bComplete = FParse::Param(FCommandLine::Get(), TEXT("SkaldCompleteMatch"));
+    Driver->bRetreatOnly = FParse::Param(FCommandLine::Get(), TEXT("SkaldRetreatOnly"));
+    FParse::Value(FCommandLine::Get(), TEXT("SkaldOverviewCapture="), Driver->OverviewCapturePath);
+    FParse::Value(FCommandLine::Get(), TEXT("SkaldDiceCapture="), Driver->DiceCapturePrefix);
+    Driver->bComplete |= Driver->bRetreatOnly;
+    FParse::Value(FCommandLine::Get(), TEXT("SkaldNetworkDisconnect="), Driver->DisconnectAt);
+    FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+        [Driver](float DeltaTime) { return Driver->Tick(DeltaTime); }), 0.25f);
+});
+}
+
+#endif

@@ -338,6 +338,8 @@ public:
     /** Load fighter definitions and set default state. */
     UGridBattleManager();
 
+    bool HasBroadcastBattleConclusion() const { return bBattleConclusionBroadcasted; }
+
     /** Initialise a battle with attackers and defenders. */
     UFUNCTION(BlueprintCallable, Category="Battle")
     void InitBattle(const TArray<FFighter>& Attackers, const TArray<FFighter>& Defenders);
@@ -568,12 +570,15 @@ private:
 
     void EnqueueDeferredPresentationFinish(AFighterPawn* Fighter, EGridActivationFinishReason Reason);
     void ProcessDeferredPresentationFinishes();
+    void ExpireAttackPresentation();
+    FTimerHandle AttackPresentationTimeout;
     void ProcessPendingFighterDeaths();
 
     void ApplyInitiativeAdjustments(int32& AttackerRoll, int32& DefenderRoll, bool bAttackerRollProvided, bool bDefenderRollProvided, bool bAttackerHasEmpireDiscipline, bool bDefenderHasEmpireDiscipline);
     void CompleteInitiativeRoll(int32 AttackerRoll, int32 DefenderRoll);
-    bool ShouldRerollInitiativeOnTie() const;
-    bool BeginOverviewInitiativeTieReroll(int32 AttackerRoll, int32 DefenderRoll);
+    void ResetInitiativeTimers();
+    void RetryDraw();
+    bool BeginInitiativeTieReroll(int32 AttackerRoll, int32 DefenderRoll);
     void UpdateGameStateRoundData();
     int32 CountAvailableActivations(bool bForAttackers) const;
     USkaldDiceManager* ResolveDiceManager();
@@ -619,7 +624,7 @@ private:
     /** Whether we are waiting for a player-driven initiative roll. */
     bool bAwaitingInitiativeRoll = false;
 
-    /** True when an overview-map initiative reroll has been requested due to a tie. */
+    /** Blocks duplicate input between a grid draw and its automatic reroll. */
     bool bInitiativeTieRerollPending = false;
 
     /** Timer used to pause round start while dice are displayed. */
@@ -653,7 +658,7 @@ private:
     bool bDefenderInitiativeRollRequested = false;
 
     /** Duration that initiative dice should remain visible. */
-    static constexpr float InitiativePresentationDelay = 2.f;
+    static constexpr float InitiativePresentationDelay = 1.15f;
 
     /** Delay before the AI rolls initiative so the player's result can be shown first. */
     static constexpr float InitiativeAIRollDelay = 1.f;
@@ -675,6 +680,7 @@ private:
 
     /** Whether a round start attempt was deferred while waiting on presentation. */
     bool bRoundStartDeferred = false;
+    bool bRoundPresentationPending = false;
 
     /** Dice subsystem used to drive initiative rolls. */
     TWeakObjectPtr<USkaldDiceManager> DiceManager;
