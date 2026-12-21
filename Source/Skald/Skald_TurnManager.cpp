@@ -4210,6 +4210,18 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
     Target->ArmyUnits = DefenderResult + DefenderUnspent;
   }
 
+  // Ordinary combat has no machine damage or ladder evacuation yet. The committed
+  // set remains at the siege site, including on a hold or a mutual wipe.
+  if (Battle.IsCapitalAttack && !Battle.bRevolt && Battle.AssaultLadderToken != INDEX_NONE) {
+    auto OriginStock = Source->Equipment.Read();
+    auto FinalStock = Target->Equipment.Read();
+    if (SkaldWorks::LandLadders(OriginStock, FinalStock, Battle.AssaultLadderToken)) {
+      Source->Equipment.Write(OriginStock);
+      Target->Equipment.Write(FinalStock);
+    } else {
+      UE_LOG(LogSkald, Error, TEXT("Missing ladder reservation for assault from %d"), Source->TerritoryID);
+    }
+  }
   Resolution.AttackerCommittedArmyCost = AttackerCommitted;
   Resolution.DefenderCommittedArmyCost = DefenderCommitted;
   Resolution.SourceArmyRemaining = Source->ArmyUnits;
@@ -4416,6 +4428,7 @@ bool ATurnManager::CaptureWorldSnapshot(
     Snapshot.ArmyUnits = Territory->ArmyUnits;
     Snapshot.bAtlasRules = Territory->bAtlasRules;
     Snapshot.Unrest = Territory->Unrest;
+    Snapshot.Equipment = Territory->Equipment;
     Snapshot.ContinentID = Territory->ContinentID;
     Snapshot.Location = Territory->GetActorLocation();
     Snapshot.HasTreasure = Territory->bHasTreasure;

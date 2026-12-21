@@ -53,6 +53,10 @@ struct FNetworkMatchDriver
     bool bRetreatOnly = false;
     bool bObserveSync = false;
     bool bCampaignTurns = false;
+    bool bEngineeringRun = false;
+    int32 WorksStep = 0;
+    int32 WorksFrom = 0, WorksTo = 0, WorksOther = 0;
+    int32 WorksStart = 0, WorksEnd = 0, WorksResources = 0;
     bool bRevoltScenario = false;
     FString ContinuityGate;
     bool bNaturalRevolts = false;
@@ -1027,6 +1031,76 @@ struct FNetworkMatchDriver
         return false;
     }
 
+    // Round two of --engineering. Wait for the replicated history AND territory
+    // snapshots before each command. The two actors need not arrive in order.
+    void TickEngineering(ASkaldPlayerController& PC, ASkaldPlayerState& Player, AWorldMap& Map)
+    {
+        const auto& History = Player.Campaign.EndActions;
+        if (!WorksStep)
+        {
+            for (ATerritory* Capital : Map.Territories)
+            {
+                if (!Capital || !Capital->bIsCapital || Capital->OwningPlayer != &Player ||
+                    Capital->MobilePoints() < 1) continue;
+                for (ATerritory* Adj : Capital->AdjacentTerritories)
+                {
+                    if (!Adj || Adj->OwningPlayer != &Player || Adj->bIsCapital || !Adj->MobilePoints()) continue;
+                    for (ATerritory* Second : Map.Territories)
+                    {
+                        if (!Second || Second == Capital || !Second->bIsCapital || Second->OwningPlayer != &Player) continue;
+                        WorksFrom = Capital->TerritoryID;
+                        WorksTo = Adj->TerritoryID;
+                        WorksOther = Second->TerritoryID;
+                        WorksStart = Capital->ArmyUnits;
+                        WorksEnd = Adj->ArmyUnits;
+                        WorksResources = Player.Resources;
+                        WorksStep = 1;
+                        PC.ServerRequestCapitalEngineering(WorksTo, SkaldWorks::Gate);
+                        PC.ServerRequestCapitalEngineering(WorksFrom, 255);
+                        PC.ServerRequestCapitalEngineering(WorksFrom, SkaldWorks::Ladders);
+                        PC.ServerRequestCapitalEngineering(WorksFrom, SkaldWorks::Gate);
+                        return;
+                    }
+                }
+            }
+            UE_LOG(LogTemp, Error, TEXT("[NetworkMatch] No supplied capital with a friendly regular neighbour"));
+            WorksStep = -1;
+            return;
+        }
+        auto* From = Map.GetTerritoryById(WorksFrom);
+        auto* To = Map.GetTerritoryById(WorksTo);
+        auto* Second = Map.GetTerritoryById(WorksOther);
+        if (!From || !To || !Second || Player.Resources != WorksResources) return;
+        SkaldWorks::Stock Load;
+        Load.Qty[SkaldWorks::Ladders] = 1;
+        FSkaldStores Manifest;
+        Manifest.Write(Load);
+        if (WorksStep == 1 && History.Num() == 1 && History[0].bEngineering &&
+            From->Equipment.Read().Qty[SkaldWorks::Ladders] == 1)
+        {
+            WorksStep = 2;
+            PC.ServerFortifyWithEquipment(WorksFrom, WorksTo, 1, Manifest);
+        }
+        else if (WorksStep == 2 && History.Num() == 2 && To->Equipment.Read().Qty[SkaldWorks::Ladders] == 1 &&
+                 From->Equipment.Read().Qty[SkaldWorks::Ladders] == 0)
+        {
+            WorksStep = 3;
+            PC.ServerFortifyWithEquipment(WorksTo, WorksFrom, 1, Manifest);
+            PC.ServerRequestCapitalEngineering(WorksOther, SkaldWorks::Gate);
+        }
+        else if (WorksStep == 3 && History.Num() == 3 && History[2].bEngineering &&
+                 Second->Equipment.Read().Qty[SkaldWorks::Gate] == 1 && From->ArmyUnits == WorksStart-1 &&
+                 To->ArmyUnits == WorksEnd+1 && !From->Equipment.Read().Qty[SkaldWorks::Gate])
+        {
+            CampaignFinishedRound = 2;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Works Player=%d From=%d To=%d Gate=%d"),
+                Player.GetStablePlayerId(), WorksFrom, WorksTo, WorksOther);
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignRoundFinished Player=%d Round=2 Used=3"),
+                Player.GetStablePlayerId());
+            PC.EndTurn();
+        }
+    }
+
     // Drive the ordinary commands through two complete rounds. No ownership,
     // phase, army or action state is assigned by the scenario.
     void TickCampaignActions(ASkaldPlayerController& PC, ASkaldPlayerState& Player,
@@ -1061,6 +1135,10 @@ struct FNetworkMatchDriver
 
         if (Round == 2)
         {
+            if (bEngineeringRun) {
+                TickEngineering(PC, Player, Map);
+                return;
+            }
             if (!Player.Campaign.EndActions.IsEmpty()) return;
             CampaignFinishedRound = Round;
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignRoundFinished Player=%d Round=%d Used=0"), Player.GetStablePlayerId(), Round);
@@ -1187,6 +1265,18 @@ struct FNetworkMatchDriver
             for (TActorIterator<AWorldMap> Map(&World); Map; ++Map)
             {
                 if (!Map->IsWorldActive() || Map->Territories.Num() != 42) continue;
+                if (bEngineeringRun) {
+                    TArray<FString> Inventory;
+                    for (const ATerritory* Site : Map->Territories) {
+                        if (!Site || !Site->OwningPlayer) return true;
+                        const auto Stock = Site->Equipment.Read();
+                        for (int32 I=0; I<SkaldWorks::Count; ++I)
+                            if (Stock.Qty[I]) Inventory.Add(FString::Printf(TEXT("%d:%d:%d:%d"),
+                                Site->OwningPlayer->GetStablePlayerId(), Site->TerritoryID, I, Stock.Qty[I]));
+                    }
+                    Inventory.Sort();
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Stores %s"), *FString::Join(Inventory, TEXT(",")));
+                }
                 LogWorldCheckpoint(TEXT("CampaignFinal"), State, **Map);
                 bCampaignCompleteLogged = true;
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignTurnsComplete"));
@@ -1563,7 +1653,7 @@ struct FNetworkMatchDriver
             const TArray<FFighterDefinition> Available =
                 UFighterDataLibrary::GetFightersForFaction(&PC, Player->Faction);
             const auto& Payload = State->GetActiveBattlePayload();
-            if (Payload.bRevolt || Payload.bNeutralDefence)
+            if (Payload.bRevolt || Payload.bNeutralDefence || Payload.AssaultLadderToken != INDEX_NONE)
             {
                 const bool IsAttacker = Player->GetStablePlayerId() == Payload.AttackerPlayerID;
                 if (Player->Faction != (IsAttacker ? Payload.AttackerFaction : Payload.DefenderFaction)) return;
@@ -1891,6 +1981,8 @@ struct FNetworkMatchDriver
                                     return Adjacent && Adjacent != Target && Adjacent->TerritoryID > 0 &&
                                         Adjacent->OwningPlayer == Target->OwningPlayer;
                                 });
+                            if (Target->bIsCapital && Player->Campaign.Version == 1 &&
+                                (bRetreatOnly || !Source->Equipment.Read().CanAssault(Source->MobilePoints()))) continue;
                             if (bRetreatOnly && !bOffersRetreat)
                             {
                                 continue;
@@ -1948,6 +2040,18 @@ struct FNetworkMatchDriver
                 if ((Phase == ETurnPhase::Movement && Turns->GetMovementActionsRemaining(Player->GetStablePlayerId()) > 0) ||
                     (Phase == ETurnPhase::EndActions && SkaldCampaign::Remaining(Player->Campaign.EndActions.Num())))
                 {
+                    // A complete tabletop run must supply its own assault ladders.
+                    if (Phase == ETurnPhase::EndActions && Player->Campaign.Version == 1 &&
+                        SkaldCampaign::Remaining(Player->Campaign.EndActions.Num()) >= 2) {
+                        for (const ATerritory* Yard : Map->Territories) {
+                            if (Yard && Yard->OwningPlayer == Player && Yard->bIsCapital &&
+                                Yard->Equipment.Read().LadderToken() < 0 &&
+                                SkaldCampaign::CanEngineer(Player->Campaign.EndActions, Yard->TerritoryID, true)) {
+                                PC.ServerRequestCapitalEngineering(Yard->TerritoryID, SkaldWorks::Ladders);
+                                break;
+                            }
+                        }
+                    }
                     // Move one army action from an interior garrison to a friendly border.
                     for (const ATerritory* Source : Map->Territories)
                     {
@@ -1967,7 +2071,18 @@ struct FNetworkMatchDriver
                             });
                         if (Destination && *Destination)
                         {
-                            PC.ServerHandleMove(Source->TerritoryID, (*Destination)->TerritoryID, Source->MobilePoints());
+                            const int Token = SkaldWorks::Available(Source->Equipment.Read(),
+                                Player->Campaign.EndActions, Source->TerritoryID).LadderToken();
+                            if (Token >= 0 && Phase == ETurnPhase::EndActions) {
+                                SkaldWorks::Stock Load;
+                                Load.Qty[Token] = 1;
+                                FSkaldStores Manifest;
+                                Manifest.Write(Load);
+                                PC.ServerFortifyWithEquipment(Source->TerritoryID, (*Destination)->TerritoryID,
+                                    Source->MobilePoints(), Manifest);
+                            } else {
+                                PC.ServerHandleMove(Source->TerritoryID, (*Destination)->TerritoryID, Source->MobilePoints());
+                            }
                             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] StrategicMoveRequested Player=%d From=%d To=%d"),
                                 Player->GetStablePlayerId(), Source->TerritoryID, (*Destination)->TerritoryID);
                             break;
@@ -2011,6 +2126,8 @@ struct FNetworkMatchDriver
                         {
                             continue;
                         }
+                        if (Target->bIsCapital && Player->Campaign.Version == 1 &&
+                            !Source->Equipment.Read().CanAssault(Source->MobilePoints())) continue;
                         bRequestedAttack = true;
                         PC.ServerHandleAttack(Source->TerritoryID, Target->TerritoryID, Source->MobilePoints(), false);
                         UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AttackRequested From=%d To=%d"),
@@ -2034,6 +2151,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     TSharedRef<FNetworkMatchDriver> Driver = MakeShared<FNetworkMatchDriver>();
     Driver->bHost = Role == TEXT("Host");
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
+    Driver->bEngineeringRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldEngineeringRun"));
     Driver->bCampaignTurns = FParse::Param(FCommandLine::Get(), TEXT("SkaldCampaignTurns"));
     Driver->bRevoltScenario = FParse::Param(FCommandLine::Get(), TEXT("SkaldRevoltScenario"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldContinuityGate="), Driver->ContinuityGate);

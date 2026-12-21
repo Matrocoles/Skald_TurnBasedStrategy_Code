@@ -969,6 +969,11 @@ public:
   UFUNCTION(Server, Reliable)
   void ServerHandleMove(int32 FromID, int32 ToID, int32 Troops);
 
+  UFUNCTION(Server, Reliable)
+  void ServerFortifyWithEquipment(int32 FromID, int32 ToID, int32 Troops, const FSkaldStores& Cargo);
+
+  void ResolveFortification(int32 FromID, int32 ToID, int32 Troops, const FSkaldStores& Cargo);
+
   /** Notify the client of the result of a move request. */
   UFUNCTION(Client, Reliable)
   void ClientHandleMoveOutcome(bool bSuccess, int32 FromID, int32 ToID,

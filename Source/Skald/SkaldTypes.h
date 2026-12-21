@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "CampaignTurn.h"
+#include "CampaignEngineering.h"
 #include "SkaldTypes.generated.h"
 
 class UTexture2D;
@@ -192,6 +193,9 @@ struct SKALD_API FS_BattlePayload
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     bool IsCapitalAttack = false;
+    // Reserved at origin until battle return. INDEX_NONE for legacy attacks and revolts.
+    UPROPERTY()
+    int32 AssaultLadderToken = INDEX_NONE;
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     TArray<int32> AssignedSiegeIDs;
@@ -235,6 +239,8 @@ inline uint32 GetTypeHash(const FS_BattlePayload& Payload)
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.bAttackerIsAI));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.bDefenderIsAI));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.IsCapitalAttack));
+    if (Payload.AssaultLadderToken != INDEX_NONE)
+        Hash = HashCombine(Hash, ::GetTypeHash(Payload.AssaultLadderToken));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.TreasureFlag));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.TurnNumber));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.RandomSeed));
@@ -427,6 +433,29 @@ struct SKALD_API FGridBattleResolution
     int32 TargetArmyRemaining = 0;
 };
 
+// Empty arrays are valid for pre-Engineering saves and untouched sites.
+USTRUCT()
+struct SKALD_API FSkaldStores
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    TArray<int32> Counts;
+
+    SkaldWorks::Stock Read() const {
+        SkaldWorks::Stock Result;
+        if (!Counts.IsEmpty() && Counts.Num() != SkaldWorks::Count) {
+            Result.Qty[0] = -1;
+            return Result;
+        }
+        for (int32 I = 0; I < Counts.Num(); ++I) Result.Qty[I] = Counts[I];
+        return Result;
+    }
+    void Write(const SkaldWorks::Stock& Value) {
+        Counts.Reset();
+        Counts.Append(Value.Qty, SkaldWorks::Count);
+    }
+};
+
 USTRUCT()
 struct SKALD_API FSkaldEndAction
 {
@@ -438,6 +467,8 @@ struct SKALD_API FSkaldEndAction
     int32 Points = 0;
     UPROPERTY(SaveGame)
     bool bEngineering = false;
+    UPROPERTY(SaveGame)
+    FSkaldStores Cargo;
 };
 
 USTRUCT()
@@ -596,6 +627,8 @@ struct SKALD_API FS_Territory
     bool bAtlasRules = false;
     UPROPERTY(SaveGame)
     FSkaldUnrest Unrest;
+    UPROPERTY(SaveGame)
+    FSkaldStores Equipment;
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     TArray<int32> AdjacentIDs;

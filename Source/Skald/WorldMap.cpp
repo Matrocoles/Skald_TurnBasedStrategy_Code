@@ -798,6 +798,10 @@ bool AWorldMap::FindPath(ATerritory *From, ATerritory *To,
 }
 
 bool AWorldMap::MoveBetween(ATerritory *From, ATerritory *To, int32 Troops) {
+  return FortifyWithEquipment(From, To, Troops, FSkaldStores{});
+}
+
+bool AWorldMap::FortifyWithEquipment(ATerritory *From, ATerritory *To, int32 Troops, const FSkaldStores& Cargo) {
   if (!From || !To) {
     return false;
   }
@@ -817,24 +821,37 @@ bool AWorldMap::MoveBetween(ATerritory *From, ATerritory *To, int32 Troops) {
 
   if (From == To || To->ArmyUnits > MAX_int32 - Troops) return false;
   ASkaldPlayerState *OwnerState = From->OwningPlayer;
+  if (!Cargo.Counts.IsEmpty() && (!OwnerState || OwnerState->Campaign.Version != 1)) return false;
   if (OwnerState && OwnerState->Campaign.Version == 1) {
     auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>();
     auto *Turns = Mode ? Mode->GetTurnManager() : nullptr;
     if (!Turns || !IsFortificationPhase(Turns->GetCurrentPhase()) ||
         !Turns->CanAcceptStrategicCommand() || Turns->GetActivePlayerId() != OwnerState->GetStablePlayerId() ||
         !Turns->CanPerformMovementAction(OwnerState->GetStablePlayerId())) return false;
+    if (!Cargo.Counts.IsEmpty() && Turns->GetCurrentPhase() != ETurnPhase::EndActions) return false;
     if (Turns->GetCurrentPhase() == ETurnPhase::EndActions) {
       auto &Seat = OwnerState->Campaign;
       if (Troops > Seat.Fortifiable(From->TerritoryID, From->MobilePoints())) return false;
+      if (!Cargo.Counts.IsEmpty()) {
+        auto Origin = From->Equipment.Read();
+        auto Destination = To->Equipment.Read();
+        const auto Free = SkaldWorks::Available(Origin, Seat.EndActions, From->TerritoryID);
+        if (!SkaldWorks::Transfer(Origin, Destination, Free, Cargo.Read(), Troops)) return false;
+        From->Equipment.Write(Origin);
+        To->Equipment.Write(Destination);
+      }
       // Commit before selection/appearance delegates can issue another request.
       auto &Action = Seat.EndActions.AddDefaulted_GetRef();
       Action.TerritoryID = To->TerritoryID;
       Action.Points = Troops;
+      Action.Cargo = Cargo;
       OwnerState->ForceNetUpdate();
     }
   }
   From->ArmyUnits -= Troops;
   To->ArmyUnits += Troops;
+  From->ForceNetUpdate();
+  To->ForceNetUpdate();
 
   From->RefreshAppearance();
   To->RefreshAppearance();

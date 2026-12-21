@@ -557,6 +557,7 @@ bool USkaldGameInstance::CacheWorldMapSnapshot(UWorld *InWorldContext) {
     TerrData.CapitalOwner = TerrData.OwnerPlayerID;
     TerrData.ArmyUnits = Territory->ArmyUnits;
     TerrData.Unrest = Territory->Unrest;
+    TerrData.Equipment = Territory->Equipment;
     TerrData.bAtlasRules = Territory->bAtlasRules;
     TerrData.ContinentID = Territory->ContinentID;
     TerrData.AdjacentIDs.Reset();
@@ -747,6 +748,7 @@ bool USkaldGameInstance::RestoreWorldFromSnapshot(UWorld *InWorldContext) {
     Territory->TerritoryName = Snapshot.TerritoryName;
     Territory->ArmyUnits = Snapshot.ArmyUnits;
     Territory->Unrest = Snapshot.Unrest;
+    Territory->Equipment = Snapshot.Equipment;
     Territory->bAtlasRules = Snapshot.bAtlasRules;
     Territory->ContinentID = Snapshot.ContinentID;
     Territory->bIsCapital = Snapshot.IsCapital;

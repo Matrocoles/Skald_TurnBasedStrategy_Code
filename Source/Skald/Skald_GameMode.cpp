@@ -1,4 +1,5 @@
 #include "Skald_GameMode.h"
+#include "CampaignEngineeringText.h"
 #include "Algo/RandomShuffle.h"
 #include "Algo/Sort.h"
 #include "Camera/CameraComponent.h"
@@ -2901,6 +2902,7 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     Territory->OwningPlayer = TerritoryOwner;
     Territory->ArmyUnits = TerrData.ArmyUnits;
     Territory->Unrest = TerrData.Unrest;
+    Territory->Equipment = TerrData.Equipment;
     Territory->bAtlasRules = TerrData.bAtlasRules;
     if (TerrData.bAtlasRules) Territory->TerritoryName = TerrData.TerritoryName;
     Territory->bIsCapital = TerrData.IsCapital;
@@ -3306,7 +3308,8 @@ ATerritory *ASkaldGameMode::ValidateStrategicTerritoryCommand(
     return nullptr;
   }
   if (TurnManager->GetCurrentPhase() != Phase) {
-    OutError = Phase == ETurnPhase::Engineering
+    OutError = Phase == ETurnPhase::EndActions ? TEXT("Engineering is only available during End-of-Turn Actions.") :
+        Phase == ETurnPhase::Engineering
         ? TEXT("Siege equipment can only be built during Engineering.")
         : TEXT("Treasure can only be collected during Treasure.");
     return nullptr;
@@ -3333,6 +3336,10 @@ int32 ASkaldGameMode::BuildSiegeForPlayer(ASkaldPlayerController *Requester,
   ATerritory *Territory = ValidateStrategicTerritoryCommand(
       Requester, TerritoryID, ETurnPhase::Engineering, OutError);
   if (!Territory) {
+    return 0;
+  }
+  if (Territory->bAtlasRules) {
+    OutError = TEXT("Use the War Council during End-of-Turn Actions.");
     return 0;
   }
   if (Type < ESiegeWeapon::BatteringRam || Type > ESiegeWeapon::Catapult) {
@@ -3382,6 +3389,37 @@ bool ASkaldGameMode::DigTreasureForPlayer(ASkaldPlayerController *Requester,
 
 bool ASkaldGameMode::ApplyCapitalEngineering(ASkaldPlayerController *Requester,
     int32 TerritoryID, uint8 UpgradeType, FString &OutError) {
+  auto* Seat = IsValid(Requester) ? Requester->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (Seat && Seat->Campaign.Version == 1) {
+    auto* Site = ValidateStrategicTerritoryCommand(Requester, TerritoryID, ETurnPhase::EndActions, OutError);
+    if (!Site) return false;
+    auto& History = Seat->Campaign.EndActions;
+    if (!Site->bAtlasRules || !Site->bIsCapital || Site->Unrest.bNeutral || Seat->Campaign.Turn <= 0) {
+      OutError = TEXT("Choose a capital you control.");
+      return false;
+    }
+    if (!SkaldCampaign::CanEngineer(History, TerritoryID, true)) {
+      OutError = SkaldCampaign::Remaining(History.Num()) ? TEXT("This capital already engineered this turn.")
+                                                      : TEXT("No end-of-turn actions remain.");
+      return false;
+    }
+    auto Stock = Site->Equipment.Read();
+    const auto Result = SkaldWorks::Construct(Stock, UpgradeType);
+    if (Result != SkaldWorks::Issue::Ok) {
+      OutError = SkaldWorks::Blocked(Result);
+      return false;
+    }
+    auto& Entry = History.AddDefaulted_GetRef();
+    Entry.TerritoryID = TerritoryID;
+    Entry.bEngineering = true;
+    Site->Equipment.Write(Stock);
+    Site->ForceNetUpdate();
+    Seat->ForceNetUpdate();
+    if (!Seat->bIsAI) Requester->ClientOpeningMessage(FString::Printf(
+        TEXT("%s   /   %s   /   %d actions left"), *Site->TerritoryName,
+        SkaldWorks::Label(UpgradeType), SkaldCampaign::Remaining(History.Num())));
+    return true;
+  }
   const ATerritory *Territory = ValidateStrategicTerritoryCommand(
       Requester, TerritoryID, ETurnPhase::Engineering, OutError);
   if (!Territory) {
@@ -4305,7 +4343,9 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
     PlayerSave.CapitalTerritoryIDs = Data.CapitalTerritoryIDs;
     PlayerSave.IsEliminated = Data.IsEliminated;
     if (const ASkaldGameState* GS = GetGameState<ASkaldGameState>()) {
-      if (const ASkaldPlayerState* PS = GS->GetPlayerById(Data.PlayerID)) {
+      const ASkaldPlayerState* PS = GS->GetPlayerByStableId(Data.PlayerID);
+      if (!PS) PS = GS->GetPlayerById(Data.PlayerID);
+      if (PS) {
         PlayerSave.Resources = PS->Resources;
         PlayerSave.DeployableUnits = PS->DeployableUnits;
         PlayerSave.Campaign = PS->Campaign;
@@ -4339,6 +4379,7 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
       TerrData.CapitalOwner = TerrData.OwnerPlayerID;
       TerrData.ArmyUnits = Territory->ArmyUnits;
     TerrData.Unrest = Territory->Unrest;
+    TerrData.Equipment = Territory->Equipment;
     TerrData.bAtlasRules = Territory->bAtlasRules;
       TerrData.ContinentID = Territory->ContinentID;
       TerrData.Location = Territory->GetActorLocation();

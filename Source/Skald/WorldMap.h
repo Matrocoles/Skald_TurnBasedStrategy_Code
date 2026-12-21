@@ -6,6 +6,7 @@
 #include "GameFramework/Actor.h"
 #include "WorldMap.generated.h"
 
+struct FSkaldStores;
 class ATerritory;
 class ASkaldPlayerState;
 class UPrimitiveComponent;
@@ -148,6 +149,7 @@ public:
   /** Move units between territories. */
   UFUNCTION(BlueprintCallable, Category = "WorldMap")
   bool MoveBetween(ATerritory *From, ATerritory *To, int32 Troops);
+  bool FortifyWithEquipment(ATerritory *From, ATerritory *To, int32 Troops, const FSkaldStores& Cargo);
 
   /** Toggle whether the overworld should be visible and interactive. */
   UFUNCTION(BlueprintCallable, Category = "WorldMap")

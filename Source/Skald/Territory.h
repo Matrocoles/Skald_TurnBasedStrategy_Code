@@ -80,6 +80,8 @@ public:
 
     UPROPERTY(Replicated)
     FSkaldUnrest Unrest;
+    UPROPERTY(Replicated)
+    FSkaldStores Equipment;
     void RecordConquest(ASkaldPlayerState *Captor);
     void BecomeNeutral(int32 Points, ESkaldFaction ForceFaction);
 

@@ -43,6 +43,16 @@ public:
   void Choose();
 };
 
+UCLASS()
+class USkaldCouncilButton : public UButton {
+  GENERATED_BODY()
+public:
+  TWeakObjectPtr<class USkaldMainHUDWidget> Host;
+  int32 Command = INDEX_NONE;
+  UFUNCTION()
+  void ChooseOrder();
+};
+
 struct FSkaldActiveFloater {
   TWeakObjectPtr<UW_FloatingText> Floater;
   FVector AnchorLocation = FVector::ZeroVector;
@@ -665,6 +675,21 @@ protected:
   UPrepareForBattleWidget *ActivePrepareForBattleWidget = nullptr;
 
   bool bPrepareForBattleReadySent = false;
+  friend class USkaldCouncilButton;
+  void CouncilCommand(int32 Command);
+  void DrawCouncil();
+  bool OfferCargo(int32 From, int32 To, int32 Troops);
+  UPROPERTY(Transient)
+  UButton *CouncilToggle = nullptr;
+  UPROPERTY(Transient)
+  class UCanvasPanel *CouncilLayer = nullptr;
+  UPROPERTY(Transient)
+  UVerticalBox *CouncilRows = nullptr;
+  int32 CouncilSite = INDEX_NONE;
+  int32 CouncilDestination = INDEX_NONE;
+  int32 CouncilPoints = 0;
+  int32 CouncilOrder = INDEX_NONE;
+  SkaldWorks::Stock Packed;
   void BuildOverviewLayout();
   void TickOverview(const FVector2D &Viewport, float Seconds);
   void ReleaseOverviewTags();

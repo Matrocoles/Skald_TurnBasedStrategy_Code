@@ -10,6 +10,26 @@ import time
 from pathlib import Path
 
 
+def verify_engineering(logs, players):
+    expected, participants = [], set()
+    for log in logs:
+        orders = re.findall(r"\[NetworkMatch\] Works Player=(\d+) From=(\d+) To=(\d+) Gate=(\d+)", log)
+        if len(orders) != 1:
+            raise RuntimeError("Missing unique round-two engineering order")
+        player, origin, destination, gate = map(int, orders[0])
+        if len({origin, destination, gate}) != 3 or min(origin, destination, gate) <= 0:
+            raise RuntimeError("Invalid engineering sites")
+        participants.add(player)
+        expected.extend([f"{player}:{destination}:0:1", f"{player}:{gate}:9:1"])
+    if len(players) != 2 or participants != players:
+        raise RuntimeError("Engineering participants differ from campaign seats")
+    for log in logs:
+        stores = re.findall(r"\[NetworkMatch\] Stores ([^\r\n]+)", log)
+        if len(stores) != 1 or sorted(stores[0].split(",")) != sorted(expected):
+            raise RuntimeError("Replicated engineering inventory differs from the orders")
+    return sorted(expected)
+
+
 def verify_continuity(host, client):
     """Require two played battles and a settled capture. A fair loss isn't conquest evidence."""
     def require(condition, reason):
@@ -325,7 +345,10 @@ def main():
     parser.add_argument("--revolts", action="store_true", help="Controlled tabletop revolt and neutral scenario with ordinary server commands.")
     parser.add_argument("--natural-revolts", action="store_true",
                         help="Play a capital rising and populated neutral conquest to completion with --tabletop.")
+    parser.add_argument("--engineering", action="store_true",
+                        help="Extend --tabletop campaign rounds with construction and equipment transport.")
     args = parser.parse_args()
+    args.campaign_turns |= args.engineering
     args.revolts |= args.natural_revolts
     if args.revolts:
         if not args.tabletop or args.campaign_turns or args.complete or args.five_battles or args.retreat_only or args.observe_sync or args.disconnect or args.rules_only or args.package_exe or args.capture_overview:
@@ -462,6 +485,7 @@ def main():
                  f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
                  *(["-SkaldReverseChoices"] if args.reverse_choices else []),
+                 *(["-SkaldEngineeringRun"] if args.engineering else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
                  *(["-SkaldRevoltScenario", "-ExecCmds=t.MaxFPS 60"] if args.revolts else []),
@@ -640,7 +664,7 @@ def main():
                 expected_players.add(int(identity.group(1)))
                 player = int(identity.group(1))
                 finished = re.findall(r"\[NetworkMatch\] CampaignRoundFinished Player=(\d+) Round=(\d+) Used=(\d+)", text)
-                if finished != [(str(player), "1", "3"), (str(player), "2", "0")]:
+                if finished != [(str(player), "1", "3"), (str(player), "2", "3" if args.engineering else "0")]:
                     raise RuntimeError(f"Campaign action budget did not match for player {player}: {finished}")
                 if text.count("Move request failed: Invalid troop count for movement") < 2 or "Move request failed: No end-of-turn actions available." not in text:
                     raise RuntimeError(f"Missing authoritative rejection feedback for player {player}")
@@ -677,7 +701,11 @@ def main():
                 armies[int(owner)] += int(points)
             if any(armies[player] != 120 + sum(grants[player]) for player in expected_players):
                 raise RuntimeError(f"Campaign troops do not reconcile with the issued grants: {armies}, {grants}")
-            observation["campaign_turns"] = {"turn_order": expected_turns, "rounds_completed": 2, "legal_fortifications_per_seat": 3, "locked_arrival_rejected": True, "fourth_action_rejected": True, "out_of_turn_rejected": True, "invalid_amount_rejected": True, "disconnected_route_probes": disconnected_probes, "grants": grants, "final_armies": armies, "final_state": finals[0]}
+            if args.engineering:
+                observation["engineering"] = verify_engineering(
+                    [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)],
+                    expected_players)
+            observation["campaign_turns"] = {"turn_order": expected_turns, "rounds_completed": 2, "legal_fortifications_per_seat": 4 if args.engineering else 3, "locked_arrival_rejected": True, "fourth_action_rejected": True, "out_of_turn_rejected": True, "invalid_amount_rejected": True, "disconnected_route_probes": disconnected_probes, "grants": grants, "final_armies": armies, "final_state": finals[0]}
             print("Verified both campaign rounds, fortification limits and final public state.", flush=True)
         if args.capture_dice:
             captures = [report_dir / f"{role}-Dice-{kind}.png" for role in ("Host", "Client") for kind in ("Initiative", "Attack")]

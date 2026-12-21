@@ -235,6 +235,7 @@ void ATerritory::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ATerritory, ArmyUnits);
   DOREPLIFETIME(ATerritory, bAtlasRules);
   DOREPLIFETIME(ATerritory, Unrest);
+  DOREPLIFETIME(ATerritory, Equipment);
   DOREPLIFETIME(ATerritory, BuiltSiegeID);
   DOREPLIFETIME(ATerritory, bHasTreasure);
 }

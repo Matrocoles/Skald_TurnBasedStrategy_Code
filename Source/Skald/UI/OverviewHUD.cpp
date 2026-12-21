@@ -1,4 +1,7 @@
 #include "UI/SkaldMainHUDWidget.h"
+#include "CampaignEngineeringText.h"
+#include "Skald_PlayerController.h"
+
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -29,6 +32,10 @@
 #include "Territory.h"
 #include "Styling/CoreStyle.h"
 #include "WorldMap.h"
+
+namespace SkaldCouncil {
+constexpr int Open = -2, Close = -3, Previous = -4, Next = -5, Confirm = -6, Reset = -7;
+}
 
 namespace SkaldOverview {
 const FLinearColor Gold(1.f, .72f, .32f);
@@ -208,6 +215,31 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
     }
     Commands->AddChildToHorizontalBox(Button)->SetPadding(FMargin(4.f, 3.f));
   }
+  auto *Toggle = WidgetTree->ConstructWidget<USkaldCouncilButton>();
+  Toggle->Host = this;
+  Toggle->Command = SkaldCouncil::Open;
+  Toggle->OnClicked.AddDynamic(Toggle, &USkaldCouncilButton::ChooseOrder);
+  auto *Caption = WidgetTree->ConstructWidget<UTextBlock>();
+  Style(Caption, 16, Gold, 162);
+  Caption->SetText(FText::FromString(TEXT("War Council")));
+  Toggle->SetContent(Caption);
+  Toggle->SetBackgroundColor(FLinearColor(.23f,.15f,.075f));
+  Commands->AddChildToHorizontalBox(Toggle)->SetPadding(FMargin(4,3));
+  CouncilToggle = Toggle;
+  CouncilToggle->SetVisibility(Hidden);
+  CouncilLayer = WidgetTree->ConstructWidget<UCanvasPanel>();
+  auto *Full = OverviewLayer->AddChildToCanvas(CouncilLayer);
+  Full->SetAnchors(FAnchors(0,0,1,1));
+  Full->SetOffsets(FMargin(0));
+  Full->SetZOrder(50);
+  auto *Veil = WidgetTree->ConstructWidget<UButton>();
+  Veil->SetBackgroundColor(FLinearColor(0,0,0,.62f));
+  auto *Shade = CouncilLayer->AddChildToCanvas(Veil);
+  Shade->SetAnchors(FAnchors(0,0,1,1));
+  Shade->SetOffsets(FMargin(0));
+  auto *Council = Panel(748, CouncilRows);
+  Dock(WidgetTree, CouncilLayer, Council, .03f, .97f, .025f, .975f, HAlign_Center, VAlign_Center);
+  CouncilLayer->SetVisibility(Hidden);
   ActionFrame = Dock(WidgetTree, OverviewLayer, Tray, .20f, .735f, .79f, 1, HAlign_Center, VAlign_Bottom);
   EnsureOverviewCard();
   if (OverviewCard) {
@@ -312,7 +344,14 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
     }
   }
   const auto *Prompt = GetSelectionPromptTextBlock();
-  const bool ShowTray = (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
+  const auto *CouncilSeat = PC->GetPlayerState<ASkaldPlayerState>();
+  const bool CanOpen = CouncilSeat && CouncilSeat->Campaign.Version == 1 && !CouncilSeat->IsEliminated &&
+      CurrentPhase == ETurnPhase::EndActions && CurrentPlayerID == CouncilSeat->GetStablePlayerId() &&
+      !bSelectingRetreatDestination && !bAwaitingStrategicInitiative &&
+      !(GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()));
+  if (CouncilToggle) CouncilToggle->SetVisibility(CanOpen ? ESlateVisibility::Visible : Hidden);
+  if (!CanOpen && CouncilLayer && CouncilLayer->IsVisible()) CouncilCommand(SkaldCouncil::Close);
+  const bool ShowTray = CanOpen || (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
       (AttackButton && AttackButton->IsVisible()) || (MoveButton && MoveButton->IsVisible()) ||
       (DeployButton && DeployButton->IsVisible()) || (EndPhaseButton && EndPhaseButton->IsVisible()) ||
       (EndTurnButton && EndTurnButton->IsVisible());
@@ -330,11 +369,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
         if (EndPhaseButton) EndPhaseButton->SetVisibility(Hidden);
         if (EndTurnButton) EndTurnButton->SetVisibility(Hidden);
       }
-      auto *Site = InspectedTerritory.Get();
-      if (Site && Site->bAtlasRules && Site->bIsCapital && !Site->Unrest.bNeutral && !Local->bTabletopSetup && OverviewArmy) {
-        OverviewArmy->SetText(FText::FromString(FString::Printf(TEXT("%d mobile   /   %d garrison"),
-            Site->MobilePoints(), Site->GarrisonPoints())));
-      }
+
     }
     OverviewPoll = .12f;
     RefreshOverviewOrder();
@@ -449,7 +484,16 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
             InspectedTerritory.Get() == Terr) {
           const FString Owner = IsValid(Terr->OwningPlayer) ?
               Terr->OwningPlayer->GetResolvedPlayerName(TEXT("OverviewCard")) : FString(TEXT("Neutral"));
-          const FText Army = FText::Format(NSLOCTEXT("SkaldHUD", "OverviewArmy", "Troops   {0}"), FText::AsNumber(Tag.Units));
+          FText Army = FText::Format(NSLOCTEXT("SkaldHUD", "OverviewArmy", "Troops   {0}"), FText::AsNumber(Tag.Units));
+          if (Terr->bAtlasRules && CouncilSeat && !CouncilSeat->bTabletopSetup) {
+            FString Detail = Terr->bIsCapital && !Terr->Unrest.bNeutral ?
+                FString::Printf(TEXT("%d mobile   /   %d garrison"), Terr->MobilePoints(), Terr->GarrisonPoints()) :
+                Army.ToString();
+            const auto Stores = Terr->Equipment.Read();
+            if (Stores.LadderToken() >= 0) Detail += TEXT("\nScaling ladders ready");
+            if (Stores.Qty[SkaldWorks::Gate]) Detail += TEXT("\nReinforced gate");
+            Army = FText::FromString(Detail);
+          }
           const FText OwnerLine = FText::Format(NSLOCTEXT("SkaldHUD", "OverviewOwner", "Owner   {0}"), FText::FromString(Owner));
           if (!OverviewArmy->GetText().EqualTo(Army)) OverviewArmy->SetText(Army);
           if (!OverviewOwner->GetText().EqualTo(OwnerLine)) OverviewOwner->SetText(OwnerLine);
@@ -490,4 +534,211 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
     }
   }
   bOverviewBaseline = GameState && GameState->ActivePlayerId != INDEX_NONE;
+}
+
+void USkaldCouncilButton::ChooseOrder() {
+  if (Host.IsValid()) Host->CouncilCommand(Command);
+}
+
+bool USkaldMainHUDWidget::OfferCargo(int32 From, int32 To, int32 Troops) {
+  const auto *Seat = GetOwningPlayer() ? GetOwningPlayer()->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  auto *Site = OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(From) : nullptr;
+  if (!CouncilLayer || CurrentPhase != ETurnPhase::EndActions || !Seat || Seat->Campaign.Version != 1 ||
+      !Site || Site->OwningPlayer != Seat || Troops <= 0) return false;
+  const auto Available = SkaldWorks::Available(Site->Equipment.Read(), Seat->Campaign.EndActions, From);
+  for (int I=0; I<SkaldWorks::FixedTrebuchet; ++I) {
+    if (Available.Qty[I] <= 0) continue;
+    CouncilSite = From;
+    CouncilDestination = To;
+    CouncilPoints = Troops;
+    Packed = {};
+    DrawCouncil();
+    return true;
+  }
+  return false;
+}
+
+void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
+  if (!CouncilLayer) return;
+  auto *Controller = Cast<ASkaldPlayerController>(GetOwningPlayer());
+  auto *Seat = Controller ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (Command == SkaldCouncil::Close || !Seat || CurrentPhase != ETurnPhase::EndActions ||
+      CurrentPlayerID != Seat->GetStablePlayerId() || !OverviewMap.IsValid()) {
+    CouncilLayer->SetVisibility(ESlateVisibility::Collapsed);
+    CouncilOrder = CouncilSite = CouncilDestination = INDEX_NONE;
+    CouncilPoints = 0;
+    Packed = {};
+    return;
+  }
+  if (Command == SkaldCouncil::Open || Command == SkaldCouncil::Next || Command == SkaldCouncil::Previous) {
+    if (Command == SkaldCouncil::Open) {
+      if (bSelectingForMove) CancelMoveSelection();
+      auto *Selected = InspectedTerritory.Get();
+      CouncilSite = Selected ? Selected->TerritoryID : INDEX_NONE;
+      CouncilPoints = 0;
+    }
+    TArray<int32> Sites;
+    for (const ATerritory *Site : OverviewMap->Territories) {
+      if (Site && Site->OwningPlayer == Seat &&
+          (Site->bIsCapital || Site->TerritoryID == CouncilSite || !Site->Equipment.Read().Fits(0)))
+        Sites.Add(Site->TerritoryID);
+    }
+    if (Sites.IsEmpty()) {
+      ShowErrorMessage(TEXT("No controlled capital or equipment. You can still fortify."));
+      return;
+    }
+    Sites.Sort();
+    int32 Index = Sites.IndexOfByKey(CouncilSite);
+    if (Index == INDEX_NONE) Index = 0;
+    else if (Command != SkaldCouncil::Open)
+      Index = (Index + Sites.Num() + (Command == SkaldCouncil::Next ? 1 : -1)) % Sites.Num();
+    CouncilSite = Sites[Index];
+    CouncilOrder = INDEX_NONE;
+  } else if (Command == SkaldCouncil::Confirm) {
+    if (CouncilPoints > 0) {
+      FSkaldStores Cargo;
+      Cargo.Write(Packed);
+      Controller->ServerFortifyWithEquipment(CouncilSite, CouncilDestination, CouncilPoints, Cargo);
+    } else if (CouncilOrder >= 0) {
+      OnEngineeringRequested.Broadcast(CouncilSite, static_cast<uint8>(CouncilOrder));
+    }
+    CouncilCommand(SkaldCouncil::Close);
+    return;
+  } else if (Command == SkaldCouncil::Reset) {
+    Packed = {};
+  } else if (CouncilPoints > 0 && SkaldWorks::Mobile(Command)) {
+    const auto *From = OverviewMap->GetTerritoryById(CouncilSite);
+    if (!From) return;
+    const auto Free = SkaldWorks::Available(From->Equipment.Read(), Seat->Campaign.EndActions, CouncilSite);
+    int& Amount = Packed.Qty[Command];
+    if (Amount >= Free.Qty[Command] || Amount >= CouncilPoints) Amount = 0;
+    else {
+      ++Amount;
+      if (!Packed.Fits(CouncilPoints)) Amount = 0;
+    }
+  } else if (Command >= 0 && Command <= SkaldWorks::Mobilize) {
+    CouncilOrder = Command;
+  }
+  DrawCouncil();
+}
+
+void USkaldMainHUDWidget::DrawCouncil() {
+  using namespace SkaldOverview;
+  const auto *Seat = GetOwningPlayer() ? GetOwningPlayer()->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  auto *Site = OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(CouncilSite) : nullptr;
+  const bool Loading = CouncilPoints > 0;
+  auto *Destination = Loading && Site ? OverviewMap->GetTerritoryById(CouncilDestination) : nullptr;
+  if (!Seat || !Site || Site->OwningPlayer != Seat || (Loading && !Destination)) {
+    CouncilCommand(SkaldCouncil::Close);
+    return;
+  }
+  CouncilRows->ClearChildren();
+  CouncilLayer->SetVisibility(ChildrenOnly);
+  auto Row = [&]() {
+    auto *Box = WidgetTree->ConstructWidget<UHorizontalBox>();
+    CouncilRows->AddChildToVerticalBox(Box)->SetHorizontalAlignment(HAlign_Center);
+    return Box;
+  };
+  auto Choice = [&](UHorizontalBox *Box, int Command, const FString& Title, float Width,
+                    bool Enabled, bool Selected = false) {
+    auto *Cell = WidgetTree->ConstructWidget<USizeBox>();
+    Cell->SetWidthOverride(Width);
+    Box->AddChildToHorizontalBox(Cell)->SetPadding(FMargin(4,3));
+    auto *Button = WidgetTree->ConstructWidget<USkaldCouncilButton>();
+    Button->Host = this;
+    Button->Command = Command;
+    Button->OnClicked.AddDynamic(Button, &USkaldCouncilButton::ChooseOrder);
+    Button->SetBackgroundColor(Selected ? FLinearColor(.52f,.23f,.055f) : FLinearColor(.14f,.095f,.06f));
+    Button->SetIsEnabled(Enabled);
+    auto *Text = WidgetTree->ConstructWidget<UTextBlock>();
+    Style(Text, 15, Selected ? Gold : Ivory, Width-20.f);
+    Text->SetText(FText::FromString(Title));
+    CastChecked<UButtonSlot>(Button->AddChild(Text))->SetPadding(FMargin(6,9));
+    Cell->SetContent(Button);
+  };
+  const auto& History = Seat->Campaign.EndActions;
+  const auto Stock = Site->Equipment.Read();
+  const int32 Left = SkaldCampaign::Remaining(History.Num());
+  LineFor(WidgetTree, CouncilRows, Loading ? TEXT("FORTIFY   /   BAGGAGE") : TEXT("WAR COUNCIL"), 22, Gold, 730);
+  LineFor(WidgetTree, CouncilRows, Loading ? Site->TerritoryName + TEXT("   to   ") + Destination->TerritoryName :
+      FString::Printf(TEXT("%s    /    %d actions left"), *Site->TerritoryName, Left), 18, Ivory, 730);
+  auto *Nav = Row();
+  if (Loading) {
+    int Used = 0;
+    for (int N : Packed.Qty) Used += N;
+    LineFor(WidgetTree, CouncilRows, FString::Printf(TEXT("Escorts   %d / %d    •    One mobile point per token"), Used, CouncilPoints), 16, Gold, 730);
+    LineFor(WidgetTree, CouncilRows, TEXT("Click to add a token. Click again at the limit to clear that type."), 14, Ivory, 730);
+    const auto Free = SkaldWorks::Available(Stock, History, CouncilSite);
+    UHorizontalBox *PairRow = nullptr;
+    int32 Index = 0;
+    for (int I=0; I<SkaldWorks::FixedTrebuchet; ++I) {
+      if (!Free.Qty[I]) continue;
+      if (Index++ % 2 == 0) PairRow = Row();
+      Choice(PairRow, I, FString::Printf(TEXT("%s    %d / %d"), SkaldWorks::Label(I), Packed.Qty[I], Free.Qty[I]),
+          356, Used < CouncilPoints || Packed.Qty[I] > 0, Packed.Qty[I] > 0);
+    }
+    auto *Footer = Row();
+    Choice(Footer, SkaldCouncil::Close, TEXT("Cancel"), 142, true);
+    Choice(Footer, SkaldCouncil::Reset, TEXT("Clear cargo"), 172, Used > 0);
+    Choice(Footer, SkaldCouncil::Confirm, FString::Printf(TEXT("Move %d points   /   %d tokens"), CouncilPoints, Used), 348, Left > 0, true);
+    return;
+  }
+  Choice(Nav, SkaldCouncil::Previous, TEXT("Previous holding"), 220, true);
+  Choice(Nav, SkaldCouncil::Next, TEXT("Next holding"), 220, true);
+  const bool CanBuild = SkaldCampaign::CanEngineer(History, CouncilSite, Site->bIsCapital);
+  const FString Reason = !Site->bIsCapital ? TEXT("Storage only. Build at a capital.") :
+      !Left ? TEXT("No actions left this turn.") : !CanBuild ? TEXT("This capital has already built this turn.") :
+      TEXT("One action per order. No troop cost. Numbers show current stock.");
+  LineFor(WidgetTree, CouncilRows, Reason, 15, CanBuild ? Gain : Gold, 732);
+  auto *Headers = Row();
+  for (const TCHAR *Header : {TEXT("MOBILE EQUIPMENT"), TEXT("DEFENCES & CONVERSION")}) {
+    auto *Heading = WidgetTree->ConstructWidget<UTextBlock>();
+    Style(Heading, 15, Gold, 344);
+    Heading->SetText(FText::FromString(Header));
+    auto *Cell = WidgetTree->ConstructWidget<USizeBox>();
+    Cell->SetWidthOverride(364);
+    Cell->SetContent(Heading);
+    Headers->AddChild(Cell);
+  }
+  const int32 Orders[] = {SkaldWorks::Ladders,SkaldWorks::FixedTrebuchet,SkaldWorks::Ram,SkaldWorks::Ballista,
+      SkaldWorks::Tower,SkaldWorks::Gate,SkaldWorks::Trebuchet,SkaldWorks::Emplace,SkaldWorks::Boat,SkaldWorks::Mobilize};
+  UHorizontalBox *OrderRow = nullptr;
+  bool ValidOrder = false;
+  for (int32 I=0; I<10; ++I) {
+    const int32 Code = Orders[I];
+    if (I%2 == 0) OrderRow = Row();
+    auto Preview = Stock;
+    const auto Issue = SkaldWorks::Construct(Preview, Code);
+    FString Name = SkaldWorks::Label(Code);
+    if (Code < SkaldWorks::Count) Name += FString::Printf(TEXT("    %d"), Stock.Qty[Code]);
+    if (Code >= SkaldWorks::FixedTrebuchet && Code < SkaldWorks::Count)
+      Name += FString::Printf(TEXT(" / %d"), SkaldWorks::Limit(Code));
+    if (Issue != SkaldWorks::Issue::Ok) Name += FString(TEXT("\n")) + SkaldWorks::Blocked(Issue);
+    const bool Enabled = CanBuild && Issue == SkaldWorks::Issue::Ok;
+    Choice(OrderRow, Code, Name, 356, Enabled, CouncilOrder == Code);
+    if (CouncilOrder == Code && Enabled) ValidOrder = true;
+  }
+  if (ValidOrder) {
+    const TCHAR *Tip = TEXT("This order takes effect immediately.");
+    switch (CouncilOrder) {
+      case SkaldWorks::Ladders: Tip = TEXT("One token with three ladders. A capital assault requires ladders and 20 points."); break;
+      case SkaldWorks::Ram: Tip = TEXT("Up to two rams may accompany one assault."); break;
+      case SkaldWorks::Trebuchet: Tip = TEXT("Up to three mobile trebuchets may accompany one assault."); break;
+      case SkaldWorks::Boat: Tip = TEXT("Stores one boat for future naval transport. Capacity   20 troop points."); break;
+      case SkaldWorks::Emplace: Tip = TEXT("Convert one mobile trebuchet into a permanent defence here."); break;
+      case SkaldWorks::Mobilize: Tip = TEXT("Remove one defensive trebuchet and add it to your mobile equipment."); break;
+      case SkaldWorks::FixedTrebuchet:
+      case SkaldWorks::Gate:
+      case SkaldWorks::Ballista: Tip = TEXT("This defence stays at the capital when control changes."); break;
+      default: break;
+    }
+    LineFor(WidgetTree, CouncilRows, Tip, 14, Ivory, 730);
+  }
+  if (Stock.Qty[SkaldWorks::Pair] || Stock.Qty[SkaldWorks::Single])
+    LineFor(WidgetTree, CouncilRows, FString::Printf(TEXT("Recovered sets   /   Two ladders × %d     Single × %d"),
+        Stock.Qty[SkaldWorks::Pair], Stock.Qty[SkaldWorks::Single]), 14, Ivory, 730);
+  auto *Footer = Row();
+  Choice(Footer, SkaldCouncil::Close, TEXT("Close"), 162, true);
+  Choice(Footer, SkaldCouncil::Confirm, ValidOrder ?
+      FString::Printf(TEXT("Confirm   /   %s"), SkaldWorks::Label(CouncilOrder)) : FString(TEXT("Select an order")), 472, ValidOrder, true);
 }

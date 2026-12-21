@@ -360,7 +360,7 @@ void UFighterSelectionWidget::HandleLockInClicked()
       {
         const auto& Battle = State->GetActiveBattlePayload();
         const bool bDefender = Seat->GetStablePlayerId() == Battle.DefenderPlayerID;
-        if (Battle.bRevolt || Battle.bNeutralDefence)
+        if (Battle.bRevolt || Battle.bNeutralDefence || Battle.AssaultLadderToken != INDEX_NONE)
         {
           TArray<int32> GuardIndices;
           const int32 Required = bDefender ? Battle.DefenderArmyCount : Battle.ArmyCountSent;

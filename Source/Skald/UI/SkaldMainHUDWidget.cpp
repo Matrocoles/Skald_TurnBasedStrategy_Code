@@ -565,7 +565,7 @@ void USkaldMainHUDWidget::UpdatePhaseBanner(ETurnPhase InPhase) {
       ShowSelectionPromptMessage(Prompt);
     } else if (CurrentPhase == ETurnPhase::EndActions) {
       ShowSelectionPromptMessage(NSLOCTEXT("SkaldHUD", "FortifyPrompt",
-          "Fortify connected territories or end your turn. Each troop can move once."));
+          "Build at a capital or fortify a friendly territory. You may end your turn early."));
     } else if (IsFortificationPhase(CurrentPhase)) {
       const FText Prompt = ResolveSelectionPromptText(
           SkaldSelectionPromptKeys::MovementPrompt,
@@ -2118,7 +2118,7 @@ void USkaldMainHUDWidget::BeginMoveSelection() {
 }
 
 void USkaldMainHUDWidget::SubmitMove(int32 FromID, int32 ToID, int32 Troops) {
-  OnMoveRequested.Broadcast(FromID, ToID, Troops);
+  if (!OfferCargo(FromID, ToID, Troops)) OnMoveRequested.Broadcast(FromID, ToID, Troops);
   CancelMoveSelection();
 }
 
@@ -2292,11 +2292,18 @@ void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
             if (ATerritory *Source =
                     WorldMap->GetTerritoryById(SelectedSourceID)) {
               MaxUnits = Source->MobilePoints();
+              if (Territory->bIsCapital && LocalPS && LocalPS->Campaign.Version == 1 &&
+                  !Source->Equipment.Read().CanAssault(MaxUnits)) {
+                ActiveConfirmWidget = nullptr;
+                CancelAttackSelection();
+                ShowErrorMessage(TEXT("Capital assault requires 20 mobile points and scaling ladders at the origin."));
+                return;
+              }
               ActiveConfirmWidget->Route = Source->TerritoryName + TEXT("  to  ") + Territory->TerritoryName;
             }
           }
           ActiveConfirmWidget->RequiredTroops = Territory->bIsCapital
-              ? SkaldConstants::CapitalAttackArmyRequirement : 1;
+              ? (LocalPS && LocalPS->Campaign.Version == 1 ? 20 : SkaldConstants::CapitalAttackArmyRequirement) : 1;
           ActiveConfirmWidget->Setup(MaxUnits);
           ActiveConfirmWidget->AddToViewport(80);
           if (ActiveConfirmWidget->ApproveButton) {
@@ -2744,6 +2751,10 @@ void USkaldMainHUDWidget::HandleAttackApproved() {
     }
   }
 
+  if (bTargetIsCapital && ArmyCount < ActiveConfirmWidget->RequiredTroops) {
+    ShowErrorMessage(TEXT("Increase the commitment to the required assault strength."));
+    return;
+  }
   if (!SkaldHelpers::MeetsCapitalAttackRequirement(bTargetIsCapital,
                                                    ArmyCount)) {
     const FString Error = FString::Printf(

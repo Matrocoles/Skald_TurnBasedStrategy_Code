@@ -4477,6 +4477,17 @@ bool ASkaldPlayerController::ValidateAttack(int32 FromID, int32 ToID,
     return false;
   }
 
+  if (PS->Campaign.Version == 1 && Target->bIsCapital) {
+    const auto Stock = Source->Equipment.Read();
+    if (!Stock.CanAssault(ArmySent)) {
+      if (OutError) *OutError = TEXT("A capital assault needs 20 mobile points and scaling ladders at the origin.");
+      return false;
+    }
+    if (Target->Equipment.Read().Qty[Stock.LadderToken()] == MAX_int32) {
+      if (OutError) *OutError = TEXT("The destination cannot hold another ladder set.");
+      return false;
+    }
+  }
   if (!SkaldHelpers::MeetsCapitalAttackRequirement(Target->bIsCapital,
                                                    ArmySent)) {
     if (OutError) {
@@ -4610,9 +4621,14 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
       }
       if (!DefenderPS) { NotifyActionError(TEXT("Waiting for the neutral commander.")); return; }
     }
+    const int32 LadderToken = Target->bIsCapital && AttackerPS && AttackerPS->Campaign.Version == 1
+        ? Source->Equipment.Read().LadderToken() : INDEX_NONE;
     if (Neutral && Target->bIsCapital && Target->ArmyUnits == 0) {
-      NotifyActionError(TEXT("An empty capital still requires siege ladders."));
-      return;
+      auto OriginStock = Source->Equipment.Read();
+      auto TargetStock = Target->Equipment.Read();
+      if (!SkaldWorks::LandLadders(OriginStock, TargetStock, LadderToken)) return;
+      Source->Equipment.Write(OriginStock);
+      Target->Equipment.Write(TargetStock);
     }
     if (AttackerPS && AttackerPS->Campaign.Version == 1 && AttackerPS->Campaign.Turn == 1) {
         AttackerPS->Campaign.AttackTargets.AddUnique(ToID);
@@ -4624,6 +4640,8 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
       Target->RecordConquest(AttackerPS);
       Target->OwningPlayer = AttackerPS;
       Target->ArmyUnits = ArmySent;
+      Source->ForceNetUpdate();
+      Target->ForceNetUpdate();
       Source->RefreshAppearance();
       Target->RefreshAppearance();
       if (auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>()) Mode->CheckVictoryConditions();
@@ -4641,6 +4659,7 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
         Battle.DefenderTerritoryName = Target->TerritoryName;
         Battle.ArmyCountSent = ArmySent;
         Battle.IsCapitalAttack = Target->bIsCapital;
+        Battle.AssaultLadderToken = LadderToken;
 
         if (AttackerPS)
         {
@@ -4679,7 +4698,7 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
             }
         }
 
-        if (bUseSiege && CachedGameMode)
+        if (bUseSiege && CachedGameMode && AttackerPS && AttackerPS->Campaign.Version != 1)
         {
             const int32 SiegeID = CachedGameMode->ConsumeSiege(FromID);
             if (SiegeID > 0)
@@ -4865,7 +4884,18 @@ void ASkaldPlayerController::HandleMoveRequested(int32 FromID, int32 ToID,
 void ASkaldPlayerController::ServerHandleMove_Implementation(int32 FromID,
                                                              int32 ToID,
                                                              int32 Troops) {
+  ResolveFortification(FromID, ToID, Troops, FSkaldStores{});
+}
+
+void ASkaldPlayerController::ServerFortifyWithEquipment_Implementation(
+    int32 FromID, int32 ToID, int32 Troops, const FSkaldStores& Cargo) {
+  ResolveFortification(FromID, ToID, Troops, Cargo);
+}
+
+void ASkaldPlayerController::ResolveFortification(
+    int32 FromID, int32 ToID, int32 Troops, const FSkaldStores& Cargo) {
   FString Error;
+  if (!HasAuthority()) return;
   if (!EnsureTurnManager(TEXT("ServerHandleMove"))) {
     Error = TEXT("Unable to resolve turn manager");
     ClientHandleMoveOutcome(false, FromID, ToID, Error);
@@ -4907,8 +4937,9 @@ void ASkaldPlayerController::ServerHandleMove_Implementation(int32 FromID,
     return;
   }
 
-  if (!WorldMap || !WorldMap->MoveBetween(Source, Target, Troops)) {
-    Error = TEXT("Unable to move troops right now");
+  if (!WorldMap || !WorldMap->FortifyWithEquipment(Source, Target, Troops, Cargo)) {
+    Error = Cargo.Counts.IsEmpty() ? TEXT("Unable to move troops right now")
+        : TEXT("Check equipment and escorts. Each token needs one mobile point and may move once per turn.");
     ClientHandleMoveOutcome(false, FromID, ToID, Error);
     return;
   }

@@ -118,6 +118,7 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
         (Territory.CapitalOwner > 0 && !PlayerIds.Contains(Territory.CapitalOwner))) {
       return false;
     }
+    if (!Territory.Equipment.Read().Valid(Territory.IsCapital)) return false;
     const auto& Unrest = Territory.Unrest;
     if (Unrest.DueTurn < 0 || Unrest.Die < 0 || Unrest.Die > 6 ||
         Unrest.BoardDie < 0 || Unrest.BoardDie > 6 ||
@@ -147,8 +148,19 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     const auto& Seat = Player.Campaign;
     if (Seat.Version != 1) continue;
     if (Seat.Turn < 0 || Seat.Turn == MAX_int32 || Seat.EndActions.Num() > SkaldCampaign::BaseActions) return false;
+    TSet<int32> UsedCapitals;
     for (const auto& Action : Seat.EndActions) {
-      if (!TerritoryIds.Contains(Action.TerritoryID) || Action.Points <= 0 || Action.bEngineering) return false;
+      if (!TerritoryIds.Contains(Action.TerritoryID) || !Action.Cargo.Read().Fits(Action.Points)) return false;
+      if (!Action.bEngineering) {
+        if (Action.Points <= 0) return false;
+        continue;
+      }
+      // Old turns may refer to a capital subsequently lost to another seat.
+      const auto* Site = Save.Territories.FindByPredicate([&](const FS_Territory& T) {
+        return T.TerritoryID == Action.TerritoryID;
+      });
+      if (Action.Points || !Site || !Site->IsCapital || UsedCapitals.Contains(Action.TerritoryID)) return false;
+      UsedCapitals.Add(Action.TerritoryID);
     }
   }
   if (Phase > ETurnPhase::EndActions) {
@@ -169,8 +181,17 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
                                     : Save.SavedTurnPlayerID;
     if (PendingRollOwner && (Phase != ETurnPhase::Revolt || ActiveId != PendingRollOwner)) return false;
     if (Phase == ETurnPhase::EndActions) {
-      for (const auto& Player : Save.Players)
-        if (Player.PlayerID == ActiveId && (Player.Campaign.Version != 1 || Player.Campaign.Turn < 1)) return false;
+      for (const auto& Player : Save.Players) {
+        if (Player.PlayerID != ActiveId) continue;
+        if (Player.Campaign.Version != 1 || Player.Campaign.Turn < 1) return false;
+        for (const auto& Action : Player.Campaign.EndActions) {
+          if (!Action.bEngineering && Action.Cargo.Counts.IsEmpty()) continue;
+          const auto* Site = Save.Territories.FindByPredicate([&](const FS_Territory& T) {
+            return T.TerritoryID == Action.TerritoryID;
+          });
+          if (!Site || Site->OwnerPlayerID != ActiveId) return false;
+        }
+      }
     }
     if (!EligibleIds.Contains(ActiveId)) {
       return false;

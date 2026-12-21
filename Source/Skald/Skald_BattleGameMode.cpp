@@ -1744,7 +1744,7 @@ void ASkald_BattleGameMode::AutoCommitAIArmy(ASkaldPlayerState *PlayerState,
 
   Algo::RandomShuffle(Definitions);
   const auto *CampaignGI = GetGameInstance<USkaldGameInstance>();
-  if (CampaignGI && (CampaignGI->PendingBattle.bRevolt || CampaignGI->PendingBattle.bNeutralDefence)) {
+  if (CampaignGI && (CampaignGI->PendingBattle.bRevolt || CampaignGI->PendingBattle.bNeutralDefence || CampaignGI->PendingBattle.AssaultLadderToken != INDEX_NONE)) {
     TArray<int32> Picks;
     const auto& Pending = CampaignGI->PendingBattle;
     const int32 Guard = ResolveBattlePlayerId(PlayerState) == Pending.DefenderPlayerID ? Pending.RevoltGarrison : 0;
@@ -2654,7 +2654,7 @@ bool ASkald_BattleGameMode::ValidateAndRecordSelection(
   }
 
   const auto *CampaignGI = GetGameInstance<USkaldGameInstance>();
-  if (CampaignGI && (CampaignGI->PendingBattle.bRevolt || CampaignGI->PendingBattle.bNeutralDefence)
+  if (CampaignGI && (CampaignGI->PendingBattle.bRevolt || CampaignGI->PendingBattle.bNeutralDefence || CampaignGI->PendingBattle.AssaultLadderToken != INDEX_NONE)
       && TotalCost != Budget) {
     OutReason = TEXT("Assign all troop points before locking in.");
     return false;

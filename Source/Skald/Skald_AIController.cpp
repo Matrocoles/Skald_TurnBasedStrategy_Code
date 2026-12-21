@@ -570,6 +570,21 @@ void ASkaldAIController::ProcessCurrentPhase() {
     SchedulePhaseAdvance(EnemyTurnStepDelay);
     return;
   } else if (Phase == ETurnPhase::EndActions) {
+    // Spend at most the first action supplying a capital, leaving two for movement.
+    if (PS->Campaign.Version == 1 && PS->Campaign.EndActions.IsEmpty()) {
+      auto* AuthorityMode = GetWorld()->GetAuthGameMode<ASkaldGameMode>();
+      for (ATerritory* Site : WorldMap->Territories) {
+        if (!AuthorityMode || !Site || Site->OwningPlayer != PS || !Site->bIsCapital) continue;
+        const auto Inventory = Site->Equipment.Read();
+        if (Inventory.LadderToken() >= 0 && Inventory.Qty[SkaldWorks::Gate]) continue;
+        FString Failure;
+        if (AuthorityMode->ApplyCapitalEngineering(this, Site->TerritoryID,
+            Inventory.LadderToken() < 0 ? SkaldWorks::Ladders : SkaldWorks::Gate, Failure)) {
+          ScheduleNextDecisionStep(EnemyTurnStepDelay);
+          return;
+        }
+      }
+    }
     if (ExecuteStrategicMovement(WorldMap, PS) && SkaldCampaign::Remaining(PS->Campaign.EndActions.Num()))
       ScheduleNextDecisionStep(EnemyTurnStepDelay);
     else
@@ -1257,6 +1272,10 @@ bool ASkaldAIController::EvaluateBestStrategicAttack(
 
       if (bTargetIsCapital) {
         const int32 MaxMovable = SourceUnits - 1;
+        if (InPlayerState->Campaign.Version == 1) {
+          if (!Source->Equipment.Read().CanAssault(MaxMovable)) continue;
+          UnitsToSend = FMath::Max(20, UnitsToSend);
+        }
         if (MaxMovable < SkaldConstants::CapitalAttackArmyRequirement) {
           continue;
         }
@@ -1518,8 +1537,19 @@ bool ASkaldAIController::ExecuteStrategicMovement(AWorldMap *WorldMap,
     return false;
   }
 
-  if (!WorldMap->MoveBetween(BestOption.Source, BestOption.Target,
-                             BestOption.UnitsToMove)) {
+  FSkaldStores Baggage;
+  if (InPlayerState->Campaign.Version == 1 && BestOption.UnitsToMove > 0 &&
+      BestOption.Target->Equipment.Read().LadderToken() < 0) {
+    const int Token = SkaldWorks::Available(BestOption.Source->Equipment.Read(),
+        InPlayerState->Campaign.EndActions, BestOption.Source->TerritoryID).LadderToken();
+    if (Token >= 0) {
+      SkaldWorks::Stock Load;
+      Load.Qty[Token] = 1;
+      Baggage.Write(Load);
+    }
+  }
+  if (!WorldMap->FortifyWithEquipment(BestOption.Source, BestOption.Target,
+                                      BestOption.UnitsToMove, Baggage)) {
     UE_LOG(LogSkald, Warning,
            TEXT("AI strategic movement failed from territory %d to %d with %d troops"),
            BestOption.Source->TerritoryID, BestOption.Target->TerritoryID,
