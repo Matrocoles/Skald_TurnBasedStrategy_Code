@@ -821,17 +821,19 @@ bool AWorldMap::FortifyWithEquipment(ATerritory *From, ATerritory *To, int32 Tro
 
   if (From == To || To->ArmyUnits > MAX_int32 - Troops) return false;
   ASkaldPlayerState *OwnerState = From->OwningPlayer;
-  if (!Cargo.Counts.IsEmpty() && (!OwnerState || OwnerState->Campaign.Version != 1)) return false;
+  if ((!Cargo.Counts.IsEmpty() || Cargo.Artifacts) && (!OwnerState || OwnerState->Campaign.Version != 1)) return false;
   if (OwnerState && OwnerState->Campaign.Version == 1) {
     auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>();
     auto *Turns = Mode ? Mode->GetTurnManager() : nullptr;
     if (!Turns || !IsFortificationPhase(Turns->GetCurrentPhase()) ||
         !Turns->CanAcceptStrategicCommand() || Turns->GetActivePlayerId() != OwnerState->GetStablePlayerId() ||
         !Turns->CanPerformMovementAction(OwnerState->GetStablePlayerId())) return false;
-    if (!Cargo.Counts.IsEmpty() && Turns->GetCurrentPhase() != ETurnPhase::EndActions) return false;
+    if ((!Cargo.Counts.IsEmpty() || Cargo.Artifacts) && Turns->GetCurrentPhase() != ETurnPhase::EndActions) return false;
     if (Turns->GetCurrentPhase() == ETurnPhase::EndActions) {
       auto &Seat = OwnerState->Campaign;
       if (Troops > Seat.Fortifiable(From->TerritoryID, From->MobilePoints())) return false;
+      if (!SkaldRelics::CanCarry(From->Relics.Held, SkaldRelics::Locked(Seat.EndActions), Cargo.Artifacts) ||
+          (Cargo.Artifacts & To->Relics.Held)) return false;
       if (!Cargo.Counts.IsEmpty()) {
         auto Origin = From->Equipment.Read();
         auto Destination = To->Equipment.Read();
@@ -843,7 +845,10 @@ bool AWorldMap::FortifyWithEquipment(ATerritory *From, ATerritory *To, int32 Tro
       // Commit before selection/appearance delegates can issue another request.
       auto &Action = Seat.EndActions.AddDefaulted_GetRef();
       Action.TerritoryID = To->TerritoryID;
+      Action.BeforeArrival = To->ArmyUnits;
       Action.Points = Troops;
+      From->Relics.Held &= ~Cargo.Artifacts;
+      To->Relics.Held |= Cargo.Artifacts;
       Action.Cargo = Cargo;
       OwnerState->ForceNetUpdate();
     }

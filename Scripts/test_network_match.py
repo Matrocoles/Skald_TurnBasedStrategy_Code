@@ -11,6 +11,26 @@ import time
 from pathlib import Path
 
 
+def verify_artifacts(logs, players):
+    participants, sites, rolls, expected = set(), set(), set(), []
+    for log in logs:
+        searches = re.findall(r"\[NetworkMatch\] Search Player=(\d+) Site=(\d+) Mask=(\d+) Miss=(\d+) Rerolls=(\d+)", log)
+        if len(searches) != 1:
+            raise RuntimeError("Expected one search pair per seat")
+        player, site, mask, miss, rerolls = map(int, searches[0])
+        participants.add(player)
+        sites.add(site)
+        rolls.add((mask, miss, rerolls))
+        expected.append(f"{player}:{site}:{mask}:2:1:0")
+    if participants != players or len(sites) != 2 or min(sites) <= 0 or rolls != {(1, 2, 0), (2, 3, 1)}:
+        raise RuntimeError("Unexpected artifact sites, seats or unique draws")
+    for log in logs:
+        inventory = re.findall(r"\[NetworkMatch\] Artifacts ([^\r\n]+)", log)
+        if len(inventory) != 1 or sorted(inventory[0].split(",")) != sorted(expected):
+            raise RuntimeError("Artifact inventory mismatch")
+    return sorted(expected)
+
+
 def verify_engineering(logs, players):
     expected, participants = [], set()
     for log in logs:
@@ -346,6 +366,8 @@ def main():
     parser.add_argument("--revolts", action="store_true", help="Controlled tabletop revolt and neutral scenario with ordinary server commands.")
     parser.add_argument("--natural-revolts", action="store_true",
                         help="Play a capital rising and populated neutral conquest to completion with --tabletop.")
+    parser.add_argument("--artifacts", action="store_true",
+                        help="Exercise search, stale orders, duplicate draws and replicated holdings in round two.")
     parser.add_argument("--engineering", action="store_true",
                         help="Extend --tabletop campaign rounds with construction and equipment transport.")
     parser.add_argument("--capture-council", choices=("1600x900", "2560x1080"),
@@ -353,7 +375,9 @@ def main():
     args = parser.parse_args()
     if args.capture_council and not args.engineering:
         parser.error("--capture-council requires --engineering")
-    args.campaign_turns |= args.engineering
+    if args.artifacts and args.engineering:
+        parser.error("Run --artifacts and --engineering separately")
+    args.campaign_turns |= args.engineering or args.artifacts
     args.revolts |= args.natural_revolts
     if args.revolts:
         if not args.tabletop or args.campaign_turns or args.complete or args.five_battles or args.retreat_only or args.observe_sync or args.disconnect or args.rules_only or args.package_exe or args.capture_overview:
@@ -495,6 +519,7 @@ def main():
                  f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
                  *(["-SkaldReverseChoices"] if args.reverse_choices else []),
+                 *(["-SkaldArtifactRun"] if args.artifacts else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
@@ -674,7 +699,7 @@ def main():
                 expected_players.add(int(identity.group(1)))
                 player = int(identity.group(1))
                 finished = re.findall(r"\[NetworkMatch\] CampaignRoundFinished Player=(\d+) Round=(\d+) Used=(\d+)", text)
-                if finished != [(str(player), "1", "3"), (str(player), "2", "3" if args.engineering else "0")]:
+                if finished != [(str(player), "1", "3"), (str(player), "2", "3" if args.engineering else "2" if args.artifacts else "0")]:
                     raise RuntimeError(f"Campaign action budget did not match for player {player}: {finished}")
                 if text.count("Move request failed: Invalid troop count for movement") < 2 or "Move request failed: No end-of-turn actions available." not in text:
                     raise RuntimeError(f"Missing authoritative rejection feedback for player {player}")
@@ -711,6 +736,10 @@ def main():
                 armies[int(owner)] += int(points)
             if any(armies[player] != 120 + sum(grants[player]) for player in expected_players):
                 raise RuntimeError(f"Campaign troops do not reconcile with the issued grants: {armies}, {grants}")
+            if args.artifacts:
+                observation["artifacts"] = verify_artifacts(
+                    [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)],
+                    expected_players)
             if args.engineering:
                 observation["engineering"] = verify_engineering(
                     [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)],

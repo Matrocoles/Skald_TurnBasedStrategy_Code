@@ -570,7 +570,7 @@ void ASkaldAIController::ProcessCurrentPhase() {
     SchedulePhaseAdvance(EnemyTurnStepDelay);
     return;
   } else if (Phase == ETurnPhase::EndActions) {
-    // Spend at most the first action supplying a capital, leaving two for movement.
+    // Prioritize capital supplies and one search before strategic movement.
     if (PS->Campaign.Version == 1 && PS->Campaign.EndActions.IsEmpty()) {
       auto* AuthorityMode = GetWorld()->GetAuthGameMode<ASkaldGameMode>();
       for (ATerritory* Site : WorldMap->Territories) {
@@ -580,6 +580,17 @@ void ASkaldAIController::ProcessCurrentPhase() {
         FString Failure;
         if (AuthorityMode->ApplyCapitalEngineering(this, Site->TerritoryID,
             Inventory.LadderToken() < 0 ? SkaldWorks::Ladders : SkaldWorks::Gate, Failure)) {
+          ScheduleNextDecisionStep(EnemyTurnStepDelay);
+          return;
+        }
+      }
+    }
+    const auto& Orders = PS->Campaign.EndActions;
+    if (TurnManager && PS->Campaign.Version == 1 && SkaldCampaign::Remaining(Orders.Num()) &&
+        !Orders.ContainsByPredicate([](const FSkaldEndAction& A) { return A.SearchDie != 0; })) {
+      for (ATerritory* Site : WorldMap->Territories) {
+        if (Site && Site->OwningPlayer == PS && !Site->bIsCapital && Site->ArmyUnits >= 5 &&
+            TurnManager->SearchArtifact(this, Site->TerritoryID, PS->Campaign.Turn, Orders.Num())) {
           ScheduleNextDecisionStep(EnemyTurnStepDelay);
           return;
         }
@@ -1548,6 +1559,8 @@ bool ASkaldAIController::ExecuteStrategicMovement(AWorldMap *WorldMap,
       Baggage.Write(Load);
     }
   }
+  if (InPlayerState->Campaign.Version == 1 && BestOption.Target->bIsCapital)
+    Baggage.Artifacts = BestOption.Source->Relics.Held & ~SkaldRelics::Locked(InPlayerState->Campaign.EndActions);
   if (!WorldMap->FortifyWithEquipment(BestOption.Source, BestOption.Target,
                                       BestOption.UnitsToMove, Baggage)) {
     UE_LOG(LogSkald, Warning,

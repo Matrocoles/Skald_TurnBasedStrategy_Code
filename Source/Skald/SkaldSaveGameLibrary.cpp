@@ -110,6 +110,7 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
   }
 
   int32 PendingRollOwner = 0;
+  int32 Discovered = 0;
   TSet<int32> TerritoryIds;
   for (const FS_Territory& Territory : Save.Territories) {
     if (Territory.TerritoryID <= 0 || TerritoryIds.Contains(Territory.TerritoryID) ||
@@ -119,6 +120,13 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
       return false;
     }
     if (!Territory.Equipment.Read().Valid(Territory.IsCapital)) return false;
+    const auto& Relics = Territory.Relics;
+    const int32 Local = Relics.Held | Relics.Retired;
+    if (Territory.Equipment.Artifacts || !SkaldRelics::Valid(Local) ||
+        (Relics.Held & Relics.Retired) || (Discovered & Local) ||
+        Relics.Attempts < 0 || Relics.Attempts > 2 || (Relics.bDiscovered && !Relics.Attempts) ||
+        (Territory.IsCapital && Relics.Attempts)) return false;
+    Discovered |= Local;
     const auto& Unrest = Territory.Unrest;
     if (Unrest.DueTurn < 0 || Unrest.Die < 0 || Unrest.Die > 6 ||
         Unrest.BoardDie < 0 || Unrest.BoardDie > 6 ||
@@ -149,8 +157,36 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     if (Seat.Version != 1) continue;
     if (Seat.Turn < 0 || Seat.Turn == MAX_int32 || Seat.EndActions.Num() > SkaldCampaign::BaseActions) return false;
     TSet<int32> UsedCapitals;
+    if (!SkaldRelics::Valid(Seat.EligibleRelics) || (Seat.EligibleRelics & ~Discovered)) return false;
+    if (Seat.bChoosingRelics) {
+      if (!Seat.EligibleRelics || PendingRollOwner || Phase != ETurnPhase::Revolt) return false;
+      int32 Present = 0;
+      for (const auto& T : Save.Territories) {
+        if (T.OwnerPlayerID != Player.PlayerID) continue;
+        if (T.Unrest.DueTurn && T.Unrest.DueTurn <= Seat.Turn) return false;
+        if (T.IsCapital) Present |= T.Relics.Held;
+      }
+      if (Seat.EligibleRelics & ~Present) return false;
+    }
+    int32 Locked = 0;
     for (const auto& Action : Seat.EndActions) {
       if (!TerritoryIds.Contains(Action.TerritoryID) || !Action.Cargo.Read().Fits(Action.Points)) return false;
+      const int32 Items = Action.Discovery | Action.Cargo.Artifacts;
+      if (!SkaldRelics::Valid(Items) || (Items & ~Discovered) || (Locked & Items) ||
+          (Action.Cargo.Artifacts && Action.Points <= 0) || Action.BeforeArrival < INDEX_NONE) return false;
+      Locked |= Items;
+      if (Action.SearchDie) {
+        if (Action.bEngineering || Action.Points || Action.SearchDie < 1 || Action.SearchDie > 4 ||
+            Action.Rerolls < 0 || Action.BeforeArrival != INDEX_NONE) return false;
+        if (Action.SearchDie == 4) {
+          const bool Major = Action.RarityDie <= 3;
+          if (Action.RarityDie < 1 || Action.RarityDie > 10 || Action.TableDie < 1 ||
+              Action.TableDie > (Major ? 6 : 7) ||
+              Action.Discovery != SkaldRelics::Bit(Major ? (Action.TableDie-1)/2 : Action.TableDie+2)) return false;
+        } else if (Action.Discovery || Action.RarityDie || Action.TableDie || Action.Rerolls) return false;
+        continue;
+      }
+      if (Action.Discovery || Action.RarityDie || Action.TableDie || Action.Rerolls) return false;
       if (!Action.bEngineering) {
         if (Action.Points <= 0) return false;
         continue;
@@ -180,16 +216,21 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     const int32 ActiveId = bHasOrder ? Flow.TurnOrder[Flow.ActiveTurnIndex].PlayerId
                                     : Save.SavedTurnPlayerID;
     if (PendingRollOwner && (Phase != ETurnPhase::Revolt || ActiveId != PendingRollOwner)) return false;
+    for (const auto& Player : Save.Players)
+      if (Player.Campaign.bChoosingRelics && Player.PlayerID != ActiveId) return false;
     if (Phase == ETurnPhase::EndActions) {
       for (const auto& Player : Save.Players) {
         if (Player.PlayerID != ActiveId) continue;
         if (Player.Campaign.Version != 1 || Player.Campaign.Turn < 1) return false;
         for (const auto& Action : Player.Campaign.EndActions) {
-          if (!Action.bEngineering && Action.Cargo.Counts.IsEmpty()) continue;
+          if (!Action.bEngineering && !Action.SearchDie && !Action.Cargo.Artifacts && Action.Cargo.Counts.IsEmpty()) continue;
           const auto* Site = Save.Territories.FindByPredicate([&](const FS_Territory& T) {
             return T.TerritoryID == Action.TerritoryID;
           });
-          if (!Site || Site->OwnerPlayerID != ActiveId) return false;
+          if (!Site || Site->OwnerPlayerID != ActiveId ||
+              ((Action.Discovery | Action.Cargo.Artifacts) & ~Site->Relics.Held) ||
+              (Action.SearchDie && (Site->IsCapital || !Site->Relics.Attempts ||
+                  (Action.Discovery && !Site->Relics.bDiscovered)))) return false;
         }
       }
     }

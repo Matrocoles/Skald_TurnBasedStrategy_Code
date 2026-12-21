@@ -1006,10 +1006,16 @@ void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller)
     UE_LOG(LogSkald, Verbose, TEXT("[Campaign] Round=%d Player=%d OpeningStep=%d"),
            StrategicRoundNumber, PS->GetStablePlayerId(), int32(Step));
     if (Step == SkaldCampaign::OpeningStep::Revolts) {
+      PS->Campaign.bChoosingRelics = false;
+      PS->Campaign.EligibleRelics = 0;
       if (auto *Map = ResolveWorldMap()) {
+        // Freeze eligibility before any possible evacuation or loss.
+        for (ATerritory *Site : Map->Territories)
+          if (Site && Site->OwningPlayer == PS && Site->bIsCapital)
+            PS->Campaign.EligibleRelics |= Site->Relics.Held;
         for (ATerritory *Site : Map->Territories) {
-          if (Site && Site->OwningPlayer == PS && Site->Unrest.DueTurn > 0 &&
-              Site->Unrest.DueTurn <= PS->Campaign.Turn) {
+          if (PS->Campaign.EligibleRelics || (Site && Site->OwningPlayer == PS && Site->Unrest.DueTurn > 0 &&
+              Site->Unrest.DueTurn <= PS->Campaign.Turn)) {
             CurrentPhase = ETurnPhase::Revolt;
             PS->DeployableUnits = PS->Campaign.Unplaced = 0;
             PS->ForceNetUpdate();
@@ -2073,6 +2079,10 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
       FMath::Max(0, ActiveRetreatContext.BattlePayload.ArmyCountSent);
 
   Destination->ArmyUnits += DefenderArmy;
+  RequestingState->Campaign.EligibleRelics &= ~DefendingTerritory->Relics.Held;
+  Destination->Relics.Held |= DefendingTerritory->Relics.Held;
+  DefendingTerritory->Relics.Held = 0;
+  Destination->ForceNetUpdate();
   Destination->RefreshAppearance();
   DefendingTerritory->ArmyUnits = 0;
 
@@ -4429,6 +4439,7 @@ bool ATurnManager::CaptureWorldSnapshot(
     Snapshot.bAtlasRules = Territory->bAtlasRules;
     Snapshot.Unrest = Territory->Unrest;
     Snapshot.Equipment = Territory->Equipment;
+    Snapshot.Relics = Territory->Relics;
     Snapshot.ContinentID = Territory->ContinentID;
     Snapshot.Location = Territory->GetActorLocation();
     Snapshot.HasTreasure = Territory->bHasTreasure;

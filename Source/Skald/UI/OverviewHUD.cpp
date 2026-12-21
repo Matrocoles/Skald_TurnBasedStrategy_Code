@@ -1,5 +1,6 @@
 #include "UI/SkaldMainHUDWidget.h"
 #include "CampaignEngineeringText.h"
+#include "ArtifactCatalogue.h"
 #include "Skald_PlayerController.h"
 
 #include "Blueprint/WidgetLayoutLibrary.h"
@@ -34,6 +35,7 @@
 #include "WorldMap.h"
 
 namespace SkaldCouncil {
+constexpr int Browse = -10, Search = -11, Keep = -12, Surrender = -13, Cycle = -14, SelectBase = 100;
 constexpr int Open = -2, Close = -3, Previous = -4, Next = -5, Confirm = -6, Reset = -7;
 }
 
@@ -345,11 +347,14 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
   }
   const auto *Prompt = GetSelectionPromptTextBlock();
   const auto *CouncilSeat = PC->GetPlayerState<ASkaldPlayerState>();
+  const bool Offering = CouncilSeat && CurrentPhase == ETurnPhase::Revolt && CouncilSeat->Campaign.bChoosingRelics;
   const bool CanOpen = CouncilSeat && CouncilSeat->Campaign.Version == 1 && !CouncilSeat->IsEliminated &&
-      CurrentPhase == ETurnPhase::EndActions && CurrentPlayerID == CouncilSeat->GetStablePlayerId() &&
+      (CurrentPhase == ETurnPhase::EndActions || Offering) && CurrentPlayerID == CouncilSeat->GetStablePlayerId() &&
       !bSelectingRetreatDestination && !bAwaitingStrategicInitiative &&
       !(GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()));
-  if (CouncilToggle) CouncilToggle->SetVisibility(CanOpen ? ESlateVisibility::Visible : Hidden);
+  if (CanOpen && Offering && CouncilLayer && !CouncilLayer->IsVisible() && OverviewMap.IsValid())
+    CouncilCommand(SkaldCouncil::Open);
+  if (CouncilToggle) CouncilToggle->SetVisibility(CanOpen && !Offering ? ESlateVisibility::Visible : Hidden);
   if (!CanOpen && CouncilLayer && CouncilLayer->IsVisible()) CouncilCommand(SkaldCouncil::Close);
   const bool ShowTray = CanOpen || (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
       (AttackButton && AttackButton->IsVisible()) || (MoveButton && MoveButton->IsVisible()) ||
@@ -386,7 +391,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
               if (Caption->GetText().ToString() != Name) Caption->SetText(FText::FromString(Name));
             }
           }
-          const FString Label = CurrentPhase == ETurnPhase::Revolt ?
+          const FString Label = Offering ? FString(TEXT("Capital offerings")) : CurrentPhase == ETurnPhase::Revolt ?
               (CurrentPlayerID == LocalState->GetStablePlayerId() ? FString(TEXT("Select a marked site")) : FString(TEXT("Revolt checks"))) :
               Actions && CurrentPlayerID == LocalState->GetStablePlayerId() ?
               FString::Printf(TEXT("Actions left   %d / %d"), Left, SkaldCampaign::BaseActions) :
@@ -492,6 +497,10 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
             const auto Stores = Terr->Equipment.Read();
             if (Stores.LadderToken() >= 0) Detail += TEXT("\nScaling ladders ready");
             if (Stores.Qty[SkaldWorks::Gate]) Detail += TEXT("\nReinforced gate");
+            if (Terr->Relics.Held) {
+              Detail += TEXT("\n") + SkaldRelics::TitleFor(Terr->Relics.Held);
+              if (Terr->Relics.Held & (Terr->Relics.Held - 1)) Detail += TEXT("  + more");
+            }
             Army = FText::FromString(Detail);
           }
           const FText OwnerLine = FText::Format(NSLOCTEXT("SkaldHUD", "OverviewOwner", "Owner   {0}"), FText::FromString(Owner));
@@ -547,7 +556,9 @@ bool USkaldMainHUDWidget::OfferCargo(int32 From, int32 To, int32 Troops) {
       CurrentPlayerID != Seat->GetStablePlayerId() || !Site || Site->OwningPlayer != Seat || Troops <= 0) return false;
   const auto Available = SkaldWorks::Available(Site->Equipment.Read(), Seat->Campaign.EndActions, From);
   for (int I=0; I<SkaldWorks::FixedTrebuchet; ++I) {
-    if (Available.Qty[I] <= 0) continue;
+    if (Available.Qty[I] <= 0 && !(Site->Relics.Held & ~SkaldRelics::Locked(Seat->Campaign.EndActions))) continue;
+    RelicSelection = RelicIndex = 0;
+    bReliquary = false;
     CouncilSite = From;
     CouncilDestination = To;
     CouncilPoints = Troops;
@@ -562,30 +573,52 @@ void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
   if (!CouncilLayer) return;
   auto *Controller = Cast<ASkaldPlayerController>(GetOwningPlayer());
   auto *Seat = Controller ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
-  if (Command == SkaldCouncil::Close || !Seat || CurrentPhase != ETurnPhase::EndActions ||
+  const bool Offering = Seat && CurrentPhase == ETurnPhase::Revolt && Seat->Campaign.bChoosingRelics;
+  if (Command == SkaldCouncil::Close || !Seat || (!Offering && CurrentPhase != ETurnPhase::EndActions) ||
       CurrentPlayerID != Seat->GetStablePlayerId() || !OverviewMap.IsValid()) {
     CouncilLayer->SetVisibility(ESlateVisibility::Collapsed);
     CouncilOrder = CouncilSite = CouncilDestination = INDEX_NONE;
+    bReliquary = false;
+    RelicSelection = RelicIndex = 0;
     CouncilPoints = 0;
     Packed = {};
     return;
   }
-  if (Command == SkaldCouncil::Open || Command == SkaldCouncil::Next || Command == SkaldCouncil::Previous) {
+  if (Command == SkaldCouncil::Browse) {
+    bReliquary = !bReliquary;
+    CouncilOrder = INDEX_NONE;
+  } else if (Command == SkaldCouncil::Search && bReliquary && !Offering) {
+    Controller->ServerSearchArtifact(CouncilSite, Seat->Campaign.Turn, Seat->Campaign.EndActions.Num());
+    CouncilCommand(SkaldCouncil::Close);
+    return;
+  } else if (Offering && (Command == SkaldCouncil::Keep || Command == SkaldCouncil::Surrender)) {
+    Controller->ServerOfferArtifacts(Seat->Campaign.Turn, Command == SkaldCouncil::Keep ? 0 : RelicSelection);
+    return;
+  } else if (Command >= SkaldCouncil::SelectBase && Command < SkaldCouncil::SelectBase + 10) {
+    RelicSelection ^= SkaldRelics::Bit(Command - SkaldCouncil::SelectBase);
+  } else if (Command == SkaldCouncil::Cycle) {
+    RelicIndex = (RelicIndex + 1) % 10;
+  } else if (Command == SkaldCouncil::Open || Command == SkaldCouncil::Next || Command == SkaldCouncil::Previous) {
     if (Command == SkaldCouncil::Open) {
       if (bSelectingForMove) CancelMoveSelection();
       auto *Selected = InspectedTerritory.Get();
       CouncilSite = Selected ? Selected->TerritoryID : INDEX_NONE;
+      bReliquary = !Offering && Selected && Selected->OwningPlayer == Seat && !Selected->bIsCapital;
+      RelicSelection = 0;
       CouncilPoints = 0;
     }
     TArray<int32> Sites;
     for (const ATerritory *Site : OverviewMap->Territories) {
       if (Site && Site->OwningPlayer == Seat &&
-          (Site->bIsCapital || Site->TerritoryID == CouncilSite || !Site->Equipment.Read().Fits(0)))
+          (Offering || bReliquary || Site->bIsCapital || Site->TerritoryID == CouncilSite || !Site->Equipment.Read().Fits(0)))
         Sites.Add(Site->TerritoryID);
     }
     if (Sites.IsEmpty()) {
-      ShowErrorMessage(TEXT("No controlled capital or equipment. You can still fortify."));
-      return;
+      if (Offering) return;
+      bReliquary = true;
+      for (const ATerritory* Site : OverviewMap->Territories)
+        if (Site && Site->OwningPlayer == Seat) Sites.Add(Site->TerritoryID);
+      if (Sites.IsEmpty()) return;
     }
     Sites.Sort();
     int32 Index = Sites.IndexOfByKey(CouncilSite);
@@ -593,10 +626,12 @@ void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
     else if (Command != SkaldCouncil::Open)
       Index = (Index + Sites.Num() + (Command == SkaldCouncil::Next ? 1 : -1)) % Sites.Num();
     CouncilSite = Sites[Index];
+    RelicIndex = 0;
     CouncilOrder = INDEX_NONE;
   } else if (Command == SkaldCouncil::Confirm) {
     if (CouncilPoints > 0) {
       FSkaldStores Cargo;
+      Cargo.Artifacts = RelicSelection;
       Cargo.Write(Packed);
       Controller->ServerFortifyWithEquipment(CouncilSite, CouncilDestination, CouncilPoints, Cargo);
     } else if (CouncilOrder >= 0) {
@@ -605,6 +640,7 @@ void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
     CouncilCommand(SkaldCouncil::Close);
     return;
   } else if (Command == SkaldCouncil::Reset) {
+    RelicSelection = 0;
     Packed = {};
   } else if (CouncilPoints > 0 && SkaldWorks::Mobile(Command)) {
     const auto *From = OverviewMap->GetTerritoryById(CouncilSite);
@@ -659,12 +695,103 @@ void USkaldMainHUDWidget::DrawCouncil() {
   const auto& History = Seat->Campaign.EndActions;
   const auto Stock = Site->Equipment.Read();
   const int32 Left = SkaldCampaign::Remaining(History.Num());
+  auto Heading = [&](const FString& Label) { LineFor(WidgetTree, CouncilRows, Label, 20, Gold, 730); };
+  auto Note = [&](const FString& Label) { LineFor(WidgetTree, CouncilRows, Label, 15, Ivory, 720); };
+  if (CurrentPhase == ETurnPhase::Revolt && Seat->Campaign.bChoosingRelics) {
+    Heading(TEXT("RELIQUARY    /    Capital offerings"));
+    Note(TEXT("Surrender selected artifacts permanently for troops at their capitals. Unselected items stay with you."));
+    int32 Listed = 0;
+    for (const ATerritory* Holding : OverviewMap->Territories) {
+      if (!Holding || Holding->OwningPlayer != Seat || !Holding->bIsCapital) continue;
+      const int32 Here = Holding->Relics.Held & Seat->Campaign.EligibleRelics;
+      for (int I=0; I<10; ++I) {
+        const int32 Flag = SkaldRelics::Bit(I);
+        if (!(Here & Flag)) continue;
+        Listed |= Flag;
+        Choice(Row(), SkaldCouncil::SelectBase + I, FString::Printf(TEXT("%s%s    /    %s   +%d"),
+            (RelicSelection & Flag) ? TEXT("Surrender   •   ") : TEXT(""), SkaldRelics::Catalogue[I].Title,
+            *Holding->TerritoryName, SkaldRelics::Value(Flag)), 692, true, (RelicSelection & Flag) != 0);
+      }
+    }
+    if (Listed != Seat->Campaign.EligibleRelics) {
+      CouncilLayer->SetVisibility(Hidden); // Retry after the territory actors replicate.
+      return;
+    }
+    auto* Options = Row();
+    Choice(Options, SkaldCouncil::Keep, TEXT("Keep all"), 210, true);
+    Choice(Options, SkaldCouncil::Surrender, FString::Printf(TEXT("Surrender selected   /   +%d troops"),
+        SkaldRelics::Value(RelicSelection)), 436, RelicSelection != 0, true);
+    return;
+  }
+  const int32 Locked = SkaldRelics::Locked(History);
+  const int32 Inventory = Site->Relics.Held & (Loading ? ~Locked : SkaldRelics::All);
+  auto ShowItem = [&]() {
+    if (!Inventory) return;
+    for (int I=0; I<10 && !(Inventory & SkaldRelics::Bit(RelicIndex)); ++I) RelicIndex = (RelicIndex+1)%10;
+    const int32 Flag = SkaldRelics::Bit(RelicIndex);
+    const auto& Item = SkaldRelics::Catalogue[RelicIndex];
+    auto* ItemRow = Row();
+    Choice(ItemRow, SkaldCouncil::Cycle, TEXT("Next artifact"), 178, (Inventory & ~Flag) != 0);
+    const FString Label = FString::Printf(TEXT("%s    /    %s"), RelicIndex<3 ? TEXT("Major") : TEXT("Lesser"), Item.Title);
+    if (Loading) {
+      Choice(ItemRow, SkaldCouncil::SelectBase + RelicIndex,
+          FString((RelicSelection & Flag) ? TEXT("Loaded   •   ") : TEXT("Load   •   ")) + Label,
+          510, true, (RelicSelection & Flag) != 0);
+      FString Manifest;
+      for (int I=0; I<10; ++I)
+        if (RelicSelection & SkaldRelics::Bit(I)) {
+          if (!Manifest.IsEmpty()) Manifest += TEXT("   /   ");
+          Manifest += SkaldRelics::Catalogue[I].Title;
+        }
+      if (!Manifest.IsEmpty()) Note(Manifest);
+      return;
+    }
+    LineFor(WidgetTree, CouncilRows, Label, 17, RelicIndex<3 ? Gold : Gain, 720);
+    Note(FString::Printf(TEXT("%s    /    +%d troops after a turn starts at a capital"),
+        (Locked & Flag) ? TEXT("Travel locked this turn") : TEXT("Ready for transport"), SkaldRelics::Value(Flag)));
+    Note(FString(TEXT("Tabletop preview only    •    ")) + Item.Bonus);
+    Note(Item.Ability);
+  };
+  if (bReliquary && !Loading) {
+    Heading(TEXT("RELIQUARY    /    ") + Site->TerritoryName);
+    auto* Tabs = Row();
+    Choice(Tabs, SkaldCouncil::Previous, TEXT("Previous holding"), 214, true);
+    Choice(Tabs, SkaldCouncil::Next, TEXT("Next holding"), 214, true);
+    Choice(Tabs, SkaldCouncil::Browse, TEXT("Engineering"), 212, true);
+    int32 Seen = 0;
+    for (const ATerritory* T : OverviewMap->Territories)
+      if (T) Seen |= T->Relics.Held | T->Relics.Retired;
+    Note(FString::Printf(TEXT("%d troop points    /    %d actions left    /    %d searches left"),
+        Site->ArmyUnits, Left, Site->bIsCapital ? 0 : 2-Site->Relics.Used()));
+    using Why = SkaldRelics::Reason;
+    const auto Status = SkaldRelics::Check(History, CouncilSite, Site->ArmyUnits,
+        Site->bIsCapital, Site->Relics.Used(), Seen);
+    const TCHAR* Hint = TEXT("Find an artifact on a 4. Leave at least four points here after searching.");
+    switch (Status) {
+      case Why::NoActions: Hint = TEXT("All three actions spent."); break;
+      case Why::Exhausted: Hint = TEXT("All ten artifacts have been discovered."); break;
+      case Why::Capital: Hint = TEXT("Capitals accept offerings. Search outside the capital."); break;
+      case Why::Spent: Hint = TEXT("Searches exhausted under current ownership."); break;
+      case Why::Weak: Hint = TEXT("Searching requires at least five troop points."); break;
+      case Why::Reinforced: Hint = TEXT("This holding had fewer than four points before fortification."); break;
+      case Why::Ready: break;
+    }
+    Note(Hint);
+    for (const auto& Order : History)
+      if (Order.SearchDie && Order.TerritoryID == CouncilSite) Note(SkaldRelics::Recap(Order));
+    ShowItem();
+    auto* Commands = Row();
+    Choice(Commands, SkaldCouncil::Close, TEXT("Back to map"), 220, true);
+    Choice(Commands, SkaldCouncil::Search, TEXT("Search   /   1 action"), 360, Status == Why::Ready, true);
+    return;
+  }
   LineFor(WidgetTree, CouncilRows, Loading ? TEXT("FORTIFY   /   BAGGAGE") : TEXT("WAR COUNCIL"), 22, Gold, 730);
   LineFor(WidgetTree, CouncilRows, Loading ? Site->TerritoryName + TEXT("   to   ") + Destination->TerritoryName :
       FString::Printf(TEXT("%s    /    %d actions left"), *Site->TerritoryName, Left), 18, Ivory, 730);
   auto *Nav = Row();
   if (Loading) {
     int Used = 0;
+    ShowItem();
     for (int N : Packed.Qty) Used += N;
     LineFor(WidgetTree, CouncilRows, FString::Printf(TEXT("Escorts   %d / %d    •    One mobile point per token"), Used, CouncilPoints), 16, Gold, 730);
     LineFor(WidgetTree, CouncilRows, TEXT("Click to add a token. Click again at the limit to clear that type."), 14, Ivory, 730);
@@ -679,13 +806,14 @@ void USkaldMainHUDWidget::DrawCouncil() {
     }
     auto *Footer = Row();
     Choice(Footer, SkaldCouncil::Close, TEXT("Cancel"), 142, true);
-    Choice(Footer, SkaldCouncil::Reset, TEXT("Clear cargo"), 172, Used > 0);
+    Choice(Footer, SkaldCouncil::Reset, TEXT("Clear cargo"), 172, Used > 0 || RelicSelection != 0);
     Choice(Footer, SkaldCouncil::Confirm, FString::Printf(TEXT("Move %d point%s   /   %d token%s"),
         CouncilPoints, CouncilPoints == 1 ? TEXT("") : TEXT("s"), Used, Used == 1 ? TEXT("") : TEXT("s")), 348, Left > 0, true);
     return;
   }
   Choice(Nav, SkaldCouncil::Previous, TEXT("Previous holding"), 220, true);
   Choice(Nav, SkaldCouncil::Next, TEXT("Next holding"), 220, true);
+  Choice(Nav, SkaldCouncil::Browse, TEXT("Reliquary"), 210, true);
   const bool CanBuild = SkaldCampaign::CanEngineer(History, CouncilSite, Site->bIsCapital);
   const FString Reason = !Site->bIsCapital ? TEXT("Storage only. Build at a capital.") :
       !Left ? TEXT("No actions left this turn.") : !CanBuild ? TEXT("This capital has already built this turn.") :

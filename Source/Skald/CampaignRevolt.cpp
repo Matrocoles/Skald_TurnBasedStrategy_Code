@@ -12,6 +12,7 @@
 
 void ATerritory::RecordConquest(ASkaldPlayerState *Captor) {
   if (!Captor || Captor->Campaign.Version != 1) return;
+  Relics.ChangeOwner();
   const bool Cleared = SkaldRevolt::Exempt(OwningPlayer && OwningPlayer != Captor,
       Unrest.ClearedOwner, Unrest.ClearedTurn, Captor->GetStablePlayerId(), Captor->Campaign.Turn);
   Unrest = FSkaldUnrest{};
@@ -21,6 +22,7 @@ void ATerritory::RecordConquest(ASkaldPlayerState *Captor) {
 }
 
 void ATerritory::BecomeNeutral(int32 Points, ESkaldFaction ForceFaction) {
+  Relics.ChangeOwner();
   OwningPlayer = nullptr;
   ArmyUnits = FMath::Max(0, Points);
   Unrest = FSkaldUnrest{};
@@ -77,6 +79,17 @@ void ATurnManager::ProcessRevolts() {
     if (!Next || Site->TerritoryID < Next->TerritoryID) Next = Site;
   }
   if (!Next) {
+    int32 Present = 0;
+    for (ATerritory* Site : Map->Territories)
+      if (Site && Site->bIsCapital && Site->OwningPlayer == Seat)
+        Present |= Site->Relics.Held;
+    Seat->Campaign.EligibleRelics &= Present;
+    Seat->Campaign.bChoosingRelics = Seat->Campaign.EligibleRelics != 0;
+    Seat->ForceNetUpdate();
+    if (Seat->Campaign.bChoosingRelics) {
+      if (Seat->bIsAI) OfferArtifacts(Leader, Seat->Campaign.Turn, Seat->Campaign.EligibleRelics);
+      return;
+    }
     CurrentPhase = ETurnPhase::Reinforcement;
     ApplyReinforcementsAndResources(Seat, TEXT("AfterRevolts"));
     BroadcastCurrentPhase();

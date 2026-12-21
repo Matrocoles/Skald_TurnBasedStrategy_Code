@@ -56,6 +56,9 @@ struct FNetworkMatchDriver
     bool bObserveSync = false;
     bool bCampaignTurns = false;
     bool bEngineeringRun = false;
+    bool bArtifactRun = false;
+    bool bArtifactSeeded = false;
+    int32 SearchSite = 0;
     int32 WorksStep = 0;
     int32 WorksFrom = 0, WorksTo = 0, WorksOther = 0;
     int32 WorksStart = 0, WorksEnd = 0, WorksResources = 0;
@@ -1259,6 +1262,40 @@ struct FNetworkMatchDriver
 
         if (Round == 2)
         {
+            if (bArtifactRun)
+            {
+                const auto& Orders = Player.Campaign.EndActions;
+                if (!SearchSite)
+                {
+                    for (ATerritory* Site : Map.Territories)
+                    {
+                        if (!Site || Site->OwningPlayer != &Player || Site->bIsCapital || Site->ArmyUnits < 5) continue;
+                        SearchSite = Site->TerritoryID;
+                        PC.ServerSearchArtifact(SearchSite,1,0);
+                        PC.ServerSearchArtifact(SearchSite,2,0);
+                        PC.ServerSearchArtifact(SearchSite,2,0);
+                        return;
+                    }
+                    return;
+                }
+                const auto* Field = Map.GetTerritoryById(FMath::Abs(SearchSite));
+                if (!Field) return;
+                if (SearchSite > 0 && Orders.Num()==1 && !Orders[0].Discovery && Field->Relics.Attempts==1)
+                {
+                    PC.ServerSearchArtifact(SearchSite,2,1);
+                    SearchSite = -SearchSite;
+                    return;
+                }
+                if (Orders.Num()!=2 || !Field->Relics.bDiscovered || Field->Relics.Attempts!=2 ||
+                    Field->Relics.Held!=Orders[1].Discovery || !Orders[1].Discovery) return;
+                PC.ServerSearchArtifact(Field->TerritoryID,2,2);
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Search Player=%d Site=%d Mask=%d Miss=%d Rerolls=%d"),
+                    Player.GetStablePlayerId(), Field->TerritoryID, Orders[1].Discovery, Orders[0].SearchDie, Orders[1].Rerolls);
+                CampaignFinishedRound = Round;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignRoundFinished Player=%d Round=2 Used=2"), Player.GetStablePlayerId());
+                PC.EndTurn();
+                return;
+            }
             if (bEngineeringRun) {
                 TickEngineering(PC, Player, Map);
                 return;
@@ -1349,6 +1386,12 @@ struct FNetworkMatchDriver
     bool ObserveCampaignTurns(ASkaldPlayerController& PC, ASkaldGameState& State, ASkaldPlayerState& Player, ATurnManager& Turns, UWorld& World)
     {
         const ASkaldPlayerState* ActiveSeat = nullptr;
+        if (bArtifactRun && Turns.HasAuthority() && !bArtifactSeeded)
+        {
+            // Each seat misses then finds a major. The second seat must reroll a duplicate.
+            Turns.ArtifactTestRolls = {2,4,1,1, 3,4,2,1,3};
+            bArtifactSeeded = true;
+        }
         for (const ASkaldPlayerState* Seat : State.Players)
             if (Seat && Seat->GetStablePlayerId() == State.ActivePlayerId) ActiveSeat = Seat;
 
@@ -1389,6 +1432,18 @@ struct FNetworkMatchDriver
             for (TActorIterator<AWorldMap> Map(&World); Map; ++Map)
             {
                 if (!Map->IsWorldActive() || Map->Territories.Num() != 42) continue;
+                if (bArtifactRun) {
+                    TArray<FString> Holdings;
+                    for (const ATerritory* Site : Map->Territories) {
+                        if (!Site || !Site->OwningPlayer) return true;
+                        if (Site->Relics.Attempts || Site->Relics.Held || Site->Relics.Retired)
+                            Holdings.Add(FString::Printf(TEXT("%d:%d:%d:%d:%d:%d"),
+                                Site->OwningPlayer->GetStablePlayerId(), Site->TerritoryID, Site->Relics.Held,
+                                Site->Relics.Attempts, int32(Site->Relics.bDiscovered), Site->Relics.Retired));
+                    }
+                    Holdings.Sort();
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Artifacts %s"), *FString::Join(Holdings, TEXT(",")));
+                }
                 if (bEngineeringRun) {
                     TArray<FString> Inventory;
                     for (const ATerritory* Site : Map->Territories) {
@@ -2276,6 +2331,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bHost = Role == TEXT("Host");
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
     Driver->bEngineeringRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldEngineeringRun"));
+    Driver->bArtifactRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldArtifactRun"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
     Driver->bCampaignTurns = FParse::Param(FCommandLine::Get(), TEXT("SkaldCampaignTurns"));
     Driver->bRevoltScenario = FParse::Param(FCommandLine::Get(), TEXT("SkaldRevoltScenario"));

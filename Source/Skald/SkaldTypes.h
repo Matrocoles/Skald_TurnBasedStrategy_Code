@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "CampaignTurn.h"
+#include "CampaignArtifacts.h"
 #include "CampaignEngineering.h"
 #include "SkaldTypes.generated.h"
 
@@ -440,6 +441,9 @@ struct SKALD_API FSkaldStores
     GENERATED_BODY()
     UPROPERTY(SaveGame)
     TArray<int32> Counts;
+    // Only populated on a movement manifest. Stationary relics live on the site.
+    UPROPERTY(SaveGame)
+    int32 Artifacts = 0;
 
     SkaldWorks::Stock Read() const {
         SkaldWorks::Stock Result;
@@ -468,6 +472,18 @@ struct SKALD_API FSkaldEndAction
     UPROPERTY(SaveGame)
     bool bEngineering = false;
     UPROPERTY(SaveGame)
+    int32 BeforeArrival = INDEX_NONE;
+    UPROPERTY(SaveGame)
+    int32 SearchDie = 0;
+    UPROPERTY(SaveGame)
+    int32 RarityDie = 0;
+    UPROPERTY(SaveGame)
+    int32 TableDie = 0;
+    UPROPERTY(SaveGame)
+    int32 Rerolls = 0;
+    UPROPERTY(SaveGame)
+    int32 Discovery = 0;
+    UPROPERTY(SaveGame)
     FSkaldStores Cargo;
 };
 
@@ -488,10 +504,14 @@ struct SKALD_API FSkaldCampaignSeat
     bool bOpensRound = false;
     UPROPERTY(SaveGame)
     TArray<FSkaldEndAction> EndActions;
+    UPROPERTY(SaveGame)
+    int32 EligibleRelics = 0;
+    UPROPERTY(SaveGame)
+    bool bChoosingRelics = false;
 
     int32 Fortifiable(int32 Site, int32 Mobile) const
     {
-        return Version == 1 ? SkaldCampaign::Available(EndActions, Site, Mobile) : Mobile;
+        return Version == 1 ? SkaldRelics::Outgoing(EndActions, Site, Mobile) : Mobile;
     }
 };
 
@@ -600,6 +620,23 @@ struct SKALD_API FSkaldUnrest
     int32 BoardDie = 0;
 };
 
+USTRUCT()
+struct SKALD_API FSkaldRelics
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    int32 Held = 0;
+    UPROPERTY(SaveGame)
+    int32 Retired = 0;
+    UPROPERTY(SaveGame)
+    int32 Attempts = 0;
+    UPROPERTY(SaveGame)
+    bool bDiscovered = false;
+
+    int32 Used() const { return bDiscovered ? 2 : Attempts; }
+    void ChangeOwner() { Attempts = 0; bDiscovered = false; }
+};
+
 USTRUCT(BlueprintType)
 struct SKALD_API FS_Territory
 {
@@ -629,6 +666,8 @@ struct SKALD_API FS_Territory
     FSkaldUnrest Unrest;
     UPROPERTY(SaveGame)
     FSkaldStores Equipment;
+    UPROPERTY(SaveGame)
+    FSkaldRelics Relics;
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     TArray<int32> AdjacentIDs;

@@ -875,6 +875,10 @@ public:
   void ClientEngineeringMessage(const FString &Message);
   UFUNCTION(Server, Reliable)
   void ServerResolveRevolt(int32 Site, int32 Turn, ESkaldFaction Choice);
+  UFUNCTION(Server, Reliable)
+  void ServerSearchArtifact(int32 SiteId, int32 Turn, int32 ExpectedActions);
+  UFUNCTION(Server, Reliable)
+  void ServerOfferArtifacts(int32 Turn, int32 Mask);
   UFUNCTION(Client, Reliable)
   void ClientRevolutionaries(int32 Site, int32 Turn, const FString &Name, int32 Points,
                             const TArray<ESkaldFaction> &Options);

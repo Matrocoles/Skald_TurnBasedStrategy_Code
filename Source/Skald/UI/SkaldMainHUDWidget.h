@@ -689,6 +689,9 @@ protected:
   int32 CouncilDestination = INDEX_NONE;
   int32 CouncilPoints = 0;
   int32 CouncilOrder = INDEX_NONE;
+  int32 RelicSelection = 0;
+  int32 RelicIndex = 0;
+  bool bReliquary = false;
   SkaldWorks::Stock Packed;
   void BuildOverviewLayout();
   void TickOverview(const FVector2D &Viewport, float Seconds);

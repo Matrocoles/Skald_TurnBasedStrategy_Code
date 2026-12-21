@@ -2903,6 +2903,7 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     Territory->ArmyUnits = TerrData.ArmyUnits;
     Territory->Unrest = TerrData.Unrest;
     Territory->Equipment = TerrData.Equipment;
+    Territory->Relics = TerrData.Relics;
     Territory->bAtlasRules = TerrData.bAtlasRules;
     if (TerrData.bAtlasRules) Territory->TerritoryName = TerrData.TerritoryName;
     Territory->bIsCapital = TerrData.IsCapital;
@@ -4380,6 +4381,7 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
       TerrData.ArmyUnits = Territory->ArmyUnits;
     TerrData.Unrest = Territory->Unrest;
     TerrData.Equipment = Territory->Equipment;
+    TerrData.Relics = Territory->Relics;
     TerrData.bAtlasRules = Territory->bAtlasRules;
       TerrData.ContinentID = Territory->ContinentID;
       TerrData.Location = Territory->GetActorLocation();

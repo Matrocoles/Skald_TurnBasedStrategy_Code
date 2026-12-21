@@ -566,7 +566,7 @@ void USkaldMainHUDWidget::UpdatePhaseBanner(ETurnPhase InPhase) {
       ShowSelectionPromptMessage(Prompt);
     } else if (CurrentPhase == ETurnPhase::EndActions) {
       ShowSelectionPromptMessage(NSLOCTEXT("SkaldHUD", "FortifyPrompt",
-          "Build at a capital or fortify a friendly territory. You may end your turn early."));
+          "War Council   /   Build or search for artifacts. Fortify to move troops and cargo."));
     } else if (IsFortificationPhase(CurrentPhase)) {
       const FText Prompt = ResolveSelectionPromptText(
           SkaldSelectionPromptKeys::MovementPrompt,
