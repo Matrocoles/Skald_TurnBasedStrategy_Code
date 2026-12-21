@@ -117,6 +117,7 @@ bool ASkaldGameMode::DealTabletop() {
     Board[I]->RefreshAppearance();
     Board[I]->ForceNetUpdate();
   }
+  WorldMap->ApplyPrintedAtlas();
   return true;
 }
 

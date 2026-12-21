@@ -280,6 +280,13 @@ FVector2D ASkald_PlayerCharacter::GetLockedOverviewPitchRange() const
         return FVector2D(ClampedMin, ClampedMax);
 }
 
+void ASkald_PlayerCharacter::FacePrintedNorth(FVector Direction)
+{
+        if (!IsLocallyControlled() || bBattleCameraActive || OverviewDiceCameraState.bActive ||
+            Direction.IsNearlyZero() || Direction.ContainsNaN()) return;
+        DesiredOverviewRotation.Yaw = Direction.Rotation().Yaw;
+}
+
 void ASkald_PlayerCharacter::InitializeOverviewCamera()
 {
         RefreshOverviewPivot();

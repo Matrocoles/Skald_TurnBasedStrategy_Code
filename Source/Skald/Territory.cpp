@@ -234,6 +234,7 @@ void ATerritory::GetLifetimeReplicatedProps(
   DOREPLIFETIME(ATerritory, AdjacentTerritories);
   DOREPLIFETIME(ATerritory, ArmyUnits);
   DOREPLIFETIME(ATerritory, bAtlasRules);
+  DOREPLIFETIME(ATerritory, bPrintedAnchor);
   DOREPLIFETIME(ATerritory, Unrest);
   DOREPLIFETIME(ATerritory, Equipment);
   DOREPLIFETIME(ATerritory, Relics);

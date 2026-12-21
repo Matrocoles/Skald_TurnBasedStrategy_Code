@@ -638,6 +638,10 @@ bool USkaldMainHUDWidget::EnsureOverviewCard() {
   Lines->AddChild(OverviewTitle);
   Lines->AddChild(OverviewOwner);
   Lines->AddChild(OverviewArmy);
+  OverviewLinks = OverviewLine(WidgetTree, 15, FLinearColor(1.f,.8f,.46f));
+  OverviewLinks->SetWrapTextAt(350.f);
+  OverviewLinks->SetVisibility(ESlateVisibility::Collapsed);
+  Lines->AddChild(OverviewLinks);
   ChoiceBounds = WidgetTree->ConstructWidget<USizeBox>();
   ChoiceBounds->SetMaxDesiredHeight(224.f);
   RetreatChoices = WidgetTree->ConstructWidget<UScrollBox>();
@@ -666,6 +670,7 @@ void USkaldRetreatChoiceButton::Choose() {
 }
 
 void USkaldMainHUDWidget::ShowRetreatChoices() {
+  if (OverviewLinks) OverviewLinks->SetVisibility(ESlateVisibility::Collapsed);
   const bool bHasCard = EnsureOverviewCard();
   if (bHasCard) {
     RetreatChoices->ClearChildren();

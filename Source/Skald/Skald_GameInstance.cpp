@@ -702,7 +702,8 @@ bool USkaldGameInstance::RestoreWorldFromSnapshot(UWorld *InWorldContext) {
   }
 
   if (WorldMap->Territories.Num() == 0) {
-    if (!WorldMap->GenerateTerritoriesFromTable()) {
+    if (!WorldMap->GenerateTerritoriesFromTable(SnapshotSource->ContainsByPredicate(
+        [](const FS_Territory& Site){ return Site.bAtlasRules; }))) {
       UE_LOG(LogSkald, Error,
              TEXT("GameInstance RestoreWorldFromSnapshot failed: Unable to generate territories."));
       return false;
@@ -841,6 +842,7 @@ bool USkaldGameInstance::RestoreWorldFromSnapshot(UWorld *InWorldContext) {
   for (const FS_Territory &Snapshot : *SnapshotSource) {
     WorldMap->SpawnedLocations.Add(Snapshot.TerritoryID, Snapshot.Location);
   }
+  WorldMap->ApplyPrintedAtlas();
 
   if (SnapshotSource == &PendingSnapshot &&
       CachedWorldMapTerritories.Num() == 0) {

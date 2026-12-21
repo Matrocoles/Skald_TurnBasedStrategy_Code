@@ -44,6 +44,16 @@ public:
 };
 
 UCLASS()
+class USkaldMapTokenButton : public UButton {
+  GENERATED_BODY()
+public:
+  TWeakObjectPtr<APlayerController> Viewer;
+  TWeakObjectPtr<ATerritory> Holding;
+  UFUNCTION()
+  void Inspect();
+};
+
+UCLASS()
 class USkaldCouncilButton : public UButton {
   GENERATED_BODY()
 public:
@@ -685,6 +695,8 @@ protected:
   UButton *VoyageToggle = nullptr;
   UPROPERTY(Transient)
   UButton *AutoToggle = nullptr;
+  UPROPERTY(Transient)
+  UButton *NorthToggle = nullptr;
   bool bChartOpen = false;
   bool bConfirmScuttle = false;
   int32 SailingPoints = 1;
@@ -728,6 +740,8 @@ protected:
   struct FMapTag {
     TWeakObjectPtr<ATerritory> Territory;
     TWeakObjectPtr<class UBorder> Plate;
+    TWeakObjectPtr<USkaldMapTokenButton> Token;
+    bool bPrinted = false;
     TWeakObjectPtr<UTextBlock> Caption;
     int32 Units = 0;
     bool bDetailed = false;
@@ -752,6 +766,8 @@ protected:
   UTextBlock *OverviewOwner = nullptr;
   UPROPERTY(Transient)
   UTextBlock *OverviewArmy = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock *OverviewLinks = nullptr;
   UPROPERTY(Transient)
   class UScrollBox *RetreatChoices = nullptr;
   UPROPERTY(Transient)

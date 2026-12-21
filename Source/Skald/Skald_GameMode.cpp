@@ -2964,6 +2964,8 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
     }
   }
 
+  if (WorldMap) WorldMap->ApplyPrintedAtlas();
+
   if (WorldMap && LoadedGame->WorldState.SelectedTerritoryId != INDEX_NONE) {
     if (ATerritory *Selected =
             WorldMap->GetTerritoryById(LoadedGame->WorldState.SelectedTerritoryId)) {

@@ -79,6 +79,9 @@ public:
     bool bAtlasRules = false;
 
     UPROPERTY(Replicated)
+    bool bPrintedAnchor = false;
+
+    UPROPERTY(Replicated)
     FSkaldUnrest Unrest;
     UPROPERTY(Replicated)
     FSkaldStores Equipment;
