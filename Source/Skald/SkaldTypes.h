@@ -198,6 +198,8 @@ struct SKALD_API FS_BattlePayload
 
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     bool IsCapitalAttack = false;
+    UPROPERTY()
+    bool bOceanLanding = false;
     // Reserved at origin until battle return. INDEX_NONE for legacy attacks and revolts.
     UPROPERTY()
     int32 AssaultLadderToken = INDEX_NONE;
@@ -248,6 +250,7 @@ inline uint32 GetTypeHash(const FS_BattlePayload& Payload)
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.bAttackerIsAI));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.bDefenderIsAI));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.IsCapitalAttack));
+    if (Payload.bOceanLanding) Hash = HashCombine(Hash, ::GetTypeHash(Payload.bOceanLanding));
     if (Payload.AssaultLadderToken != INDEX_NONE)
         Hash = HashCombine(Hash, ::GetTypeHash(Payload.AssaultLadderToken));
     Hash = HashCombine(Hash, ::GetTypeHash(Payload.TreasureFlag));
@@ -480,6 +483,8 @@ struct SKALD_API FSkaldEndAction
     UPROPERTY(SaveGame)
     bool bEngineering = false;
     UPROPERTY(SaveGame)
+    bool bOcean = false;
+    UPROPERTY(SaveGame)
     int32 BeforeArrival = INDEX_NONE;
     UPROPERTY(SaveGame)
     int32 SearchDie = 0;
@@ -491,6 +496,22 @@ struct SKALD_API FSkaldEndAction
     int32 Rerolls = 0;
     UPROPERTY(SaveGame)
     int32 Discovery = 0;
+    UPROPERTY(SaveGame)
+    FSkaldStores Cargo;
+};
+
+USTRUCT()
+struct SKALD_API FSkaldFleet
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    int32 From = 0;
+    UPROPERTY(SaveGame)
+    int32 To = 0;
+    UPROPERTY(SaveGame)
+    int32 Points = 0;
+    UPROPERTY(SaveGame)
+    int32 Die = 0;
     UPROPERTY(SaveGame)
     FSkaldStores Cargo;
 };
@@ -516,6 +537,8 @@ struct SKALD_API FSkaldCampaignSeat
     int32 EligibleRelics = 0;
     UPROPERTY(SaveGame)
     bool bChoosingRelics = false;
+    UPROPERTY(SaveGame)
+    FSkaldFleet Fleet;
 
     int32 Fortifiable(int32 Site, int32 Mobile) const
     {

@@ -71,6 +71,7 @@ public:
    *  the active player into the attack phase. */
   UFUNCTION(BlueprintCallable, Category = "Turn")
   void BeginAttackPhase();
+  void ResolveLanding();
 
   /** Move to the next phase in the turn sequence. */
   UFUNCTION(BlueprintCallable, Category = "Turn")

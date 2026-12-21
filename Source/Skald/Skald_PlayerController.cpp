@@ -1,4 +1,5 @@
 #include "Skald_PlayerController.h"
+#include "Maritime.h"
 #include "UI/OpeningChoiceWidget.h"
 #include "UI/RevoltChoiceWidget.h"
 #include "CampaignDeployment.h"
@@ -4463,7 +4464,8 @@ bool ASkaldPlayerController::ValidateAttack(int32 FromID, int32 ToID,
     return false;
   }
 
-  if (!WorldMap->AreTerritoriesAdjacent(Source, Target)) {
+  if (!WorldMap->AreTerritoriesAdjacent(Source, Target) &&
+      !(PS->Campaign.Version == 1 && SkaldSea::Between(Source,Target) == SkaldSea::Route::Ocean)) {
     if (OutError) {
       *OutError = TEXT("Cannot attack non-adjacent territory");
     }
@@ -4477,6 +4479,18 @@ bool ASkaldPlayerController::ValidateAttack(int32 FromID, int32 ToID,
     return false;
   }
 
+  if (PS->Campaign.Version == 1) {
+    const auto Route = SkaldSea::Between(Source, Target);
+    if (Route != SkaldSea::Route::Inland && SkaldSea::Boats(Source) < SkaldSea::Required(ArmySent)) {
+      if (OutError) *OutError = FString::Printf(TEXT("Embark %d points with %d boats at %s. Each carries 20."),
+          ArmySent, SkaldSea::Required(ArmySent), *Source->TerritoryName);
+      return false;
+    }
+    if (Route == SkaldSea::Route::Ocean && PS->Campaign.Fleet.Points) {
+      if (OutError) *OutError = TEXT("A fleet is already crossing the great ocean.");
+      return false;
+    }
+  }
   if (PS->Campaign.Version == 1 && Target->bIsCapital) {
     const auto Stock = Source->Equipment.Read();
     if (!Stock.CanAssault(ArmySent)) {
@@ -4535,6 +4549,8 @@ bool ASkaldPlayerController::ValidateMoveRequest(
   }
 
   TArray<ATerritory *> Path;
+  if (PS->Campaign.Version == 1 && SkaldSea::Between(OutSource,OutTarget) == SkaldSea::Route::Ocean)
+    return true;
   if (!WorldMap->FindPath(OutSource, OutTarget, Path) || Path.Num() < 2) {
     OutError =
         TEXT("Selected territories must be connected by a friendly path");
@@ -4623,6 +4639,19 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
     }
     const int32 LadderToken = Target->bIsCapital && AttackerPS && AttackerPS->Campaign.Version == 1
         ? Source->Equipment.Read().LadderToken() : INDEX_NONE;
+    if (AttackerPS && AttackerPS->Campaign.Version == 1 &&
+        SkaldSea::Between(Source,Target) == SkaldSea::Route::Ocean) {
+      FSkaldStores Hold;
+      SkaldWorks::Stock Load;
+      if (LadderToken >= 0) Load.Qty[LadderToken] = 1;
+      Hold.Write(Load);
+      Hold.Artifacts = Source->Relics.Held;
+      if (!SkaldSea::Embark(AttackerPS, Source, Target, ArmySent, Hold, false))
+        NotifyActionError(TEXT("The fleet needs enough boats and mobile escorts."));
+      else ClientEngineeringMessage(FString::Printf(TEXT("Sailing for %s  /  %d troops  /  D10 next turn"),
+          *Target->TerritoryName, ArmySent));
+      return;
+    }
     if (Neutral && Target->bIsCapital && Target->ArmyUnits == 0) {
       auto OriginStock = Source->Equipment.Read();
       auto TargetStock = Target->Equipment.Read();
@@ -4948,7 +4977,9 @@ void ASkaldPlayerController::ResolveFortification(
   const int32 RemainingMoves = TurnManager->GetMovementActionsRemaining(PlayerID);
   FString SuccessMessage;
   if (TurnManager->GetCurrentPhase() == ETurnPhase::EndActions) {
-    SuccessMessage = FString::Printf(TEXT("Fortified. Actions left: %d"), RemainingMoves);
+    SuccessMessage = SkaldSea::Between(Source,Target) == SkaldSea::Route::Ocean ?
+        FString::Printf(TEXT("Fleet underway. D10 next turn. Actions left: %d"), RemainingMoves) :
+        FString::Printf(TEXT("Fortified. Actions left: %d"), RemainingMoves);
   } else if (RemainingMoves > 0) {
     SuccessMessage =
         FString::Printf(TEXT("Troops moved. %d movement%s remaining this phase."),
@@ -4972,6 +5003,56 @@ void ASkaldPlayerController::ServerBuildSiege_Implementation(
   if (!Mode || Mode->BuildSiegeForPlayer(this, TerritoryID, SiegeType, Error) == 0) {
     NotifyActionError(Error);
   }
+}
+
+void ASkaldPlayerController::ServerScuttle_Implementation(int32 SiteId, int32 ExpectedTurn, int32 ExpectedBoats) {
+  auto *PS = GetPlayerState<ASkaldPlayerState>();
+  if (!PS || PS->IsEliminated || PS->Campaign.Version != 1 || PS->Campaign.Turn != ExpectedTurn ||
+      !TurnManager || TurnManager->GetActiveController() != this || !TurnManager->CanAcceptStrategicCommand() ||
+      TurnManager->GetCurrentPhase() != ETurnPhase::EndActions) return;
+  auto *Map = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(GetWorld(), AWorldMap::StaticClass()));
+  auto *Site = Map ? Map->GetTerritoryById(SiteId) : nullptr;
+  if (!Site || Site->OwningPlayer != PS || ExpectedBoats <= 0 || SkaldSea::Boats(Site) != ExpectedBoats) return;
+  auto Stock = Site->Equipment.Read();
+  --Stock.Qty[SkaldWorks::Boat];
+  Site->Equipment.Write(Stock);
+  Site->ForceNetUpdate();
+  ClientEngineeringMessage(FString::Printf(TEXT("Boat scuttled at %s   /   %d remain"), *Site->TerritoryName, ExpectedBoats-1));
+}
+
+void ASkaldPlayerController::ServerAutoDeploy_Implementation(int32 ExpectedTurn, bool bSetup) {
+  auto *PS = GetPlayerState<ASkaldPlayerState>();
+  if (!PS || PS->IsEliminated || !TurnManager || TurnManager->GetActiveController() != this ||
+      PS->DeployableUnits <= 0 || ExpectedTurn != PS->Campaign.Turn || !IsMyTurn()) return;
+  if (bSetup) {
+    if (PS->bTabletopSetup && TurnManager->GetCurrentPhase() == ETurnPhase::ArmyPlacement)
+      if (auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>()) Mode->AutoPlace(this);
+    return;
+  }
+  if (PS->bTabletopSetup || PS->Campaign.Version != 1 ||
+      TurnManager->GetCurrentPhase() != ETurnPhase::Reinforcement ||
+      !TurnManager->CanAcceptStrategicCommand()) return;
+  auto *Map = Cast<AWorldMap>(UGameplayStatics::GetActorOfClass(GetWorld(), AWorldMap::StaticClass()));
+  if (!Map) return;
+  // Allocate only the reserve. Re-evaluate garrison obligations after each grant.
+  while (PS->DeployableUnits > 0) {
+    ATerritory *Best = nullptr;
+    int32 Grant = 0;
+    for (ATerritory *Site : Map->Territories) {
+      const int32 Allowed = SkaldCampaign::DeploymentLimit(Map, PS, Site);
+      if (Allowed > 0 && (!Best || Site->ArmyUnits < Best->ArmyUnits ||
+          (Site->ArmyUnits == Best->ArmyUnits && Site->TerritoryID < Best->TerritoryID))) {
+        Best = Site;
+        Grant = FMath::Min(Allowed, 5);
+      }
+    }
+    if (!Best || Best->ArmyUnits > MAX_int32 - Grant) break;
+    const int32 Before = PS->DeployableUnits;
+    ServerDeployUnits_Implementation(Best->TerritoryID, Grant);
+    if (PS->DeployableUnits >= Before) break;
+    Best->ForceNetUpdate();
+  }
+  PS->ForceNetUpdate();
 }
 
 void ASkaldPlayerController::ServerDeployUnits_Implementation(int32 TerritoryID,

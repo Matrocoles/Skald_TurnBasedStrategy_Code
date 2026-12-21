@@ -78,6 +78,7 @@ public:
   bool InTabletopOpening() const { return Opening != EOpening::None; }
   void ChooseFirst(ASkaldPlayerController *Caller, bool bCampaign, bool bSelf);
   bool PlaceBatch(ASkaldPlayerController *Caller, ATerritory *Territory, int32 Amount);
+  void AutoPlace(ASkaldPlayerController *Caller);
 
   /** Populate a save game object with the current match state. */
   UFUNCTION(BlueprintCallable, Category = "SaveGame")
@@ -259,6 +260,7 @@ private:
   void PromptOpeningChoice();
   void BeginBatch(ASkaldPlayerController *Player);
   void PlaceComputerBatch();
+  TSet<TWeakObjectPtr<ASkaldPlayerController>> AutoPlacing;
   void FinishBatches();
 
   /** Controller that opened army placement with the highest initiative roll. */

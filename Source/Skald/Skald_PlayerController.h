@@ -991,6 +991,11 @@ public:
   /** Server-side processing of a unit deployment. */
   UFUNCTION(Server, Reliable)
   void ServerDeployUnits(int32 TerritoryID, int32 Amount);
+  UFUNCTION(Server, Reliable)
+  void ServerAutoDeploy(int32 ExpectedTurn, bool bSetup);
+  UFUNCTION(Server, Reliable)
+  void ServerScuttle(int32 SiteId, int32 ExpectedTurn, int32 ExpectedBoats);
+
 
   void HandleOverviewTerritoryPress(ATerritory *Territory);
 

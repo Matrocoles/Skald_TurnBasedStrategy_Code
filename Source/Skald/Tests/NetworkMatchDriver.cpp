@@ -2,6 +2,8 @@
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
+#include "Maritime.h"
+
 #include "Containers/Ticker.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
@@ -143,6 +145,7 @@ struct FNetworkMatchDriver
     int32 ExpectedDeployableUnits = INDEX_NONE;
     int32 ExpectedGarrison = 0;
     bool bFinishedPlacement = false;
+    bool bAutoRequested = false;
     int32 LastChoice = 0;
     double NextRevoltInput = 0.0;
     int32 LastBatchReserve = INDEX_NONE;
@@ -1436,7 +1439,7 @@ struct FNetworkMatchDriver
                 {
                     if (!Adj || Adj->OwningPlayer != &Player || Adj->bIsCapital || !Adj->MobilePoints()) continue;
                     TArray<ATerritory*> Route;
-                    if (!Map.FindPath(Capital, Adj, Route) || Route.Num() < 2) continue;
+                    if (!Map.FindTransportPath(Capital, Adj, Route, 1, 0) || Route.Num() < 2) continue;
                     for (ATerritory* Second : Map.Territories)
                     {
                         if (!Second || Second == Capital || !Second->bIsCapital || Second->OwningPlayer != &Player) continue;
@@ -1652,7 +1655,7 @@ struct FNetworkMatchDriver
                 for (ATerritory* Target : Source->AdjacentTerritories)
                 {
                     if (!IsValid(Target) || Target->OwningPlayer != &Player ||
-                        Target->bIsCapital || Target->MobilePoints() < 1) continue;
+                        Target->bIsCapital || Target->MobilePoints() < 1 || !SkaldSea::CanSail(Source,Target,3)) continue;
                     FortifySource = Source->TerritoryID;
                     FortifyTarget = Target->TerritoryID;
                     FortifySourceStart = Source->ArmyUnits;
@@ -1738,7 +1741,7 @@ struct FNetworkMatchDriver
                     for (ATerritory* Field : Map->Territories) {
                         TArray<ATerritory*> Route;
                         if (!Field || Field->OwningPlayer!=ActiveSeat || Field->bIsCapital || !Field->MobilePoints() ||
-                            !Map->FindPath(Capital,Field,Route) || Route.Num()<2) continue;
+                            !Map->FindTransportPath(Capital,Field,Route,1,0) || Route.Num()<2) continue;
                         Capital->Relics.Held = ActiveSeat->Campaign.bOpensRound ? 1 : 2;
                         Capital->ForceNetUpdate();
                         StockedSeats.Add(State.ActivePlayerId);
@@ -1833,7 +1836,7 @@ struct FNetworkMatchDriver
     // opening. All subsequent revolt checks, choices and battles use public RPCs.
     bool CanWithdrawTo(const ATerritory& Site, const ATerritory& Other) const
     {
-        return (Site.bIsCapital || !Other.bIsCapital) &&
+        return SkaldSea::Between(&Site,&Other) == SkaldSea::Route::Inland && (Site.bIsCapital || !Other.bIsCapital) &&
             !(Site.TerritoryName == TEXT("Frayton") && Other.TerritoryName == TEXT("Killbrooke")) &&
             !(Site.TerritoryName == TEXT("Killbrooke") && Other.TerritoryName == TEXT("Frayton"));
     }
@@ -2335,6 +2338,17 @@ struct FNetworkMatchDriver
                 LastBatchReserve = Player->DeployableUnits;
                 const int32 BatchAmount = SkaldTotalWar::BatchLimit(LastBatchReserve);
                 ExpectedGarrison = Rally->ArmyUnits + BatchAmount;
+                // Leave the first manual order intact, then opt into all remaining alternating batches.
+                if (FParse::Param(FCommandLine::Get(), TEXT("SkaldAutoDeploy")) &&
+                    LastBatchReserve < SkaldTotalWar::Reserve)
+                {
+                    if (!bAutoRequested)
+                    {
+                        PC.ServerAutoDeploy(Player->Campaign.Turn,true);
+                        bAutoRequested = true;
+                    }
+                    return;
+                }
                 PC.ServerDeployUnits(DeploymentTerritoryId,BatchAmount);
                 return;
             }
@@ -2363,6 +2377,10 @@ struct FNetworkMatchDriver
                     LastGrant = Player->DeployableUnits;
                     LastGrantTurn = Player->Campaign.Turn;
                     NextGrantAttempt = FPlatformTime::Seconds() + 3.;
+                    if (FParse::Param(FCommandLine::Get(), TEXT("SkaldAutoDeploy"))) {
+                        PC.ServerAutoDeploy(Player->Campaign.Turn,false);
+                        return;
+                    }
                     PC.ServerDeployUnits(Capital->TerritoryID,SkaldCampaign::DeploymentLimit(*Map,Player,Capital));
                     return;
                 }
@@ -2548,9 +2566,10 @@ struct FNetworkMatchDriver
                             {
                                 continue;
                             }
+                            if (!SkaldSea::CanSail(Source,Target,Source->MobilePoints())) continue;
                             const bool bOffersRetreat = Target->AdjacentTerritories.ContainsByPredicate(
                                 [Target](const ATerritory* Adjacent) {
-                                    return Adjacent && Adjacent != Target && Adjacent->TerritoryID > 0 &&
+                                    return Adjacent && Adjacent != Target && SkaldSea::CanSail(Target,Adjacent,Target->ArmyUnits) && Adjacent->TerritoryID > 0 &&
                                         Adjacent->OwningPlayer == Target->OwningPlayer;
                                 });
                             if (Target->bIsCapital && Player->Campaign.Version == 1 &&
@@ -2635,8 +2654,8 @@ struct FNetworkMatchDriver
                             continue;
                         }
                         const auto* Destination = Source->AdjacentTerritories.FindByPredicate(
-                            [Player](const ATerritory* Neighbor) {
-                                return Neighbor && Neighbor->OwningPlayer == Player &&
+                            [Player,Source](const ATerritory* Neighbor) {
+                                return Neighbor && SkaldSea::CanSail(Source,Neighbor,Source->MobilePoints()) && Neighbor->OwningPlayer == Player &&
                                     Neighbor->AdjacentTerritories.ContainsByPredicate([Player](const ATerritory* Border) {
                                         return Border && Border->OwningPlayer && Border->OwningPlayer != Player;
                                     });
@@ -2700,6 +2719,7 @@ struct FNetworkMatchDriver
                         }
                         if (Target->bIsCapital && Player->Campaign.Version == 1 &&
                             !Source->Equipment.Read().CanAssault(Source->MobilePoints())) continue;
+                        if (!SkaldSea::CanSail(Source,Target,Source->MobilePoints())) continue;
                         bRequestedAttack = true;
                         PC.ServerHandleAttack(Source->TerritoryID, Target->TerritoryID, Source->MobilePoints(), false);
                         UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AttackRequested From=%d To=%d"),

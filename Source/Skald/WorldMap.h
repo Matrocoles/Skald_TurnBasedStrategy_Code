@@ -145,6 +145,8 @@ public:
   UFUNCTION(BlueprintCallable, Category = "WorldMap")
   bool FindPath(ATerritory *From, ATerritory *To,
                 TArray<ATerritory *> &OutPath) const;
+  bool FindTransportPath(ATerritory *From, ATerritory *To, TArray<ATerritory *> &OutPath,
+                         int32 Points, int32 CarriedBoats) const;
 
   /** Move units between territories. */
   UFUNCTION(BlueprintCallable, Category = "WorldMap")

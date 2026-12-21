@@ -2,6 +2,10 @@
 
 Updated 21 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## U02.5 candidate on codex/skald-u025-maritime
+
+See [Voyages and Auto Deploy](U02-5-Maritime.md) for scope and integration checks. U02.4.1 remains the last Unreal-validated baseline.
+
 ## Current development status
 
 SKALD: The Conquest of Realms is a medieval fantasy territorial strategy game with tactical battles and server-authoritative physical dice. The approved goal is one tabletop ruleset with a digital implementation in Unreal Engine 5.5.4. The current local UE 5.5.4 editor build succeeds. U02.4.1 adds tactical artifact carrier planning, active/passive custody, artifact effects, drop and pickup, and campaign reconciliation. Both rendered natural revolt and artifact conquest scenarios, both Engineering transport scenarios, previous artifacts/Engineering/campaign regressions, and standalone postbattle save/relaunch passed. Full rules parity and complete-match certification remain open.

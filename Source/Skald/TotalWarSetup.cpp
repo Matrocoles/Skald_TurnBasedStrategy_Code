@@ -199,15 +199,24 @@ void ASkaldGameMode::BeginBatch(ASkaldPlayerController *Player) {
             SkaldTotalWar::BatchLimit(PS->DeployableUnits), PS->DeployableUnits) :
         FString::Printf(TEXT("%s is deploying"), *PS->GetResolvedPlayerName()));
   }
-  if (PS->bIsAI)
+  if (PS->bIsAI || AutoPlacing.Contains(Player))
     GetWorldTimerManager().SetTimer(OpeningTimer, this, &ASkaldGameMode::PlaceComputerBatch, .45f, false);
   else Player->StartTurn();
+}
+
+void ASkaldGameMode::AutoPlace(ASkaldPlayerController *Caller) {
+  if (!HasAuthority() || !Caller || Opening != EOpening::Placement ||
+      Caller != PlacingPlayer.Get() || AutoPlacing.Contains(Caller)) return;
+  AutoPlacing.Add(Caller);
+  if (auto *Side = Caller->GetPlayerState<ASkaldPlayerState>())
+    UE_LOG(LogTemp, Display, TEXT("SKALD_AUTO setup %d reserve %d"), Side->GetStablePlayerId(), Side->DeployableUnits);
+  PlaceComputerBatch();
 }
 
 void ASkaldGameMode::PlaceComputerBatch() {
   auto *PC = PlacingPlayer.Get();
   auto *PS = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
-  if (!PS || !PS->bIsAI || Opening != EOpening::Placement) return;
+  if (!PS || (!PS->bIsAI && !AutoPlacing.Contains(PC)) || Opening != EOpening::Placement) return;
   ATerritory *Best = nullptr;
   int32 High = MIN_int32;
   for (ATerritory *T : WorldMap->Territories) {
@@ -248,6 +257,7 @@ bool ASkaldGameMode::PlaceBatch(ASkaldPlayerController *Caller, ATerritory *T, i
 }
 
 void ASkaldGameMode::FinishBatches() {
+  AutoPlacing.Reset();
   Opening = EOpening::CampaignRoll;
   for (ATerritory *T : WorldMap->Territories) {
     if (!T->bIsCapital) continue;

@@ -1,0 +1,143 @@
+#include "SkaldSaveGame.h"
+#include "Maritime.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Kismet/GameplayStatics.h"
+#include "Misc/AutomationTest.h"
+#include "SkaldSaveGameLibrary.h"
+#include "Skald_GameInstance.h"
+#include "Skald_GameMode.h"
+#include "Skald_GameState.h"
+#include "Skald_PlayerController.h"
+#include "Skald_PlayerState.h"
+#include "Skald_TurnManager.h"
+#include "Territory.h"
+#include "WorldMap.h"
+#include "Tests/SkaldAutomationTestHelpers.h"
+#include "Tests/SkaldGameModeAutomationAccessor.h"
+#include "Tests/TurnManagerTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldSeaSaveTest,
+    "Skald.Campaign.Maritime.Save",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldSeaSaveTest::RunTest(const FString&) {
+  auto* Save = NewObject<USkaldSaveGame>();
+  Save->GameFlow.bTurnsStarted = true;
+  Save->GameFlow.CurrentPhase = ETurnPhase::EndActions;
+  Save->GameFlow.TurnOrder.AddDefaulted_GetRef().PlayerId = 42;
+  auto& Player = Save->Players.AddDefaulted_GetRef();
+  Player.PlayerID = 42;
+  Player.Resources = 0;
+  Player.DeployableUnits = 0;
+  Player.Campaign.Version = Player.Campaign.Turn = 1;
+  for (int32 Id : {1, 2}) {
+    auto& Site = Save->Territories.AddDefaulted_GetRef();
+    Site.TerritoryID = Id;
+    Site.OwnerPlayerID = 42;
+    Site.IsCapital = Id == 1;
+    Site.bAtlasRules = true;
+    Site.ArmyUnits = 12;
+  }
+  FText Error;
+  Save->SaveSchemaVersion = USkaldSaveGame::CurrentSchemaVersion;
+  Save->Territories[0].IsCapital = false;
+  Save->Territories[0].TerritoryName = TEXT("Frayton");
+  Save->Territories[1].TerritoryName = TEXT("Killbrooke");
+  auto& Fleet = Player.Campaign.Fleet;
+  Fleet.From = 1;
+  Fleet.To = 2;
+  Fleet.Points = 21;
+  SkaldWorks::Stock Load;
+  Load.Qty[SkaldWorks::Boat] = 2;
+  Fleet.Cargo.Write(Load);
+  Fleet.Cargo.Artifacts = 4;
+  auto& Order = Player.Campaign.EndActions.AddDefaulted_GetRef();
+  Order.bOcean = true;
+  Order.TerritoryID = 2;
+  TestTrue(TEXT("Fleet at sea"), USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error));
+  Save->Territories[0].Relics.Held = 4;
+  TestFalse(TEXT("Duplicate custody"), USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error));
+  Save->Territories[0].Relics.Held = 0;
+  Fleet.Points = 41;
+  TestFalse(TEXT("Exceeded capacity"), USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error));
+  Fleet.Points = 21;
+  Fleet.To = 1;
+  TestFalse(TEXT("Invalid endpoint"), USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error));
+  return true;
+}
+
+#if WITH_EDITOR
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldSeaAuthorityTest,
+    "Skald.Campaign.Maritime.Authority",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldSeaAuthorityTest::RunTest(const FString&) {
+  Skald::Tests::FScopedAutomationTestWorld Fixture;
+  UWorld* World = Fixture.Get();
+  if (!TestNotNull(TEXT("World"), World)) return false;
+  auto* Mode = World->SpawnActor<ASkaldGameMode>();
+  Skald::Tests::AttachGameModeToWorld(World, Mode);
+  auto* Turns = World->SpawnActor<ATurnManager>();
+  auto* State = Mode->GetGameState<ASkaldGameState>();
+  auto* Active = World->SpawnActor<ASkaldPlayerController>();
+  auto* Rival = World->SpawnActor<ASkaldPlayerController>();
+  for (auto* Controller : {Active, Rival}) {
+    auto* Player = World->SpawnActor<ASkaldPlayerState>();
+    Controller->PlayerState = Player;
+    Player->SetOwner(Controller);
+    Player->SetPlayerId(Controller == Active ? 101 : 202);
+    Player->Faction = Controller == Active ? ESkaldFaction::Human : ESkaldFaction::Orc;
+    Player->Campaign.Version = 1;
+    Player->Campaign.Turn = 2;
+    State->AddPlayerState(Player);
+    Turns->RegisterController(Controller);
+  }
+  auto* Owner = Active->GetPlayerState<ASkaldPlayerState>();
+  auto* Map = World->SpawnActor<AWorldMap>();
+  for (int32 Id=1; Id<=6; ++Id) {
+    auto* Site = World->SpawnActor<ATerritory>();
+    Site->TerritoryID = Id;
+    Site->OwningPlayer = Id == 5 ? Rival->GetPlayerState<ASkaldPlayerState>() : Owner;
+    Site->ArmyUnits = 35;
+    Site->bIsCapital = Id != 4;
+    Site->bAtlasRules = true;
+    Map->Territories.Add(Site);
+  }
+  FSkaldGameModeAutomationAccessor::SetMatchWorld(*Mode, Map, Turns);
+  auto* Game = World->GetGameInstance<USkaldGameInstance>();
+  Game->SavedTurnIndex = 0;
+  Game->SavedTurnPlayerId = Owner->GetStablePlayerId();
+  Game->SavedTurnPhase = ETurnPhase::EndActions;
+  Game->bResumeTurns = true;
+  if (!TestTrue(TEXT("Restore end phase"), Turns->AttemptResumeSavedTurnState())) return false;
+  auto* From = Map->GetTerritoryById(1);
+  auto* To = Map->GetTerritoryById(2);
+  From->TerritoryName = TEXT("Brell");
+  To->TerritoryName = TEXT("Oria");
+  From->bIsCapital = To->bIsCapital = false;
+  From->AdjacentTerritories = {To};
+  To->AdjacentTerritories = {From};
+  FSkaldStores Empty;
+  TestFalse(TEXT("No boat"), Map->FortifyWithEquipment(From,To,1,Empty));
+  SkaldWorks::Stock Dock;
+  Dock.Qty[SkaldWorks::Boat] = 1;
+  From->Equipment.Write(Dock);
+  TestFalse(TEXT("Cannot invent trips"), Map->FortifyWithEquipment(From,To,21,Empty));
+  TestTrue(TEXT("Full ferry"), Map->FortifyWithEquipment(From,To,20,Empty));
+  TestTrue(TEXT("Ferry usable again"), Map->FortifyWithEquipment(From,To,1,Empty));
+  TestEqual(TEXT("Boat remains"),SkaldSea::Boats(From),1);
+  From->TerritoryName = TEXT("Frayton");
+  To->TerritoryName = TEXT("Killbrooke");
+  From->AdjacentTerritories.Reset();
+  To->AdjacentTerritories.Reset();
+  const int32 Before = To->ArmyUnits;
+  TestTrue(TEXT("Delayed crossing"), Map->FortifyWithEquipment(From,To,10,Empty));
+  TestEqual(TEXT("Three legal actions"),Owner->Campaign.EndActions.Num(),3);
+  TestEqual(TEXT("No instant delivery"),To->ArmyUnits,Before);
+  TestEqual(TEXT("Capacity relocated"),SkaldSea::Boats(From),0);
+  TestEqual(TEXT("Manifest"),Owner->Campaign.Fleet.Points,10);
+  return true;
+}
+#endif
+#endif

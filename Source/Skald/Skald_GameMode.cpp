@@ -386,6 +386,14 @@ void ASkaldGameMode::Logout(AController *Exiting) {
           TurnManager->GetControllers().Contains(PC) && !PS->IsEliminated && !PS->bIsAI;
       if (bAbandoned) {
         PS->IsEliminated = true;
+        auto &Fleet = PS->Campaign.Fleet;
+        if (Fleet.Points && WorldMap) {
+          if (auto *Port = WorldMap->GetTerritoryById(Fleet.From)) {
+            Port->Relics.Retired |= Fleet.Cargo.Artifacts;
+            Port->ForceNetUpdate();
+          }
+          Fleet = FSkaldFleet{};
+        }
         UE_LOG(LogSkald, Log, TEXT("[MatchAbandonment] Player=%d Result=Defeat"), StablePlayerId);
       }
 
@@ -4599,6 +4607,14 @@ void ASkaldGameMode::CheckVictoryConditions() {
 
     const int32 PlayerId = Player->GetStablePlayerId();
     if (!Owners.Contains(Player) && !Player->IsEliminated) {
+      auto &Fleet = Player->Campaign.Fleet;
+      if (Fleet.Points) {
+        if (auto *Port = WorldMap->GetTerritoryById(Fleet.From)) {
+          Port->Relics.Retired |= Fleet.Cargo.Artifacts;
+          Port->ForceNetUpdate();
+        }
+        Fleet = FSkaldFleet{};
+      }
       Player->IsEliminated = true;
       Player->ForceNetUpdate();
       UE_LOG(LogSkald, Log, TEXT("[MatchElimination] Player=%d"), PlayerId);

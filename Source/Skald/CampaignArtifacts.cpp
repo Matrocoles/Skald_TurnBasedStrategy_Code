@@ -28,6 +28,9 @@ bool ATurnManager::SearchArtifact(ASkaldPlayerController* Caller, int32 SiteId, 
   int32 Seen = 0;
   for (const ATerritory* T : Map->Territories)
     if (T) Seen |= T->Relics.Held | T->Relics.Retired;
+  for (auto *PC : GetControllers())
+    if (auto *Side = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr)
+      Seen |= Side->Campaign.Fleet.Cargo.Artifacts;
   auto& History = Seat->Campaign.EndActions;
   if (!SkaldRelics::Valid(Seen) || SkaldRelics::Check(History, SiteId, Site->ArmyUnits,
       Site->bIsCapital, Site->Relics.Used(), Seen) != SkaldRelics::Reason::Ready) return false;

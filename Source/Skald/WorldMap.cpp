@@ -1,4 +1,5 @@
 #include "WorldMap.h"
+#include "Maritime.h"
 #include "Skald_GameState.h"
 #include "Algo/RandomShuffle.h"
 #include "Algo/Reverse.h"
@@ -749,6 +750,11 @@ void AWorldMap::MulticastSelectTerritory_Implementation(int32 TerritoryID,
 
 bool AWorldMap::FindPath(ATerritory *From, ATerritory *To,
                          TArray<ATerritory *> &OutPath) const {
+  return FindTransportPath(From, To, OutPath, 0, 0);
+}
+
+bool AWorldMap::FindTransportPath(ATerritory *From, ATerritory *To, TArray<ATerritory *> &OutPath,
+                                  int32 Points, int32 CarriedBoats) const {
   OutPath.Reset();
   if (!From || !To) {
     return false;
@@ -778,6 +784,9 @@ bool AWorldMap::FindPath(ATerritory *From, ATerritory *To,
           CameFrom.Contains(Neighbor)) {
         continue;
       }
+      if (Points > 0 && From->bAtlasRules &&
+          !SkaldSea::Immediate(SkaldSea::Between(Current,Neighbor), Points,
+              int64(SkaldSea::Boats(Current)) + (Current == From ? 0 : CarriedBoats))) continue;
       Frontier.Enqueue(Neighbor);
       CameFrom.Add(Neighbor, Current);
     }
@@ -815,10 +824,12 @@ bool AWorldMap::FortifyWithEquipment(ATerritory *From, ATerritory *To, int32 Tro
   }
 
   TArray<ATerritory *> Path;
-  if (!FindPath(From, To, Path) || Path.Num() < 2) {
+  const bool Ocean = From->bAtlasRules && SkaldSea::Between(From,To) == SkaldSea::Route::Ocean;
+  if (!Ocean && (!FindTransportPath(From, To, Path, Troops, Cargo.Read().Qty[SkaldWorks::Boat]) || Path.Num() < 2)) {
     return false;
   }
 
+  if (Ocean && (!From->OwningPlayer || From->OwningPlayer->Campaign.Version != 1)) return false;
   if (From == To || To->ArmyUnits > MAX_int32 - Troops) return false;
   ASkaldPlayerState *OwnerState = From->OwningPlayer;
   if ((!Cargo.Counts.IsEmpty() || Cargo.Artifacts) && (!OwnerState || OwnerState->Campaign.Version != 1)) return false;
@@ -826,6 +837,7 @@ bool AWorldMap::FortifyWithEquipment(ATerritory *From, ATerritory *To, int32 Tro
     auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>();
     auto *Turns = Mode ? Mode->GetTurnManager() : nullptr;
     if (!Turns || !IsFortificationPhase(Turns->GetCurrentPhase()) ||
+        (Ocean && Turns->GetCurrentPhase() != ETurnPhase::EndActions) ||
         !Turns->CanAcceptStrategicCommand() || Turns->GetActivePlayerId() != OwnerState->GetStablePlayerId() ||
         !Turns->CanPerformMovementAction(OwnerState->GetStablePlayerId())) return false;
     if ((!Cargo.Counts.IsEmpty() || Cargo.Artifacts) && Turns->GetCurrentPhase() != ETurnPhase::EndActions) return false;
@@ -834,6 +846,7 @@ bool AWorldMap::FortifyWithEquipment(ATerritory *From, ATerritory *To, int32 Tro
       if (Troops > Seat.Fortifiable(From->TerritoryID, From->MobilePoints())) return false;
       if (!SkaldRelics::CanCarry(From->Relics.Held, SkaldRelics::Locked(Seat.EndActions), Cargo.Artifacts) ||
           (Cargo.Artifacts & To->Relics.Held)) return false;
+      if (Ocean) return SkaldSea::Embark(OwnerState, From, To, Troops, Cargo, true);
       if (!Cargo.Counts.IsEmpty()) {
         auto Origin = From->Equipment.Read();
         auto Destination = To->Equipment.Read();

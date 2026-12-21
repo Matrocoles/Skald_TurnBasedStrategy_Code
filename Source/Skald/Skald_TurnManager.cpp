@@ -1,4 +1,5 @@
 #include "Skald_TurnManager.h"
+#include "Maritime.h"
 #include "TacticalArtifacts.h"
 #include "CampaignDeployment.h"
 #include "CampaignRevolt.h"
@@ -1006,6 +1007,26 @@ void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller)
     StrategicRoundNumber = PS->Campaign.Turn;
     UE_LOG(LogSkald, Verbose, TEXT("[Campaign] Round=%d Player=%d OpeningStep=%d"),
            StrategicRoundNumber, PS->GetStablePlayerId(), int32(Step));
+    auto& Fleet = PS->Campaign.Fleet;
+    if (Step == SkaldCampaign::OpeningStep::Crossing && Fleet.Points > 0 && !Fleet.Die) {
+      Fleet.Die = FMath::RandRange(1,10);
+      const int32 Lost = SkaldSea::Loss(Fleet.Die, Fleet.Points);
+      Fleet.Points -= Lost;
+      if (auto *PC = GetActiveController()) {
+        PC->ClientEngineeringMessage(FString::Printf(TEXT("Great Ocean   /   D10 rolled %d   /   %d lost   /   %d survive"),
+            Fleet.Die, Lost, Fleet.Points));
+      }
+      if (!Fleet.Points) {
+        if (auto *Map = ResolveWorldMap()) {
+          if (auto *Port = Map->GetTerritoryById(Fleet.From)) {
+            Port->Relics.Retired |= Fleet.Cargo.Artifacts;
+            Port->ForceNetUpdate();
+          }
+        }
+        Fleet = FSkaldFleet{};
+      } else Fleet.Cargo.Write(SkaldSea::Salvage(Fleet.Cargo.Read(), Fleet.Points));
+      PS->ForceNetUpdate();
+    }
     if (Step == SkaldCampaign::OpeningStep::Revolts) {
       PS->Campaign.bChoosingRelics = false;
       PS->Campaign.EligibleRelics = 0;
@@ -1783,9 +1804,8 @@ void ATurnManager::RequestDefenderRetreat(
   }
   TSet<int32> CandidateIds;
   for (ATerritory *Adjacent : DefendingTerritory->AdjacentTerritories) {
-    if (PendingBattlePreparation.bRevolt && IsValid(Adjacent) &&
-        ((DefendingTerritory->TerritoryName == TEXT("Frayton") && Adjacent->TerritoryName == TEXT("Killbrooke")) ||
-         (DefendingTerritory->TerritoryName == TEXT("Killbrooke") && Adjacent->TerritoryName == TEXT("Frayton")))) continue;
+    if (DefendingTerritory->bAtlasRules && IsValid(Adjacent) && !SkaldSea::CanSail(
+        DefendingTerritory, Adjacent, DefendingTerritory->ArmyUnits - DefendingTerritory->GarrisonPoints())) continue;
     if (IsValid(Adjacent) && Adjacent != DefendingTerritory &&
         Adjacent->TerritoryID > 0 && Adjacent->OwningPlayer == RequestingState) {
       CandidateIds.Add(Adjacent->TerritoryID);
@@ -2043,6 +2063,7 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   }
 
   const int32 DefenderArmy = FMath::Max(0, DefendingTerritory->ArmyUnits - DefendingTerritory->GarrisonPoints());
+  if (DefendingTerritory->bAtlasRules && !SkaldSea::CanSail(DefendingTerritory, Destination, DefenderArmy)) return;
   if (ActiveRetreatContext.BattlePayload.bRevolt && DefendingTerritory->bIsCapital) {
     // Volume II §5. Regulars leave together. The original uprising still fights the garrison.
     FS_BattlePayload Remaining = ActiveRetreatContext.BattlePayload;
@@ -2090,6 +2111,9 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
   const bool RevoltRetreat = ActiveRetreatContext.BattlePayload.bRevolt;
   if (RevoltRetreat) {
     DefendingTerritory->BecomeNeutral(AttackerArmySent, ActiveRetreatContext.BattlePayload.AttackerFaction);
+  } else if (ActiveRetreatContext.BattlePayload.bOceanLanding && AttackerState) {
+    DefendingTerritory->ArmyUnits = AttackerArmySent;
+    SkaldSea::Unload(AttackerState, DefendingTerritory);
   } else if (AttackerSource) {
     int32 ArmyToMove = AttackerSource->bAtlasRules ? FMath::Min(AttackerArmySent, AttackerSource->MobilePoints()) : AttackerArmySent;
     if (ArmyToMove > AttackerSource->ArmyUnits) {
@@ -2332,7 +2356,7 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
         bIsAttacker ? NormalizedBattle.FromTerritoryID
                     : NormalizedBattle.TargetTerritoryID;
 
-    if (!(NormalizedBattle.bRevolt && bIsAttacker) && WorldMap && TerritoryId > 0) {
+    if (!((NormalizedBattle.bRevolt || NormalizedBattle.bOceanLanding) && bIsAttacker) && WorldMap && TerritoryId > 0) {
       if (ATerritory *Territory = WorldMap->GetTerritoryById(TerritoryId)) {
         if (ASkaldPlayerState *Owner = Territory->OwningPlayer) {
           return Owner;
@@ -2514,7 +2538,7 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
   if (auto* ArtifactMap = ResolveWorldMap()) {
     const auto* OriginSite = ArtifactMap->GetTerritoryById(NormalizedBattle.FromTerritoryID);
     const auto* BattleSite = ArtifactMap->GetTerritoryById(NormalizedBattle.TargetTerritoryID);
-    NormalizedBattle.AttackingArtifacts = !NormalizedBattle.bRevolt && OriginSite ? OriginSite->Relics.Held : 0;
+    if (!NormalizedBattle.bOceanLanding) NormalizedBattle.AttackingArtifacts = !NormalizedBattle.bRevolt && OriginSite ? OriginSite->Relics.Held : 0;
     NormalizedBattle.DefendingArtifacts = BattleSite ? BattleSite->Relics.Held : 0;
   }
   if (GameState) {
@@ -2749,6 +2773,16 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     } else if (bIsCapitalAttack) {
       UE_LOG(LogSkald, Warning,
              TEXT("TriggerGridBattle: capital attack has no CapitalMaps configured; falling back to default map."));
+    }
+    if (!SeededBattle.bRevolt && !SeededBattle.IsCapitalAttack &&
+        SkaldSea::Classify(TCHAR_TO_UTF8(*SeededBattle.AttackerTerritoryName),
+                           TCHAR_TO_UTF8(*SeededBattle.DefenderTerritoryName)) != SkaldSea::Route::Inland) {
+      const auto *Harbour = RevoltMaps.Find(FName(TEXT("Harbour")));
+      if (Harbour && !Harbour->IsNull()) SelectedBattleMap = *Harbour;
+      else {
+        for (const auto &Candidate : BattleMaps)
+          if (Candidate.ToSoftObjectPath().GetAssetName().Contains(TEXT("Harbour"))) { SelectedBattleMap = Candidate; break; }
+      }
     }
     if (SeededBattle.bRevolt) {
       const auto Board = SkaldRevolt::Battlefield(SeededBattle.RevoltBoardDie == 0, SeededBattle.RevoltBoardDie);
@@ -3058,7 +3092,7 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
       return Resolved;
     };
 
-    if (!PendingPayload.bRevolt) ResolveParticipant(PendingPayload.FromTerritoryID, nullptr,
+    if (!PendingPayload.bRevolt && !PendingPayload.bOceanLanding) ResolveParticipant(PendingPayload.FromTerritoryID, nullptr,
                       PendingPayload.AttackerPlayerID,
                       PendingPayload.AttackerDisplayName,
                       PendingPayload.AttackerFaction,
@@ -3074,7 +3108,7 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     ATerritory *AttackTerritory =
         FindTerritory(PendingPayload.FromTerritoryID);
     ATerritory *DefTerritory = FindTerritory(PendingPayload.TargetTerritoryID);
-    PendingPayload.AttackingArtifacts = !PendingPayload.bRevolt && AttackTerritory
+    if (!PendingPayload.bOceanLanding) PendingPayload.AttackingArtifacts = !PendingPayload.bRevolt && AttackTerritory
         ? AttackTerritory->Relics.Held : 0;
     PendingPayload.DefendingArtifacts = DefTerritory ? DefTerritory->Relics.Held : 0;
     if (PendingPayload.AttackerTerritoryName.IsEmpty() && AttackTerritory) {
@@ -4166,7 +4200,7 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   const bool bTargetOwnedByAttacker =
       (Target && AttackerPS && Target->OwningPlayer == AttackerPS);
 
-  if (!bSourceOwnedByAttacker && bTargetOwnedByAttacker &&
+  if (!Battle.bOceanLanding && !bSourceOwnedByAttacker && bTargetOwnedByAttacker &&
       bSourceOwnedByDefender && !bTargetOwnedByDefender) {
     UE_LOG(LogSkald, Warning,
            TEXT("ResolveGridBattleResult detected inverted territories; swapping Source/Target (From=%d Target=%d)."),
@@ -4195,7 +4229,7 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   if (AttackerCommitted <= 0) {
     AttackerCommitted = AttackerBudget;
   }
-  AttackerCommitted = Battle.bRevolt ? AttackerBudget :
+  AttackerCommitted = (Battle.bRevolt || Battle.bOceanLanding) ? AttackerBudget :
       FMath::Clamp(AttackerCommitted, 0, FMath::Min(AttackerBudget, Source->bAtlasRules ? Source->MobilePoints() : InitialSourceArmy));
 
   const int32 DefenderBudget =
@@ -4207,10 +4241,14 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   DefenderCommitted = FMath::Clamp(DefenderCommitted, 0, FMath::Min(DefenderBudget, InitialTargetArmy));
   const int32 DefenderUnspent = FMath::Max(0, DefenderBudget - DefenderCommitted);
 
-  if (!Battle.bRevolt) Source->ArmyUnits = FMath::Max(0, InitialSourceArmy - AttackerCommitted);
+  if (!Battle.bRevolt && !Battle.bOceanLanding) Source->ArmyUnits = FMath::Max(0, InitialSourceArmy - AttackerCommitted);
   // The current grid ends in occupation, a hold or mutual loss. The victor
   // occupies Target and collects all drops. Never grant an item twice.
-  if (!Battle.bRevolt && Source != Target && AttackerCommitted > 0) {
+  if (Battle.bOceanLanding && AttackerPS) {
+    // The origin can change owner en route. Never draw equipment or troops
+    // from it a second time when reconciling an ocean assault.
+    SkaldSea::Unload(AttackerPS, Target);
+  } else if (!Battle.bRevolt && Source != Target && AttackerCommitted > 0) {
     const int32 Expedition = SkaldKit::Recover(Source->Relics.Held, Battle.AttackingArtifacts & ~GI->ArtifactsLeftAtOrigin);
     Source->Relics.Held &= ~Expedition;
     Target->Relics.Held |= Expedition;
@@ -4237,8 +4275,10 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
     Target->BecomeNeutral(0, NeutralSide);
   } else if (Resolution.AttackerSurvivorArmyCost > 0 &&
       Resolution.DefenderSurvivorArmyCost <= 0) {
-    Target->RecordConquest(Source->OwningPlayer);
-    Target->OwningPlayer = Source->OwningPlayer;
+    ASkaldPlayerState *Occupier = Source->OwningPlayer;
+    if (Battle.bOceanLanding) Occupier = AttackerPS;
+    Target->RecordConquest(Occupier);
+    Target->OwningPlayer = Occupier;
     Target->ArmyUnits = Resolution.AttackerSurvivorArmyCost;
   } else {
     int32 DefenderResult = FMath::Max(0, Resolution.DefenderSurvivorArmyCost);
@@ -4598,6 +4638,68 @@ bool ATurnManager::CapturePendingBattleResolution(
   return true;
 }
 
+void ATurnManager::ResolveLanding() {
+  auto *PC = GetActiveController();
+  auto *Side = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (!HasAuthority() || !Side || CurrentPhase != ETurnPhase::Attack || !Side->Campaign.Fleet.Die) return;
+  auto &Fleet = Side->Campaign.Fleet;
+  auto *Map = ResolveWorldMap();
+  auto *Site = Map ? Map->GetTerritoryById(Fleet.To) : nullptr;
+  auto *Port = Map ? Map->GetTerritoryById(Fleet.From) : nullptr;
+  if (!Site || !Port || Fleet.Points <= 0) return;
+  ASkaldPlayerState *Rival = Site->OwningPlayer;
+  const bool Friendly = Rival == Side;
+  if (!Friendly && Site->bIsCapital && !Fleet.Cargo.Read().CanAssault(Fleet.Points)) {
+    Swap(Fleet.From,Fleet.To);
+    Fleet.Die = 0;
+    Side->ForceNetUpdate();
+    PC->ClientEngineeringMessage(TEXT("Siege requires 20 troops and ladders. Fleet returning next turn."));
+    return;
+  }
+  if (Friendly || (!Rival && Site->Unrest.bNeutral && !Site->ArmyUnits)) {
+    if (!Friendly) {
+      Site->RecordConquest(Side);
+      Site->OwningPlayer = Side;
+    }
+    Site->ArmyUnits += FMath::Min(Fleet.Points, MAX_int32 - Site->ArmyUnits);
+    PC->ClientEngineeringMessage(FString::Printf(TEXT("Landed at %s   /   %d troops"), *Site->TerritoryName, Fleet.Points));
+    SkaldSea::Unload(Side, Site);
+    Site->RefreshAppearance();
+    if (auto *Mode = GetWorld()->GetAuthGameMode<ASkaldGameMode>()) Mode->CheckVictoryConditions();
+    return;
+  }
+  const bool Neutral = !Rival && Site->Unrest.bNeutral;
+  if (Neutral) {
+    for (auto *Other : GetControllers()) {
+      auto *Candidate = Other ? Other->GetPlayerState<ASkaldPlayerState>() : nullptr;
+      if (Candidate && Candidate != Side && !Candidate->IsEliminated) { Rival = Candidate; break; }
+    }
+  }
+  if (!Rival) return;
+  FS_BattlePayload Battle;
+  Battle.bOceanLanding = true;
+  Battle.FromTerritoryID = Fleet.From;
+  Battle.TargetTerritoryID = Fleet.To;
+  Battle.AttackingArtifacts = Fleet.Cargo.Artifacts;
+  Battle.AttackerPlayerID = Side->GetStablePlayerId();
+  Battle.DefenderPlayerID = Rival->GetStablePlayerId();
+  Battle.AttackerTerritoryName = Port->TerritoryName;
+  Battle.DefenderTerritoryName = Site->TerritoryName;
+  Battle.AttackerDisplayName = Side->GetResolvedPlayerName();
+  Battle.DefenderDisplayName = Rival->GetResolvedPlayerName();
+  Battle.AttackerFaction = Side->Faction;
+  Battle.DefenderFaction = Neutral ? Site->Unrest.NeutralFaction : Rival->Faction;
+  Battle.bNeutralDefence = Neutral;
+  if (Neutral) Battle.CampaignFaction = Rival->Faction;
+  Battle.bAttackerIsAI = Side->bIsAI;
+  Battle.bDefenderIsAI = Rival->bIsAI;
+  Battle.IsCapitalAttack = Site->bIsCapital;
+  Battle.ArmyCountSent = Fleet.Points;
+  Battle.DefenderArmyCount = Site->ArmyUnits;
+  if (auto *GI = GetGameInstance<USkaldGameInstance>()) GI->CacheWorldMapSnapshot(GetWorld());
+  HandleAttackConfirmed(Battle);
+}
+
 void ATurnManager::BeginAttackPhase() {
   if (ShouldSuspendOverworldTurnFlow()) {
     return;
@@ -4621,6 +4723,7 @@ void ATurnManager::BeginAttackPhase() {
                    *StaticEnum<ETurnPhase>()->GetValueAsString(PreviousPhase),
                    *StaticEnum<ETurnPhase>()->GetValueAsString(CurrentPhase));
 
+  ResolveLanding();
   BroadcastCurrentPhase();
 }
 

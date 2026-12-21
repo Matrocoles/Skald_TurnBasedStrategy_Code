@@ -1,4 +1,5 @@
 #include "SkaldSaveGameLibrary.h"
+#include "CampaignSea.h"
 #include "Kismet/GameplayStatics.h"
 #include "SkaldSaveGame.h"
 #include "SkaldLogging.h"
@@ -143,6 +144,25 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     TerritoryIds.Add(Territory.TerritoryID);
   }
 
+  for (const auto &Player : Save.Players) {
+    const auto &Fleet = Player.Campaign.Fleet;
+    if (!Fleet.Points) {
+      if (Fleet.Die || Fleet.From || Fleet.To || Fleet.Cargo.Artifacts || !Fleet.Cargo.Counts.IsEmpty()) return false;
+      continue;
+    }
+    auto FindPort = [&](int32 Id) {
+      return Save.Territories.FindByPredicate([Id](const FS_Territory& T){ return T.TerritoryID == Id; });
+    };
+    const auto *From = FindPort(Fleet.From);
+    const auto *To = FindPort(Fleet.To);
+    if (Player.IsEliminated || Player.Campaign.Version != 1 || !From || !To ||
+        SkaldSea::Classify(TCHAR_TO_UTF8(*From->TerritoryName), TCHAR_TO_UTF8(*To->TerritoryName)) != SkaldSea::Route::Ocean ||
+        Fleet.Die < 0 || Fleet.Die > 10 || !Fleet.Cargo.Read().Fits(Fleet.Points) ||
+        Fleet.Cargo.Read().Qty[SkaldWorks::Boat] < SkaldSea::Required(Fleet.Points) ||
+        !SkaldRelics::Valid(Fleet.Cargo.Artifacts) || (Fleet.Cargo.Artifacts & Discovered)) return false;
+    Discovered |= Fleet.Cargo.Artifacts;
+  }
+
   const FSkaldGameFlowSaveData& Flow = Save.GameFlow;
   if (Flow.PendingBattle.FromTerritoryID != 0 || Flow.PendingBattle.TargetTerritoryID != 0 ||
       Flow.PendingBattlePreparation.FromTerritoryID != 0 ||
@@ -175,6 +195,11 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
       if (!SkaldRelics::Valid(Items) || (Items & ~Discovered) || (Locked & Items) ||
           (Action.Cargo.Artifacts && Action.Points <= 0) || Action.BeforeArrival < INDEX_NONE) return false;
       Locked |= Items;
+      if (Action.bOcean) {
+        if (Action.bEngineering || Action.Points || Action.SearchDie || Items || !Action.Cargo.Counts.IsEmpty() ||
+            Action.RarityDie || Action.TableDie || Action.Rerolls || Action.BeforeArrival != INDEX_NONE) return false;
+        continue;
+      }
       if (Action.SearchDie) {
         if (Action.bEngineering || Action.Points || Action.SearchDie < 1 || Action.SearchDie > 4 ||
             Action.Rerolls < 0 || Action.BeforeArrival != INDEX_NONE) return false;

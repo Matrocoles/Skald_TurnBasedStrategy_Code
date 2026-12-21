@@ -387,6 +387,8 @@ def main():
                         help="Require the full 42-site opening and verify the authoritative trace.")
     parser.add_argument("--reverse-choices", action="store_true",
                         help="Choose opponent for deployment and self for campaign in a tabletop test.")
+    parser.add_argument("--auto-deploy", action="store_true",
+                        help="Place one opening batch manually, then automate remaining batches and reinforcements.")
     parser.add_argument("--campaign-turns", action="store_true", help="Validate two tabletop campaign rounds and fortification through real RPCs.")
     parser.add_argument("--revolts", action="store_true", help="Controlled tabletop revolt and neutral scenario with ordinary server commands.")
     parser.add_argument("--natural-revolts", action="store_true",
@@ -420,6 +422,8 @@ def main():
         if not args.tabletop or args.complete or args.five_battles or args.retreat_only or args.observe_sync or args.disconnect or args.rules_only or args.package_exe:
             parser.error("--campaign-turns requires an independent --tabletop network scenario")
         args.placement_only = True
+    if args.auto_deploy and not args.tabletop:
+        parser.error("--auto-deploy requires --tabletop")
     if args.reverse_choices and not args.tabletop:
         parser.error("--reverse-choices requires --tabletop")
     if args.tabletop and (args.rules_only or args.package_exe):
@@ -553,6 +557,7 @@ def main():
                  "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning",
                  f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
+                 *(["-SkaldAutoDeploy"] if args.auto_deploy else []),
                  *(["-SkaldReverseChoices"] if args.reverse_choices else []),
                  *(["-SkaldArtifactRun"] if args.artifacts else []),
                  *([f"-SkaldArtifactFixtureSlot=Automation_Artifact_{report_dir.name}"]
@@ -681,6 +686,11 @@ def main():
                 from verify_tabletop_opening import verify
             with host_log.open(encoding="utf-8-sig", errors="replace") as source:
                 batches, opener = verify(source, reverse=args.reverse_choices)
+            if args.auto_deploy:
+                auto_ids = re.findall(r"SKALD_AUTO setup (\d+) reserve (\d+)", host_log.read_text(encoding="utf-8", errors="replace"))
+                if len(auto_ids) != 2 or len({pid for pid, _ in auto_ids}) != 2 or any(int(n) != 64 for _, n in auto_ids):
+                    raise RuntimeError(f"Expected two manual five-point openings followed by auto deployment, got {auto_ids}")
+                observation["auto_deploy"] = auto_ids
             seat_ids = []
             for peer in (host_log, client_log):
                 match = find_marker(peer, r"\[NetworkMatch\] TerritoryIds ([0-9,]+)")

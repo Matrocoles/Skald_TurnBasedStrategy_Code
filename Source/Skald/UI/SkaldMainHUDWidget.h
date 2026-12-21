@@ -682,6 +682,13 @@ protected:
   UPROPERTY(Transient)
   UButton *CouncilToggle = nullptr;
   UPROPERTY(Transient)
+  UButton *VoyageToggle = nullptr;
+  UPROPERTY(Transient)
+  UButton *AutoToggle = nullptr;
+  bool bChartOpen = false;
+  bool bConfirmScuttle = false;
+  int32 SailingPoints = 1;
+  UPROPERTY(Transient)
   class UCanvasPanel *CouncilLayer = nullptr;
   UPROPERTY(Transient)
   UVerticalBox *CouncilRows = nullptr;

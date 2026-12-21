@@ -1,4 +1,5 @@
 #include "UI/SkaldMainHUDWidget.h"
+#include "Maritime.h"
 #include "CampaignEngineeringText.h"
 #include "ArtifactCatalogue.h"
 #include "Skald_PlayerController.h"
@@ -35,6 +36,8 @@
 #include "WorldMap.h"
 
 namespace SkaldCouncil {
+constexpr int AutoDeploy = -20, Chart = -21, West = -22, East = -23, Less = -24, More = -25;
+constexpr int FullLoad = -26, Sail = -27, Scuttle = -28, Sink = -29, Five = -30;
 constexpr int Browse = -10, Search = -11, Keep = -12, Surrender = -13, Cycle = -14, SelectBase = 100;
 constexpr int Open = -2, Close = -3, Previous = -4, Next = -5, Confirm = -6, Reset = -7;
 }
@@ -229,6 +232,25 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   Commands->AddChildToHorizontalBox(Toggle)->SetPadding(FMargin(4,3));
   CouncilToggle = Toggle;
   CouncilToggle->SetVisibility(Hidden);
+  auto AddOrder = [&](int32 Code, const TCHAR *Title, const TCHAR *Hint) {
+    auto *Order = WidgetTree->ConstructWidget<USkaldCouncilButton>();
+    Order->Host = this;
+    Order->Command = Code;
+    Order->OnClicked.AddDynamic(Order, &USkaldCouncilButton::ChooseOrder);
+    auto *Label = WidgetTree->ConstructWidget<UTextBlock>();
+    Style(Label, 16, Gold, 0);
+    Label->SetText(FText::FromString(Title));
+    Order->SetContent(Label);
+    CastChecked<UButtonSlot>(Label->Slot)->SetPadding(FMargin(14,10));
+    Order->SetToolTipText(FText::FromString(Hint));
+    Order->SetBackgroundColor(FLinearColor(.075f,.19f,.19f));
+    Commands->AddChildToHorizontalBox(Order)->SetPadding(FMargin(4,3));
+    Order->SetVisibility(Hidden);
+    return Order;
+  };
+  AutoToggle = AddOrder(SkaldCouncil::AutoDeploy, TEXT("Auto Deploy"),
+      TEXT("Place all remaining points for this deployment, including later opening batches. Existing troops stay put."));
+  VoyageToggle = AddOrder(SkaldCouncil::Chart, TEXT("Voyages"), TEXT("Chart a crossing and inspect boat capacity."));
   CouncilLayer = WidgetTree->ConstructWidget<UCanvasPanel>();
   auto *Full = OverviewLayer->AddChildToCanvas(CouncilLayer);
   Full->SetAnchors(FAnchors(0,0,1,1));
@@ -355,8 +377,19 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
   if (CanOpen && Offering && CouncilLayer && !CouncilLayer->IsVisible() && OverviewMap.IsValid())
     CouncilCommand(SkaldCouncil::Open);
   if (CouncilToggle) CouncilToggle->SetVisibility(CanOpen && !Offering ? ESlateVisibility::Visible : Hidden);
-  if (!CanOpen && CouncilLayer && CouncilLayer->IsVisible()) CouncilCommand(SkaldCouncil::Close);
-  const bool ShowTray = (CanOpen && !Offering) || (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
+  const auto *Commander = Cast<ASkaldPlayerController>(PC);
+  const bool CanOrder = CouncilSeat && Commander && Commander->IsMyTurn() && !bSelectingRetreatDestination &&
+      !bAwaitingStrategicInitiative && !HasTroopDialog() &&
+      !(GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()));
+  const bool CanAuto = CanOrder && CouncilSeat->DeployableUnits > 0 &&
+      ((CouncilSeat->bTabletopSetup && CurrentPhase == ETurnPhase::ArmyPlacement) ||
+       (CouncilSeat->Campaign.Version == 1 && CurrentPhase == ETurnPhase::Reinforcement));
+  const bool CanChart = CanOrder && CouncilSeat->Campaign.Version == 1 &&
+      (CurrentPhase == ETurnPhase::EndActions || CurrentPhase == ETurnPhase::Attack);
+  if (AutoToggle) AutoToggle->SetVisibility(CanAuto ? ESlateVisibility::Visible : Hidden);
+  if (VoyageToggle) VoyageToggle->SetVisibility(CanChart ? ESlateVisibility::Visible : Hidden);
+  if (!(bChartOpen ? CanChart : CanOpen) && CouncilLayer && CouncilLayer->IsVisible()) CouncilCommand(SkaldCouncil::Close);
+  const bool ShowTray = CanAuto || CanChart || (CanOpen && !Offering) || (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
       (AttackButton && AttackButton->IsVisible()) || (MoveButton && MoveButton->IsVisible()) ||
       (DeployButton && DeployButton->IsVisible()) || (EndPhaseButton && EndPhaseButton->IsVisible()) ||
       (EndTurnButton && EndTurnButton->IsVisible());
@@ -463,6 +496,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
       if (!Terr || !Plate || !Caption) continue;
       const bool Marked = Terr->Unrest.DueTurn > 0;
       if (Pass == 0 && Poll) Tag.bHighlighted = Terr->IsSelectionVisibleToLocalPlayer() ||
+          (bChartOpen && (Terr->TerritoryID == CouncilSite || Terr->TerritoryID == CouncilDestination)) ||
           (Marked && CurrentPhase == ETurnPhase::Revolt);
       if (Tag.bHighlighted != (Pass == 0)) continue;
       const int32 Change = Terr->ArmyUnits - Tag.Units;
@@ -573,10 +607,77 @@ void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
   if (!CouncilLayer) return;
   auto *Controller = Cast<ASkaldPlayerController>(GetOwningPlayer());
   auto *Seat = Controller ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (Command == SkaldCouncil::AutoDeploy && Seat && !HasTroopDialog()) {
+    Controller->ServerAutoDeploy(Seat->Campaign.Turn, CurrentPhase == ETurnPhase::ArmyPlacement);
+    return;
+  }
+  if (Command <= SkaldCouncil::Chart && Seat && OverviewMap.IsValid() &&
+      (CurrentPhase == ETurnPhase::EndActions || CurrentPhase == ETurnPhase::Attack)) {
+    using namespace SkaldCouncil;
+    if (Command == Chart) {
+      if (bSelectingForMove) CancelMoveSelection();
+      bChartOpen = true;
+      CouncilPoints = 0;
+      SailingPoints = 1;
+      CouncilSite = InspectedTerritory.IsValid() ? InspectedTerritory->TerritoryID : INDEX_NONE;
+      CouncilDestination = INDEX_NONE;
+    }
+    if (!bChartOpen) return;
+    TArray<FIntPoint> Routes;
+    for (ATerritory *Origin : OverviewMap->Territories) {
+      if (!Origin || Origin->OwningPlayer != Seat) continue;
+      bool Coastal = false;
+      for (ATerritory *End : OverviewMap->Territories) {
+        if (SkaldSea::Between(Origin, End) == SkaldSea::Route::Inland) continue;
+        Routes.Emplace(Origin->TerritoryID, End->TerritoryID);
+        Coastal = true;
+      }
+      if (!Coastal && SkaldSea::Boats(Origin)) Routes.Emplace(Origin->TerritoryID, INDEX_NONE);
+    }
+    if (Routes.IsEmpty()) {
+      AddOverviewEvent(TEXT("No coastal holdings or stationed boats."), SkaldOverview::Gold);
+      CouncilCommand(Close);
+      return;
+    }
+    int32 Index = Routes.IndexOfByPredicate([&](const FIntPoint& Link) {
+      return Link.X == CouncilSite && (CouncilDestination == INDEX_NONE || Link.Y == CouncilDestination);
+    });
+    if (Index < 0) Index = 0;
+    if (Command == East || Command == West) {
+      Index = (Index + Routes.Num() + (Command == East ? 1 : -1)) % Routes.Num();
+      SailingPoints = 1;
+    }
+    CouncilSite = Routes[Index].X;
+    CouncilDestination = Routes[Index].Y;
+    auto *From = OverviewMap->GetTerritoryById(CouncilSite);
+    auto *To = CouncilDestination > 0 ? OverviewMap->GetTerritoryById(CouncilDestination) : nullptr;
+    if (!From) { CouncilCommand(Close); return; }
+    const int32 Available = Seat->Campaign.Fortifiable(CouncilSite, From->MobilePoints());
+    const int32 Limit = FMath::Min(Available, FMath::Min(SkaldSea::Boats(From), MAX_int32/20)*20);
+    if (Command == More || Command == Five || Command == Less)
+      SailingPoints += Command == More ? 1 : (Command == Five ? 5 : -1);
+    SailingPoints = FMath::Clamp(Command == FullLoad ? Limit : SailingPoints, 1, FMath::Max(1,Limit));
+    if (Command == Sink && bConfirmScuttle) {
+      Controller->ServerScuttle(CouncilSite, Seat->Campaign.Turn, SkaldSea::Boats(From));
+      CouncilCommand(Close);
+      return;
+    }
+    bConfirmScuttle = Command == Scuttle;
+    if (Command == Sail && To && SailingPoints <= Limit) {
+      const int32 A = CouncilSite, B = CouncilDestination, Amount = SailingPoints;
+      CouncilCommand(Close);
+      if (To->OwningPlayer != Seat) Controller->ServerHandleAttack(A,B,Amount,false);
+      else if (!OfferCargo(A,B,Amount)) Controller->ServerHandleMove(A,B,Amount);
+      return;
+    }
+    DrawCouncil();
+    return;
+  }
   const bool Offering = Seat && CurrentPhase == ETurnPhase::Revolt && Seat->Campaign.bChoosingRelics;
   if (Command == SkaldCouncil::Close || !Seat || (!Offering && CurrentPhase != ETurnPhase::EndActions) ||
       CurrentPlayerID != Seat->GetStablePlayerId() || !OverviewMap.IsValid()) {
     CouncilLayer->SetVisibility(ESlateVisibility::Collapsed);
+    bChartOpen = bConfirmScuttle = false;
     CouncilOrder = CouncilSite = CouncilDestination = INDEX_NONE;
     bReliquary = false;
     RelicSelection = RelicIndex = 0;
@@ -685,7 +786,10 @@ void USkaldMainHUDWidget::DrawCouncil() {
     Button->Command = Command;
     Button->OnClicked.AddDynamic(Button, &USkaldCouncilButton::ChooseOrder);
     Button->SetBackgroundColor(Selected ? FLinearColor(.52f,.23f,.055f) : FLinearColor(.14f,.095f,.06f));
-    Button->SetIsEnabled(Enabled);
+    Button->SetIsEnabled(Enabled || (Selected && (Command == SkaldCouncil::FullLoad || Command == SkaldCouncil::Chart)));
+    if (Selected && (Command == SkaldCouncil::Chart || Command == SkaldCouncil::FullLoad)) {
+      Button->SetVisibility(ESlateVisibility::HitTestInvisible);
+    }
     auto *Text = WidgetTree->ConstructWidget<UTextBlock>();
     Style(Text, 15, Selected ? Gold : Ivory, Width-20.f);
     Text->SetText(FText::FromString(Title));
@@ -697,6 +801,76 @@ void USkaldMainHUDWidget::DrawCouncil() {
   const int32 Left = SkaldCampaign::Remaining(History.Num());
   auto Heading = [&](const FString& Label) { LineFor(WidgetTree, CouncilRows, Label, 20, Gold, 730); };
   auto Note = [&](const FString& Label) { LineFor(WidgetTree, CouncilRows, Label, 15, Ivory, 720); };
+  if (bChartOpen) {
+    using namespace SkaldCouncil;
+    const auto *To = CouncilDestination > 0 ? OverviewMap->GetTerritoryById(CouncilDestination) : nullptr;
+    const bool Ocean = SkaldSea::Between(Site, To) == SkaldSea::Route::Ocean;
+    const bool Ally = To && To->OwningPlayer == Seat;
+    const bool EndOrders = CurrentPhase == ETurnPhase::EndActions;
+    const int32 Boats = SkaldSea::Boats(Site);
+    const int32 Capacity = FMath::Min(Boats, MAX_int32/20)*20;
+    const int32 Mobile = Seat->Campaign.Fortifiable(CouncilSite, Site->MobilePoints());
+    const auto& Fleet = Seat->Campaign.Fleet;
+    // Small gilt longship, drawn in logical pixels so it scales with the council.
+    auto *Pennant = WidgetTree->ConstructWidget<UVerticalBox>();
+    CouncilRows->AddChildToVerticalBox(Pennant)->SetHorizontalAlignment(HAlign_Center);
+    auto Band = [&](float X, float Width, float Height, FLinearColor Tint) {
+      auto *Stripe = WidgetTree->ConstructWidget<USizeBox>();
+      Stripe->SetWidthOverride(Width);
+      Stripe->SetHeightOverride(Height);
+      auto *Paint = WidgetTree->ConstructWidget<UBorder>();
+      Paint->SetPadding(FMargin(0));
+      Paint->SetBrushColor(Tint);
+      Stripe->SetContent(Paint);
+      auto *Cell = Pennant->AddChildToVerticalBox(Stripe);
+      Cell->SetHorizontalAlignment(HAlign_Left);
+      Cell->SetPadding(FMargin(X,0,0,0));
+    };
+    Band(49,18,3,Gold);
+    Band(49,3,3,Gold);
+    for (int32 I=0; I<7; ++I) Band(47-I*3, 7+I*4, 3, I==5 ? Gold : Ivory);
+    Band(49,3,4,Gold);
+    Band(14,72,3,Gold);
+    Band(21,58,4,FLinearColor(.59f,.27f,.07f));
+    Band(28,44,2,Gold);
+    Band(0,100,2,FLinearColor(.15f,.52f,.51f));
+    Heading(Ocean ? TEXT("GREAT OCEAN    /    Two turns") : To ? TEXT("SEA PASSAGE    /    Immediate") : TEXT("INLAND STORES"));
+    auto *Routes = Row();
+    Choice(Routes, West, TEXT("Previous"), 124, true);
+    Choice(Routes, Chart, To ? Site->TerritoryName + TEXT("   to   ") + To->TerritoryName : Site->TerritoryName, 428, true, true);
+    Choice(Routes, East, TEXT("Next"), 124, true);
+    Note(FString::Printf(TEXT("%d boats stationed     /     %d capacity     /     %d mobile troops"), Boats, Capacity, Mobile));
+    if (Fleet.Points) {
+      const auto *Landing = OverviewMap->GetTerritoryById(Fleet.To);
+      if (Landing) Note(FString::Printf(TEXT("At sea    /    %d bound for %s    /    %d boats"),
+          Fleet.Points, *Landing->TerritoryName, Fleet.Cargo.Read().Qty[SkaldWorks::Boat]));
+    }
+    if (bConfirmScuttle) {
+      Note(TEXT("Permanently destroy one boat? No refund. No action spent."));
+      Choice(Row(), Sink, TEXT("Destroy one boat"), 310, true, true);
+    } else if (To) {
+      Note(Ocean ? TEXT("Boats travel with the army. One D10 next turn costs 0 to 4 troops before landing.") :
+          TEXT("Each boat ferries 20 points. Stationed boats stay here unless packed as baggage."));
+      if (!Ally) Note(To->bIsCapital ? TEXT("Siege requires 20 points and ladders.") :
+          Ocean ? TEXT("All local artifacts embark. The current owner defends on arrival.") :
+                  TEXT("Hostile landing    /    Harbour battle"));
+      auto *Amount = Row();
+      Choice(Amount, Less, TEXT("-1"), 75, SailingPoints > 1);
+      Choice(Amount, FullLoad, FString::Printf(TEXT("%d troops   /   %d boats needed"), SailingPoints, SkaldSea::Required(SailingPoints)), 316, false, true);
+      Choice(Amount, More, TEXT("+1"), 75, SailingPoints < FMath::Min(Mobile, Capacity));
+      Choice(Amount, Five, TEXT("+5"), 75, SailingPoints < FMath::Min(Mobile, Capacity));
+      Choice(Amount, FullLoad, TEXT("Max"), 95, Boats && Mobile);
+      const bool Ready = Ally == EndOrders && (!Ally || Left > 0) && (!Ocean || !Fleet.Points) &&
+          SailingPoints <= FMath::Min(Mobile, Capacity) && (Ally || !To->bIsCapital || Stock.CanAssault(SailingPoints));
+      if (!Boats) Note(TEXT("Build boats at a capital and escort them here with Fortification."));
+      else if (Ally != EndOrders) Note(Ally ? TEXT("Friendly transfers use an end action.") : TEXT("Hostile voyages depart during Attack."));
+      Choice(Row(), Sail, Ally ? TEXT("Choose baggage   /   1 action") : TEXT("Launch attack"), 390, Ready, Ready);
+    }
+    auto *Foot = Row();
+    Choice(Foot, Close, TEXT("Close"), 180, true);
+    if (Boats && EndOrders && !bConfirmScuttle) Choice(Foot, Scuttle, TEXT("Scuttle boat"), 205, true);
+    return;
+  }
   if (CurrentPhase == ETurnPhase::Revolt && Seat->Campaign.bChoosingRelics) {
     Heading(TEXT("RELIQUARY    /    Capital offerings"));
     Note(TEXT("Surrender selected artifacts permanently for troops at their capitals. Unselected items stay with you."));
@@ -793,6 +967,8 @@ void USkaldMainHUDWidget::DrawCouncil() {
   auto *Nav = Row();
   if (Loading) {
     int Used = 0;
+    if (SkaldSea::Between(Site, Destination) == SkaldSea::Route::Ocean)
+      Note(FString::Printf(TEXT("At least %d boats embark automatically. Reserve one escort each."), SkaldSea::Required(CouncilPoints)));
     ShowItem();
     for (int N : Packed.Qty) Used += N;
     LineFor(WidgetTree, CouncilRows, FString::Printf(TEXT("Equipment escorts   %d / %d    •    One mobile point per equipment token"), Used, CouncilPoints), 16, Gold, 730);

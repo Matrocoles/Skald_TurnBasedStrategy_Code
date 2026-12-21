@@ -1,4 +1,5 @@
 #include "Skald_AIController.h"
+#include "Maritime.h"
 #include "CampaignDeployment.h"
 #include "AIController.h"
 #include "Algo/Sort.h"
@@ -576,10 +577,13 @@ void ASkaldAIController::ProcessCurrentPhase() {
       for (ATerritory* Site : WorldMap->Territories) {
         if (!AuthorityMode || !Site || Site->OwningPlayer != PS || !Site->bIsCapital) continue;
         const auto Inventory = Site->Equipment.Read();
-        if (Inventory.LadderToken() >= 0 && Inventory.Qty[SkaldWorks::Gate]) continue;
+        bool NeedsBoat = false;
+        for (auto *Coast : Site->AdjacentTerritories)
+          if (SkaldSea::Between(Site,Coast) == SkaldSea::Route::Passage && !SkaldSea::Boats(Site)) NeedsBoat = true;
+        if (!NeedsBoat && Inventory.LadderToken() >= 0 && Inventory.Qty[SkaldWorks::Gate]) continue;
         FString Failure;
         if (AuthorityMode->ApplyCapitalEngineering(this, Site->TerritoryID,
-            Inventory.LadderToken() < 0 ? SkaldWorks::Ladders : SkaldWorks::Gate, Failure)) {
+            Inventory.LadderToken() < 0 ? SkaldWorks::Ladders : (NeedsBoat ? SkaldWorks::Boat : SkaldWorks::Gate), Failure)) {
           ScheduleNextDecisionStep(EnemyTurnStepDelay);
           return;
         }
@@ -1301,6 +1305,7 @@ bool ASkaldAIController::EvaluateBestStrategicAttack(
         }
       }
 
+      if (InPlayerState->Campaign.Version == 1 && !SkaldSea::CanSail(Source,Neighbor,UnitsToSend)) continue;
       if (!SkaldHelpers::MeetsCapitalAttackRequirement(bTargetIsCapital,
                                                        UnitsToSend)) {
         continue;
@@ -1332,6 +1337,23 @@ bool ASkaldAIController::ExecuteStrategicAttack(AWorldMap *WorldMap,
 
   if (AttacksInitiatedThisPhase >= MaxStrategicAttacksPerPhase) {
     return false;
+  }
+
+  // The ocean is deliberately absent from immediate adjacency. Allow for
+  // four casualties before comparing this expedition to the current defence.
+  if (InPlayerState->Campaign.Version == 1 && !InPlayerState->Campaign.Fleet.Points) {
+    for (ATerritory *Port : WorldMap->Territories) {
+      if (!Port || Port->OwningPlayer != InPlayerState || !SkaldSea::Boats(Port)) continue;
+      const int32 Send = FMath::Min(Port->MobilePoints(), FMath::Min(MAX_int32/20,SkaldSea::Boats(Port))*20);
+      for (ATerritory *Landing : WorldMap->Territories) {
+        if (SkaldSea::Between(Port,Landing) != SkaldSea::Route::Ocean ||
+            Landing->OwningPlayer == InPlayerState || Landing->ArmyUnits >= Send-4 ||
+            !SkaldCampaign::CanTarget(InPlayerState->Campaign.Turn, InPlayerState->Campaign.AttackTargets.Num(),
+                                      InPlayerState->Campaign.AttackTargets.Contains(Landing->TerritoryID))) continue;
+        HandleAttackRequested(Port->TerritoryID, Landing->TerritoryID, Send, false);
+        if (InPlayerState->Campaign.Fleet.Points) return true;
+      }
+    }
   }
 
   FAIStrategicAttackOption BestOption;
@@ -1530,6 +1552,8 @@ bool ASkaldAIController::ExecuteStrategicMovement(AWorldMap *WorldMap,
         continue;
       }
 
+      if (InPlayerState->Campaign.Version == 1 &&
+          !WorldMap->FindTransportPath(Source, Target, Path, UnitsToMove, 0)) continue;
       const float Score = PriorityDelta * 10.f +
                           static_cast<float>(MaxMovable) * 1.5f -
                           static_cast<float>(SourceEnemyPressure) +
@@ -1557,6 +1581,17 @@ bool ASkaldAIController::ExecuteStrategicMovement(AWorldMap *WorldMap,
       SkaldWorks::Stock Load;
       Load.Qty[Token] = 1;
       Baggage.Write(Load);
+    }
+  }
+  if (InPlayerState->Campaign.Version == 1 && !SkaldSea::Boats(BestOption.Target) &&
+      SkaldWorks::Available(BestOption.Source->Equipment.Read(), InPlayerState->Campaign.EndActions,
+                            BestOption.Source->TerritoryID).Qty[SkaldWorks::Boat]) {
+    for (ATerritory *End : WorldMap->Territories) {
+      if (SkaldSea::Between(BestOption.Target,End) == SkaldSea::Route::Inland) continue;
+      auto Hold = Baggage.Read();
+      Hold.Qty[SkaldWorks::Boat] = 1;
+      if (Hold.Fits(BestOption.UnitsToMove)) Baggage.Write(Hold);
+      break;
     }
   }
   if (InPlayerState->Campaign.Version == 1 && BestOption.Target->bIsCapital)
