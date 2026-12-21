@@ -106,6 +106,9 @@ public:
         UFUNCTION(BlueprintCallable, Category="Input")
         void MoveForward(float Value);
 
+        /** Reorient this client's overview without changing zoom, focus or pitch. */
+        void FacePrintedNorth(FVector Direction);
+
         /** Handle right/left movement input */
         UFUNCTION(BlueprintCallable, Category="Input")
         void MoveRight(float Value);

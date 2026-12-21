@@ -38,6 +38,8 @@ public class Skald : ModuleRules
                         "UMG",
                         // Required for LogHandshake and LogNetPartialBunch logging categories
                         "PacketHandler",
+                        "RenderCore",
+                        "RHI",
                         "OnlineSubsystem",
                         "OnlineSubsystemUtils",
                         "Landscape",

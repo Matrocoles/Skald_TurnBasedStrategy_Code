@@ -1,4 +1,6 @@
 #include "UI/SkaldMainHUDWidget.h"
+#include "Skald_PlayerCharacter.h"
+#include "PrintedAtlas.h"
 #include "Maritime.h"
 #include "CampaignEngineeringText.h"
 #include "ArtifactCatalogue.h"
@@ -34,6 +36,34 @@
 #include "Territory.h"
 #include "Styling/CoreStyle.h"
 #include "WorldMap.h"
+
+void USkaldMapTokenButton::Inspect() {
+  auto *PC = Cast<ASkaldPlayerController>(Viewer.Get());
+  if (PC && Holding.IsValid()) PC->RequestSelectTerritory(Holding.Get());
+}
+
+namespace SkaldOverview {
+// Route categories come from the printed graph. Never infer board links from
+// marker distance or add the delayed crossing to immediate adjacency.
+static FString Connections(const ATerritory *Site) {
+  using namespace SkaldTotalWar;
+  const int32 Here = SkaldPrint::Index(TCHAR_TO_UTF8(*Site->TerritoryName));
+  if (Here < 0) return {};
+  TArray<FString> Groups[4];
+  for (const auto &Edge : Links) {
+    if (Edge.A != Here && Edge.B != Here) continue;
+    const auto &Other = Cards[Edge.A == Here ? Edge.B : Edge.A];
+    Groups[int32(Edge.Kind)].Add(UTF8_TO_TCHAR(Other.Name));
+  }
+  const TCHAR *Types[] = {TEXT("Land"), TEXT("Bridge"), TEXT("Sea"), TEXT("Ocean (2 turns)")};
+  TArray<FString> Lines;
+  for (int32 I=0; I<4; ++I)
+    if (Groups[I].Num()) Lines.Add(FString(Types[I]) + TEXT("   /   ") + FString::Join(Groups[I], TEXT(", ")));
+  const int32 Boats = SkaldSea::Boats(Site);
+  if (Boats > 0) Lines.Add(FString::Printf(TEXT("Boats   %d    /    Capacity   %lld"), Boats, 20LL*Boats));
+  return FString::Join(Lines, TEXT("\n"));
+}
+}
 
 namespace SkaldCouncil {
 constexpr int AutoDeploy = -20, Chart = -21, West = -22, East = -23, Less = -24, More = -25;
@@ -252,6 +282,18 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
       TEXT("Place all remaining points for this deployment, including later opening batches. Existing troops stay put."));
   VoyageToggle = AddOrder(SkaldCouncil::Chart, TEXT("Voyages"), TEXT("Chart a crossing and inspect boat capacity."));
   CouncilLayer = WidgetTree->ConstructWidget<UCanvasPanel>();
+  auto *North = WidgetTree->ConstructWidget<USkaldCouncilButton>();
+  North->Host = this;
+  North->Command = -19;
+  North->OnClicked.AddDynamic(North, &USkaldCouncilButton::ChooseOrder);
+  North->SetBackgroundColor(FLinearColor(.10f,.067f,.037f));
+  auto *Compass = WidgetTree->ConstructWidget<UTextBlock>();
+  Style(Compass, 16, Gold, 0);
+  Compass->SetText(FText::FromString(TEXT("North Up")));
+  CastChecked<UButtonSlot>(North->AddChild(Compass))->SetPadding(FMargin(19,10));
+  Dock(WidgetTree,OverviewLayer,North,0,.18f,.83f,1,HAlign_Left,VAlign_Bottom);
+  NorthToggle = North;
+  NorthToggle->SetVisibility(Hidden);
   auto *Full = OverviewLayer->AddChildToCanvas(CouncilLayer);
   Full->SetAnchors(FAnchors(0,0,1,1));
   Full->SetOffsets(FMargin(0));
@@ -379,7 +421,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
   if (CouncilToggle) CouncilToggle->SetVisibility(CanOpen && !Offering ? ESlateVisibility::Visible : Hidden);
   const auto *Commander = Cast<ASkaldPlayerController>(PC);
   const bool CanOrder = CouncilSeat && Commander && Commander->IsMyTurn() && !bSelectingRetreatDestination &&
-      !bAwaitingStrategicInitiative && !HasTroopDialog() &&
+      !bAwaitingStrategicInitiative && (bChartOpen || !HasTroopDialog()) &&
       !(GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()));
   const bool CanAuto = CanOrder && CouncilSeat->DeployableUnits > 0 &&
       ((CouncilSeat->bTabletopSetup && CurrentPhase == ETurnPhase::ArmyPlacement) ||
@@ -447,6 +489,13 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
     }
   }
   auto *Map = OverviewMap.Get();
+  if (NorthToggle) {
+    const bool HasPrint = Map && Map->IsWorldActive() && !bAwaitingStrategicInitiative &&
+        Map->Territories.ContainsByPredicate([](const TObjectPtr<ATerritory>& T) {
+          return IsValid(T.Get()) && T->bPrintedAnchor;
+        });
+    NorthToggle->SetVisibility(HasPrint && !HasTroopDialog() ? ESlateVisibility::Visible : Hidden);
+  }
   if (!Map || !Map->IsWorldActive() || bAwaitingStrategicInitiative) {
     for (auto &Tag : MapTags) {
       if (Tag.Plate.IsValid()) Tag.Plate->SetVisibility(Hidden);
@@ -472,13 +521,26 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
       Plate->SetVisibility(Hidden);
       auto *Caption = WidgetTree->ConstructWidget<UTextBlock>();
       Style(Caption, 12, Ivory, 0);
-      Plate->SetContent(Caption);
+      auto *Token = WidgetTree->ConstructWidget<USkaldMapTokenButton>();
+      Token->Viewer = PC;
+      Token->Holding = Terr;
+      Token->OnClicked.AddDynamic(Token, &USkaldMapTokenButton::Inspect);
+      Token->SetCursor(EMouseCursor::Hand);
+      FButtonStyle ButtonStyle;
+      ButtonStyle.Normal.TintColor = FSlateColor(FLinearColor::Transparent);
+      ButtonStyle.Hovered.TintColor = FSlateColor(FLinearColor(1.f,.75f,.32f,.25f));
+      ButtonStyle.Pressed.TintColor = FSlateColor(FLinearColor(1.f,.75f,.32f,.45f));
+      ButtonStyle.NormalPadding = ButtonStyle.PressedPadding = FMargin(0);
+      Token->SetStyle(ButtonStyle);
+      CastChecked<UButtonSlot>(Token->AddChild(Caption))->SetPadding(FMargin(0));
+      Plate->SetContent(Token);
       auto *Placement = OverviewLayer->AddChildToCanvas(Plate);
       Placement->SetAlignment(FVector2D(.5, 1));
       Placement->SetAutoSize(true);
       auto &Tag = MapTags.AddDefaulted_GetRef();
       Tag.Territory = Terr;
       Tag.Plate = Plate;
+      Tag.Token = Token;
       Tag.Caption = Caption;
       Tag.Units = Terr->ArmyUnits;
       Terr->SetOverviewTagActive(true);
@@ -503,8 +565,18 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
       const FString Prefix = Marked ? FString(TEXT("!  ")) :
           Terr->Unrest.bNeutral ? FString(TEXT("N  ")) : FString();
       const FString LabelName = Prefix + Terr->TerritoryName;
-      const bool Dirty = Change != 0 || Tag.Name != LabelName;
-      const FVector Anchor = Terr->GetActorLocation() + FVector(0, 0, 105);
+      const bool Printed = Terr->bPrintedAnchor;
+      const bool Dirty = Change != 0 || Tag.Name != LabelName || Tag.bPrinted != Printed;
+      if (Dirty) {
+        Tag.bPrinted = Printed;
+        Style(Caption, Printed ? 15 : 12, Ivory, 0);
+        Plate->SetPadding(Printed ? FMargin(1) : FMargin(5,2));
+        if (auto *Token = Tag.Token.Get()) {
+          CastChecked<UButtonSlot>(Caption->Slot)->SetPadding(Printed ? FMargin(8,3) : FMargin(0));
+          Token->SetToolTipText(FText::FromString(FString::Printf(TEXT("%s   /   %d troops"), *Terr->TerritoryName, Terr->ArmyUnits)));
+        }
+      }
+      const FVector Anchor = Terr->GetActorLocation() + FVector(0, 0, Printed ? 0 : 105);
       FVector2D Point;
       const bool Visible = !Terr->IsHidden() &&
           UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Anchor, Point, true) &&
@@ -521,6 +593,13 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
         Tag.Name = LabelName;
         if (OverviewCard && OverviewCard->IsVisible() && !bSelectingRetreatDestination &&
             InspectedTerritory.Get() == Terr) {
+          if (OverviewLinks) {
+            OverviewLinks->SetVisibility(Printed ? Passive : Hidden);
+            if (Printed) {
+              const FText Routes = FText::FromString(Connections(Terr));
+              if (!OverviewLinks->GetText().EqualTo(Routes)) OverviewLinks->SetText(Routes);
+            }
+          }
           const FString Owner = IsValid(Terr->OwningPlayer) ?
               Terr->OwningPlayer->GetResolvedPlayerName(TEXT("OverviewCard")) : FString(TEXT("Neutral"));
           FText Army = FText::Format(NSLOCTEXT("SkaldHUD", "OverviewArmy", "Troops   {0}"), FText::AsNumber(Tag.Units));
@@ -543,7 +622,8 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
         }
         FLinearColor Base = IsValid(Terr->OwningPlayer) && GameInstance ?
             GameInstance->GetFactionColor(Terr->OwningPlayer->Faction) : FLinearColor(.18f,.17f,.14f);
-        Base = Base.GetClamped() * .16f;
+        Base = Base.GetClamped() * (Printed ? .22f : .16f);
+        if (Printed) Caption->SetColorAndOpacity(FSlateColor(Terr->bIsCapital ? Gold : Ivory));
         Base.A = .93f;
         Plate->SetBrushColor(Marked ? FLinearColor(.50f,.08f,.025f,.99f) : Tag.bHighlighted ? FLinearColor(.38f,.17f,.025f,.99f) : Base);
         CastChecked<UCanvasPanelSlot>(Plate->Slot)->SetZOrder(Tag.bHighlighted ? 2 : 0);
@@ -556,11 +636,14 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
         return Rect.Min.X >= 0 && Rect.Max.X <= Viewport.X &&
             !Occupied.ContainsByPredicate([&Rect](const FBox2D &Other) { return Other.Intersect(Rect); });
       };
-      const float Half = 23.f + Tag.Name.Len() * 4.8f;
+      if (Printed) Point.Y += 13.f;
+      const float Half = Printed ? 36.f + Tag.Name.Len()*6.f : 23.f + Tag.Name.Len() * 4.8f;
       FBox2D Rect(Point - FVector2D(Half, 26), Point + FVector2D(Half, 2));
-      const bool Detailed = Tag.bHighlighted || Fits(Rect);
+      // The print already names each site. Reserve long labels for focus.
+      const bool Detailed = Tag.bHighlighted || (!Printed && Fits(Rect));
       if (!Detailed) {
-        Rect = FBox2D(Point - FVector2D(18, 26), Point + FVector2D(18, 2));
+        const float Extent = Printed ? 12.f + 6.f*(Prefix.Len()+FString::FromInt(Tag.Units).Len()) : 18.f;
+        Rect = FBox2D(Point - FVector2D(Extent, Printed ? 32 : 26), Point + FVector2D(Extent, 2));
         if (!Fits(Rect)) {
           Plate->SetVisibility(Hidden);
           continue;
@@ -572,7 +655,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
         Caption->SetText(FText::FromString(Value));
         Tag.bDetailed = Detailed;
       }
-      Plate->SetVisibility(Passive);
+      Plate->SetVisibility(Printed && !HasTroopDialog() ? ChildrenOnly : Passive);
       CastChecked<UCanvasPanelSlot>(Plate->Slot)->SetPosition(Point);
     }
   }
@@ -607,6 +690,30 @@ void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
   if (!CouncilLayer) return;
   auto *Controller = Cast<ASkaldPlayerController>(GetOwningPlayer());
   auto *Seat = Controller ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (Command == -19) {
+    auto *Pawn = Controller ? Cast<ASkald_PlayerCharacter>(Controller->GetPawn()) : nullptr;
+    if (!Pawn || !OverviewMap.IsValid() || HasTroopDialog()) return;
+    // Infer printed north from three replicated markers. Eliminate the U
+    // component so a non-square plane and arbitrary actor yaw both work.
+    constexpr int A = SkaldPrint::Index("Howling Veil");
+    constexpr int B = SkaldPrint::Index("Frayton");
+    constexpr int C = SkaldPrint::Index("Killbrooke");
+    ATerritory *Top = nullptr, *WestPort = nullptr, *EastPort = nullptr;
+    for (ATerritory *T : OverviewMap->Territories) {
+      if (!T || !T->bPrintedAnchor) continue;
+      const int32 I = SkaldPrint::Index(TCHAR_TO_UTF8(*T->TerritoryName));
+      if (I == A) Top = T;
+      if (I == B) WestPort = T;
+      if (I == C) EastPort = T;
+    }
+    if (Top && WestPort && EastPort) {
+      constexpr double Alpha = (SkaldPrint::Pins[A].X-SkaldPrint::Pins[B].X) /
+                               (SkaldPrint::Pins[C].X-SkaldPrint::Pins[B].X);
+      Pawn->FacePrintedNorth(Top->GetActorLocation() -
+          FMath::Lerp(WestPort->GetActorLocation(),EastPort->GetActorLocation(),Alpha));
+    }
+    return;
+  }
   if (Command == SkaldCouncil::AutoDeploy && Seat && !HasTroopDialog()) {
     Controller->ServerAutoDeploy(Seat->Campaign.Turn, CurrentPhase == ETurnPhase::ArmyPlacement);
     return;

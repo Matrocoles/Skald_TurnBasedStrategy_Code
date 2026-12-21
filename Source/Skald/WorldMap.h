@@ -186,6 +186,21 @@ public:
   UPROPERTY(BlueprintReadOnly, Category = "WorldMap")
   TMap<int32, FVector> SpawnedLocations;
 
+  /** Map revision 02. Optional explicit level actor takes priority over tag or texture discovery. */
+  UPROPERTY(EditAnywhere, Category="WorldMap|Printed Atlas")
+  bool bAlignPrintedAtlas = true;
+  UPROPERTY(EditInstanceOnly, Category="WorldMap|Printed Atlas")
+  TObjectPtr<AActor> AtlasSurface = nullptr;
+  /** Corrections for materials which transform UV0 before sampling. */
+  UPROPERTY(EditAnywhere, Category="WorldMap|Printed Atlas", meta=(ClampMin="0",ClampMax="3"))
+  int32 AtlasQuarterTurns = 0;
+  UPROPERTY(EditAnywhere, Category="WorldMap|Printed Atlas")
+  bool bMirrorAtlasU = false;
+  UPROPERTY(EditAnywhere, Category="WorldMap|Printed Atlas")
+  float AtlasClearance = 1.f;
+  UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="WorldMap|Printed Atlas")
+  bool ApplyPrintedAtlas();
+
   /** Returns true when the supplied territory ID is flagged as a capital in
    *  the data table. */
   bool IsCapitalCandidate(int32 TerritoryId) const;
