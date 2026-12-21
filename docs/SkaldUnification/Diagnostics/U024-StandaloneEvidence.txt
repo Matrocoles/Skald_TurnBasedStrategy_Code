@@ -1,0 +1,8 @@
+ArtifactStandalone-t0av1q5m [2026.12.21-17.17.53:575][197]LogTemp: Display: [ArtifactStandalone] Delivery source=17 held=1 target=18 mask=1
+ArtifactStandalone-t0av1q5m [2026.12.21-17.17.55:825][271]LogTemp: Display: [ArtifactStandalone] Live delivery saved
+ArtifactStandalone-t0av1q5m [2026.12.21-17.18.43:442][202]LogTemp: Display: [ArtifactStandalone] Offering retired artifact and granted local troops
+ArtifactStandalone-t0av1q5m [2026.12.21-17.18.19:491][161]LogTemp: Display: [ArtifactStandalone] Restored delivery, armies, phase and travel lock
+ArtifactStandalone-yz7m3h9f [2026.12.21-17.17.42:673][231]LogTemp: Display: [ArtifactStandalone] Delivery source=10 held=2 target=11 mask=2
+ArtifactStandalone-yz7m3h9f [2026.12.21-17.17.45:314][294]LogTemp: Display: [ArtifactStandalone] Live delivery saved
+ArtifactStandalone-yz7m3h9f [2026.12.21-17.18.33:123][203]LogTemp: Display: [ArtifactStandalone] Offering retired artifact and granted local troops
+ArtifactStandalone-yz7m3h9f [2026.12.21-17.18.07:571][175]LogTemp: Display: [ArtifactStandalone] Restored delivery, armies, phase and travel lock

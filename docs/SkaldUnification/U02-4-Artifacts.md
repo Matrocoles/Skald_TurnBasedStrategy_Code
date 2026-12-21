@@ -2,6 +2,8 @@
 
 Based on U02.3 at 18be3bc9d33be1e945fd0fea095aa575817c7528. This branch needs UE 5.5.4 integration testing. The U02.3 build results belong to the parent.
 
+Integration results are recorded in [U02.4 validation](U02-4-Validation.md), with fresh compilation, automation, rendered interaction and standalone persistence evidence.
+
 ## Playtest route
 
 1. In End Actions, inspect a controlled non-capital with five or more points. Open War Council. From a capital, choose Reliquary and browse holdings. A search uses one of the three actions shared with construction and fortification. The result notice and holding history report the server's final dice and reroll count.

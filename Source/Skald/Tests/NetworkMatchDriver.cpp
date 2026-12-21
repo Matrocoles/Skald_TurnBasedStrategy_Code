@@ -27,6 +27,10 @@
 #include "Public/LobbyPlayerController.h"
 #include "Skald_BattleLevelManager.h"
 #include "Skald_GameInstance.h"
+#include "Skald_GameMode.h"
+#include "SkaldSaveGame.h"
+#include "SkaldSaveGameLibrary.h"
+#include "ArtifactCatalogue.h"
 #include "Skald_GameState.h"
 #include "Skald_PlayerController.h"
 #include "Skald_PlayerState.h"
@@ -59,6 +63,14 @@ struct FNetworkMatchDriver
     bool bArtifactRun = false;
     bool bArtifactSeeded = false;
     int32 SearchSite = 0;
+    FString ArtifactFixtureSlot;
+    FString ArtifactStandaloneMode;
+    bool bArtifactTravelRequested = false;
+    int32 ArtifactFrom = 0, ArtifactTo = 0, ArtifactMask = 0;
+    int32 ArtifactBeforeFrom = 0, ArtifactBeforeTo = 0;
+    int32 ArtifactStandaloneStep = 0;
+    bool bArtifactCouncilReady = false;
+    TStrongObjectPtr<USkaldSaveGame> ArtifactExpectedSave;
     int32 WorksStep = 0;
     int32 WorksFrom = 0, WorksTo = 0, WorksOther = 0;
     int32 WorksStart = 0, WorksEnd = 0, WorksResources = 0;
@@ -195,6 +207,10 @@ struct FNetworkMatchDriver
             APlayerController* PC = World->GetFirstPlayerController();
             if (!PC || !PC->IsLocalController())
             {
+                continue;
+            }
+            if (!ArtifactStandaloneMode.IsEmpty()) {
+                TickArtifactStandalone(*World, *PC);
                 continue;
             }
             if (bHost && !DiceCapturePrefix.IsEmpty() && !bSettingsCaptureComplete)
@@ -1075,6 +1091,155 @@ struct FNetworkMatchDriver
         return false;
     }
 
+    void TickArtifactStandalone(UWorld& World, APlayerController& Local)
+    {
+        if (World.GetNetMode() != NM_Standalone) return;
+        auto* GI = World.GetGameInstance<USkaldGameInstance>();
+        if (!GI) return;
+        const bool bRestore = ArtifactStandaloneMode == TEXT("Restore");
+        const bool bOffering = ArtifactStandaloneMode == TEXT("Offering");
+        const FString LiveSlot = ArtifactFixtureSlot + TEXT("_Live");
+        if (!bArtifactTravelRequested) {
+            auto* Save = USkaldSaveGameLibrary::LoadSkaldGame(bRestore || bOffering ? LiveSlot : ArtifactFixtureSlot, 0);
+            FText Error;
+            if (!Save || !USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save, Error)) {
+                UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Invalid fixture: %s"), *Error.ToString());
+                FPlatformMisc::RequestExitWithStatus(false, 1);
+                return;
+            }
+            const int32 Owner = Save->GameFlow.TurnOrder[Save->GameFlow.ActiveTurnIndex].PlayerId;
+            auto* Seat = Save->Players.FindByPredicate([Owner](const FPlayerSaveStruct& P) { return P.PlayerID == Owner; });
+            if (!Seat) return;
+            if (!bRestore && !bOffering) {
+                auto* Held = Save->Territories.FindByPredicate([Owner](const FS_Territory& T) { return T.OwnerPlayerID == Owner && T.Relics.Held; });
+                if (!Held) return;
+                for (auto& Capital : Save->Territories) {
+                    if (Capital.OwnerPlayerID != Owner || !Capital.IsCapital) continue;
+                    auto* Field = Save->Territories.FindByPredicate([&](const FS_Territory& T) {
+                        return T.OwnerPlayerID == Owner && !T.IsCapital && T.ArmyUnits >= 2 && Capital.AdjacentIDs.Contains(T.TerritoryID);
+                    });
+                    if (!Field) continue;
+                    ArtifactMask = Held->Relics.Held;
+                    Held->Relics.Held = 0;
+                    Field->Relics.Held |= ArtifactMask;
+                    ArtifactFrom = Field->TerritoryID;
+                    ArtifactTo = Capital.TerritoryID;
+                    ArtifactBeforeFrom = Field->ArmyUnits;
+                    ArtifactBeforeTo = Capital.ArmyUnits;
+                    break;
+                }
+                if (!ArtifactFrom) {
+                    UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] No eligible capital route in fixture"));
+                    FPlatformMisc::RequestExitWithStatus(false, 1);
+                    return;
+                }
+            } else {
+                if (Seat->Campaign.EndActions.Num() != 1) return;
+                const auto& Action = Seat->Campaign.EndActions[0];
+                ArtifactTo = Action.TerritoryID;
+                ArtifactMask = Action.Cargo.Artifacts;
+                auto* Capital = Save->Territories.FindByPredicate([&](const FS_Territory& T) { return T.TerritoryID == ArtifactTo; });
+                if (!Capital || !ArtifactMask) return;
+                ArtifactBeforeTo = Capital->ArmyUnits;
+                if (bRestore) ArtifactExpectedSave.Reset(Save);
+                if (bOffering) {
+                    ++Seat->Campaign.Turn;
+                    Seat->Campaign.EndActions.Reset();
+                    Seat->Campaign.EligibleRelics = ArtifactMask;
+                    Seat->Campaign.bChoosingRelics = true;
+                    Save->GameFlow.CurrentPhase = Save->SavedTurnPhase = ETurnPhase::Revolt;
+                }
+            }
+            bArtifactTravelRequested = true;
+            GI->ResetSessionData();
+            GI->LoadedSaveGame = Save;
+            UGameplayStatics::OpenLevel(&World, FName(*Save->MapAssetPath));
+            return;
+        }
+        auto* Mode = World.GetAuthGameMode<ASkaldGameMode>();
+        auto* PC = Cast<ASkaldPlayerController>(&Local);
+        auto* Turns = Mode ? Mode->GetTurnManager() : nullptr;
+        auto* Seat = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
+        auto* HUD = PC ? PC->GetHUDWidget() : nullptr;
+        if (!Mode || !Mode->IsWorldInitialized() || !Turns || !Seat || !HUD || GI->LoadedSaveGame ||
+            Turns->GetActiveController() != PC) return;
+        for (TActorIterator<AWorldMap> Map(&World); Map; ++Map) {
+            if (Map->Territories.Num() != 42) continue;
+            auto* Field = Map->GetTerritoryById(ArtifactFrom);
+            auto* Capital = Map->GetTerritoryById(ArtifactTo);
+            if (!Capital || Capital->OwningPlayer != Seat || (!bRestore && !bOffering && (!Field || Field->OwningPlayer != Seat))) continue;
+            if (bRestore) {
+                if (Turns->GetCurrentPhase() != ETurnPhase::EndActions || Seat->Campaign.Turn != 3 ||
+                    Seat->Campaign.EndActions.Num() != 1 || Capital->ArmyUnits != ArtifactBeforeTo ||
+                    !(Capital->Relics.Held & ArtifactMask) ||
+                    !(SkaldRelics::Locked(Seat->Campaign.EndActions) & ArtifactMask)) return;
+                for (const auto& Expected : ArtifactExpectedSave->Territories) {
+                    const auto* Site = Map->GetTerritoryById(Expected.TerritoryID);
+                    if (!Site || !Site->OwningPlayer || Site->OwningPlayer->GetStablePlayerId() != Expected.OwnerPlayerID ||
+                        Site->ArmyUnits != Expected.ArmyUnits || Site->Relics.Held != Expected.Relics.Held ||
+                        Site->Relics.Retired != Expected.Relics.Retired || Site->Relics.Used() != Expected.Relics.Used()) return;
+                }
+                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Restored delivery, armies, phase and travel lock"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            if (bOffering) {
+                if (Turns->GetCurrentPhase() == ETurnPhase::Reinforcement &&
+                    (Capital->Relics.Retired & ArtifactMask) == ArtifactMask && !(Capital->Relics.Held & ArtifactMask) &&
+                    Capital->ArmyUnits == ArtifactBeforeTo + SkaldRelics::Value(ArtifactMask)) {
+                    UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Offering retired artifact and granted local troops"));
+                    FPlatformMisc::RequestExit(false);
+                    return;
+                }
+                if (Turns->GetCurrentPhase() != ETurnPhase::Revolt || !Seat->Campaign.bChoosingRelics) return;
+                if (ArtifactStandaloneStep == 0 && HUD->HasTroopDialog() && CouncilScreenshot(TEXT("Offering"))) {
+                    for (int32 I=0; I<10; ++I) if (ArtifactMask & SkaldRelics::Bit(I)) {
+                        if (ClickCouncil(*HUD, SkaldRelics::Catalogue[I].Title)) ++ArtifactStandaloneStep;
+                        break;
+                    }
+                } else if (ArtifactStandaloneStep == 1 && CouncilScreenshot(TEXT("OfferingSelected")) && ClickCouncil(*HUD, TEXT("Surrender selected"))) ++ArtifactStandaloneStep;
+                return;
+            }
+            if (Turns->GetCurrentPhase() != ETurnPhase::EndActions || Seat->Campaign.Turn != 3) return;
+            if (ArtifactStandaloneStep == 0) {
+                // Confirm the restored HUD can inspect this specific holding before moving.
+                if (!bArtifactCouncilReady) {
+                    if (!HUD->HasTroopDialog()) {
+                        HUD->InspectOverviewTerritory(Field);
+                        ClickCouncil(*HUD, TEXT("War Council"));
+                    } else if (ClickCouncil(*HUD, TEXT("Back to map"))) {
+                        bArtifactCouncilReady = true;
+                    }
+                    return;
+                }
+                if (HUD->HasTroopDialog()) return;
+                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Delivery source=%d held=%d target=%d mask=%d"),
+                    ArtifactFrom, Field->Relics.Held, ArtifactTo, ArtifactMask);
+                HUD->SubmitMove(ArtifactFrom, ArtifactTo, 1);
+                if (!HUD->HasTroopDialog()) {
+                    UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Baggage prompt missing after restored move request"));
+                    FPlatformMisc::RequestExitWithStatus(false, 1);
+                    return;
+                }
+                ++ArtifactStandaloneStep;
+            } else if (ArtifactStandaloneStep == 1 && HUD->HasTroopDialog() && CouncilButton(*HUD, TEXT("Load")) && CouncilScreenshot(TEXT("Baggage")) && ClickCouncil(*HUD, TEXT("Load"))) {
+                ++ArtifactStandaloneStep;
+            } else if (ArtifactStandaloneStep == 2 && CouncilScreenshot(TEXT("BaggageLoaded")) && ClickCouncil(*HUD, TEXT("Move 1 point"))) {
+                ++ArtifactStandaloneStep;
+            } else if (ArtifactStandaloneStep == 3 && Seat->Campaign.EndActions.Num() == 1 &&
+                (Capital->Relics.Held & ArtifactMask) == ArtifactMask && !(Field->Relics.Held & ArtifactMask) &&
+                Field->ArmyUnits == ArtifactBeforeFrom - 1 && Capital->ArmyUnits == ArtifactBeforeTo + 1) {
+                auto* Save = NewObject<USkaldSaveGame>();
+                Mode->FillSaveGame(Save);
+                FText Error;
+                if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save, Error) || !USkaldSaveGameLibrary::SaveSkaldGame(Save, LiveSlot, 0)) return;
+                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Live delivery saved"));
+                FPlatformMisc::RequestExit(false);
+            }
+            return;
+        }
+    }
+
     bool ExerciseCouncil(ASkaldPlayerController& PC, ATerritory* Capital)
     {
         auto* HUD = PC.GetHUDWidget();
@@ -1271,6 +1436,7 @@ struct FNetworkMatchDriver
                     {
                         if (!Site || Site->OwningPlayer != &Player || Site->bIsCapital || Site->ArmyUnits < 5) continue;
                         SearchSite = Site->TerritoryID;
+                        if (!CouncilCapturePrefix.IsEmpty()) return;
                         PC.ServerSearchArtifact(SearchSite,1,0);
                         PC.ServerSearchArtifact(SearchSite,2,0);
                         PC.ServerSearchArtifact(SearchSite,2,0);
@@ -1278,8 +1444,25 @@ struct FNetworkMatchDriver
                     }
                     return;
                 }
-                const auto* Field = Map.GetTerritoryById(FMath::Abs(SearchSite));
+                auto* Field = Map.GetTerritoryById(FMath::Abs(SearchSite));
                 if (!Field) return;
+                if (!CouncilCapturePrefix.IsEmpty() && Orders.Num() < 2)
+                {
+                    auto* HUD = PC.GetHUDWidget();
+                    if (!HUD) return;
+                    if (!HUD->HasTroopDialog()) {
+                        HUD->InspectOverviewTerritory(Field);
+                        ClickCouncil(*HUD, TEXT("War Council"));
+                        return;
+                    }
+                    if (!CouncilScreenshot(Orders.IsEmpty() ? TEXT("Reliquary") : TEXT("SearchMiss"))) return;
+                    if (Orders.IsEmpty() && SearchSite > 0) {
+                        if (ClickCouncil(*HUD, TEXT("Search"))) SearchSite = -SearchSite;
+                    } else if (Orders.Num() == 1 && SearchSite < 0 && Field->Relics.Attempts == 1) {
+                        if (ClickCouncil(*HUD, TEXT("Search"))) SearchSite = FMath::Abs(SearchSite);
+                    }
+                    return;
+                }
                 if (SearchSite > 0 && Orders.Num()==1 && !Orders[0].Discovery && Field->Relics.Attempts==1)
                 {
                     PC.ServerSearchArtifact(SearchSite,2,1);
@@ -1288,6 +1471,38 @@ struct FNetworkMatchDriver
                 }
                 if (Orders.Num()!=2 || !Field->Relics.bDiscovered || Field->Relics.Attempts!=2 ||
                     Field->Relics.Held!=Orders[1].Discovery || !Orders[1].Discovery) return;
+                if (!CouncilCapturePrefix.IsEmpty()) {
+                    auto* HUD = PC.GetHUDWidget();
+                    if (!HUD) return;
+                    if (!HUD->HasTroopDialog()) {
+                        HUD->InspectOverviewTerritory(Field);
+                        ClickCouncil(*HUD, TEXT("War Council"));
+                        return;
+                    }
+                    if (!CouncilScreenshot(TEXT("ReliquaryFound"))) return;
+                    ClickCouncil(*HUD, TEXT("Back to map"));
+                }
+                if (bHost && ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_"))) {
+                    auto* Mode = PC.GetWorld()->GetAuthGameMode<ASkaldGameMode>();
+                    auto* Save = NewObject<USkaldSaveGame>();
+                    if (!Mode) return;
+                    Mode->FillSaveGame(Save);
+                    const int32 HumanId = Player.GetStablePlayerId();
+                    for (auto& Controller : Save->Controllers) Controller.bIsAI = Controller.PlayerId != HumanId;
+                    for (auto& Participant : Save->GameFlow.TurnOrder) Participant.bIsAI = Participant.PlayerId != HumanId;
+                    for (auto& Seat : Save->Players) {
+                        Seat.Campaign.EndActions.Reset();
+                        Seat.Campaign.Turn = 3;
+                    }
+                    FText Error;
+                    if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save, Error) ||
+                        !USkaldSaveGameLibrary::SaveSkaldGame(Save, ArtifactFixtureSlot, 0)) {
+                        UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Fixture failed: %s"), *Error.ToString());
+                        return;
+                    }
+                    UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Fixture saved"));
+                    ArtifactFixtureSlot.Reset();
+                }
                 PC.ServerSearchArtifact(Field->TerritoryID,2,2);
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Search Player=%d Site=%d Mask=%d Miss=%d Rerolls=%d"),
                     Player.GetStablePlayerId(), Field->TerritoryID, Orders[1].Discovery, Orders[0].SearchDie, Orders[1].Rerolls);
@@ -2322,6 +2537,18 @@ struct FNetworkMatchDriver
 FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::EndOfEngineInit, []
 {
     FString Role;
+    FString Standalone;
+    if (FParse::Value(FCommandLine::Get(), TEXT("SkaldArtifactStandalone="), Standalone)) {
+        auto Driver = MakeShared<FNetworkMatchDriver>();
+        Driver->ArtifactStandaloneMode = Standalone;
+        FParse::Value(FCommandLine::Get(), TEXT("SkaldArtifactFixtureSlot="), Driver->ArtifactFixtureSlot);
+        FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
+        if (!Driver->ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_")) || Driver->CouncilCapturePrefix.IsEmpty() ||
+            (Standalone != TEXT("Create") && Standalone != TEXT("Restore") && Standalone != TEXT("Offering"))) return;
+        FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
+            [Driver](float DeltaTime) { return Driver->Tick(DeltaTime); }), 0.25f);
+        return;
+    }
     if (!FParse::Value(FCommandLine::Get(), TEXT("SkaldNetworkMatch="), Role) ||
         (Role != TEXT("Host") && Role != TEXT("Client")))
     {
@@ -2333,6 +2560,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bEngineeringRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldEngineeringRun"));
     Driver->bArtifactRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldArtifactRun"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
+    FParse::Value(FCommandLine::Get(), TEXT("SkaldArtifactFixtureSlot="), Driver->ArtifactFixtureSlot);
     Driver->bCampaignTurns = FParse::Param(FCommandLine::Get(), TEXT("SkaldCampaignTurns"));
     Driver->bRevoltScenario = FParse::Param(FCommandLine::Get(), TEXT("SkaldRevoltScenario"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldContinuityGate="), Driver->ContinuityGate);

@@ -9,7 +9,7 @@
 void ASkaldPlayerController::ServerSearchArtifact_Implementation(int32 SiteId, int32 Turn, int32 ExpectedActions) {
   if (!EnsureTurnManager(TEXT("ArtifactSearch")) ||
       !TurnManager->SearchArtifact(this, SiteId, Turn, ExpectedActions))
-    ClientOpeningMessage(TEXT("Search unavailable. Check the holding and remaining actions."));
+    ClientEngineeringMessage(TEXT("Search unavailable. Check the holding and remaining actions."));
 }
 
 void ASkaldPlayerController::ServerOfferArtifacts_Implementation(int32 Turn, int32 Mask) {
@@ -58,7 +58,7 @@ bool ATurnManager::SearchArtifact(ASkaldPlayerController* Caller, int32 SiteId, 
   Seat->ForceNetUpdate();
   const FString Notice = Site->TerritoryName + TEXT("    /    ") + SkaldRelics::Recap(Order);
   UE_LOG(LogTemp, Display, TEXT("[ArtifactSearch] %s"), *Notice);
-  if (!Seat->bIsAI) Caller->ClientOpeningMessage(Notice);
+  if (!Seat->bIsAI) Caller->ClientEngineeringMessage(Notice);
   return true;
 }
 

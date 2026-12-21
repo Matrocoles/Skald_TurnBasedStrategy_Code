@@ -16,6 +16,8 @@ paths = [
     "/Game/Blueprints/UI/Skald_FighterSelectionWidget",
     "/Game/Blueprints/UI/Skald_FighterEntryWidget",
     "/Game/Blueprints/UI/Skald_BattleResultWidget",
+    "/Game/Blueprints/UI/Skald_SaveGameWidget",
+    "/Game/Blueprints/UI/Skald_LoadGameWidget",
 ]
 if not hasattr(unreal, "BlueprintEditorLibrary") or not hasattr(unreal.BlueprintEditorLibrary, "compile_blueprint"):
     raise RuntimeError("Blueprint compile API unavailable")

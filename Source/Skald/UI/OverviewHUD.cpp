@@ -356,7 +356,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
     CouncilCommand(SkaldCouncil::Open);
   if (CouncilToggle) CouncilToggle->SetVisibility(CanOpen && !Offering ? ESlateVisibility::Visible : Hidden);
   if (!CanOpen && CouncilLayer && CouncilLayer->IsVisible()) CouncilCommand(SkaldCouncil::Close);
-  const bool ShowTray = CanOpen || (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
+  const bool ShowTray = (CanOpen && !Offering) || (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
       (AttackButton && AttackButton->IsVisible()) || (MoveButton && MoveButton->IsVisible()) ||
       (DeployButton && DeployButton->IsVisible()) || (EndPhaseButton && EndPhaseButton->IsVisible()) ||
       (EndTurnButton && EndTurnButton->IsVisible());
@@ -761,8 +761,10 @@ void USkaldMainHUDWidget::DrawCouncil() {
     int32 Seen = 0;
     for (const ATerritory* T : OverviewMap->Territories)
       if (T) Seen |= T->Relics.Held | T->Relics.Retired;
-    Note(FString::Printf(TEXT("%d troop points    /    %d actions left    /    %d searches left"),
-        Site->ArmyUnits, Left, Site->bIsCapital ? 0 : 2-Site->Relics.Used()));
+    const int32 Searches = Site->bIsCapital ? 0 : 2-Site->Relics.Used();
+    Note(FString::Printf(TEXT("%d troop point%s    /    %d action%s left    /    %d search%s left"),
+        Site->ArmyUnits, Site->ArmyUnits == 1 ? TEXT("") : TEXT("s"), Left, Left == 1 ? TEXT("") : TEXT("s"),
+        Searches, Searches == 1 ? TEXT("") : TEXT("es")));
     using Why = SkaldRelics::Reason;
     const auto Status = SkaldRelics::Check(History, CouncilSite, Site->ArmyUnits,
         Site->bIsCapital, Site->Relics.Used(), Seen);
@@ -793,8 +795,9 @@ void USkaldMainHUDWidget::DrawCouncil() {
     int Used = 0;
     ShowItem();
     for (int N : Packed.Qty) Used += N;
-    LineFor(WidgetTree, CouncilRows, FString::Printf(TEXT("Escorts   %d / %d    •    One mobile point per token"), Used, CouncilPoints), 16, Gold, 730);
-    LineFor(WidgetTree, CouncilRows, TEXT("Click to add a token. Click again at the limit to clear that type."), 14, Ivory, 730);
+    LineFor(WidgetTree, CouncilRows, FString::Printf(TEXT("Equipment escorts   %d / %d    •    One mobile point per equipment token"), Used, CouncilPoints), 16, Gold, 730);
+    if (Inventory) Note(TEXT("One moving troop point may carry multiple artifacts."));
+    LineFor(WidgetTree, CouncilRows, TEXT("Click to add equipment. Click again at the limit to clear that type."), 14, Ivory, 730);
     const auto Free = SkaldWorks::Available(Stock, History, CouncilSite);
     UHorizontalBox *PairRow = nullptr;
     int32 Index = 0;
@@ -807,8 +810,10 @@ void USkaldMainHUDWidget::DrawCouncil() {
     auto *Footer = Row();
     Choice(Footer, SkaldCouncil::Close, TEXT("Cancel"), 142, true);
     Choice(Footer, SkaldCouncil::Reset, TEXT("Clear cargo"), 172, Used > 0 || RelicSelection != 0);
-    Choice(Footer, SkaldCouncil::Confirm, FString::Printf(TEXT("Move %d point%s   /   %d token%s"),
-        CouncilPoints, CouncilPoints == 1 ? TEXT("") : TEXT("s"), Used, Used == 1 ? TEXT("") : TEXT("s")), 348, Left > 0, true);
+    int32 Artifacts = 0;
+    for (int32 I = 0; I < 10; ++I) if (RelicSelection & SkaldRelics::Bit(I)) ++Artifacts;
+    Choice(Footer, SkaldCouncil::Confirm, FString::Printf(TEXT("Move %d point%s   /   %d equipment   /   %d artifact%s"),
+        CouncilPoints, CouncilPoints == 1 ? TEXT("") : TEXT("s"), Used, Artifacts, Artifacts == 1 ? TEXT("") : TEXT("s")), 348, Left > 0, true);
     return;
   }
   Choice(Nav, SkaldCouncil::Previous, TEXT("Previous holding"), 220, true);
@@ -821,12 +826,12 @@ void USkaldMainHUDWidget::DrawCouncil() {
   LineFor(WidgetTree, CouncilRows, Reason, 15, CanBuild ? Gain : Gold, 732);
   auto *Headers = Row();
   for (const TCHAR *Header : {TEXT("MOBILE EQUIPMENT"), TEXT("DEFENCES & CONVERSION")}) {
-    auto *Heading = WidgetTree->ConstructWidget<UTextBlock>();
-    Style(Heading, 15, Gold, 344);
-    Heading->SetText(FText::FromString(Header));
+    auto *ColumnHeading = WidgetTree->ConstructWidget<UTextBlock>();
+    Style(ColumnHeading, 15, Gold, 344);
+    ColumnHeading->SetText(FText::FromString(Header));
     auto *Cell = WidgetTree->ConstructWidget<USizeBox>();
     Cell->SetWidthOverride(364);
-    Cell->SetContent(Heading);
+    Cell->SetContent(ColumnHeading);
     Headers->AddChild(Cell);
   }
   const int32 Orders[] = {SkaldWorks::Ladders,SkaldWorks::FixedTrebuchet,SkaldWorks::Ram,SkaldWorks::Ballista,

@@ -373,8 +373,8 @@ def main():
     parser.add_argument("--capture-council", choices=("1600x900", "2560x1080"),
                         help="Render and exercise the War Council and baggage widgets for both engineering seats.")
     args = parser.parse_args()
-    if args.capture_council and not args.engineering:
-        parser.error("--capture-council requires --engineering")
+    if args.capture_council and not (args.engineering or args.artifacts):
+        parser.error("--capture-council requires --engineering or --artifacts")
     if args.artifacts and args.engineering:
         parser.error("Run --artifacts and --engineering separately")
     args.campaign_turns |= args.engineering or args.artifacts
@@ -520,6 +520,8 @@ def main():
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
                  *(["-SkaldReverseChoices"] if args.reverse_choices else []),
                  *(["-SkaldArtifactRun"] if args.artifacts else []),
+                 *([f"-SkaldArtifactFixtureSlot=Automation_Artifact_{report_dir.name}"]
+                   if args.artifacts and args.capture_council and role == "Host" else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
@@ -748,10 +750,11 @@ def main():
                 dimensions = tuple(map(int, args.capture_council.split("x")))
                 captures = []
                 for role, log in (("Host", host_log), ("Client", client_log)):
-                    for action in ("ConstructionConfirmed", "BaggageConfirmed"):
+                    for action in (() if args.artifacts else ("ConstructionConfirmed", "BaggageConfirmed")):
                         if not find_marker(log, rf"\[NetworkMatch\] CouncilUI {action}\b"):
                             raise RuntimeError(f"{role} did not confirm {action} through the widget")
-                    for kind in ("Open", "Next", "Selected", "BaggageZero", "BaggageLoaded"):
+                    for kind in (("Reliquary", "SearchMiss", "ReliquaryFound") if args.artifacts else
+                                 ("Open", "Next", "Selected", "BaggageZero", "BaggageLoaded")):
                         path = report_dir / f"{role}-Council-{kind}.png"
                         with path.open("rb") as stream:
                             header = stream.read(24)

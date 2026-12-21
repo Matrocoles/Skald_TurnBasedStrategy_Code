@@ -1,0 +1,104 @@
+{
+  "passed": true,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-s5lr50cf",
+  "runtime_seconds": 55.884941400028765,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 300,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 6484,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 19848,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "CampaignTurnsComplete": true
+  },
+  "observation": {
+    "tabletop": {
+      "batches": 28,
+      "opener": 257,
+      "reverse_choices": true
+    },
+    "artifacts": [
+      "256:1:2:2:1:0",
+      "257:41:1:2:1:0"
+    ],
+    "campaign_turns": {
+      "turn_order": [
+        [
+          257,
+          1
+        ],
+        [
+          256,
+          1
+        ],
+        [
+          257,
+          2
+        ],
+        [
+          256,
+          2
+        ],
+        [
+          257,
+          3
+        ]
+      ],
+      "rounds_completed": 2,
+      "legal_fortifications_per_seat": 3,
+      "locked_arrival_rejected": true,
+      "fourth_action_rejected": true,
+      "out_of_turn_rejected": true,
+      "invalid_amount_rejected": true,
+      "disconnected_route_probes": 2,
+      "grants": {
+        "256": [
+          7,
+          7
+        ],
+        "257": [
+          7,
+          7
+        ]
+      },
+      "final_armies": {
+        "256": 134,
+        "257": 134
+      },
+      "final_state": "Active=257 Turn=5 Order=257,256 Players=256:0:0:0:1,257:0:7:0:2 Territories=10:256:6:0:0:0,11:256:23:1:0:0,12:257:1:0:0:0,13:257:1:0:0:0,14:257:1:0:0:0,15:256:6:0:0:0,17:257:6:0:0:0,18:257:16:1:0:0,19:256:6:0:0:0,1:256:5:0:0:0,20:256:6:0:0:0,21:257:1:0:0:0,22:256:6:0:0:0,23:257:1:0:0:0,24:256:16:1:0:0,25:257:1:0:0:0,26:257:6:0:0:0,27:256:5:0:0:0,28:256:1:0:0:0,29:257:1:0:0:0,2:256:7:0:0:0,30:256:1:0:0:0,31:256:18:1:0:0,32:257:5:0:0:0,33:257:6:0:0:0,34:256:1:0:0:0,35:256:1:0:0:0,36:256:1:0:0:0,37:257:6:0:0:0,38:257:6:0:0:0,39:257:7:0:0:0,3:256:6:0:0:0,40:257:23:1:0:0,41:257:5:0:0:0,42:256:1:0:0:0,43:257:23:1:0:0,4:257:6:0:0:0,5:256:6:0:0:0,6:257:6:0:0:0,7:256:6:0:0:0,8:257:6:0:0:0,9:256:6:0:0:0"
+    }
+  },
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

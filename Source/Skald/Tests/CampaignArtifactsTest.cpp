@@ -163,8 +163,18 @@ bool FSkaldArtifactAuthorityTest::RunTest(const FString&) {
   TestEqual(TEXT("Retire major"), Castle->Relics.Retired, 1);
   TestTrue(TEXT("Continue"), Turns->GetCurrentPhase() == ETurnPhase::Reinforcement);
   Field->Relics.Held = 16;
+  Field->Relics.Retired = 32;
+  Field->Relics.Attempts = 2;
+  Field->Relics.bDiscovered = true;
+  Field->RecordConquest(Opponent);
+  TestTrue(TEXT("Conquest preserves custody and retirement, resets allowance"),
+      Field->Relics.Held == 16 && Field->Relics.Retired == 32 && !Field->Relics.Used());
+  Field->OwningPlayer = Opponent;
+  Field->Relics.Attempts = 2;
+  Field->Relics.bDiscovered = true;
   Field->BecomeNeutral(4,ESkaldFaction::Dwarf);
-  TestTrue(TEXT("Rebels retain item and reset allowance"), Field->Relics.Held == 16 && !Field->Relics.Used());
+  TestTrue(TEXT("Rebels retain item and retirement and reset allowance"),
+      Field->Relics.Held == 16 && Field->Relics.Retired == 32 && !Field->Relics.Used());
   return true;
 }
 #endif

@@ -1,0 +1,6 @@
+Building SkaldEditor...
+[1/4] Compile [x64] OverviewHUD.cpp
+[2/4] Link [x64] UnrealEditor-Skald.lib
+[3/4] Link [x64] UnrealEditor-Skald.dll
+[4/4] WriteMetadata SkaldEditor.target (UBA disabled)
+Total execution time: 12.29 seconds

@@ -1,5 +1,9 @@
 # Selected diagnostics
 
+## U02.4 evidence (21 December 2026)
+
+See [U02.4 validation](../U02-4-Validation.md). The `U024-` files contain filtered compilation and individual automation results, the two artifact scenarios, rendered Reliquary captures by filename, Engineering and the natural revolt/neutral conquest run, and final standalone delivery/save/relaunch/offering process results. Original screenshots and disposable save files remain local under Saved. The commands used the retained local content and UE 5.5.4 source engine.
+
 These are sanitized copies/excerpts of relevant local reports from Saved/Diagnostics. The original reports remain available locally. Test fields, checkpoint results and build lines are preserved. Raw logs, screenshots, device identities, local paths, generated binaries, save slots, raw merge snapshots and unrelated settings fixtures are excluded.
 
 - TabletopUnification_Build-excerpt.txt and TabletopUnification_Rebuild-excerpt.txt: initial compile failure and successful corrected UE 5.5.4 build.

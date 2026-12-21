@@ -37,7 +37,7 @@ inline FString Recap(const FSkaldEndAction& A) {
   if (A.Discovery) {
     Note += FString::Printf(TEXT("   /   D10  %d   /   D%d  %d"),
         A.RarityDie, A.RarityDie <= 3 ? 6 : 10, A.TableDie);
-    if (A.Rerolls) Note += FString::Printf(TEXT("   (%d rerolls)"), A.Rerolls);
+    if (A.Rerolls) Note += FString::Printf(TEXT("   (%d reroll%s)"), A.Rerolls, A.Rerolls == 1 ? TEXT("") : TEXT("s"));
   }
   return Note + TEXT("    •    ") + TitleFor(A.Discovery);
 }

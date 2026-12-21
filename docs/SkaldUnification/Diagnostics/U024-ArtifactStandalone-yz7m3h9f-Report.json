@@ -1,0 +1,24 @@
+{
+  "fixture": "NetworkMatch-rh41lv9a",
+  "resolution": "2560x1080",
+  "stages": [
+    {
+      "mode": "Create",
+      "pid": 2348,
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "mode": "Restore",
+      "pid": 10328,
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "mode": "Offering",
+      "pid": 19256,
+      "exit_code": 0,
+      "passed": true
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+"""Exercise a controlled artifact fixture from a rendered network test in standalone."""
+import argparse
+import json
+from pathlib import Path
+import struct
+import subprocess
+import tempfile
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine-root", type=Path, required=True)
+    parser.add_argument("--fixture", required=True, help="NetworkMatch report directory name")
+    parser.add_argument("--resolution", choices=("1600x900", "2560x1080"), required=True)
+    parser.add_argument("--timeout", type=int, default=180)
+    args = parser.parse_args()
+    if not args.fixture.startswith("NetworkMatch-") or not args.fixture.replace("-", "").replace("_", "").isalnum():
+        parser.error("Use a disposable rendered NetworkMatch fixture name")
+    project = Path(__file__).resolve().parents[1]
+    directory = Path(tempfile.mkdtemp(prefix="ArtifactStandalone-", dir=project / "Saved/Diagnostics"))
+    print(f"Logs and report: {directory}", flush=True)
+    slot = f"Automation_Artifact_{args.fixture}"
+    width, height = map(int, args.resolution.split("x"))
+    editor = args.engine_root / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
+    report = {"fixture": args.fixture, "resolution": args.resolution, "stages": []}
+    try:
+        for mode, marker, shots in (
+            ("Create", "Live delivery saved", ("Baggage", "BaggageLoaded")),
+            ("Restore", "Restored delivery, armies, phase and travel lock", ()),
+            ("Offering", "Offering retired artifact and granted local troops", ("Offering", "OfferingSelected")),
+        ):
+            log = directory / f"{mode}.log"
+            process = subprocess.Popen([
+                str(editor), str(project / "Skald.uproject"), "/Game/Blueprints/Maps/Skald_Lobby", "-game",
+                "-dx12", "-RenderOffscreen", "-ForceRes", "-windowed", f"-ResX={width}", f"-ResY={height}",
+                "-nosound", "-unattended", "-nop4", "-nosplash", f"-abslog={log}",
+                f"-SkaldArtifactStandalone={mode}", f"-SkaldArtifactFixtureSlot={slot}",
+                f"-SkaldCouncilCapture={directory / mode}",
+            ], cwd=project, creationflags=subprocess.CREATE_NO_WINDOW)
+            stage = {"mode": mode, "pid": process.pid, "exit_code": None, "passed": False}
+            report["stages"].append(stage)
+            try:
+                stage["exit_code"] = process.wait(timeout=args.timeout)
+            except subprocess.TimeoutExpired:
+                process.terminate()
+                stage["exit_code"] = process.wait(timeout=30)
+                raise RuntimeError(f"{mode} exceeded its execution budget")
+            if stage["exit_code"] != 0 or f"[ArtifactStandalone] {marker}" not in log.read_text(encoding="utf-8", errors="replace"):
+                raise RuntimeError(f"{mode} did not complete successfully")
+            for shot in shots:
+                with (directory / f"{mode}-{shot}.png").open("rb") as stream:
+                    header = stream.read(24)
+                if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:24]) != (width, height):
+                    raise RuntimeError(f"Invalid {mode}-{shot} screenshot")
+            stage["passed"] = True
+            print(f"Passed {mode} (PID {process.pid}, exit 0)", flush=True)
+        return 0
+    except (OSError, RuntimeError, subprocess.SubprocessError, struct.error) as error:
+        report["failure"] = str(error)
+        print(error, flush=True)
+        return 1
+    finally:
+        (directory / "Report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
