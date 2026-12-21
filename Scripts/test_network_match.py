@@ -34,21 +34,28 @@ def verify_continuity(host, client):
         segments = log.split("[NetworkMatch] NaturalStart ")
         require(len(segments) == 3, "Expected exactly two natural battles")
         result = []
-        for section in segments[1:]:
+        for index, section in enumerate(segments[1:]):
             battle = fields(section.splitlines()[0])
             end = fields(one(section, "RevoltBattleReturned"))
             require(end["Faction"] == faction, "Campaign faction was not restored")
+            # The return callback can precede the last opening check or its
+            # replicated reinforcement phase. Require legal intermediate
+            # phases, then compare the committed grant and public state.
+            require(end["Phase"] in ((7, 1) if index == 0 else (2,)),
+                    "Battle returned to an illegal strategic phase")
             combat = section.split("[NetworkMatch] RevoltBattleReturned")[0]
             rolls = {}
             for token, faces in re.findall(r"\[NetworkMatch\] Dice RollId=(\S+) Values=([1-6](?:,[1-6])*)", combat):
                 require(rolls.setdefault(token, faces) == faces, "Conflicting die faces")
             require(rolls and events(combat, "BattleRound") and events(combat, "BattleReturned"),
                     "Missing tactical evidence")
-            result.append((battle, rolls, end["Phase"]))
-        return result, one(log, "NeutralPublicState"), one(log, "NeutralFinal")
+            result.append((battle, rolls))
+        return (result, one(log, "RevoltFinal"), one(log, "RevoltPublicState"),
+                one(log, "NeutralPublicState"), one(log, "NeutralFinal"))
 
-    battles, snapshot, final = trace(host)
-    require((battles, snapshot, final) == trace(client), "Natural battle traces or final state differ")
+    host_trace = trace(host)
+    battles, _, _, _, final = host_trace
+    require(host_trace == trace(client), "Natural battle traces or final state differ")
     seed = fields(one(host, "RevoltSeed"))
     for idx in (1, 2):
         require(any(events(raw.split("[NetworkMatch] NaturalStart ")[idx].split(
@@ -474,6 +481,15 @@ def main():
         startup = False
         client_log = launch("Client", f"127.0.0.1:{port}")
         deadline = time.monotonic() + args.timeout
+        natural_markers = {path: MatchMarkers(path) for path in (host_log, client_log)} if args.natural_revolts else {}
+
+        def natural_checkpoint(logs, pattern):
+            for peer in natural_markers.values():
+                peer.update()
+                if peer.values("TacticalStall"):
+                    raise ProgressStalled(f"Tactical progression watchdog: {peer.values('TacticalStall')[-1]}")
+            return all(any(re.search(pattern, line) for line in natural_markers[path].lines) for path in logs)
+
         if args.complete or args.retreat_only:
             host_markers = MatchMarkers(host_log)
             client_markers = MatchMarkers(client_log)
@@ -543,7 +559,8 @@ def main():
             if checkpoint != "DiceAgreement" and not checkpoints[checkpoint]:
                 expected_processes = processes[:1] if args.disconnect else processes
                 wait_for(expected_processes, deadline, f"Required processes did not reach {checkpoint}.",
-                         lambda: all(find_marker(log, pattern) for log in logs))
+                         lambda: natural_checkpoint(logs, pattern) if args.natural_revolts else
+                         all(find_marker(log, pattern) for log in logs))
             # BattleReturned marks the first visible overview frame. During
             # streaming, ownership and the final army counts may still be in
             # flight. The observation run compares settled public samples
@@ -601,6 +618,15 @@ def main():
             observation["revolts"] = {"checks":3,"loyal":1,"rising":2,"matching_state":True,"final":final[0],"matching_rolls":len(rolls[0]&rolls[1])}
             if args.natural_revolts:
                 observation["continuity"] = verify_continuity(*texts)
+            else:
+                withdrawals = re.findall(r"\[CapitalWithdrawal\] Site=(\d+) Destination=(\d+) Regulars=(\d+) Garrison=(\d+) Rebels=(\d+)", host)
+                if len(withdrawals) != 1 or withdrawals[0][2:] != ("4", "10", "7"):
+                    raise RuntimeError("Capital partial withdrawal did not preserve the ten-point garrison and original rebel budget")
+                site, destination, regulars, guard, rebels = map(int, withdrawals[0])
+                if site == destination:
+                    raise RuntimeError("Capital withdrawal destination must differ from the capital")
+                observation["revolts"]["capital_withdrawal"] = dict(site=site, destination=destination,
+                    regulars=regulars, garrison=guard, rebels=rebels)
             print("Verified controlled revolt checks, tactical return, faction restoration and synchronized reinforcement.", flush=True)
         if args.campaign_turns:
             expected_players = set()

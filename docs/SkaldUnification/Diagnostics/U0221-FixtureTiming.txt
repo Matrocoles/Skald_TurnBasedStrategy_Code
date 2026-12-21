@@ -1,0 +1,2 @@
+﻿[2026.12.21-01.15.58:113][956]LogTemp: Display: [NetworkMatch] RevoltSeed Owner=256 Regular=1 Capital=31 Loyal=2
+[2026.12.21-01.16.13:949][802]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=31 To=31 Sent=9 Defence=17

@@ -7,7 +7,9 @@ def peer(faction):
     for number, start in enumerate(("Revolt=1 Neutral=0 From=1 To=1 Sent=5 Defence=10",
                                     "Revolt=0 Neutral=1 From=3 To=2 Sent=6 Defence=3")):
         lines.extend([f"NaturalStart {start}", "BattleRound Round=1", f"Dice RollId={number} Values=3,4", "TacticalAttackStarted attack",
-                      "BattleReturned Source=3", f"RevoltBattleReturned Faction={faction} Phase={number}"])
+                      "BattleReturned Source=3", f"RevoltBattleReturned Faction={faction} Phase={7 if number == 0 else 2}"])
+        if number == 0:
+            lines.extend(["RevoltFinal Owner=1 Grant=6 Neutral=1", "RevoltPublicState Active=1 Turn=2"])
     lines.extend(["NeutralPublicState Active=1 Turn=2",
                   "NeutralFinal Active=1 Turn=2 From=3 Source=1 To=2 Owner=1 Army=4 Neutral=0 Due=3"])
     return "".join(f"[NetworkMatch] {line}\n" for line in lines)
@@ -24,6 +26,13 @@ CLIENT = peer(2)
 class NaturalRevolts(unittest.TestCase):
     def test_conquest(self):
         self.assertEqual(verify_continuity(HOST, CLIENT)["rolls"], [1, 1])
+
+    def test_phase_replication_latency(self):
+        self.assertEqual(verify_continuity(HOST, CLIENT.replace("Phase=7", "Phase=1"))["rolls"], [1, 1])
+        with self.assertRaises(RuntimeError):
+            verify_continuity(HOST, CLIENT.replace("Phase=7", "Phase=2"))
+        with self.assertRaises(RuntimeError):
+            verify_continuity(HOST, CLIENT.replace("RevoltFinal Owner=1 Grant=6", "RevoltFinal Owner=1 Grant=7"))
 
     def test_reject_desync(self):
         for before, after in [("Values=3", "Values=2"), ("Returned Faction=2", "Returned Faction=1"),

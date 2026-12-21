@@ -1,0 +1,81 @@
+﻿[2026.12.21-01.41.47:759][479]LogTemp: Display: [NetworkMatch] MatchIdentity PlayerId=256 Faction=1
+[2026.12.21-01.42.11:503][764]LogTemp: Display: [NetworkMatch] RevoltSeed Owner=256 Regular=1 Capital=24 Loyal=2
+[2026.12.21-01.42.13:503][885]LogTemp: Display: [RevoltFixture] supplied Site=1 Die=1 Board=3
+[2026.12.21-01.42.13:503][885]LogTemp: Display: [Revolt] Thond   /   D6 1  +0  =  1    REVOLT
+[2026.12.21-01.42.15:254][990]LogTemp: Display: [NetworkMatch] RevoltWithdrawalRequested Site=1 Destination=2
+[2026.12.21-01.42.15:504][  5]LogTemp: Display: [RevoltFixture] supplied Site=2 Die=6 Board=3
+[2026.12.21-01.42.15:504][  5]LogTemp: Display: [Revolt] Elmyre   /   D6 6  +1  =  7    LOYAL
+[2026.12.21-01.42.16:753][ 80]LogTemp: Display: [RevoltFixture] supplied Site=24 Die=1 Board=3
+[2026.12.21-01.42.16:753][ 80]LogTemp: Display: [Revolt] Revel   /   D6 1  +0  =  1    REVOLT
+[2026.12.21-01.42.18:772][200]LogSkald: Display: [Revolt] Board=Town Die=0 Map=/Game/Blueprints/Maps/Ruins/Ruins_01.Ruins_01
+[2026.12.21-01.42.20:549][286]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=24 To=24 Sent=5 Defence=10
+[2026.12.21-01.42.25:557][584]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=3
+[2026.12.21-01.43.01:857][762]LogTemp: Display: [NetworkMatch] Dice RollId=8721A1E34E7BB3221433D3B400350420 Values=3,5
+[2026.12.21-01.43.35:807][799]LogTemp: Display: [NetworkMatch] Dice RollId=84BAA20F49278832D0D86FAC961FDA7B Values=5,1
+[2026.12.21-01.44.12:958][ 28]LogTemp: Display: [NetworkMatch] Dice RollId=C8A647D94841762073B19E87DDA0DC0F Values=3,1
+[2026.12.21-01.44.20:574][485]LogTemp: Display: [NetworkMatch] Dice RollId=21BD44394D83A0C4988FE79BF3ED8D17 Values=5,3
+[2026.12.21-01.44.45:069][949]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Dwarf_Archer_C_0 ap=1
+[2026.12.21-01.44.49:368][207]LogTemp: Display: [NetworkMatch] Dice RollId=809E4D3F4B26B6FC39C87BA05D4DD82F Values=3,4
+[2026.12.21-01.44.58:070][729]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_0 target=Dwarf_Archer_C_0 ap=1
+[2026.12.21-01.45.02:719][  8]LogTemp: Display: [NetworkMatch] Dice RollId=BC2EC66F43D2624A5BDE21954D5E6DF3 Values=5,2
+[2026.12.21-01.45.08:820][374]LogTemp: Display: [NetworkMatch] Dice RollId=C6555C5D43C15D62C3ED9C9A481A0243 Values=2,1
+[2026.12.21-01.45.16:936][861]LogTemp: Display: [NetworkMatch] Dice RollId=EA051409448C45FE4546C99D3A570C89 Values=5,5
+[2026.12.21-01.45.27:908][514]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_Archer_C_0 ap=2
+[2026.12.21-01.45.32:310][778]LogTemp: Display: [NetworkMatch] Dice RollId=1241367D43D914EAD123BD9F4919BA91 Values=5,4
+[2026.12.21-01.45.45:443][566]LogTemp: Display: [NetworkMatch] Dice RollId=DA94EE934E54B13F63BD9A8E0BC0959B Values=1,1,4
+[2026.12.21-01.45.50:661][879]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Dwarf_2hAxe_C_1 ap=1
+[2026.12.21-01.45.55:060][143]LogTemp: Display: [NetworkMatch] Dice RollId=CA47AF374E83C49EA0F4BF9AC3ABB64C Values=4,1
+[2026.12.21-01.46.08:860][971]LogTemp: Display: [NetworkMatch] Dice RollId=1B7088D34846FC5CE6C112B20036947A Values=2,1
+[2026.12.21-01.46.17:343][480]LogTemp: Display: [NetworkMatch] Dice RollId=9C3E342B418BF965886557B04982D4D5 Values=2,3,3
+[2026.12.21-01.46.29:844][230]LogTemp: Display: [NetworkMatch] Dice RollId=5CE9EE124B88082882AB78B915D9BB7F Values=4,5,5
+[2026.12.21-01.46.33:911][474]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_2hAxe_C_0 ap=2
+[2026.12.21-01.46.38:611][756]LogTemp: Display: [NetworkMatch] Dice RollId=B94B109C4D86FB2AC4ABF497D9A5EBF2 Values=6,5
+[2026.12.21-01.46.40:410][864]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_2hAxe_C_0 ap=1
+[2026.12.21-01.46.45:310][158]LogTemp: Display: [NetworkMatch] Dice RollId=DE2ED3594C5E0685D8027AA4A81C6F35 Values=5,6
+[2026.12.21-01.46.48:911][374]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Dwarf_2hAxe_C_1 ap=2
+[2026.12.21-01.46.53:461][647]LogTemp: Display: [NetworkMatch] Dice RollId=BD055B4E42F8C75C7A2CF580B367C636 Values=4,4
+[2026.12.21-01.46.55:411][764]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Dwarf_2hAxe_C_1 ap=1
+[2026.12.21-01.47.00:611][ 76]LogTemp: Display: [NetworkMatch] Dice RollId=3A65ADA647B96AD0538A8B91883ADB67 Values=6,2
+[2026.12.21-01.47.14:361][901]LogTemp: Display: [NetworkMatch] Dice RollId=93459F964C98595859BF9B9BC54A64A4 Values=4,6
+[2026.12.21-01.47.25:894][593]LogTemp: Display: [NetworkMatch] Dice RollId=77C9567241D3F06B9C3DF082F895FBC5 Values=2,4,3
+[2026.12.21-01.47.29:411][804]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_2hAxe_C_0 ap=2
+[2026.12.21-01.47.34:311][ 98]LogTemp: Display: [NetworkMatch] Dice RollId=4BB837FA4DDA9FD48EAED2A7B413A21F Values=3,3
+[2026.12.21-01.47.36:162][209]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_2hAxe_C_1 ap=1
+[2026.12.21-01.47.40:461][467]LogTemp: Display: [NetworkMatch] Dice RollId=37403B00487735289EEAC89F0CB9100D Values=6,6
+[2026.12.21-01.47.42:094][565]LogTemp: Display: [RevoltPools] GuardLost=0 RegularLost=0 GuardLeft=10 RegularLeft=0
+[2026.12.21-01.47.48:853][965]LogSkaldReady: Display: [CampaignResolution] Site=24 Before=10 Sent=5 AttackLeft=0 DefenceLeft=10 Owner=256 Army=10
+[2026.12.21-01.47.48:921][969]LogTemp: Display: [NetworkMatch] BattleReturned Source=24,256,10 Target=24,256,10 Active=256
+[2026.12.21-01.47.52:420][179]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=7
+[2026.12.21-01.47.54:920][329]LogTemp: Display: [NetworkMatch] RevoltFinal Owner=256 Grant=6 Neutral=1 Territories=10:256:6:0:0:0:0:0,11:257:18:0:0:0:0:0,12:257:6:0:0:0:0:0,13:256:6:0:0:0:0:0,14:257:1:0:0:0:0:0,15:257:1:0:0:0:0:0,17:257:6:0:0:0:0:0,18:257:11:0:0:0:0:0,19:256:6:0:0:0:0:0,1:0:3:0:0:1:3:1,20:257:6:0:0:0:0:0,21:257:6:0:0:0:0:0,22:256:6:0:0:0:0:0,23:257:6:0:0:0:0:0,24:256:10:0:0:0:0:0,25:256:6:0:0:0:0:0,26:257:1:0:0:0:0:0,27:256:6:0:0:0:0:0,28:257:5:0:0:0:0:0,29:257:6:0:0:0:0:0,2:256:11:0:0:0:0:0,30:256:6:0:0:0:0:0,31:256:15:0:0:0:0:0,32:256:1:0:0:0:0:0,33:257:1:0:0:0:0:0,34:256:1:0:0:0:0:0,35:257:1:0:0:0:0:0,36:257:6:0:0:0:0:0,37:256:1:0:0:0:0:0,38:257:6:0:0:0:0:0,39:256:1:0:0:0:0:0,3:257:6:0:0:0:0:0,40:256:18:0:0:0:0:0,41:256:1:0:0:0:0:0,42:256:1:0:0:0:0:0,43:257:16:0:0:0:0:0,4:257:6:0:0:0:0:0,5:256:6:0:0:0:0:0,6:257:6:0:0:0:0:0,7:256:6:0:0:0:0:0,8:257:6:0:0:0:0:0,9:256:6:0:0:0:0:0
+[2026.12.21-01.47.54:920][329]LogTemp: Display: [NetworkMatch] RevoltPublicState Active=256 Turn=3 Order=257,256 Players=256:0:6:0:1,257:0:0:0:2 Territories=10:256:6:0:0:0,11:257:18:1:0:0,12:257:6:0:0:0,13:256:6:0:0:0,14:257:1:0:0:0,15:257:1:0:0:0,17:257:6:0:0:0,18:257:11:1:0:0,19:256:6:0:0:0,1:-1:3:0:0:0,20:257:6:0:0:0,21:257:6:0:0:0,22:256:6:0:0:0,23:257:6:0:0:0,24:256:10:1:0:0,25:256:6:0:0:0,26:257:1:0:0:0,27:256:6:0:0:0,28:257:5:0:0:0,29:257:6:0:0:0,2:256:11:0:0:0,30:256:6:0:0:0,31:256:15:1:0:0,32:256:1:0:0:0,33:257:1:0:0:0,34:256:1:0:0:0,35:257:1:0:0:0,36:257:6:0:0:0,37:256:1:0:0:0,38:257:6:0:0:0,39:256:1:0:0:0,3:257:6:0:0:0,40:256:18:1:0:0,41:256:1:0:0:0,42:256:1:0:0:0,43:257:16:1:0:0,4:257:6:0:0:0,5:256:6:0:0:0,6:257:6:0:0:0,7:256:6:0:0:0,8:257:6:0:0:0,9:256:6:0:0:0
+[2026.12.21-01.47.54:920][329]LogTemp: Display: [NetworkMatch] RevoltScenarioComplete
+[2026.12.21-01.48.04:161][844]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=2 To=1 Sent=10 Defence=3
+[2026.12.21-01.48.08:426][ 98]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=3
+[2026.12.21-01.48.44:973][291]LogTemp: Display: [NetworkMatch] Dice RollId=2C88117D41A87BC8FABCECBA8DA980F9 Values=5,1
+[2026.12.21-01.49.16:676][191]LogTemp: Display: [NetworkMatch] Dice RollId=AEB6D45A445FB891A496BCA21EFC8E1F Values=6,5
+[2026.12.21-01.49.28:326][890]LogTemp: Display: [NetworkMatch] Dice RollId=3F36AF0A4ED0DD21322F2995C372753A Values=2,1
+[2026.12.21-01.49.53:850][416]LogTemp: Display: [NetworkMatch] Dice RollId=21D2F4E84AEF444AC9689387299CA07B Values=1,2
+[2026.12.21-01.50.02:501][935]LogTemp: Display: [NetworkMatch] Dice RollId=8888B3B843BA21674ADAE5A2AC60E83A Values=6,6
+[2026.12.21-01.50.20:975][ 39]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_1 target=Dwarf_2hAxe_C_0 ap=2
+[2026.12.21-01.50.31:325][659]LogTemp: Display: [NetworkMatch] Dice RollId=7C55789F49670AA6E03BBBA4E07DFB04 Values=1,2
+[2026.12.21-01.50.32:725][744]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_1 target=Dwarf_2hAxe_C_0 ap=1
+[2026.12.21-01.50.36:825][989]LogTemp: Display: [NetworkMatch] Dice RollId=88601EB646BD9A6F8F6612A9D6318CF0 Values=4,6
+[2026.12.21-01.50.46:625][577]LogTemp: Display: [NetworkMatch] Dice RollId=3779A7C145EE8DD1310DC2A071744A8A Values=3,5
+[2026.12.21-01.50.54:758][ 65]LogTemp: Display: [NetworkMatch] Dice RollId=344874DF4BEEFDE4F3FF288C31384E20 Values=2,1
+[2026.12.21-01.50.59:231][328]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_4 target=Dwarf_Archer_C_0 ap=2
+[2026.12.21-01.51.04:180][625]LogTemp: Display: [NetworkMatch] Dice RollId=6E27303F4A9685C9779786AFFD0290F6 Values=2,4
+[2026.12.21-01.51.05:731][719]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_4 target=Dwarf_Archer_C_0 ap=1
+[2026.12.21-01.51.09:831][964]LogTemp: Display: [NetworkMatch] Dice RollId=3F352E624A1CCD6A3858448A4625A281 Values=5,1
+[2026.12.21-01.51.18:597][490]LogTemp: Display: [NetworkMatch] Dice RollId=A8FA327E4A8CF0CCE02FA1A9E46542A3 Values=2,1,5
+[2026.12.21-01.51.22:981][753]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_Archer_C_0 ap=2
+[2026.12.21-01.51.27:880][ 47]LogTemp: Display: [NetworkMatch] Dice RollId=B9B1871548A5D55F89F853A12A00ABD7 Values=6,5,2,1
+[2026.12.21-01.51.38:981][713]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_1 target=Dwarf_2hAxe_C_0 ap=2
+[2026.12.21-01.51.43:531][986]LogTemp: Display: [NetworkMatch] Dice RollId=35F4946440AAF0DAC531B58414E37B12 Values=4,6
+[2026.12.21-01.51.44:980][ 73]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_1 target=Dwarf_2hAxe_C_0 ap=1
+[2026.12.21-01.51.49:931][370]LogTemp: Display: [NetworkMatch] Dice RollId=DEA76DB245E25D46AA2E10858B66B401 Values=3,4
+[2026.12.21-01.51.57:235][803]LogTemp: Display: [NetworkMatch] BattleReturned Source=2,256,11 Target=1,0,3 Active=256
+[2026.12.21-01.51.57:332][808]LogSkaldReady: Display: [CampaignResolution] Site=1 Before=11 Sent=10 AttackLeft=10 DefenceLeft=0 Owner=256 Army=10
+[2026.12.21-01.52.00:248][983]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=2
+[2026.12.21-01.52.02:498][118]LogTemp: Display: [NetworkMatch] NeutralPublicState Active=256 Turn=3 Order=257,256 Players=256:0:0:0:1,257:0:0:0:2 Territories=10:256:6:0:0:0,11:257:18:1:0:0,12:257:6:0:0:0,13:256:6:0:0:0,14:257:1:0:0:0,15:257:1:0:0:0,17:257:6:0:0:0,18:257:11:1:0:0,19:256:6:0:0:0,1:256:10:0:0:0,20:257:6:0:0:0,21:257:6:0:0:0,22:256:6:0:0:0,23:257:6:0:0:0,24:256:16:1:0:0,25:256:6:0:0:0,26:257:1:0:0:0,27:256:6:0:0:0,28:257:5:0:0:0,29:257:6:0:0:0,2:256:1:0:0:0,30:256:6:0:0:0,31:256:15:1:0:0,32:256:1:0:0:0,33:257:1:0:0:0,34:256:1:0:0:0,35:257:1:0:0:0,36:257:6:0:0:0,37:256:1:0:0:0,38:257:6:0:0:0,39:256:1:0:0:0,3:257:6:0:0:0,40:256:18:1:0:0,41:256:1:0:0:0,42:256:1:0:0:0,43:257:16:1:0:0,4:257:6:0:0:0,5:256:6:0:0:0,6:257:6:0:0:0,7:256:6:0:0:0,8:257:6:0:0:0,9:256:6:0:0:0
+[2026.12.21-01.52.02:498][118]LogTemp: Display: [NetworkMatch] NeutralFinal Active=256 Turn=2 From=2 Source=1 To=1 Owner=256 Army=10 Neutral=0 Due=3
+[2026.12.21-01.52.02:498][118]LogTemp: Display: [NetworkMatch] NeutralScenarioComplete

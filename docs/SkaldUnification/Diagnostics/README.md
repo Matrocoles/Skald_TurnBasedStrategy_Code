@@ -32,3 +32,7 @@ See [U02.1 validation](../U02-1-Validation.md). The U021-prefix files record the
 ## U02.2 evidence
 
 See [U02.2 validation](../U02-2-Validation.md). U022-prefixed files contain filtered build summaries, automation fixture outcomes, failed cache checkpoint, both successful live revolt scenarios and local map inspection. Full logs and the exported FighterTable remain local.
+
+## U02.2.1 evidence
+
+See [U02.2.1 validation](../U02-2-1-Validation.md). U0221-prefixed text and JSON files preserve selected build, test, natural-battle, casualty-stall, withdrawal and Blueprint traces. The original emulated runner failure is retained alongside separate settled-state revalidation. Full logs, binary content and screenshots remain local.

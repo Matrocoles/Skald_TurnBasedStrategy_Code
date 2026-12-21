@@ -1,0 +1,20 @@
+﻿[1/19] Compile [x64] Module.Skald.1.cpp
+[2/19] Compile [x64] Module.Skald.10.cpp
+[3/19] Compile [x64] Module.Skald.11.cpp
+[4/19] Compile [x64] Module.Skald.12.cpp
+[5/19] Compile [x64] Module.Skald.14.cpp
+[6/19] Compile [x64] Module.Skald.2.cpp
+[7/19] Compile [x64] Module.Skald.13.cpp
+[8/19] Compile [x64] Module.Skald.3.cpp
+[9/19] Compile [x64] Module.Skald.16.cpp
+[10/19] Compile [x64] Module.Skald.4.cpp
+[11/19] Compile [x64] Module.Skald.15.cpp
+[12/19] Compile [x64] Module.Skald.5.cpp
+[13/19] Compile [x64] Module.Skald.6.cpp
+[14/19] Compile [x64] Module.Skald.7.cpp
+[15/19] Compile [x64] Module.Skald.8.cpp
+[16/19] Compile [x64] Module.Skald.9.cpp
+[17/19] Link [x64] UnrealEditor-Skald.lib
+[18/19] Link [x64] UnrealEditor-Skald.dll
+Total time in Unreal Build Accelerator local executor: 52.19 seconds
+Total execution time: 98.42 seconds

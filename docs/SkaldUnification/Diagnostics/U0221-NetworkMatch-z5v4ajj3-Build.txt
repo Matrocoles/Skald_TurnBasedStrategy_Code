@@ -1,0 +1,5 @@
+﻿[1/4] Compile [x64] NetworkMatchDriver.cpp
+[2/4] Link [x64] UnrealEditor-Skald.lib
+[3/4] Link [x64] UnrealEditor-Skald.dll
+Total time in Unreal Build Accelerator local executor: 8.87 seconds
+Total execution time: 14.85 seconds

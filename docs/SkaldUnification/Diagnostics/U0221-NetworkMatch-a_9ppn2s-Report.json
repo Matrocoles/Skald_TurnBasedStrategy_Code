@@ -1,0 +1,68 @@
+﻿{
+    "passed":  true,
+    "execution":  "same-machine headless Development Editor",
+    "classification":  "Passed",
+    "run_id":  "NetworkMatch-a_9ppn2s",
+    "runtime_seconds":  78.97627600003034,
+    "budgets_seconds":  {
+                            "startup":  90,
+                            "overall":  150,
+                            "idle":  120
+                        },
+    "processes":  [
+                      {
+                          "role":  "Client",
+                          "pid":  10840,
+                          "exit_code":  1,
+                          "stopped_by_runner":  true
+                      },
+                      {
+                          "role":  "Host",
+                          "pid":  11004,
+                          "exit_code":  1,
+                          "stopped_by_runner":  true
+                      }
+                  ],
+    "five_battles":  false,
+    "rules_only":  false,
+    "retreat_only":  false,
+    "complete":  false,
+    "disconnect":  null,
+    "capture_overview":  false,
+    "capture_dice":  false,
+    "failure":  null,
+    "checkpoints":  {
+                        "LobbyReady":  true,
+                        "MatchIdentity":  true,
+                        "TerritoryIds":  true,
+                        "PlacementEnded":  true,
+                        "RevoltScenarioComplete":  true
+                    },
+    "observation":  {
+                        "tabletop":  {
+                                         "batches":  28,
+                                         "opener":  256,
+                                         "reverse_choices":  false
+                                     },
+                        "revolts":  {
+                                        "checks":  3,
+                                        "loyal":  1,
+                                        "rising":  2,
+                                        "matching_state":  true,
+                                        "final":  "Owner=256 Grant=6 Neutral=1 Territories=10:257:6:0:0:0:0:0,11:257:18:0:0:0:0:0,12:257:1:0:0:0:0:0,13:257:6:0:0:0:0:0,14:256:6:0:0:0:0:0,15:256:6:0:0:0:0:0,17:257:1:0:0:0:0:0,18:257:16:0:0:0:0:0,19:256:6:0:0:0:0:0,1:257:6:0:0:0:0:0,20:257:6:0:0:0:0:0,21:257:1:0:0:0:0:0,22:256:6:0:0:0:0:0,23:257:6:0:0:0:0:0,24:256:10:0:0:0:0:0,25:256:10:0:0:0:0:0,26:257:5:0:0:0:0:0,27:257:6:0:0:0:0:0,28:257:1:0:0:0:0:0,29:257:1:0:0:0:0:0,2:257:6:0:0:0:0:0,30:257:1:0:0:0:0:0,31:256:16:0:0:0:0:0,32:256:5:0:0:0:0:0,33:257:6:0:0:0:0:0,34:256:1:0:0:0:0:0,35:256:1:0:0:0:0:0,36:256:1:0:0:0:0:0,37:256:1:0:0:0:0:0,38:257:6:0:0:0:0:0,39:256:1:0:0:0:0:0,3:0:3:0:0:1:3:1,40:256:18:0:0:0:0:0,41:256:1:0:0:0:0:0,42:257:6:0:0:0:0:0,43:257:16:0:0:0:0:0,4:257:6:0:0:0:0:0,5:256:6:0:0:0:0:0,6:256:6:0:0:0:0:0,7:256:11:0:0:0:0:0,8:256:6:0:0:0:0:0,9:256:6:0:0:0:0:0",
+                                        "matching_rolls":  2,
+                                        "capital_withdrawal":  {
+                                                                   "site":  24,
+                                                                   "destination":  25,
+                                                                   "regulars":  4,
+                                                                   "garrison":  10,
+                                                                   "rebels":  7
+                                                               }
+                                    }
+                    },
+    "emulation":  {
+                      "lag_ms":  0,
+                      "loss_pct":  0,
+                      "jitter_ms":  0
+                  }
+}

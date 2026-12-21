@@ -369,14 +369,33 @@ void UGridBattleManager::UnregisterFighter(AFighterPawn* Fighter)
     }
 
     const bool bWasAttacker = Fighter->bIsAttacker;
-    InitiativeOrder.Remove(Fighter);
-    if (ActiveFighter == Fighter)
+    const bool bWasActive = ActiveFighter == Fighter;
+    if (InitiativeOrder.Remove(Fighter) == 0)
+    {
+        return;
+    }
+    if (bWasActive)
     {
         ActiveFighter = nullptr;
         OnActiveFighterChanged.Broadcast(nullptr);
     }
+    if (bBattleConcluded)
+    {
+        return;
+    }
 
-    EvaluateRoundProgress(bWasAttacker);
+    // Removing a casualty is not an activation completion. The surviving
+    // active fighter retains its remaining actions and the current side.
+    if (!bWasActive && IsValid(ActiveFighter) && ActiveFighter->IsAlive() &&
+        HasLivingFighters(true) && HasLivingFighters(false))
+    {
+        UpdateGameStateRoundData();
+        return;
+    }
+
+    // With no active fighter, preserve the side currently selecting if it
+    // still has an eligible fighter. A removed active fighter ends its turn.
+    EvaluateRoundProgress(bWasActive ? bWasAttacker : !bIsAttackerTurn);
 }
 
 TArray<AFighterPawn*> UGridBattleManager::GetInitiativeOrderSnapshot() const

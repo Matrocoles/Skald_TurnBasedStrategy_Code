@@ -1,0 +1,8 @@
+﻿[1/7] Compile [x64] BattleInitiativeSequenceTest.cpp
+[2/7] Compile [x64] GridBattleManager.cpp
+[3/7] Compile [x64] Module.Skald.14.cpp
+[4/7] Compile [x64] Module.Skald.12.cpp
+[5/7] Link [x64] UnrealEditor-Skald.lib
+[6/7] Link [x64] UnrealEditor-Skald.dll
+Total time in Unreal Build Accelerator local executor: 16.47 seconds
+Total execution time: 21.82 seconds

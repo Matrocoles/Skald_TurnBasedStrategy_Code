@@ -115,6 +115,57 @@ bool FBattleInitiativeWaitsBeforeTurnSwitchTest::RunTest(const FString& Paramete
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBattleCasualtyActivationTest,
+    "Skald.Battle.Activation.CasualtyPreservesActiveSide",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FBattleCasualtyActivationTest::RunTest(const FString&)
+{
+    Skald::Tests::FScopedAutomationTestWorld Fixture;
+    UWorld* World = Fixture.Get();
+    if (!TestNotNull(TEXT("World"), World)) return false;
+    auto* Manager = NewObject<UGridBattleManager>(World);
+    TArray<FFighter> Attackers, Defenders;
+    Attackers.AddDefaulted(2);
+    Defenders.AddDefaulted();
+    for (FFighter& Pawn : Attackers) { Pawn.Faction = ESkaldFaction::Human; Pawn.Stats.Health = 5; }
+    Defenders[0].Faction = ESkaldFaction::Undead;
+    Defenders[0].Stats.Health = 5;
+    Manager->InitBattle(Attackers, Defenders);
+    auto Spawn = [&](bool bAttacks, float X) {
+        FActorSpawnParameters Params;
+        Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto* Pawn = World->SpawnActor<AFighterPawn>(FVector(X,0,0), FRotator::ZeroRotator, Params);
+        if (Pawn) {
+            Pawn->Faction = bAttacks ? ESkaldFaction::Human : ESkaldFaction::Undead;
+            Pawn->Stats.Health = 5;
+            Manager->RegisterFighter(Pawn, bAttacks);
+        }
+        return Pawn;
+    };
+    auto* Casualty = Spawn(true, 0);
+    auto* Survivor = Spawn(true, 100);
+    auto* Active = Spawn(false, 200);
+    if (!Casualty || !Survivor || !Active) return false;
+    Manager->StartRound();
+    Manager->ConfirmInitiativeRoll(1, 6);
+    Skald::Tests::TickAutomationTimers(*World, 12, .25f);
+    if (!TestTrue(TEXT("Defender activates"), Manager->ActivateFighter(Active))) return false;
+    const int32 Actions = Active->GetActionsRemaining();
+    Casualty->Stats.Health = 0;
+    Manager->UnregisterFighter(Casualty);
+    TestEqual(TEXT("Active fighter remains selected"), Manager->GetActiveFighter(), Active);
+    TestFalse(TEXT("Casualty cannot hand turn to attackers"), Manager->IsAttackerTurn());
+    TestEqual(TEXT("Remaining actions preserved"), Active->GetActionsRemaining(), Actions);
+    TestFalse(TEXT("Other side cannot activate early"), Manager->CanActivateFighter(Survivor));
+    Manager->UnregisterFighter(Casualty);
+    TestFalse(TEXT("Duplicate casualty callback cannot switch side"), Manager->IsAttackerTurn());
+    Manager->FinishActivation(Active, EGridActivationFinishReason::Manual);
+    TestTrue(TEXT("Actual activation completion hands off"), Manager->IsAttackerTurn());
+    TestTrue(TEXT("Surviving opponent can activate"), Manager->ActivateFighter(Survivor));
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FBattleHudTurnLabelsTest,
     "Skald.Battle.HUD.InitiativeAndTurnLabels",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

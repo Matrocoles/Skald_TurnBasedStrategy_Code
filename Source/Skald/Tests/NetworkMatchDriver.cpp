@@ -63,6 +63,7 @@ struct FNetworkMatchDriver
     bool bRevoltSeeded = false;
     bool bRevoltFinalLogged = false;
     bool bRevoltReturned = false;
+    bool bCapitalWithdrawalRequested = false;
     double RevoltFinalAt = 0.0;
     double NextRevoltDiagnostic = 0.0;
     int32 RevoltRegularSite = INDEX_NONE;
@@ -1199,8 +1200,7 @@ struct FNetworkMatchDriver
     // opening. All subsequent revolt checks, choices and battles use public RPCs.
     bool CanWithdrawTo(const ATerritory& Site, const ATerritory& Other) const
     {
-        if (!bNaturalRevolts) return true;
-        return !Other.bIsCapital &&
+        return (Site.bIsCapital || !Other.bIsCapital) &&
             !(Site.TerritoryName == TEXT("Frayton") && Other.TerritoryName == TEXT("Killbrooke")) &&
             !(Site.TerritoryName == TEXT("Killbrooke") && Other.TerritoryName == TEXT("Frayton"));
     }
@@ -1211,7 +1211,15 @@ struct FNetworkMatchDriver
         ASkaldPlayerState* Opener = nullptr;
         for (ASkaldPlayerState* Seat : State.Players)
             if (Seat && Seat->Campaign.bOpensRound) Opener = Seat;
-        if (!Opener || Opener->Campaign.Turn != 1) return;
+        // Seed the prior-conquest fixture only after the opener's normal
+        // first reinforcement grant has been deployed. Otherwise the grant
+        // can change the controlled capital's defender and rebel budgets.
+        if (!Opener || Opener->Campaign.Turn != 1 ||
+            Opener->DeployableUnits != 0 || Opener->Campaign.Unplaced != 0 ||
+            Turns.GetCurrentPhase() == ETurnPhase::ArmyPlacement ||
+            (State.ActivePlayerId == Opener->GetStablePlayerId() &&
+             Turns.GetCurrentPhase() != ETurnPhase::Attack &&
+             Turns.GetCurrentPhase() != ETurnPhase::EndActions)) return;
         for (TActorIterator<AWorldMap> Map(&World); Map; ++Map)
         {
             if (!Map->IsWorldActive() || Map->Territories.Num() != 42) continue;
@@ -1229,14 +1237,33 @@ struct FNetworkMatchDriver
                     Hostile |= Neighbor->OwningPlayer != Opener;
                 }
                 if (!Site->bIsCapital && Friendly && Hostile && !Regular) Regular = Site;
-                if (Site->bIsCapital && Hostile && !Capital) Capital = Site;
+                if (Site->bIsCapital && !Capital)
+                {
+                    int32 OwnedInRealm = 0;
+                    for (const ATerritory* Holding : Map->Territories)
+                        if (IsValid(Holding) && Holding->OwningPlayer == Opener && Holding->ContinentID == Site->ContinentID)
+                            ++OwnedInRealm;
+                    const bool CompleteRealm = Site->ContinentID >= 1 && Site->ContinentID <= 6 &&
+                        OwnedInRealm == SkaldCampaign::RealmSize[Site->ContinentID];
+                    const bool CanRise = SkaldRevolt::Rises(1, SkaldRevolt::Modifier(bNaturalRevolts ? 10 : 14,
+                        !Hostile, true, CompleteRealm));
+                    if (CanRise && (bNaturalRevolts ? Hostile : Friendly)) Capital = Site;
+                }
             }
             for (ATerritory* Site : Map->Territories)
                 if (IsValid(Site) && Site->OwningPlayer == Opener && Site != Regular && Site != Capital)
                 { Loyal = Site; break; }
-            if (!Regular || !Capital || !Loyal) return;
+            if (!Regular || !Capital || !Loyal)
+            {
+                UE_CLOG(FPlatformTime::Seconds() >= NextRevoltDiagnostic, LogTemp, Display,
+                    TEXT("[NetworkMatch] RevoltFixtureUnavailable Regular=%s Capital=%s Loyal=%s"),
+                    *GetNameSafe(Regular), *GetNameSafe(Capital), *GetNameSafe(Loyal));
+                return;
+            }
             Regular->ArmyUnits = 5;
-            Capital->ArmyUnits = 10;
+            // The smoke run also exercises actual evacuation and re-preparation.
+            // Natural certification retains the original five-versus-ten battle.
+            Capital->ArmyUnits = bNaturalRevolts ? 10 : 14;
             for (ATerritory* Site : {Regular, Capital, Loyal})
             {
                 Site->Unrest = FSkaldUnrest{};
@@ -1483,7 +1510,27 @@ struct FNetworkMatchDriver
                     for (TActorIterator<AWorldMap> Map(World); Map; ++Map)
                     {
                         const ATerritory* Site = Map->GetTerritoryById(Pending.TargetTerritoryID);
-                        if (!Site || Site->bIsCapital) continue;
+                        if (!Site) continue;
+                        if (Site->bIsCapital)
+                        {
+                            if (!bNaturalRevolts && Pending.DefenderArmyCount > Pending.RevoltGarrison)
+                            {
+                                if (bCapitalWithdrawalRequested) return;
+                                for (const ATerritory* Other : Site->AdjacentTerritories)
+                                {
+                                    if (Other && Other->OwningPlayer == Player && CanWithdrawTo(*Site, *Other))
+                                    {
+                                        bCapitalWithdrawalRequested = true;
+                                        PC.ServerRequestRetreat();
+                                        PC.ServerConfirmRetreatDestination(Other->TerritoryID);
+                                        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CapitalWithdrawalRequested Site=%d Destination=%d"), Site->TerritoryID, Other->TerritoryID);
+                                        return;
+                                    }
+                                }
+                                return;
+                            }
+                            continue;
+                        }
                         if (RetreatTargetId == Site->TerritoryID) return;
                         for (const ATerritory* Other : Site->AdjacentTerritories)
                         {

@@ -1,0 +1,5 @@
+﻿[2026.12.21-01.26.58:688][624]LogSkaldBattle: [Battle] Attack resolved: Orc_2hAxe_C_2 (Orc_2hAxe_C_2 | Attacker=false | Activated=true | Alive=true) -> Dwarf_2hAxe_C_0 (Dwarf_2hAxe_C_0 | Attacker=true | Activated=false | Alive=false) | Dice=3 Hits=3 Crits=1 Misses=0 Damage=9 RemainingHP=0
+[2026.12.21-01.27.00:138][711]LogSkaldBattle: [Battle] EvaluateRoundProgress: PreviousWasAttacker=true, CurrentRemain=true, OpponentsRemain=false
+[2026.12.21-01.27.00:138][711]LogSkaldBattle: [Battle] Keeping turn with Attackers
+[2026.12.21-01.27.00:272][720]LogSkaldBattle: Warning: [Battle] ActivateFighter failed for Dwarf_2hAxe_C_1 (Dwarf_2hAxe_C_1 | Attacker=true | Activated=false | Alive=true)
+[2026.12.21-01.27.53:772][930]LogTemp: Display: [NetworkMatch] TacticalStall Battle=aaef41fb-43f8-0403-62b2-c6bfe69c2043 Stage=2 Phase=7 Round=9 Player=256 Fighter=Dwarf_2hAxe_C_1 Rolling=0 Elapsed=474.1 Idle=55.0 Decision=request activation Confirmed=attack Dwarf_2hAxe_C_0 target=Orc_2hAxe_C_2 ap=1 Unconfirmed= Units=Dwarf_2hAxe_C_1[21,28 hp=1 ap=2 move=4 rolling=0 moving=0];Orc_2hAxe_C_2[22,27 hp=7 ap=1 move=4 rolling=0 moving=0]

@@ -121,4 +121,60 @@ bool FSkaldAbandonmentIsDefeat::RunTest(const FString&)
     return RunMatchOutcome(*this, false, true);
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldRevoltCapitalElimination, "Skald.Match.RevoltCapitalElimination",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldRevoltCapitalElimination::RunTest(const FString&)
+{
+    Skald::Tests::FScopedAutomationTestWorld Fixture;
+    UWorld* World = Fixture.Get();
+    if (!TestNotNull(TEXT("World"), World)) return false;
+    auto* Mode = World->SpawnActor<ASkaldGameMode>();
+    Skald::Tests::AttachGameModeToWorld(World, Mode);
+    auto* State = Mode->GetGameState<ASkaldGameState>();
+    auto* Turns = World->SpawnActor<ATurnManager>();
+    auto* Map = World->SpawnActor<AWorldMap>();
+    FSkaldGameModeAutomationAccessor::SetMatchWorld(*Mode, Map, Turns);
+    auto AddSeat = [&](int32 Id, ESkaldFaction Faction) {
+        auto* PC = World->SpawnActor<ASkaldPlayerController>();
+        auto* PS = World->SpawnActor<ASkaldPlayerState>();
+        PC->PlayerState = PS;
+        PS->SetOwner(PC);
+        PS->SetPlayerId(Id);
+        PS->Faction = Faction;
+        PS->InitiativeRoll = 7-Id;
+        State->AddPlayerState(PS);
+        Turns->RegisterController(PC);
+        return PS;
+    };
+    auto* Owner = AddSeat(1, ESkaldFaction::Human);
+    auto* Rival = AddSeat(2, ESkaldFaction::Orc);
+    auto AddSite = [&](int32 Id, ASkaldPlayerState* Player, bool bCapital) {
+        auto* Site = World->SpawnActor<ATerritory>();
+        Site->TerritoryID = Id;
+        Site->OwningPlayer = Player;
+        Site->bIsCapital = bCapital;
+        Site->bAtlasRules = true;
+        Site->ArmyUnits = bCapital ? 10 : 3;
+        Map->Territories.Add(Site);
+        return Site;
+    };
+    auto* Capital = AddSite(1, Owner, true);
+    auto* Regular = AddSite(2, Owner, false);
+    AddSite(3, Rival, true);
+    Turns->StartTurns(Cast<ASkaldPlayerController>(Owner->GetOwner()));
+    Capital->BecomeNeutral(2, ESkaldFaction::Dwarf);
+    Mode->CheckVictoryConditions();
+    TestFalse(TEXT("OT-13: loss of last capital alone is not elimination"), Owner->IsEliminated);
+    TestFalse(TEXT("Match continues while owner retains regular territory"), State->HasTerminalMatchResult());
+    TestEqual(TEXT("Neutral capital holds surviving points only"), Capital->ArmyUnits, 2);
+    TestTrue(TEXT("Neutral capital awards no territory to the proxy commander"), Capital->Unrest.bNeutral && !Capital->OwningPlayer);
+    Regular->BecomeNeutral(1, ESkaldFaction::Dwarf);
+    Mode->CheckVictoryConditions();
+    TestTrue(TEXT("Loss of last territory eliminates the owner"), Owner->IsEliminated);
+    TestTrue(TEXT("Terminal result is recorded"), State->HasTerminalMatchResult());
+    TestEqual(TEXT("Only remaining seat wins"), State->MatchWinnerId, Rival->GetStablePlayerId());
+    return true;
+}
+
 #endif

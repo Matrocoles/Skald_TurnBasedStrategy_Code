@@ -1,0 +1,31 @@
+﻿{
+  "run_id": "NetworkMatch-lkut3cet",
+  "revalidated": true,
+  "original_runner_passed": false,
+  "continuity": {
+    "rolls": [
+      31,
+      15
+    ],
+    "capital": {
+      "Site": 11,
+      "Before": 10,
+      "Sent": 5,
+      "AttackLeft": 0,
+      "DefenceLeft": 8,
+      "Owner": 256,
+      "Army": 8
+    },
+    "conquest": {
+      "Active": 256,
+      "Turn": 2,
+      "From": 3,
+      "Source": 1,
+      "To": 1,
+      "Owner": 256,
+      "Army": 10,
+      "Neutral": 0,
+      "Due": 3
+    }
+  }
+}

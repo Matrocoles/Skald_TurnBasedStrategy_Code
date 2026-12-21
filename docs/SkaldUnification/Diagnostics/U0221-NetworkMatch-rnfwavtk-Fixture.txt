@@ -1,0 +1,6 @@
+﻿[2026.12.21-04.10.30:315][659]LogTemp: Display: [NetworkMatch] RevoltAwait Owner=257 Turn=1 Phase=1 Grant=7 Unplaced=7 Returned=0
+[2026.12.21-04.10.35:315][959]LogTemp: Display: [NetworkMatch] RevoltAwait Owner=257 Turn=2 Phase=1 Grant=7 Unplaced=7 Returned=0
+[2026.12.21-04.10.35:315][959]LogTemp: Display: [NetworkMatch] RevoltAwaitMap Active=1 Count=42
+[2026.12.21-04.10.35:315][959]LogTemp: Display: [NetworkMatch] RevoltAwaitBoard Neutral=0 Due=0 Expected=7 Actual=7
+[2026.12.21-04.10.40:564][274]LogTemp: Display: [NetworkMatch] RevoltAwait Owner=257 Turn=2 Phase=1 Grant=7 Unplaced=7 Returned=0
+[2026.12.21-04.10.40:564][274]LogTemp: Display: [NetworkMatch] RevoltAwaitMap Active=1 Count=42
