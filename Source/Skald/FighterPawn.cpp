@@ -1,4 +1,6 @@
 #include "FighterPawn.h"
+#include "TacticalArtifacts.h"
+#include "Skald_GameState.h"
 #include "Skald_PlayerController.h"
 #include "Abilities/SkaldAbilityComponent.h"
 #include "Algo/Reverse.h"
@@ -71,7 +73,6 @@ constexpr float QueuedAttackFirstRollDelaySeconds = 0.32f;
 // mirror the UI reveal spacing.
 constexpr float QueuedAttackAdditionalRollDelaySeconds = 0.28f;
 constexpr float VisualAvoidanceFloorNormalThreshold = 0.65f;
-constexpr int32 DisengageMaxDistance = 3;
 constexpr float AIDiceRollOverviewDelaySeconds = 0.7f;
 constexpr float AIDiceRollFallbackDelaySeconds = 2.5f;
 }
@@ -285,6 +286,10 @@ void AFighterPawn::GetLifetimeReplicatedProps(
   Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
   DOREPLIFETIME(AFighterPawn, Stats);
+  DOREPLIFETIME(AFighterPawn, CarriedKit);
+  DOREPLIFETIME(AFighterPawn, ActiveKit);
+  DOREPLIFETIME(AFighterPawn, ReservedKit);
+  DOREPLIFETIME(AFighterPawn, BattleSlot);
   DOREPLIFETIME(AFighterPawn, FighterId);
   DOREPLIFETIME(AFighterPawn, Faction);
   DOREPLIFETIME(AFighterPawn, FighterPortrait);
@@ -2135,13 +2140,13 @@ void AFighterPawn::AlignToCurrentCell() {
 }
 
 int32 AFighterPawn::GetDisengageRange() const {
-  return FMath::Max(0, FMath::Min(Stats.Movement, DisengageMaxDistance));
+  return FMath::Max(0, Stats.Movement);
 }
 
 bool AFighterPawn::ValidateMovementDestination(
     const FIntPoint &TargetCell, int32 MaxDistance,
     TArray<FIntPoint> &OutPreviousCells, TArray<FIntPoint> &OutTargetCells,
-    UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview) const {
+    UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview, bool bPendantMove) const {
   if (MaxDistance <= 0) {
     return false;
   }
@@ -2281,7 +2286,7 @@ bool AFighterPawn::ValidateMovementDestination(
       }
 
       const int32 StepCost =
-          FMath::Max(1, GetMovementStepCost(Cell, Next, OutGrid));
+          bPendantMove ? 1 : FMath::Max(1, GetMovementStepCost(Cell, Next, OutGrid));
       const int32 NewCost = DistanceFromStart + StepCost;
       if (NewCost > MaxDistance) {
         continue;
@@ -2484,7 +2489,7 @@ FSkaldMovePreview AFighterPawn::PreviewMove(FIntPoint TargetCell) const {
   UGridOverlayComponent* Grid = nullptr;
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
-  if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells, TargetCells, Grid, &Result)) {
+  if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells, TargetCells, Grid, &Result, !!(ReadyKit() & SkaldKit::Pendant))) {
     Result.Block = Grid ? ESkaldTacticalBlock::Unreachable : ESkaldTacticalBlock::NoGrid;
   }
   return Result;
@@ -2511,8 +2516,17 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
   UGridOverlayComponent *Grid = nullptr;
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
+  // Try the normal path first. Spend the pendant only when it makes
+  // the requested move possible. Never relax a charge or disengage.
   if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells,
                                    TargetCells, Grid)) {
+    if (!(ReadyKit() & SkaldKit::Pendant)) return;
+    PreviousCells.Reset();
+    TargetCells.Reset();
+    if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells, TargetCells, Grid, nullptr, true)) return;
+    SpendKit(SkaldKit::Pendant,TEXT("Difficult terrain ignored"));
+  }
+  if (!Grid) {
     return;
   }
 
@@ -2559,6 +2573,33 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
   }
 
   if (HasAdjacentEnemyAtAnchor(TargetCell, FighterSnapshot)) {
+    return false;
+  }
+
+  if (!HasAuthority() || IsMoving()) return false;
+  int32 Checks = 0;
+  for (AFighterPawn* Enemy : FighterSnapshot) {
+    if (!IsValid(Enemy) || Enemy==this || Enemy->Faction==Faction || !Enemy->IsAlive()) continue;
+    if (SkaldKit::Contact(GetFootprintDistanceToFighter(Enemy))) ++Checks;
+  }
+  auto* Game = GetGameInstance<USkaldGameInstance>();
+  if (!Game || !Checks) return false;
+  const FString Key = FighterId.ToString();
+  const bool Agile = Faction == ESkaldFaction::Elf && !Key.EndsWith(TEXT("Ent"),ESearchCase::IgnoreCase);
+  bool UsedBoots = false;
+  const bool Passed = SkaldKit::CheckExit(Checks,Agile ? 3 : 4,!!(ReadyKit() & SkaldKit::Boots),
+      UsedBoots,[Game]() { return Game->CombatRandomStream.RandRange(1,6); });
+  const FString CheckResult = FString::Printf(TEXT("%s   /   %d checks   /   %d+"),
+      Passed ? TEXT("Disengaged") : TEXT("Still engaged"),Checks,Agile ? 3 : 4);
+  if (UsedBoots) SpendKit(SkaldKit::Boots,CheckResult);
+  else if (auto* BoardState = GetWorld()->GetGameState<ASkaldGameState>()) {
+    BoardState->ArtifactNotice = CheckResult;
+    BoardState->ForceNetUpdate();
+  }
+  if (!Passed) {
+    ConsumeAction();
+    if (!ActionsRemaining && Game->GridBattleManager && Game->GridBattleManager->GetActiveFighter()==this)
+      Game->GridBattleManager->FinishActivation(this);
     return false;
   }
 
@@ -2829,9 +2870,7 @@ bool AFighterPawn::AttemptPhysicalAttackRoll(AFighterPawn *Target) {
 
   // Store context so we know what to resolve when the player hits Roll.
   PendingPhysicalAttackTarget = Target;
-  PendingAttackAttackerSnapshot = Stats;
-  PendingAttackDefenderSnapshot = Target->Stats;
-  bHasPendingAttackSnapshot = true;
+  DeclareKitAttack(Target);
 
   PendingPhysicalRollValues.Reset();
   bPendingPhysicalRollValuesApplied = false;
@@ -2975,7 +3014,7 @@ void AFighterPawn::ExecuteManualAttackRoll() {
   CancelAIDiceRollDelay();
 
   EnsureDiceManagerBinding();
-  const int32 DiceToRoll = FMath::Max(Stats.AttackDice, 0);
+  const int32 DiceToRoll = FMath::Max(PendingAttackAttackerSnapshot.AttackDice, 0);
   FLinearColor FactionColor = FLinearColor::Transparent;
   if (USkaldGameInstance *GI = Cast<USkaldGameInstance>(GetGameInstance())) {
     FactionColor = GI->GetFactionColor(Faction);
@@ -3358,6 +3397,7 @@ void AFighterPawn::ProcessPhysicalDiceRollResults(
     PendingAttackDiceResult.bResolvedFromPhysicalRoll = true;
     bPendingPhysicalRollValuesApplied = false;
     ApplyPendingPhysicalRollValues();
+    PrepareKitDamage();
 
     const int32 StartingHealth =
         PendingAttackDiceResult.StartingHealth > 0
@@ -3418,15 +3458,17 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
   }
 
   Odds.bAvailable = true;
-  Odds.DiceCount = Stats.AttackDice;
-  Odds.HitThreshold = GetBaseHitThreshold(Stats, Target->Stats);
+  const auto Offence = KitDisplayStats();
+  const auto Guard = Target->KitDisplayStats(AttackType==EFighterAttackType::Melee);
+  Odds.DiceCount = Offence.AttackDice;
+  Odds.HitThreshold = GetBaseHitThreshold(Offence, Guard);
   int32 HitFaces = 0;
   int32 CriticalFaces = 0;
   double FaceDamageSum = 0;
   int32 PeakDamage = 0;
   for (int32 Face = 1; Face <= 6; ++Face) {
     const FDiceRollOutcome Outcome = InterpretAttackFace(Face, Odds.HitThreshold, 6,
-        FMath::Max(0, Stats.AttackDamage), FMath::Max(0, Stats.CriticalBonusDamage));
+        FMath::Max(0, Offence.AttackDamage), FMath::Max(0, Stats.CriticalBonusDamage));
     HitFaces += Outcome.bHit;
     CriticalFaces += Outcome.bCritical;
     FaceDamageSum += Outcome.Damage;
@@ -3574,6 +3616,8 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
     Grid->ClearHighlights();
   }
 
+  bKitFullAttack = !bActionAlreadyPaid && RangeOverride==INDEX_NONE;
+  bKitDamageReady = false;
   if (AttemptPhysicalAttackRoll(Target)) {
     return;
   }
@@ -3603,11 +3647,7 @@ void AFighterPawn::StartQueuedAttack(AFighterPawn *Target,
     World->GetTimerManager().ClearTimer(AttackRollTimerHandle);
   }
 
-  if (Target) {
-    PendingAttackDefenderSnapshot = Target->Stats;
-  }
-  PendingAttackAttackerSnapshot = Stats;
-  bHasPendingAttackSnapshot = true;
+  if (!bHasPendingAttackSnapshot && Target) DeclareKitAttack(Target);
 
   PendingAttackDiceResult = MoveTemp(DiceResult);
   PendingAttackOutcomeIndex = 0;
@@ -3618,6 +3658,7 @@ void AFighterPawn::StartQueuedAttack(AFighterPawn *Target,
 
   bPendingPhysicalRollValuesApplied = false;
   ApplyPendingPhysicalRollValues();
+  PrepareKitDamage();
 
   if (AFighterPawn *TargetPawn = PendingAttackTarget.Get()) {
     TargetPawn->HandleIncomingAttackStarted();
@@ -3673,6 +3714,7 @@ void AFighterPawn::ResolveNextAttackRoll() {
 
     Outcome.bCritical =
         Outcome.bHit && bCriticalRoll && CalculatedDamage > BaseDamage;
+    if (bKitDamageReady) CalculatedDamage = Outcome.Damage;
     Outcome.Damage = CalculatedDamage;
 
     const int32 HealthBefore = Target->Stats.Health;
@@ -3985,6 +4027,7 @@ void AFighterPawn::ClearQueuedAttackState(bool bBroadcastFinalized) {
   PendingAttackAttackerSnapshot = FFighterStats();
   PendingAttackDefenderSnapshot = FFighterStats();
   bHasPendingAttackSnapshot = false;
+  bKitDamageReady = bKitFullAttack = false;
   PendingPhysicalRollValues.Reset();
   bPendingPhysicalRollValuesApplied = false;
 
@@ -4238,6 +4281,8 @@ void AFighterPawn::HandleAutoHealthHoldExpired() {
 }
 
 void AFighterPawn::Destroyed() {
+  if (HasAuthority() && CarriedKit && !IsAlive() && GetWorld() && !GetWorld()->bIsTearingDown)
+    if (auto* BoardState = GetWorld()->GetGameState<ASkaldGameState>()) BoardState->DropArtifacts(this);
   for (FActiveProjectileFX &Projectile : ActiveProjectileFX) {
     if (UNiagaraComponent *Component = Projectile.Component.Get()) {
       Component->Deactivate();
@@ -4562,4 +4607,53 @@ void AFighterPawn::SetIsMoving(bool bNewIsMoving) {
   }
 
   RefreshMovementAudioComponent();
+}
+
+void AFighterPawn::DeclareKitAttack(AFighterPawn* Target) {
+  PendingAttackAttackerSnapshot = Stats;
+  PendingAttackDefenderSnapshot = Target->Stats;
+  bHasPendingAttackSnapshot = true;
+  PendingAttackAttackerSnapshot.Strength += SkaldKit::Strength(EffectiveKit());
+  PendingAttackDefenderSnapshot.Defence += SkaldKit::Defence(Target->EffectiveKit(),AttackType==EFighterAttackType::Melee);
+  if (!bKitFullAttack) return;
+  PendingAttackAttackerSnapshot.AttackDice += SkaldKit::Dice(EffectiveKit());
+  if (EffectiveKit() & SkaldKit::Attack) return;
+  auto* GI = GetGameInstance<USkaldGameInstance>();
+  if (!GI || !GI->GridBattleManager) return;
+  for (auto* Ally : GI->GridBattleManager->GetInitiativeOrderSnapshot()) {
+    if (Ally==this || Ally->bIsAttacker!=bIsAttacker || !Ally->IsAlive() ||
+        !(Ally->ReadyKit() & SkaldKit::Crown)) continue;
+    const int32 Steps = GetFootprintDistanceToFighter(Ally);
+    if (Steps<0 || Steps>3) continue;
+    ++PendingAttackAttackerSnapshot.AttackDice;
+    Ally->SpendKit(SkaldKit::Crown,TEXT("Dominion   +1 die"));
+    break;
+  }
+}
+
+void AFighterPawn::PrepareKitDamage() {
+  auto* Victim = PendingAttackTarget.Get();
+  if (bKitDamageReady || !HasAuthority() || !Victim || Victim->bIsAttacker==bIsAttacker ||
+      !(EffectiveKit() | Victim->EffectiveKit())) return;
+  auto& Result = PendingAttackDiceResult;
+  const bool Melee = AttackType==EFighterAttackType::Melee;
+  if (Melee && (ReadyKit() & SkaldKit::Gloves)) {
+    for (auto& Face : Result.DiceOutcomes) {
+      if (Face.bHit) continue;
+      const int32 Roll = GetGameInstance<USkaldGameInstance>()->CombatRandomStream.RandRange(1,6);
+      const auto& Snapshot = PendingAttackAttackerSnapshot;
+      Face = InterpretAttackFace(Roll,GetBaseHitThreshold(Snapshot,PendingAttackDefenderSnapshot),
+          GetCriticalHitThreshold(),Snapshot.AttackDamage,Snapshot.CriticalBonusDamage);
+      SpendKit(SkaldKit::Gloves,FString::Printf(TEXT("Reroll   %d"),Roll));
+      break;
+    }
+  }
+  const int32 Used = SkaldKit::ResolveWounds(Result.DiceOutcomes,ReadyKit(),Victim->ReadyKit(),Melee,bKitFullAttack);
+  if (Used & SkaldKit::Ring) SpendKit(SkaldKit::Ring,TEXT("+2 damage"));
+  if (Used & SkaldKit::Heart) Victim->SpendKit(SkaldKit::Heart,TEXT("Unbreakable Heart"));
+  if (Used & SkaldKit::Plate) Victim->SpendKit(SkaldKit::Plate,TEXT("Blocked 1 damage"));
+  Result.TotalDamage = 0;
+  for (const auto& Face : Result.DiceOutcomes) Result.TotalDamage += Face.Damage;
+  Result.EndingHealth = FMath::Max(0,Result.StartingHealth-Result.TotalDamage);
+  bKitDamageReady = true;
 }

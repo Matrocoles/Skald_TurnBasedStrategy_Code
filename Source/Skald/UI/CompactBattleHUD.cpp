@@ -1,4 +1,10 @@
 #include "UI/BattleHUDWidget.h"
+#include "ArtifactCatalogue.h"
+#include "TacticalArtifacts.h"
+#include "Skald_GameState.h"
+#include "Skald_PlayerState.h"
+#include "GridOverlayComponent.h"
+#include "EngineUtils.h"
 #include "Blueprint/WidgetTree.h"
 #include "Blueprint/WidgetLayoutLibrary.h"
 #include "Components/Border.h"
@@ -536,6 +542,53 @@ void UBattleHUDWidget::BuildCompactLayout() {
   auto *Toggle = L.Command(Board, L.Make<UButton>(), TEXT("Rosters"), 0, 0, 116, 54);
   AnchorControl(Toggle, 0, 1, 10, -34);
   Toggle->OnClicked.AddDynamic(this, &UBattleHUDWidget::ToggleCompactRoster);
+  auto* Tray = L.Panel(Board,0,0,654,125,5);
+  KitPanel = Tray;
+  AnchorControl(Tray,.5f,0,0,143);
+  KitTitle = L.Text(TEXT(""),17);
+  KitDetail = L.Text(TEXT(""),14);
+  KitHint = L.Text(TEXT(""),13);
+  L.Fit(Tray,KitTitle.Get(),79,7,551,25);
+  L.Fit(Tray,KitDetail.Get(),79,32,551,21);
+  L.Fit(Tray,KitHint.Get(),79,53,551,20);
+  // Seven by seven heraldic silhouettes, in discovery-table order.
+  static const uint8 Marks[][7] = {
+    {8,73,107,127,62,34,62},{3,7,14,92,56,20,34},{54,127,127,62,28,8,0},
+    {42,106,126,127,62,28,28},{65,34,20,8,28,42,8},{65,34,28,34,42,34,28},
+    {8,28,62,34,34,34,28},{99,119,127,62,54,28,28},{12,108,111,99,120,30,0},
+    {65,34,20,8,20,42,20}
+  };
+  for (int32 I=0; I<10; ++I) {
+    auto* Glyph = L.Make<UCanvasPanel>();
+    L.Place(Tray,Glyph,19,14,54,54);
+    KitGlyphs.Add(Glyph);
+    const FLinearColor Ink = I<3 ? FLinearColor(1,.62f,.14f) : FLinearColor(.72f,.82f,.91f);
+    for (int32 Y=0; Y<7; ++Y)
+      for (int32 X=0; X<7; ++X)
+        if (Marks[I][Y] & (64>>X)) L.Rule(Glyph,X*7,Y*7,7,7,Ink);
+    auto* DropLabel = L.Text(TEXT(""),14);
+    DropLabel->SetColorAndOpacity(FSlateColor(Ink));
+    auto* Pin = L.Place(Root,DropLabel,0,0,190,26,1);
+    Pin->SetAlignment(FVector2D(.5f,1.f));
+    DropLabel->SetVisibility(Gone);
+    KitMarkers.Add(DropLabel);
+  }
+  for (int32 I=0; I<6; ++I) {
+    auto* Action = L.Make<UButton>();
+    L.Skin(Action,60);
+    L.Place(Tray,Action,12+I*105,76,102,39);
+    auto* Caption = L.Text(TEXT(""),12);
+    L.FillButton(Action,Caption);
+    KitButtons.Add(Action);
+    KitCaptions.Add(Caption);
+  }
+  KitButtons[0]->OnClicked.AddDynamic(this,&UBattleHUDWidget::NextKit);
+  KitButtons[1]->OnClicked.AddDynamic(this,&UBattleHUDWidget::MoveKit);
+  KitButtons[2]->OnClicked.AddDynamic(this,&UBattleHUDWidget::EnableKit);
+  KitButtons[3]->OnClicked.AddDynamic(this,&UBattleHUDWidget::ConfirmKit);
+  KitButtons[4]->OnClicked.AddDynamic(this,&UBattleHUDWidget::HoldKit);
+  KitButtons[5]->OnClicked.AddDynamic(this,&UBattleHUDWidget::ReserveKit);
+  Tray->SetVisibility(Gone);
   SyncCompactLayout();
 }
 
@@ -546,6 +599,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
   const bool bInspectEnemy = Opponent && Opponent == BoundFighter &&
                              !bBoundFighterIsFriendly && Opponent->IsAlive();
   AFighterPawn *Unit = bInspectEnemy ? Opponent : Friendly;
+  SyncKit(Unit);
   // Preserve the live command slots. Inspection and idle states use the
   // same space for tactical information instead of repeating the stat rail.
   auto Visible = [](const UWidget *Control) {
@@ -632,7 +686,9 @@ void UBattleHUDWidget::SyncCompactLayout() {
       FString Value = FString::Printf(TEXT("%d+"), FMath::Clamp(Unit->GetCriticalHitThreshold(),1,6));
       if (bMatch) {
         const int32 Distance = Source->GetFootprintDistanceToFighter(Unit);
-        const int32 Hit = AFighterPawn::HitTarget(Source->Stats, Unit->Stats, Source->GetCriticalHitThreshold());
+        const auto AttackStats = Source->KitDisplayStats();
+        const auto GuardStats = Unit->KitDisplayStats(Source->GetAttackType()==EFighterAttackType::Melee);
+        const int32 Hit = AFighterPawn::HitTarget(AttackStats, GuardStats, Source->GetCriticalHitThreshold());
         auto *Grid = FindGridOverlay();
         const bool bTooFar = Distance > Source->Stats.AttackRange;
         const bool bBlocked = !bTooFar && Grid &&
@@ -657,7 +713,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
       Write(BadgeLabel.Get(), BadgeText);
       Write(BadgeValue.Get(), Value);
     }
-    const auto &Values = Unit->Stats;
+    const auto Values = Unit->KitDisplayStats();
     const int32 Stats[] = {int32(Values.Strength), int32(Values.Defence), int32(Values.Movement),
                            int32(Values.AttackRange), int32(Values.AttackDice), int32(Values.AttackDamage),
                            int32(Values.AttackDamage + Values.CriticalBonusDamage)};
@@ -670,6 +726,8 @@ void UBattleHUDWidget::SyncCompactLayout() {
       Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered());
     }
   }
+  if (Hint.IsEmpty() && GetWorld() && GetWorld()->GetTimeSeconds()<KitNoticeUntil)
+    Hint = LastKitNotice;
   CommandHintPanel->SetVisibility(Hint.IsEmpty() ? Gone : Passive);
   if (!Hint.IsEmpty()) Write(CommandHintText.Get(), Hint);
   UTextBlock *NameSource = bInspectEnemy ? EnemyFighterNameText : FighterNameText;
@@ -817,4 +875,114 @@ void UBattleHUDWidget::UpdateTargetMarker(AFighterPawn *Target) {
   const FText Name = FText::FromName(Target->GetFighterId());
   if (!TargetLabel->GetText().EqualTo(Name)) TargetLabel->SetText(Name);
   TargetMarker->SetVisibility(Passive);
+}
+
+void UBattleHUDWidget::NextKit() { KitIndex=(KitIndex+1)%10; SyncCompactLayout(); }
+void UBattleHUDWidget::MoveKit() { SendKit(bKitDropped ? 5 : 1); }
+void UBattleHUDWidget::EnableKit() { SendKit(bKitDropped ? 4 : bKitPlanning ? 2 : 3); }
+void UBattleHUDWidget::ConfirmKit() { if (bKitPlanning) SendKit(0); }
+void UBattleHUDWidget::HoldKit() { SendKit(3); }
+void UBattleHUDWidget::ReserveKit() { SendKit(6); }
+
+void UBattleHUDWidget::SendKit(int32 Command) {
+  auto* PC = Cast<ASkaldPlayerController>(GetOwningPlayer());
+  if (PC && KitOwner.IsValid()) PC->ServerBattleArtifact(KitOwner.Get(),KitIndex,Command);
+}
+
+void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
+  using namespace SkaldCompact;
+  if (!KitPanel.IsValid()) return;
+  auto* PC = Cast<ASkaldPlayerController>(GetOwningPlayer());
+  auto* State = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr;
+  const auto* Seat = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (!Seat || !State) { KitPanel->SetVisibility(Gone); return; }
+  if (LastKitNotice != State->ArtifactNotice) {
+    LastKitNotice = State->ArtifactNotice;
+    KitNoticeUntil = GetWorld()->GetTimeSeconds()+2.75;
+  }
+  const auto& Battle = State->GetActiveBattlePayload();
+  auto Ours = [&](const AFighterPawn* Pawn) {
+    const int32 Id = Pawn->bIsAttacker ? Battle.AttackerPlayerID : Battle.DefenderPlayerID;
+    return Id>0 ? Seat->GetStablePlayerId()==Id : PC->IsFriendlyFighter(Pawn);
+  };
+  const int32 Drops = State->ArtifactDrops;
+  int32 Options = Drops;
+  AFighterPawn* Holders[10]{};
+  AFighterPawn* Acting = nullptr;
+  bKitPlanning = State->ArtifactPlanning!=0;
+  if (bKitPlanning || Drops || (IsValid(Inspected) && Inspected->CarriedKit)) {
+    for (TActorIterator<AFighterPawn> It(GetWorld()); It; ++It) {
+      auto* Pawn = *It;
+      if (!Pawn->IsAlive()) continue;
+      if (Pawn->IsCurrentlyActive() && Ours(Pawn)) Acting = Pawn;
+      if (bKitPlanning ? (!Ours(Pawn) || !(State->ArtifactPlanning & (Pawn->bIsAttacker ? 1 : 2)))
+                       : Pawn!=Inspected) continue;
+      Options |= Pawn->CarriedKit;
+      for (int32 I=0; I<10; ++I) if (Pawn->CarriedKit & SkaldKit::Bit(I)) Holders[I]=Pawn;
+    }
+  }
+  auto* Grid = Drops ? FindGridOverlay() : nullptr;
+  for (int32 I=0; I<10; ++I) {
+    auto* Marker = KitMarkers[I].Get();
+    if (!Marker) continue;
+    FVector2D Location;
+    if (!Grid || !(Drops & SkaldKit::Bit(I)) || !State->ArtifactCells.IsValidIndex(I) ||
+        !UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,Grid->GridToWorld(State->ArtifactCells[I]),Location,true)) {
+      Marker->SetVisibility(Gone);
+      continue;
+    }
+    bool Stacked = false;
+    for (int32 J=0; J<I; ++J)
+      if ((Drops & SkaldKit::Bit(J)) && State->ArtifactCells[J]==State->ArtifactCells[I]) Stacked=true;
+    Marker->SetVisibility(Stacked ? Gone : Passive);
+    Marker->SetText(FText::FromString(TEXT("◆  Artifact")));
+    if (auto* Cell=Cast<UCanvasPanelSlot>(Marker->Slot)) Cell->SetPosition(Location);
+  }
+  if (!Options) { KitPanel->SetVisibility(Gone); return; }
+  for (int32 I=0; I<10 && !(Options & SkaldKit::Bit(KitIndex)); ++I) KitIndex=(KitIndex+1)%10;
+  for (int32 I=0; I<10; ++I) KitGlyphs[I]->SetVisibility(I==KitIndex ? Passive : Gone);
+  const int32 Flag = SkaldKit::Bit(KitIndex);
+  const auto& Item = SkaldRelics::Catalogue[KitIndex];
+  bKitDropped = !!(Drops & Flag);
+  auto* Holder = bKitDropped ? Acting : Holders[KitIndex];
+  KitOwner = Holder;
+  const bool Active = Holder && !!(Holder->ActiveKit & Flag);
+  const bool Auto = Active && !(Holder->ReservedKit & Flag);
+  const bool CanUse = Active && Ours(Holder) && (SkaldKit::Optional & Flag);
+  const bool Near = bKitDropped && Acting && Acting->GetActionsRemaining()>0 &&
+      State->ArtifactCells.IsValidIndex(KitIndex) &&
+      SkaldKit::Contact(Acting->GetFootprintDistanceToCell(State->ArtifactCells[KitIndex]));
+  KitPanel->SetVisibility(Children);
+  KitPanel->SetToolTipText(FText::FromString(Item.Ability));
+  const bool Home = (State->ArtifactReserve & Flag)!=0;
+  const TCHAR* Status = Home ? TEXT("At origin") : bKitDropped ? TEXT("Dropped") : State->bSuppressArtifacts ? TEXT("Suppressed") :
+      !Active ? TEXT("Carried") : (State->ArtifactSpent & Flag) ? TEXT("Ability spent") : TEXT("Active");
+  KitTitle->SetText(FText::FromString(FString::Printf(TEXT("%s    /    %s"),Item.Title,Status)));
+  KitTitle->SetColorAndOpacity(FSlateColor(KitIndex<3 ? FLinearColor(1,.73f,.28f) : FLinearColor(.8f,.9f,1)));
+  FString Detail = bKitDropped ? FString(TEXT("Move into contact   /   Pick up for 1 action")) :
+      Holder ? FString::Printf(TEXT("#%d  %s    /    %s"),Holder->BattleSlot,*Holder->GetFighterId().ToString(),Item.Bonus) : FString();
+  KitDetail->SetText(FText::FromString(Detail));
+  const FString Hint = bKitPlanning ? FString(TEXT("45 s to lock in   /   Activating replaces conflicts   /   Hold pauses optional use")) :
+      bKitDropped ? FString(TEXT("Equip replaces conflicting effects. Carry keeps the item inactive.")) :
+      FString(Item.Ability);
+  KitHint->SetText(FText::FromString(Hint));
+  auto Button = [&](int32 I,const TCHAR* Label,bool Enabled) {
+    KitCaptions[I]->SetText(FText::FromString(Label));
+    KitButtons[I]->SetIsEnabled(Enabled);
+  };
+  Button(0,TEXT("Next item"),!!(Options & ~Flag));
+  Button(1,bKitDropped ? TEXT("Carry") : TEXT("Carrier >"),bKitDropped ? Near : bKitPlanning && !Home);
+  Button(2,bKitDropped ? TEXT("Equip") : bKitPlanning ? (Active ? TEXT("Deactivate") : TEXT("Activate")) :
+      (Auto ? TEXT("Auto use") : TEXT("Hold use")),bKitDropped ? Near : bKitPlanning || CanUse);
+  Button(3,bKitPlanning ? TEXT("Lock in") : TEXT(""),bKitPlanning);
+  Button(4,Auto ? TEXT("Auto use") : TEXT("Hold use"),CanUse && !Home);
+  Button(5,Home ? TEXT("Take along") : TEXT("Leave home"),Holder && Holder->bIsAttacker);
+  for (int32 I=0; I<6; ++I) {
+    const bool Show = bKitPlanning || I==0 || (I==1 && bKitDropped) || (I==2 && (bKitDropped || CanUse));
+    KitButtons[I]->SetVisibility(Show ? ESlateVisibility::Visible : Gone);
+    if (auto* SlotCell = Cast<UCanvasPanelSlot>(KitButtons[I]->Slot)) {
+      SlotCell->SetPosition(FVector2D(12+I*(bKitPlanning ? 105 : 210),76));
+      SlotCell->SetSize(FVector2D(bKitPlanning ? 102 : 204,39));
+    }
+  }
 }

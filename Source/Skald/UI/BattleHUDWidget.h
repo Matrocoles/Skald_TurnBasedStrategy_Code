@@ -636,6 +636,31 @@ private:
   TWeakObjectPtr<UWidget> OpponentRoster;
   TWeakObjectPtr<UWidget> TacticalSummary;
   TWeakObjectPtr<UTextBlock> TacticalTitle;
+  TWeakObjectPtr<class UCanvasPanel> KitPanel;
+  TWeakObjectPtr<UTextBlock> KitTitle, KitDetail, KitHint;
+  TArray<TWeakObjectPtr<UButton>> KitButtons;
+  TArray<TWeakObjectPtr<UTextBlock>> KitCaptions, KitMarkers;
+  TArray<TWeakObjectPtr<class UCanvasPanel>> KitGlyphs;
+  TWeakObjectPtr<AFighterPawn> KitOwner;
+  int32 KitIndex = 0;
+  bool bKitDropped = false;
+  bool bKitPlanning = false;
+  FString LastKitNotice;
+  double KitNoticeUntil = 0;
+  void SyncKit(AFighterPawn* Inspected);
+  void SendKit(int32 Command);
+  UFUNCTION()
+  void NextKit();
+  UFUNCTION()
+  void MoveKit();
+  UFUNCTION()
+  void EnableKit();
+  UFUNCTION()
+  void ConfirmKit();
+  UFUNCTION()
+  void HoldKit();
+  UFUNCTION()
+  void ReserveKit();
   TWeakObjectPtr<UTextBlock> TacticalDetail;
   TWeakObjectPtr<UWidget> TacticalBadge;
   TWeakObjectPtr<UTextBlock> BadgeLabel;

@@ -51,6 +51,31 @@ def verify_engineering(logs, players):
     return sorted(expected)
 
 
+def verify_tactical_artifacts(logs, conquest=None):
+    if len(logs) != 2:
+        raise RuntimeError("Two peer reports required")
+
+    def rows(text, pattern):
+        return sorted(tuple(map(int, values)) for values in re.findall(r"\[NetworkMatch\] " + pattern, text))
+
+    if conquest is not None:
+        carriers = [rows(log, r"Carrier Site=(\d+) Slot=(\d+) Mask=(\d+)") for log in logs]
+        expected = [(conquest["To"], conquest["Owner"], 32)]
+        if carriers[0] != carriers[1] or len(carriers[0]) != 1:
+            raise RuntimeError("Missing or inconsistent tactical carrier")
+        site, slot, mask = carriers[0][0]
+        if site != conquest["To"] or slot <= 0 or mask != 32 or any(
+                rows(log, r"Captured Site=(\d+) Owner=(\d+) Mask=(\d+)") != expected for log in logs):
+            raise RuntimeError("Artifact capture disagrees with natural conquest")
+        return dict(carrier=carriers[0][0], capture=expected[0])
+    deliveries = [rows(log, r"Delivery Player=(\d+) Site=(\d+) Mask=(\d+)") for log in logs]
+    orders = sorted(pair for log in logs for pair in rows(log, r"Works Player=(\d+) From=\d+ To=(\d+) Gate=\d+"))
+    if (deliveries[0] != deliveries[1] or len(orders) != 2 or
+            [row[:2] for row in deliveries[0]] != orders or {row[2] for row in deliveries[0]} != {1, 2}):
+        raise RuntimeError("Relic deliveries do not match fortifications")
+    return deliveries[0]
+
+
 def verify_continuity(host, client):
     """Require two played battles and a settled capture. A fair loss isn't conquest evidence."""
     def require(condition, reason):
@@ -372,7 +397,11 @@ def main():
                         help="Extend --tabletop campaign rounds with construction and equipment transport.")
     parser.add_argument("--capture-council", choices=("1600x900", "2560x1080"),
                         help="Render and exercise the War Council and baggage widgets for both engineering seats.")
+    parser.add_argument("--tactical-artifacts", action="store_true",
+                        help="Add controlled relics to Engineering or natural neutral conquest.")
     args = parser.parse_args()
+    if args.tactical_artifacts and (not (args.engineering or args.natural_revolts) or args.capture_council):
+        parser.error("--tactical-artifacts requires --engineering or --natural-revolts without council capture")
     if args.capture_council and not (args.engineering or args.artifacts):
         parser.error("--capture-council requires --engineering or --artifacts")
     if args.artifacts and args.engineering:
@@ -522,6 +551,7 @@ def main():
                  *(["-SkaldArtifactRun"] if args.artifacts else []),
                  *([f"-SkaldArtifactFixtureSlot=Automation_Artifact_{report_dir.name}"]
                    if args.artifacts and args.capture_council and role == "Host" else []),
+                 *(["-SkaldTacticalArtifacts"] if args.tactical_artifacts else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
@@ -679,6 +709,8 @@ def main():
             observation["revolts"] = {"checks":3,"loyal":1,"rising":2,"matching_state":True,"final":final[0],"matching_rolls":len(rolls[0]&rolls[1])}
             if args.natural_revolts:
                 observation["continuity"] = verify_continuity(*texts)
+                if args.tactical_artifacts:
+                    observation["carrier"] = verify_tactical_artifacts(texts, observation["continuity"]["conquest"])
             else:
                 withdrawals = re.findall(r"\[CapitalWithdrawal\] Site=(\d+) Destination=(\d+) Regulars=(\d+) Garrison=(\d+) Rebels=(\d+)", host)
                 if len(withdrawals) != 1 or withdrawals[0][2:] != ("4", "10", "7"):
@@ -746,6 +778,9 @@ def main():
                 observation["engineering"] = verify_engineering(
                     [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)],
                     expected_players)
+                if args.tactical_artifacts:
+                    observation["deliveries"] = verify_tactical_artifacts(
+                        [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)])
             if args.capture_council:
                 dimensions = tuple(map(int, args.capture_council.split("x")))
                 captures = []

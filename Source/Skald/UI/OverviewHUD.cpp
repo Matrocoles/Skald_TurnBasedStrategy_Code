@@ -749,7 +749,7 @@ void USkaldMainHUDWidget::DrawCouncil() {
     LineFor(WidgetTree, CouncilRows, Label, 17, RelicIndex<3 ? Gold : Gain, 720);
     Note(FString::Printf(TEXT("%s    /    +%d troops after a turn starts at a capital"),
         (Locked & Flag) ? TEXT("Travel locked this turn") : TEXT("Ready for transport"), SkaldRelics::Value(Flag)));
-    Note(FString(TEXT("Tabletop preview only    •    ")) + Item.Bonus);
+    Note(FString(TEXT("Active carrier    •    ")) + Item.Bonus);
     Note(Item.Ability);
   };
   if (bReliquary && !Loading) {

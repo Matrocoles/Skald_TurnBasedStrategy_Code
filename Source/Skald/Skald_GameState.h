@@ -37,6 +37,24 @@ class SKALD_API ASkaldGameState : public AGameStateBase
 
 public:
     ASkaldGameState();
+    UPROPERTY(Replicated)
+    int32 ArtifactPlanning = 0; // attacker=1, defender=2
+    UPROPERTY(Replicated)
+    int32 ArtifactReserve = 0;
+    UPROPERTY(Replicated)
+    int32 ArtifactSpent = 0;
+    UPROPERTY(Replicated)
+    int32 ArtifactDrops = 0;
+    UPROPERTY(Replicated)
+    TArray<FIntPoint> ArtifactCells;
+    UPROPERTY(Replicated)
+    bool bSuppressArtifacts = false;
+    UPROPERTY(Replicated)
+    FString ArtifactNotice;
+    void BeginArtifactPlanning(const FS_BattlePayload& Payload);
+    void FinishArtifactPlanning();
+    void DropArtifacts(AFighterPawn* Carrier);
+    FTimerHandle ArtifactDeadline;
 
     /** List of players participating in the match. */
     UPROPERTY(BlueprintReadOnly, ReplicatedUsing=OnRep_Players, Category="GameState")

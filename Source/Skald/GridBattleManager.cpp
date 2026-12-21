@@ -8,6 +8,7 @@
 #include "SkaldDiceManager.h"
 #include "Skald_GameInstance.h"
 #include "Skald_GameState.h"
+#include "TacticalArtifacts.h"
 #include "Skald_PlayerState.h"
 #include "GameFramework/GameStateBase.h"
 #include "UObject/UnrealType.h"
@@ -374,6 +375,9 @@ void UGridBattleManager::UnregisterFighter(AFighterPawn* Fighter)
     {
         return;
     }
+    if (!Fighter->IsAlive() && Fighter->CarriedKit && GetWorld())
+        if (auto* State = GetWorld()->GetGameState<ASkaldGameState>())
+            State->DropArtifacts(Fighter);
     if (bWasActive)
     {
         ActiveFighter = nullptr;
@@ -843,6 +847,8 @@ void UGridBattleManager::StartRound()
     }
 
     ++CurrentRound;
+    if (auto* State = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr)
+        State->ArtifactSpent = SkaldKit::Refresh(State->ArtifactSpent);
     InitiativeWinnerFaction = ESkaldFaction::None;
     UpdateGameStateRoundData();
 
@@ -1212,6 +1218,9 @@ bool UGridBattleManager::RegisterPendingFighterDeath(AFighterPawn* Fighter)
     }
 
     PendingFighterDeaths.AddUnique(Fighter);
+    if (!Fighter->IsAlive() && Fighter->CarriedKit && GetWorld())
+        if (auto* State = GetWorld()->GetGameState<ASkaldGameState>())
+            State->DropArtifacts(Fighter);
 
     if (!IsAwaitingAttackPresentation())
     {
@@ -1310,6 +1319,7 @@ bool UGridBattleManager::ActivateFighter(AFighterPawn* Fighter)
     if (ActivatedFighter)
     {
         ActivatedFighter->BeginActivation();
+        ActivatedFighter->OnKitActivation(IsSideAIControlled(ActivatedFighter->bIsAttacker));
     }
     OnActiveFighterChanged.Broadcast(ActiveFighter);
     UE_LOG(LogSkaldBattle, Log, TEXT("[Battle] Fighter activated: %s (Round=%d, TurnIndex=%d, AttackerTurn=%s)"),
@@ -1900,6 +1910,11 @@ void UGridBattleManager::EndBattle()
     }
     bBattleConcluded = true;
     ResetInitiativeTimers();
+    if (auto* BoardState = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr) {
+        BoardState->ArtifactDrops = 0;
+        BoardState->ArtifactPlanning = 0;
+        BoardState->GetWorldTimerManager().ClearTimer(BoardState->ArtifactDeadline);
+    }
 
     AttackerSurvivorUnitCount = 0;
     DefenderSurvivorUnitCount = 0;

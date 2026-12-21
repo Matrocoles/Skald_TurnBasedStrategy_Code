@@ -61,6 +61,9 @@ struct FNetworkMatchDriver
     bool bCampaignTurns = false;
     bool bEngineeringRun = false;
     bool bArtifactRun = false;
+    bool bTacticalArtifacts = false;
+    bool bKitObserved = false;
+    TSet<int32> StockedSeats;
     bool bArtifactSeeded = false;
     int32 SearchSite = 0;
     FString ArtifactFixtureSlot;
@@ -405,6 +408,18 @@ struct FNetworkMatchDriver
                 SourceTerritoryId, TargetTerritoryId);
             UE_CLOG(bComplete, LogTemp, Display, TEXT("[NetworkMatch] BattleOpened Id=%s"),
                 *Game.GetTravelSessionToken());
+        }
+        if (bTacticalArtifacts && State.GetActiveBattlePayload().bNeutralDefence && !bKitObserved) {
+            for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It) {
+                if (It->bIsAttacker || It->CarriedKit!=32 || It->ActiveKit!=32 || !It->BattleSlot) continue;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Carrier Site=%d Slot=%d Mask=%d"),
+                    TargetTerritoryId,It->BattleSlot,It->CarriedKit);
+                bKitObserved = true;
+                if (PC.GetPlayerState<ASkaldPlayerState>() &&
+                    PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId()==State.GetActiveBattlePayload().DefenderPlayerID)
+                    PC.ServerBattleArtifact(*It,5,0);
+                break;
+            }
         }
         if (State.GetReplicatedBattleRound() < 1 || State.GetBattleInitiativeWinner() == ESkaldFaction::None)
         {
@@ -1319,6 +1334,7 @@ struct FNetworkMatchDriver
             {
                 if (!Capital || !Capital->bIsCapital || Capital->OwningPlayer != &Player ||
                     Capital->MobilePoints() < 1) continue;
+                if (bTacticalArtifacts && !Capital->Relics.Held) continue;
                 for (ATerritory* Adj : Map.Territories)
                 {
                     if (!Adj || Adj->OwningPlayer != &Player || Adj->bIsCapital || !Adj->MobilePoints()) continue;
@@ -1360,6 +1376,7 @@ struct FNetworkMatchDriver
         Load.Qty[SkaldWorks::Ladders] = 1;
         FSkaldStores Manifest;
         Manifest.Write(Load);
+        if (bTacticalArtifacts) Manifest.Artifacts = Player.Campaign.bOpensRound ? 1 : 2;
         if (WorksStep == 1 && History.Num() == 1 && History[0].bEngineering &&
             From->Equipment.Read().Qty[SkaldWorks::Ladders] == 1)
         {
@@ -1376,6 +1393,8 @@ struct FNetworkMatchDriver
         else if (WorksStep == 2 && History.Num() == 2 && To->Equipment.Read().Qty[SkaldWorks::Ladders] == 1 &&
                  From->Equipment.Read().Qty[SkaldWorks::Ladders] == 0)
         {
+            if (bTacticalArtifacts && (To->Relics.Held!=Manifest.Artifacts || From->Relics.Held ||
+                History[1].Cargo.Artifacts!=Manifest.Artifacts)) return;
             WorksStep = 3;
             PC.ServerFortifyWithEquipment(WorksTo, WorksFrom, 1, Manifest);
             PC.ServerRequestCapitalEngineering(WorksOther, SkaldWorks::Gate);
@@ -1609,6 +1628,26 @@ struct FNetworkMatchDriver
         }
         for (const ASkaldPlayerState* Seat : State.Players)
             if (Seat && Seat->GetStablePlayerId() == State.ActivePlayerId) ActiveSeat = Seat;
+        if (bTacticalArtifacts && bEngineeringRun && Turns.HasAuthority() && ActiveSeat &&
+            ActiveSeat->Campaign.Turn==2 && Turns.GetCurrentPhase()==ETurnPhase::EndActions &&
+            !StockedSeats.Contains(State.ActivePlayerId)) {
+            for (TActorIterator<AWorldMap> Map(&World); Map; ++Map) {
+                if (!Map->IsWorldActive()) continue;
+                for (ATerritory* Capital : Map->Territories) {
+                    if (!Capital || Capital->OwningPlayer!=ActiveSeat || !Capital->bIsCapital || !Capital->MobilePoints()) continue;
+                    for (ATerritory* Field : Map->Territories) {
+                        TArray<ATerritory*> Route;
+                        if (!Field || Field->OwningPlayer!=ActiveSeat || Field->bIsCapital || !Field->MobilePoints() ||
+                            !Map->FindPath(Capital,Field,Route) || Route.Num()<2) continue;
+                        Capital->Relics.Held = ActiveSeat->Campaign.bOpensRound ? 1 : 2;
+                        Capital->ForceNetUpdate();
+                        StockedSeats.Add(State.ActivePlayerId);
+                        break;
+                    }
+                    if (StockedSeats.Contains(State.ActivePlayerId)) break;
+                }
+            }
+        }
 
         if (ActiveSeat && ActiveSeat->Campaign.Turn > 0 && Turns.GetCurrentPhase() == ETurnPhase::Reinforcement)
         {
@@ -1661,6 +1700,12 @@ struct FNetworkMatchDriver
                 }
                 if (bEngineeringRun) {
                     TArray<FString> Inventory;
+                    if (bTacticalArtifacts) {
+                        for (const ATerritory* Holding : Map->Territories)
+                            if (Holding && Holding->OwningPlayer && Holding->Relics.Held)
+                                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Delivery Player=%d Site=%d Mask=%d"),
+                                    Holding->OwningPlayer->GetStablePlayerId(),Holding->TerritoryID,Holding->Relics.Held);
+                    }
                     for (const ATerritory* Site : Map->Territories) {
                         if (!Site || !Site->OwningPlayer) return true;
                         const auto Stock = Site->Equipment.Read();
@@ -1788,6 +1833,9 @@ struct FNetworkMatchDriver
                     if (IsValid(T) && T->TerritoryID > 0) Seen.Add(T->TerritoryID);
                 if (Seen.Num() != 42) continue;
                 LogWorldCheckpoint(TEXT("NeutralPublicState"), State, **Map);
+                if (bTacticalArtifacts)
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Captured Site=%d Owner=%d Mask=%d"),
+                        To->TerritoryID, To->OwningPlayer ? To->OwningPlayer->GetStablePlayerId() : 0, To->Relics.Held);
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] NeutralFinal Active=%d Turn=%d From=%d Source=%d To=%d Owner=%d Army=%d Neutral=%d Due=%d"),
                     State.ActivePlayerId, From->OwningPlayer->Campaign.Turn, From->TerritoryID, From->ArmyUnits,
                     To->TerritoryID, To->OwningPlayer ? To->OwningPlayer->GetStablePlayerId() : 0,
@@ -1850,6 +1898,14 @@ struct FNetworkMatchDriver
                 Opener->GetStablePlayerId(), Opener->DeployableUnits, NeutralCount, *FString::Join(Unrest, TEXT(",")));
             LogWorldCheckpoint(TEXT("RevoltPublicState"), State, **Map);
             bRevoltFinalLogged = true;
+            if (bTacticalArtifacts && Turns.HasAuthority()) {
+                for (ATerritory* Field : Map->Territories) {
+                    if (!Field || Field->bIsCapital || !Field->Unrest.bNeutral || Field->ArmyUnits<=0) continue;
+                    Field->Relics.Held = 32;
+                    Field->ForceNetUpdate();
+                    break;
+                }
+            }
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltScenarioComplete"));
             return true;
         }
@@ -2216,6 +2272,7 @@ struct FNetworkMatchDriver
                 {
                     if (bNeutralSent || NaturalReturns != 1) return;
                     const ATerritory* Target = Map->GetTerritoryById(RetreatTargetId);
+                    if (bTacticalArtifacts && (!Target || Target->Relics.Held!=32)) return;
                     if (!Target || Target->bIsCapital || Target->OwningPlayer || !Target->Unrest.bNeutral ||
                         Target->ArmyUnits <= 0) return;
                     const ATerritory* Best = nullptr;
@@ -2558,6 +2615,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bHost = Role == TEXT("Host");
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
     Driver->bEngineeringRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldEngineeringRun"));
+    Driver->bTacticalArtifacts = FParse::Param(FCommandLine::Get(), TEXT("SkaldTacticalArtifacts"));
     Driver->bArtifactRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldArtifactRun"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
     FParse::Value(FCommandLine::Get(), TEXT("SkaldArtifactFixtureSlot="), Driver->ArtifactFixtureSlot);

@@ -2084,9 +2084,9 @@ void ASkald_BattleGameMode::TryLaunchBattle() {
   SpawnFighterSide(AttackerDefs, /*bAsAttacker=*/true);
   SpawnFighterSide(DefenderDefs, /*bAsAttacker=*/false);
 
-  GI->GridBattleManager->StartRound();
+  GS->BeginArtifactPlanning(Battle);
 
-  UE_LOG(LogSkald, Log, TEXT("BattleGM TryLaunchBattle: Battle initialised and round started"));
+  UE_LOG(LogSkald, Log, TEXT("BattleGM TryLaunchBattle: Battle initialised"));
 
   if (AttackerPS) {
     AttackerPS->bArmyLockedIn = false;

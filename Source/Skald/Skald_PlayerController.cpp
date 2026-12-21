@@ -7152,9 +7152,11 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     if (!Grid || !PickBattleCell(Grid, Hit, Cell, Candidate)) return {};
     AFighterPawn *Enemy = PickEnemy(Grid, Hit, Candidate);
     if (!Enemy) return {};
+    const auto Offence = Source->KitDisplayStats();
+    const auto Guard = Enemy->KitDisplayStats(Source->GetAttackType()==EFighterAttackType::Melee);
     return FString::Printf(TEXT("STR %d    vs    %s    DEF %d      Hit on %d+"),
-        Source->Stats.Strength, *Enemy->GetFighterId().ToString(), Enemy->Stats.Defence,
-        AFighterPawn::HitTarget(Source->Stats, Enemy->Stats, Source->GetCriticalHitThreshold()));
+        Offence.Strength, *Enemy->GetFighterId().ToString(), Guard.Defence,
+        AFighterPawn::HitTarget(Offence, Guard, Source->GetCriticalHitThreshold()));
   }
 
   if (HasCommittedBattleCommand() || LockedActiveFighter) return {};

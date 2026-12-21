@@ -9,6 +9,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
+#include "TacticalArtifacts.h"
 #include "GridObstacleComponent.h"
 #include "GridBattleManager.h"
 #include "Components/DecalComponent.h"
@@ -1774,7 +1775,8 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
           continue;
         }
       }
-      const int32 StepCost = FMath::Max(1, Fighter->GetMovementStepCost(Cell, Next, this));
+      const int32 StepCost = (Fighter->ReadyKit() & SkaldKit::Pendant)
+          ? 1 : FMath::Max(1, Fighter->GetMovementStepCost(Cell, Next, this));
       const int32 NewCost = Distance + StepCost;
       if (NewCost > Range) {
         continue;

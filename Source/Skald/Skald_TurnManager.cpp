@@ -1,4 +1,5 @@
 #include "Skald_TurnManager.h"
+#include "TacticalArtifacts.h"
 #include "CampaignDeployment.h"
 #include "CampaignRevolt.h"
 #include "Engine/Engine.h"
@@ -2510,6 +2511,12 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
   NormalizedBattle.DefenderPlayerID =
       ResolveParticipantId(DefenderState, NormalizedBattle.DefenderPlayerID);
 
+  if (auto* ArtifactMap = ResolveWorldMap()) {
+    const auto* OriginSite = ArtifactMap->GetTerritoryById(NormalizedBattle.FromTerritoryID);
+    const auto* BattleSite = ArtifactMap->GetTerritoryById(NormalizedBattle.TargetTerritoryID);
+    NormalizedBattle.AttackingArtifacts = !NormalizedBattle.bRevolt && OriginSite ? OriginSite->Relics.Held : 0;
+    NormalizedBattle.DefendingArtifacts = BattleSite ? BattleSite->Relics.Held : 0;
+  }
   if (GameState) {
     GameState->SetActiveBattlePayload(NormalizedBattle);
   }
@@ -3067,6 +3074,9 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     ATerritory *AttackTerritory =
         FindTerritory(PendingPayload.FromTerritoryID);
     ATerritory *DefTerritory = FindTerritory(PendingPayload.TargetTerritoryID);
+    PendingPayload.AttackingArtifacts = !PendingPayload.bRevolt && AttackTerritory
+        ? AttackTerritory->Relics.Held : 0;
+    PendingPayload.DefendingArtifacts = DefTerritory ? DefTerritory->Relics.Held : 0;
     if (PendingPayload.AttackerTerritoryName.IsEmpty() && AttackTerritory) {
       PendingPayload.AttackerTerritoryName = AttackTerritory->TerritoryName;
     }
@@ -3089,7 +3099,9 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
       uint32 PayloadHash = 0; PayloadHash = HashCombine(PayloadHash, ::GetTypeHash(PendingPayload.FromTerritoryID)); PayloadHash = HashCombine(PayloadHash, ::GetTypeHash(PendingPayload.TargetTerritoryID));
       UE_LOG(LogSkald, Log, TEXT("[TravelToken] Token=%s Stage=TriggerGridBattle World=%s Ctx=TriggerGridBattle PayloadValid=1 Hash=%u"), *BattleTravelSessionToken, *GetNameSafe(World), PayloadHash);
       GI->SetTravelState(TravelState);
+      PendingBattle = PendingPayload;
       GI->PendingBattle = PendingPayload;
+      GI->ArtifactsLeftAtOrigin = 0;
 
       if (USkaldBattleLevelManager *BattleLevelManager =
               GI->GetBattleLevelManager()) {
@@ -4192,6 +4204,15 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   const int32 DefenderUnspent = FMath::Max(0, DefenderBudget - DefenderCommitted);
 
   if (!Battle.bRevolt) Source->ArmyUnits = FMath::Max(0, InitialSourceArmy - AttackerCommitted);
+  // The current grid ends in occupation, a hold or mutual loss. The victor
+  // occupies Target and collects all drops. Never grant an item twice.
+  if (!Battle.bRevolt && Source != Target && AttackerCommitted > 0) {
+    const int32 Expedition = SkaldKit::Recover(Source->Relics.Held, Battle.AttackingArtifacts & ~GI->ArtifactsLeftAtOrigin);
+    Source->Relics.Held &= ~Expedition;
+    Target->Relics.Held |= Expedition;
+    Source->ForceNetUpdate();
+    Target->ForceNetUpdate();
+  }
   const bool MutualLoss = Resolution.AttackerSurvivorArmyCost <= 0 && Resolution.DefenderSurvivorArmyCost <= 0;
   if (Battle.bRevolt) {
     const auto Result = SkaldRevolt::Resolve(Resolution.AttackerSurvivorArmyCost, Resolution.DefenderSurvivorArmyCost);

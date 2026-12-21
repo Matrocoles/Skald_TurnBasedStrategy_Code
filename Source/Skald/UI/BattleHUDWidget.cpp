@@ -1287,33 +1287,33 @@ void UBattleHUDWidget::UpdateEnemyStatPanel(AFighterPawn *Fighter) {
       AttackDamageDelta + NetDelta.CriticalBonusDamage;
 
   ApplyStatTextWithVisibility(EnemyHealthText,
-                              ResolvedFighter->Stats.Health, 0);
+                              ResolvedFighter->KitDisplayStats().Health, 0);
   ApplyStatTextWithVisibility(EnemyAttackText,
-                              ResolvedFighter->Stats.AttackDamage,
+                              ResolvedFighter->KitDisplayStats().AttackDamage,
                               AttackDamageDelta);
 
   if (EnemyCriticalDamageText) {
-    const int32 CriticalDamage = ResolvedFighter->Stats.AttackDamage +
-                                 ResolvedFighter->Stats.CriticalBonusDamage;
+    const int32 CriticalDamage = ResolvedFighter->KitDisplayStats().AttackDamage +
+                                 ResolvedFighter->KitDisplayStats().CriticalBonusDamage;
     ApplyStatTextWithVisibility(EnemyCriticalDamageText, CriticalDamage,
                                 CriticalDamageDelta);
   }
 
-  ApplyStatTextWithVisibility(EnemyMoveText, ResolvedFighter->Stats.Movement,
+  ApplyStatTextWithVisibility(EnemyMoveText, ResolvedFighter->KitDisplayStats().Movement,
                               NetDelta.Movement);
   ApplyStatTextWithVisibility(EnemyActionsText,
                               ResolvedFighter->ActionsRemaining, 0);
   ApplyStatTextWithVisibility(EnemyStrengthText,
-                              ResolvedFighter->Stats.Strength,
+                              ResolvedFighter->KitDisplayStats().Strength,
                               NetDelta.Strength);
   ApplyStatTextWithVisibility(EnemyDefenceText,
-                              ResolvedFighter->Stats.Defence,
+                              ResolvedFighter->KitDisplayStats().Defence,
                               NetDelta.Defence);
   ApplyStatTextWithVisibility(EnemyAttackRangeText,
-                              ResolvedFighter->Stats.AttackRange,
+                              ResolvedFighter->KitDisplayStats().AttackRange,
                               NetDelta.AttackRange);
   ApplyStatTextWithVisibility(EnemyAttackDiceText,
-                              ResolvedFighter->Stats.AttackDice,
+                              ResolvedFighter->KitDisplayStats().AttackDice,
                               NetDelta.AttackDice);
 
   if (EnemyFighterNameText) {
@@ -1419,18 +1419,18 @@ void UBattleHUDWidget::ApplyPrimaryFighterDisplay(AFighterPawn *Fighter) {
   const int32 AttackDamageDelta = ResolveAttackDamageDelta(Fighter, NetDelta);
   const int32 CriticalDamageDelta = AttackDamageDelta + NetDelta.CriticalBonusDamage;
 
-  ApplyStatText(HealthText, Fighter->Stats.Health, 0);
-  ApplyStatText(AttackText, Fighter->Stats.AttackDamage, AttackDamageDelta);
-  ApplyStatText(MoveText, Fighter->Stats.Movement, NetDelta.Movement);
+  ApplyStatText(HealthText, Fighter->KitDisplayStats().Health, 0);
+  ApplyStatText(AttackText, Fighter->KitDisplayStats().AttackDamage, AttackDamageDelta);
+  ApplyStatText(MoveText, Fighter->KitDisplayStats().Movement, NetDelta.Movement);
   ApplyStatText(ActionsText, Fighter->ActionsRemaining, 0);
-  ApplyStatText(StrengthText, Fighter->Stats.Strength, NetDelta.Strength);
-  ApplyStatText(DefenceText, Fighter->Stats.Defence, NetDelta.Defence);
-  ApplyStatText(AttackRangeText, Fighter->Stats.AttackRange, NetDelta.AttackRange);
-  ApplyStatText(AttackDiceText, Fighter->Stats.AttackDice, NetDelta.AttackDice);
+  ApplyStatText(StrengthText, Fighter->KitDisplayStats().Strength, NetDelta.Strength);
+  ApplyStatText(DefenceText, Fighter->KitDisplayStats().Defence, NetDelta.Defence);
+  ApplyStatText(AttackRangeText, Fighter->KitDisplayStats().AttackRange, NetDelta.AttackRange);
+  ApplyStatText(AttackDiceText, Fighter->KitDisplayStats().AttackDice, NetDelta.AttackDice);
 
   if (CriticalDamageText) {
     const int32 CriticalDamage =
-        Fighter->Stats.AttackDamage + Fighter->Stats.CriticalBonusDamage;
+        Fighter->KitDisplayStats().AttackDamage + Fighter->KitDisplayStats().CriticalBonusDamage;
     ApplyStatText(CriticalDamageText, CriticalDamage, CriticalDamageDelta);
   }
 

@@ -49,6 +49,13 @@ void ASkaldGameState::GetLifetimeReplicatedProps(
     DOREPLIFETIME(ASkaldGameState, LastAttackerCasualties);
     DOREPLIFETIME(ASkaldGameState, LastDefenderCasualties);
     DOREPLIFETIME(ASkaldGameState, BattlePhase);
+    DOREPLIFETIME(ASkaldGameState, ArtifactPlanning);
+    DOREPLIFETIME(ASkaldGameState, ArtifactReserve);
+    DOREPLIFETIME(ASkaldGameState, ArtifactSpent);
+    DOREPLIFETIME(ASkaldGameState, ArtifactDrops);
+    DOREPLIFETIME(ASkaldGameState, ArtifactCells);
+    DOREPLIFETIME(ASkaldGameState, bSuppressArtifacts);
+    DOREPLIFETIME(ASkaldGameState, ArtifactNotice);
     DOREPLIFETIME(ASkaldGameState, PendingBattleReadyState);
     DOREPLIFETIME(ASkaldGameState, ActiveBattlePayload);
     DOREPLIFETIME(ASkaldGameState, BattleParticipants);

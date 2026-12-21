@@ -181,6 +181,8 @@ public:
   /** Runtime manager used to execute grid based battles. */
   UPROPERTY(BlueprintReadWrite, Category = "Battle")
   class UGridBattleManager *GridBattleManager = nullptr;
+  // Server-only order preserved when the streamed battle is unloaded.
+  int32 ArtifactsLeftAtOrigin = 0;
 
   /** Runtime helper responsible for streaming battle levels into the overworld. */
   UPROPERTY(Transient)

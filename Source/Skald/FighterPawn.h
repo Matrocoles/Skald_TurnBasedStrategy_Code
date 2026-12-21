@@ -349,6 +349,24 @@ public:
   UPROPERTY(BlueprintReadWrite, EditAnywhere, Replicated,
             Category = "Fighter")
   bool bIsAttacker = false;
+  UPROPERTY(Replicated)
+  int32 CarriedKit = 0;
+  UPROPERTY(Replicated)
+  int32 ActiveKit = 0;
+  UPROPERTY(Replicated)
+  int32 ReservedKit = 0;
+  UPROPERTY(Replicated)
+  int32 BattleSlot = 0;
+  int32 EffectiveKit() const;
+  FFighterStats KitDisplayStats(bool Melee = true) const;
+  int32 ReadyKit() const;
+  void SpendKit(int32 Flag, const FString& Notice);
+  void OnKitActivation(bool AutoPickup);
+  bool PickUpKit(int32 Index, int32 Choice);
+  bool bKitFullAttack = false;
+  bool bKitDamageReady = false;
+  void PrepareKitDamage();
+  void DeclareKitAttack(AFighterPawn* Target);
 
   UPROPERTY(BlueprintReadOnly, Replicated, Category = "Fighter")
   bool bCapitalGarrison = false;
@@ -675,7 +693,8 @@ protected:
   bool ValidateMovementDestination(
       const FIntPoint &TargetCell, int32 MaxDistance,
       TArray<FIntPoint> &OutPreviousCells, TArray<FIntPoint> &OutTargetCells,
-      UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview = nullptr) const;
+      UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview = nullptr,
+      bool bPendantMove = false) const;
   ESkaldTacticalBlock GetMoveRestriction() const;
   ESkaldTacticalBlock CheckAttackGeometry(AFighterPawn* Target, int32 Range,
                                          FIntPoint& SelfCell, FIntPoint& TargetCell,
