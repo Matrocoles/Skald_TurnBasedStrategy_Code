@@ -3415,7 +3415,7 @@ bool ASkaldGameMode::ApplyCapitalEngineering(ASkaldPlayerController *Requester,
     Site->Equipment.Write(Stock);
     Site->ForceNetUpdate();
     Seat->ForceNetUpdate();
-    if (!Seat->bIsAI) Requester->ClientOpeningMessage(FString::Printf(
+    if (!Seat->bIsAI) Requester->ClientEngineeringMessage(FString::Printf(
         TEXT("%s   /   %s   /   %d actions left"), *Site->TerritoryName,
         SkaldWorks::Label(UpgradeType), SkaldCampaign::Remaining(History.Num())));
     return true;

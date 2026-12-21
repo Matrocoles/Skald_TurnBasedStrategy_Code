@@ -220,7 +220,7 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   Toggle->Command = SkaldCouncil::Open;
   Toggle->OnClicked.AddDynamic(Toggle, &USkaldCouncilButton::ChooseOrder);
   auto *Caption = WidgetTree->ConstructWidget<UTextBlock>();
-  Style(Caption, 16, Gold, 162);
+  Style(Caption, 16, Gold, 0);
   Caption->SetText(FText::FromString(TEXT("War Council")));
   Toggle->SetContent(Caption);
   Toggle->SetBackgroundColor(FLinearColor(.23f,.15f,.075f));
@@ -544,7 +544,7 @@ bool USkaldMainHUDWidget::OfferCargo(int32 From, int32 To, int32 Troops) {
   const auto *Seat = GetOwningPlayer() ? GetOwningPlayer()->GetPlayerState<ASkaldPlayerState>() : nullptr;
   auto *Site = OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(From) : nullptr;
   if (!CouncilLayer || CurrentPhase != ETurnPhase::EndActions || !Seat || Seat->Campaign.Version != 1 ||
-      !Site || Site->OwningPlayer != Seat || Troops <= 0) return false;
+      CurrentPlayerID != Seat->GetStablePlayerId() || !Site || Site->OwningPlayer != Seat || Troops <= 0) return false;
   const auto Available = SkaldWorks::Available(Site->Equipment.Read(), Seat->Campaign.EndActions, From);
   for (int I=0; I<SkaldWorks::FixedTrebuchet; ++I) {
     if (Available.Qty[I] <= 0) continue;
@@ -674,13 +674,14 @@ void USkaldMainHUDWidget::DrawCouncil() {
     for (int I=0; I<SkaldWorks::FixedTrebuchet; ++I) {
       if (!Free.Qty[I]) continue;
       if (Index++ % 2 == 0) PairRow = Row();
-      Choice(PairRow, I, FString::Printf(TEXT("%s    %d / %d"), SkaldWorks::Label(I), Packed.Qty[I], Free.Qty[I]),
+      Choice(PairRow, I, FString::Printf(TEXT("%s\n%d / %d"), SkaldWorks::Label(I), Packed.Qty[I], Free.Qty[I]),
           356, Used < CouncilPoints || Packed.Qty[I] > 0, Packed.Qty[I] > 0);
     }
     auto *Footer = Row();
     Choice(Footer, SkaldCouncil::Close, TEXT("Cancel"), 142, true);
     Choice(Footer, SkaldCouncil::Reset, TEXT("Clear cargo"), 172, Used > 0);
-    Choice(Footer, SkaldCouncil::Confirm, FString::Printf(TEXT("Move %d points   /   %d tokens"), CouncilPoints, Used), 348, Left > 0, true);
+    Choice(Footer, SkaldCouncil::Confirm, FString::Printf(TEXT("Move %d point%s   /   %d token%s"),
+        CouncilPoints, CouncilPoints == 1 ? TEXT("") : TEXT("s"), Used, Used == 1 ? TEXT("") : TEXT("s")), 348, Left > 0, true);
     return;
   }
   Choice(Nav, SkaldCouncil::Previous, TEXT("Previous holding"), 220, true);
@@ -710,7 +711,7 @@ void USkaldMainHUDWidget::DrawCouncil() {
     auto Preview = Stock;
     const auto Issue = SkaldWorks::Construct(Preview, Code);
     FString Name = SkaldWorks::Label(Code);
-    if (Code < SkaldWorks::Count) Name += FString::Printf(TEXT("    %d"), Stock.Qty[Code]);
+    if (Code < SkaldWorks::Count) Name += FString::Printf(TEXT("\nStock %d"), Stock.Qty[Code]);
     if (Code >= SkaldWorks::FixedTrebuchet && Code < SkaldWorks::Count)
       Name += FString::Printf(TEXT(" / %d"), SkaldWorks::Limit(Code));
     if (Issue != SkaldWorks::Issue::Ok) Name += FString(TEXT("\n")) + SkaldWorks::Blocked(Issue);

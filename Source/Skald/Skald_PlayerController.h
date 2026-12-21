@@ -870,6 +870,9 @@ public:
   void ClientOpeningChoice(bool bCampaign, bool bWinner, const FString &WinnerName);
   UFUNCTION(Client, Reliable)
   void ClientOpeningMessage(const FString &Message);
+
+  UFUNCTION(Client, Reliable)
+  void ClientEngineeringMessage(const FString &Message);
   UFUNCTION(Server, Reliable)
   void ServerResolveRevolt(int32 Site, int32 Turn, ESkaldFaction Choice);
   UFUNCTION(Client, Reliable)

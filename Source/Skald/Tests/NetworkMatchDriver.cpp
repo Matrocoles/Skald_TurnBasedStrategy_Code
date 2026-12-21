@@ -4,6 +4,7 @@
 
 #include "Containers/Ticker.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
+#include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
@@ -36,6 +37,7 @@
 #include "SettingsWidget.h"
 #include "UI/AttackFeedback.h"
 #include "UI/PrepareForBattleWidget.h"
+#include "UI/SkaldMainHUDWidget.h"
 #include "UObject/UnrealType.h"
 #include "WorldMap.h"
 #include "UI/OpeningChoiceWidget.h"
@@ -57,6 +59,9 @@ struct FNetworkMatchDriver
     int32 WorksStep = 0;
     int32 WorksFrom = 0, WorksTo = 0, WorksOther = 0;
     int32 WorksStart = 0, WorksEnd = 0, WorksResources = 0;
+    FString CouncilCapturePrefix;
+    int32 CouncilCaptureStep = 0, BaggageCaptureStep = 0;
+    TSet<FString> CouncilShots;
     bool bRevoltScenario = false;
     FString ContinuityGate;
     bool bNaturalRevolts = false;
@@ -1031,6 +1036,110 @@ struct FNetworkMatchDriver
         return false;
     }
 
+    USkaldCouncilButton* CouncilButton(USkaldMainHUDWidget& HUD, const TCHAR* Prefix)
+    {
+        TArray<UWidget*> Widgets;
+        HUD.WidgetTree->GetAllWidgets(Widgets);
+        for (UWidget* Widget : Widgets)
+        {
+            auto* Button = Cast<USkaldCouncilButton>(Widget);
+            auto* Text = Button ? Cast<UTextBlock>(Button->GetContent()) : nullptr;
+            if (Text && Button->IsVisible() && Button->GetIsEnabled() && Text->GetText().ToString().StartsWith(Prefix))
+                return Button;
+        }
+        return nullptr;
+    }
+
+    bool CouncilScreenshot(const TCHAR* Name)
+    {
+        const FString Path = CouncilCapturePrefix + TEXT("-") + Name + TEXT(".png");
+        if (IFileManager::Get().FileExists(*Path)) return true;
+        if (!CouncilShots.Contains(Path) && !FScreenshotRequest::IsScreenshotRequested())
+        {
+            CouncilShots.Add(Path);
+            FScreenshotRequest::RequestScreenshot(Path, true, false);
+        }
+        return false;
+    }
+
+    bool ClickCouncil(USkaldMainHUDWidget& HUD, const TCHAR* Label)
+    {
+        if (auto* Button = CouncilButton(HUD, Label))
+        {
+            Button->OnClicked.Broadcast();
+            return true;
+        }
+        return false;
+    }
+
+    bool ExerciseCouncil(ASkaldPlayerController& PC, ATerritory* Capital)
+    {
+        auto* HUD = PC.GetHUDWidget();
+        if (!HUD || !HUD->WidgetTree || !Capital) return false;
+        switch (CouncilCaptureStep)
+        {
+        case 0:
+            HUD->InspectOverviewTerritory(Capital);
+            if (ClickCouncil(*HUD, TEXT("War Council"))) ++CouncilCaptureStep;
+            break;
+        case 1:
+            if (HUD->HasTroopDialog() && CouncilScreenshot(TEXT("Open")) && ClickCouncil(*HUD, TEXT("Next holding"))) ++CouncilCaptureStep;
+            break;
+        case 2:
+            if (CouncilScreenshot(TEXT("Next")) && ClickCouncil(*HUD, TEXT("Previous holding"))) ++CouncilCaptureStep;
+            break;
+        case 3:
+            if (ClickCouncil(*HUD, TEXT("Scaling ladders"))) ++CouncilCaptureStep;
+            break;
+        case 4:
+            if (CouncilScreenshot(TEXT("Selected")))
+            {
+                PC.ServerRequestCapitalEngineering(WorksTo, SkaldWorks::Gate);
+                PC.ServerRequestCapitalEngineering(WorksFrom, 255);
+                if (ClickCouncil(*HUD, TEXT("Confirm")) && !HUD->HasTroopDialog())
+                {
+                    PC.ServerRequestCapitalEngineering(WorksFrom, SkaldWorks::Gate);
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CouncilUI ConstructionConfirmed"));
+                    return true;
+                }
+            }
+            break;
+        }
+        return false;
+    }
+
+    bool ExerciseBaggage(ASkaldPlayerController& PC)
+    {
+        auto* HUD = PC.GetHUDWidget();
+        if (!HUD || !HUD->WidgetTree) return false;
+        switch (BaggageCaptureStep)
+        {
+        case 0:
+            HUD->SubmitMove(WorksFrom, WorksTo, 1);
+            ++BaggageCaptureStep;
+            break;
+        case 1:
+            if (HUD->HasTroopDialog() && CouncilButton(*HUD, TEXT("Move 1 point")) && CouncilScreenshot(TEXT("BaggageZero")) &&
+                ClickCouncil(*HUD, TEXT("Cancel")) && !HUD->HasTroopDialog()) ++BaggageCaptureStep;
+            break;
+        case 2:
+            HUD->SubmitMove(WorksFrom, WorksTo, 1);
+            ++BaggageCaptureStep;
+            break;
+        case 3:
+            if (ClickCouncil(*HUD, TEXT("Scaling ladders"))) ++BaggageCaptureStep;
+            break;
+        case 4:
+            if (CouncilScreenshot(TEXT("BaggageLoaded")) && ClickCouncil(*HUD, TEXT("Move 1 point")) && !HUD->HasTroopDialog())
+            {
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CouncilUI BaggageConfirmed"));
+                return true;
+            }
+            break;
+        }
+        return false;
+    }
+
     // Round two of --engineering. Wait for the replicated history AND territory
     // snapshots before each command. The two actors need not arrive in order.
     void TickEngineering(ASkaldPlayerController& PC, ASkaldPlayerState& Player, AWorldMap& Map)
@@ -1042,9 +1151,11 @@ struct FNetworkMatchDriver
             {
                 if (!Capital || !Capital->bIsCapital || Capital->OwningPlayer != &Player ||
                     Capital->MobilePoints() < 1) continue;
-                for (ATerritory* Adj : Capital->AdjacentTerritories)
+                for (ATerritory* Adj : Map.Territories)
                 {
                     if (!Adj || Adj->OwningPlayer != &Player || Adj->bIsCapital || !Adj->MobilePoints()) continue;
+                    TArray<ATerritory*> Route;
+                    if (!Map.FindPath(Capital, Adj, Route) || Route.Num() < 2) continue;
                     for (ATerritory* Second : Map.Territories)
                     {
                         if (!Second || Second == Capital || !Second->bIsCapital || Second->OwningPlayer != &Player) continue;
@@ -1054,7 +1165,8 @@ struct FNetworkMatchDriver
                         WorksStart = Capital->ArmyUnits;
                         WorksEnd = Adj->ArmyUnits;
                         WorksResources = Player.Resources;
-                        WorksStep = 1;
+                        WorksStep = CouncilCapturePrefix.IsEmpty() ? 1 : -2;
+                        if (WorksStep == -2) return;
                         PC.ServerRequestCapitalEngineering(WorksTo, SkaldWorks::Gate);
                         PC.ServerRequestCapitalEngineering(WorksFrom, 255);
                         PC.ServerRequestCapitalEngineering(WorksFrom, SkaldWorks::Ladders);
@@ -1063,7 +1175,7 @@ struct FNetworkMatchDriver
                     }
                 }
             }
-            UE_LOG(LogTemp, Error, TEXT("[NetworkMatch] No supplied capital with a friendly regular neighbour"));
+            UE_LOG(LogTemp, Error, TEXT("[NetworkMatch] No supplied capital with a friendly regular route"));
             WorksStep = -1;
             return;
         }
@@ -1071,6 +1183,11 @@ struct FNetworkMatchDriver
         auto* To = Map.GetTerritoryById(WorksTo);
         auto* Second = Map.GetTerritoryById(WorksOther);
         if (!From || !To || !Second || Player.Resources != WorksResources) return;
+        if (WorksStep == -2)
+        {
+            if (ExerciseCouncil(PC, From)) WorksStep = 1;
+            return;
+        }
         SkaldWorks::Stock Load;
         Load.Qty[SkaldWorks::Ladders] = 1;
         FSkaldStores Manifest;
@@ -1078,8 +1195,15 @@ struct FNetworkMatchDriver
         if (WorksStep == 1 && History.Num() == 1 && History[0].bEngineering &&
             From->Equipment.Read().Qty[SkaldWorks::Ladders] == 1)
         {
-            WorksStep = 2;
-            PC.ServerFortifyWithEquipment(WorksFrom, WorksTo, 1, Manifest);
+            if (!CouncilCapturePrefix.IsEmpty())
+            {
+                if (ExerciseBaggage(PC)) WorksStep = 2;
+            }
+            else
+            {
+                WorksStep = 2;
+                PC.ServerFortifyWithEquipment(WorksFrom, WorksTo, 1, Manifest);
+            }
         }
         else if (WorksStep == 2 && History.Num() == 2 && To->Equipment.Read().Qty[SkaldWorks::Ladders] == 1 &&
                  From->Equipment.Read().Qty[SkaldWorks::Ladders] == 0)
@@ -2152,6 +2276,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bHost = Role == TEXT("Host");
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
     Driver->bEngineeringRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldEngineeringRun"));
+    FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
     Driver->bCampaignTurns = FParse::Param(FCommandLine::Get(), TEXT("SkaldCampaignTurns"));
     Driver->bRevoltScenario = FParse::Param(FCommandLine::Get(), TEXT("SkaldRevoltScenario"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldContinuityGate="), Driver->ContinuityGate);

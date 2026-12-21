@@ -4,6 +4,7 @@ import hashlib
 import json
 import re
 import socket
+import struct
 import subprocess
 import tempfile
 import time
@@ -347,7 +348,11 @@ def main():
                         help="Play a capital rising and populated neutral conquest to completion with --tabletop.")
     parser.add_argument("--engineering", action="store_true",
                         help="Extend --tabletop campaign rounds with construction and equipment transport.")
+    parser.add_argument("--capture-council", choices=("1600x900", "2560x1080"),
+                        help="Render and exercise the War Council and baggage widgets for both engineering seats.")
     args = parser.parse_args()
+    if args.capture_council and not args.engineering:
+        parser.error("--capture-council requires --engineering")
     args.campaign_turns |= args.engineering
     args.revolts |= args.natural_revolts
     if args.revolts:
@@ -471,8 +476,13 @@ def main():
 
         def launch(role, url):
             log = report_dir / f"{role}.log"
-            rendering = (["-dx12", "-RenderOffscreen", "-windowed", "-ResX=1600", "-ResY=900"]
-                         if args.capture_overview or args.capture_dice else ["-NullRHI"])
+            rendered = args.capture_overview or args.capture_dice or args.capture_council
+            width, height = (args.capture_council or "1600x900").split("x")
+            rendering = (["-dx12", "-RenderOffscreen", "-windowed", f"-ResX={width}", f"-ResY={height}"]
+                         if rendered else ["-NullRHI"])
+            if args.capture_council:
+                rendering.append("-ForceRes")
+                rendering.append(f"-SkaldCouncilCapture={report_dir / (role + '-Council')}")
             if args.capture_overview:
                 rendering.append(f"-SkaldOverviewCapture={report_dir / (role + '-Overview.png')}")
             if args.capture_dice:
@@ -480,7 +490,7 @@ def main():
             process = subprocess.Popen(
                 [str(editor), str(project), url, "-game", *rendering, "-nosound",
                  "-unattended", "-nop4", "-nosplash",
-                 *([] if args.capture_overview or args.capture_dice else ["-ddc=NoZenLocalFallback"]),
+                 *([] if rendered else ["-ddc=NoZenLocalFallback"]),
                  "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning",
                  f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
@@ -705,6 +715,21 @@ def main():
                 observation["engineering"] = verify_engineering(
                     [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)],
                     expected_players)
+            if args.capture_council:
+                dimensions = tuple(map(int, args.capture_council.split("x")))
+                captures = []
+                for role, log in (("Host", host_log), ("Client", client_log)):
+                    for action in ("ConstructionConfirmed", "BaggageConfirmed"):
+                        if not find_marker(log, rf"\[NetworkMatch\] CouncilUI {action}\b"):
+                            raise RuntimeError(f"{role} did not confirm {action} through the widget")
+                    for kind in ("Open", "Next", "Selected", "BaggageZero", "BaggageLoaded"):
+                        path = report_dir / f"{role}-Council-{kind}.png"
+                        with path.open("rb") as stream:
+                            header = stream.read(24)
+                        if len(header) != 24 or header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:24]) != dimensions:
+                            raise RuntimeError(f"Wrong rendered capture dimensions: {path.name}")
+                        captures.append(path.name)
+                observation["council_captures"] = captures
             observation["campaign_turns"] = {"turn_order": expected_turns, "rounds_completed": 2, "legal_fortifications_per_seat": 4 if args.engineering else 3, "locked_arrival_rejected": True, "fourth_action_rejected": True, "out_of_turn_rejected": True, "invalid_amount_rejected": True, "disconnected_route_probes": disconnected_probes, "grants": grants, "final_armies": armies, "final_state": finals[0]}
             print("Verified both campaign rounds, fortification limits and final public state.", flush=True)
         if args.capture_dice:
@@ -778,7 +803,7 @@ def main():
                 "numeric_rolls": sum(" Mode=Numeric " in record for record in records)
             }
         report = {"passed": failure is None, "execution": ("packaged DirectX 12 offscreen" if args.package_exe
-                                                            else "same-machine DirectX 12 offscreen Development Editor" if args.capture_overview or args.capture_dice
+                                                            else "same-machine DirectX 12 offscreen Development Editor" if args.capture_overview or args.capture_dice or args.capture_council
                                                             else "same-machine headless Development Editor"),
                   "classification": classification, "run_id": report_dir.name,
                   "runtime_seconds": time.monotonic() - started,
@@ -787,6 +812,7 @@ def main():
                   "five_battles": args.five_battles,
                   "rules_only": args.rules_only, "retreat_only": args.retreat_only,
                   "complete": args.complete, "disconnect": args.disconnect, "capture_overview": args.capture_overview, "capture_dice": args.capture_dice,
+                  "capture_council": args.capture_council,
                   "failure": failure, "checkpoints": checkpoints, "observation": observation,
                   "emulation": {"lag_ms": args.pkt_lag, "loss_pct": args.pkt_loss, "jitter_ms": args.pkt_jitter}}
         (report_dir / "Report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

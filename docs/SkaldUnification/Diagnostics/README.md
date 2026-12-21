@@ -36,3 +36,7 @@ See [U02.2 validation](../U02-2-Validation.md). U022-prefixed files contain filt
 ## U02.2.1 evidence
 
 See [U02.2.1 validation](../U02-2-1-Validation.md). U0221-prefixed text and JSON files preserve selected build, test, natural-battle, casualty-stall, withdrawal and Blueprint traces. The original emulated runner failure is retained alongside separate settled-state revalidation. Full logs, binary content and screenshots remain local.
+
+## U02.3 evidence
+
+See [U02.3 validation](../U02-3-Validation.md). U023-prefixed text and JSON files contain selected build, automation, equipment synchronization, UI event and screenshot-dimension evidence. Original screenshots and full logs remain under Saved/Diagnostics locally. No binary content is included.

@@ -1,0 +1,60 @@
+﻿{
+    "passed":  false,
+    "execution":  "same-machine DirectX 12 offscreen Development Editor",
+    "classification":  "Test infrastructure failure",
+    "run_id":  "NetworkMatch-zs2w52so",
+    "runtime_seconds":  87.56450259964913,
+    "budgets_seconds":  {
+                            "startup":  90,
+                            "overall":  300,
+                            "idle":  120
+                        },
+    "processes":  [
+                      {
+                          "role":  "Client",
+                          "pid":  9588,
+                          "exit_code":  1,
+                          "stopped_by_runner":  true
+                      },
+                      {
+                          "role":  "Host",
+                          "pid":  6636,
+                          "exit_code":  1,
+                          "stopped_by_runner":  true
+                      }
+                  ],
+    "five_battles":  false,
+    "rules_only":  false,
+    "retreat_only":  false,
+    "complete":  false,
+    "disconnect":  null,
+    "capture_overview":  false,
+    "capture_dice":  false,
+    "capture_council":  "1600x900",
+    "failure":  "Wrong rendered capture dimensions: Host-Council-Open.png",
+    "checkpoints":  {
+                        "LobbyReady":  true,
+                        "MatchIdentity":  true,
+                        "TerritoryIds":  true,
+                        "PlacementEnded":  true,
+                        "CampaignTurnsComplete":  true
+                    },
+    "observation":  {
+                        "tabletop":  {
+                                         "batches":  28,
+                                         "opener":  256,
+                                         "reverse_choices":  false
+                                     },
+                        "engineering":  [
+                                            "256:10:0:1",
+                                            "256:24:9:1",
+                                            "257:11:9:1",
+                                            "257:8:0:1"
+                                        ]
+                    },
+    "emulation":  {
+                      "lag_ms":  0,
+                      "loss_pct":  0,
+                      "jitter_ms":  0
+                  }
+}

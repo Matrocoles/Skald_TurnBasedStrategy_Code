@@ -1,0 +1,12 @@
+﻿[2026.12.21-05.38.10:686][201]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=256 Round=1
+[2026.12.21-05.38.15:190][835]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=257 Round=1
+[2026.12.21-05.38.15:190][835]LogTemp: Display: [NetworkMatch] CampaignGrant Player=257 Round=1 Actual=7 Expected=7
+[2026.12.21-05.38.20:193][362]LogTemp: Display: [NetworkMatch] CampaignRoundFinished Player=257 Round=1 Used=3
+[2026.12.21-05.38.20:444][ 84]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=256 Round=2
+[2026.12.21-05.38.21:945][343]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=257 Round=2
+[2026.12.21-05.38.21:945][343]LogTemp: Display: [NetworkMatch] CampaignGrant Player=257 Round=2 Actual=7 Expected=7
+[2026.12.21-05.38.23:946][132]LogTemp: Display: [NetworkMatch] Works Player=257 From=24 To=23 Gate=31
+[2026.12.21-05.38.23:946][132]LogTemp: Display: [NetworkMatch] CampaignRoundFinished Player=257 Round=2 Used=3
+[2026.12.21-05.38.24:197][634]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=256 Round=3
+[2026.12.21-05.38.25:698][728]LogTemp: Display: [NetworkMatch] CampaignFinal Active=256 Turn=5 Order=257,256 Players=256:0:7:0:1,257:0:0:0:2 Territories=10:257:6:0:0:0,11:256:16:1:0:0,12:257:1:0:0:0,13:257:1:0:0:0,14:256:6:0:0:0,15:257:1:0:0:0,17:256:6:0:0:0,18:257:18:1:0:0,19:257:6:0:0:0,1:257:6:0:0:0,20:256:6:0:0:0,21:256:6:0:0:0,22:256:6:0:0:0,23:257:7:0:0:0,24:257:17:1:0:0,25:256:6:0:0:0,26:256:6:0:0:0,27:257:1:0:0:0,28:257:1:0:0:0,29:256:6:0:0:0,2:257:6:0:0:0,30:257:5:0:0:0,31:257:16:1:0:0,32:256:6:0:0:0,33:256:5:0:0:0,34:257:6:0:0:0,35:256:1:0:0:0,36:257:6:0:0:0,37:257:6:0:0:0,38:256:1:0:0:0,39:256:1:0:0:0,3:256:6:0:0:0,40:256:18:1:0:0,41:256:1:0:0:0,42:256:1:0:0:0,43:256:17:1:0:0,4:257:6:0:0:0,5:256:6:0:0:0,6:257:7:0:0:0,7:257:5:0:0:0,8:256:7:0:0:0,9:257:6:0:0:0
+[2026.12.21-05.38.25:698][729]LogTemp: Display: [NetworkMatch] CampaignTurnsComplete

@@ -44,3 +44,7 @@ Use local UE 5.5.4 and the existing developer content. Preserve local work. Run 
 The Engineering scenario retains round-one movement checks. In round two each player builds ladders, escorts them to a friendly regular neighbour and reinforces another capital. Invalid orders, duplicate construction and a second transfer of the same cargo must fail. Both peers must agree on the final locations and reconcile troop totals. The scenario needs a supplied capital with an adjacent friendly non-capital with a mobile point. Retain logs if a particular deal cannot provide one.
 
 Compile affected Blueprints. Manually inspect both seats at 16:9 and ultrawide. Verify order reasons, turn changes, cancellation, zero cargo, conversion, and no HUD clicks passing through the dialog. Save after construction and after transport to separate disposable slots. Relaunch and check stock, action count and movement locks. Exercise 19 versus 20 points with and without ladders, neutral occupation and an external siege return. Verify the last-capital rule and existing revolt scenarios. Keep local screenshots out of Git LFS.
+
+## Windows integration evidence
+
+See [U02.3 validation](U02-3-Validation.md) for executed build, automation, rendered War Council and multiplayer results, corrections and outstanding discrepancies.

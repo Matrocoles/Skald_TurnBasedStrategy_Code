@@ -180,59 +180,73 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldCampaignAIFinishTest,
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FSkaldCampaignAIFinishTest::RunTest(const FString&) {
-  Skald::Tests::FScopedAutomationTestWorld Fixture;
-  UWorld* World = Fixture.Get();
-  if (!TestNotNull(TEXT("World"), World)) return false;
-  auto* Mode = World->SpawnActor<ASkaldGameMode>();
-  Skald::Tests::AttachGameModeToWorld(World, Mode);
-  auto* GameState = Mode->GetGameState<ASkaldGameState>();
-  auto* Turns = World->SpawnActor<ATurnManager>();
-  auto* AI = World->SpawnActor<ASkaldAIController>();
-  auto* Human = World->SpawnActor<ASkaldPlayerController>();
-  auto* AIState = World->SpawnActor<ASkaldPlayerState>();
-  auto* HumanState = World->SpawnActor<ASkaldPlayerState>();
-  AI->PlayerState = AIState;
-  Human->PlayerState = HumanState;
-  AIState->SetPlayerId(101);
-  HumanState->SetPlayerId(202);
-  AIState->SetOwner(AI);
-  HumanState->SetOwner(Human);
-  AIState->bIsAI = true;
-  AIState->Campaign.Version = HumanState->Campaign.Version = 1;
-  AIState->Campaign.Turn = 1;
-  AIState->Campaign.bOpensRound = true;
-  GameState->AddPlayerState(AIState);
-  GameState->AddPlayerState(HumanState);
-  Turns->RegisterController(AI);
-  Turns->RegisterController(Human);
-  auto* Map = World->SpawnActor<AWorldMap>();
-  for (int32 Id : {1, 2, 3}) {
-    auto* Site = World->SpawnActor<ATerritory>();
-    Site->TerritoryID = Id;
-    Site->OwningPlayer = Id < 3 ? AIState : HumanState;
-    Site->ArmyUnits = Id == 2 ? 12 : 10;
-    Site->bIsCapital = Id != 2;
-    Site->bAtlasRules = true;
-    Map->Territories.Add(Site);
+  for (const bool bPreexistingLadder : {false, true}) {
+    Skald::Tests::FScopedAutomationTestWorld Fixture;
+    UWorld* World = Fixture.Get();
+    if (!TestNotNull(TEXT("World"), World)) return false;
+    auto* Mode = World->SpawnActor<ASkaldGameMode>();
+    Skald::Tests::AttachGameModeToWorld(World, Mode);
+    auto* GameState = Mode->GetGameState<ASkaldGameState>();
+    auto* Turns = World->SpawnActor<ATurnManager>();
+    auto* AI = World->SpawnActor<ASkaldAIController>();
+    auto* Human = World->SpawnActor<ASkaldPlayerController>();
+    auto* AIState = World->SpawnActor<ASkaldPlayerState>();
+    auto* HumanState = World->SpawnActor<ASkaldPlayerState>();
+    AI->PlayerState = AIState;
+    Human->PlayerState = HumanState;
+    AIState->SetPlayerId(101);
+    HumanState->SetPlayerId(202);
+    AIState->SetOwner(AI);
+    HumanState->SetOwner(Human);
+    AIState->bIsAI = true;
+    AIState->Campaign.Version = HumanState->Campaign.Version = 1;
+    AIState->Campaign.Turn = 1;
+    AIState->Campaign.bOpensRound = true;
+    GameState->AddPlayerState(AIState);
+    GameState->AddPlayerState(HumanState);
+    Turns->RegisterController(AI);
+    Turns->RegisterController(Human);
+    auto* Map = World->SpawnActor<AWorldMap>();
+    for (int32 Id : {1, 2, 3}) {
+      auto* Site = World->SpawnActor<ATerritory>();
+      Site->TerritoryID = Id;
+      Site->OwningPlayer = Id < 3 ? AIState : HumanState;
+      Site->ArmyUnits = Id == 2 ? 12 : 10;
+      Site->bIsCapital = Id != 2;
+      Site->bAtlasRules = true;
+      Map->Territories.Add(Site);
+    }
+    Map->Territories[0]->AdjacentTerritories = {Map->Territories[1], Map->Territories[2]};
+    Map->Territories[1]->AdjacentTerritories = {Map->Territories[0]};
+    Map->Territories[2]->AdjacentTerritories = {Map->Territories[0]};
+    if (bPreexistingLadder) {
+      SkaldWorks::Stock Stock;
+      Stock.Qty[SkaldWorks::Ladders] = 1;
+      Map->Territories[0]->Equipment.Write(Stock);
+    }
+    FSkaldGameModeAutomationAccessor::SetMatchWorld(*Mode, Map, Turns);
+    auto* Game = World->GetGameInstance<USkaldGameInstance>();
+    Game->SavedTurnIndex = 0;
+    Game->SavedTurnPlayerId = AIState->GetStablePlayerId();
+    Game->SavedTurnPhase = ETurnPhase::EndActions;
+    Game->bResumeTurns = true;
+    if (!TestTrue(TEXT("Resume AI action phase"), Turns->AttemptResumeSavedTurnState())) return false;
+    Skald::Tests::TickAutomationTimers(*World, 100, 0.25f);
+    TestTrue(TEXT("AI hands turn to human"), Turns->GetActiveController() == Human);
+    TestEqual(TEXT("Human first turn"), HumanState->Campaign.Turn, 1);
+    TestEqual(TEXT("Human first grant"), HumanState->DeployableUnits, 7);
+    TestTrue(TEXT("AI within action budget"), AIState->Campaign.EndActions.Num() <= 3);
+    TestTrue(TEXT("AI spends an engineering action on its capital"), AIState->Campaign.EndActions.ContainsByPredicate(
+        [](const auto& Action) { return Action.bEngineering && Action.TerritoryID == 1; }));
+    TestEqual(TEXT("AI constructs and preserves one ladder token"),
+        Map->Territories[0]->Equipment.Read().Qty[SkaldWorks::Ladders] +
+        Map->Territories[1]->Equipment.Read().Qty[SkaldWorks::Ladders], 1);
+    TestEqual(TEXT("AI reinforces a supplied capital instead of building a second ladder"),
+        Map->Territories[0]->Equipment.Read().Qty[SkaldWorks::Gate], bPreexistingLadder ? 1 : 0);
+    TestEqual(TEXT("AI round unchanged"), AIState->Campaign.Turn, 1);
+    AI->EndTurn();
+    TestTrue(TEXT("Inactive AI cannot skip human turn"), Turns->GetActiveController() == Human);
   }
-  Map->Territories[0]->AdjacentTerritories = {Map->Territories[1], Map->Territories[2]};
-  Map->Territories[1]->AdjacentTerritories = {Map->Territories[0]};
-  Map->Territories[2]->AdjacentTerritories = {Map->Territories[0]};
-  FSkaldGameModeAutomationAccessor::SetMatchWorld(*Mode, Map, Turns);
-  auto* Game = World->GetGameInstance<USkaldGameInstance>();
-  Game->SavedTurnIndex = 0;
-  Game->SavedTurnPlayerId = AIState->GetStablePlayerId();
-  Game->SavedTurnPhase = ETurnPhase::EndActions;
-  Game->bResumeTurns = true;
-  if (!TestTrue(TEXT("Resume AI action phase"), Turns->AttemptResumeSavedTurnState())) return false;
-  Skald::Tests::TickAutomationTimers(*World, 100, 0.25f);
-  TestTrue(TEXT("AI hands turn to human"), Turns->GetActiveController() == Human);
-  TestEqual(TEXT("Human first turn"), HumanState->Campaign.Turn, 1);
-  TestEqual(TEXT("Human first grant"), HumanState->DeployableUnits, 7);
-  TestTrue(TEXT("AI within action budget"), AIState->Campaign.EndActions.Num() <= 3);
-  TestEqual(TEXT("AI round unchanged"), AIState->Campaign.Turn, 1);
-  AI->EndTurn();
-  TestTrue(TEXT("Inactive AI cannot skip human turn"), Turns->GetActiveController() == Human);
   return true;
 }
 #endif

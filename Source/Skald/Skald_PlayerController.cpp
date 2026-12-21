@@ -5730,6 +5730,10 @@ void ASkaldPlayerController::NotifyActionError_Implementation(
   }
 }
 
+void ASkaldPlayerController::ClientEngineeringMessage_Implementation(const FString &Message) {
+  if (IsLocalController() && MainHUD) MainHUD->ShowStatusMessage(FText::FromString(Message), 4.f);
+}
+
 void ASkaldPlayerController::ClientHandleMoveOutcome_Implementation(
     bool bSuccess, int32 /*FromID*/, int32 /*ToID*/, const FString &Message) {
   if (MainHUD) {

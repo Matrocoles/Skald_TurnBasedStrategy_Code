@@ -1,0 +1,19 @@
+﻿[2026.12.21-06.15.52:963][906]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=257 Round=1
+[2026.12.21-06.15.58:378][247]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=256 Round=1
+[2026.12.21-06.15.58:378][247]LogTemp: Display: [NetworkMatch] CampaignGrant Player=256 Round=1 Actual=10 Expected=10
+[2026.12.21-06.16.02:996][542]LogTemp: Display: [NetworkMatch] CampaignRoundFinished Player=256 Round=1 Used=3
+[2026.12.21-06.16.03:246][560]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=257 Round=2
+[2026.12.21-06.16.10:923][256]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=256 Round=2
+[2026.12.21-06.16.10:923][256]LogTemp: Display: [NetworkMatch] CampaignGrant Player=256 Round=2 Actual=10 Expected=10
+[2026.12.21-06.16.13:235][342]LogCore: Display: Tracing Screenshot "Host-Council-Open" taken with size: 1600 x 900
+[2026.12.21-06.16.13:888][359]LogCore: Display: Tracing Screenshot "Host-Council-Next" taken with size: 1600 x 900
+[2026.12.21-06.16.14:807][391]LogCore: Display: Tracing Screenshot "Host-Council-Selected" taken with size: 1600 x 900
+[2026.12.21-06.16.15:085][392]LogTemp: Display: [NetworkMatch] CouncilUI ConstructionConfirmed
+[2026.12.21-06.16.15:687][431]LogCore: Display: Tracing Screenshot "Host-Council-BaggageZero" taken with size: 1600 x 900
+[2026.12.21-06.16.16:849][489]LogCore: Display: Tracing Screenshot "Host-Council-BaggageLoaded" taken with size: 1600 x 900
+[2026.12.21-06.16.17:148][490]LogTemp: Display: [NetworkMatch] CouncilUI BaggageConfirmed
+[2026.12.21-06.16.17:665][526]LogTemp: Display: [NetworkMatch] Works Player=256 From=11 To=10 Gate=24
+[2026.12.21-06.16.17:665][526]LogTemp: Display: [NetworkMatch] CampaignRoundFinished Player=256 Round=2 Used=3
+[2026.12.21-06.16.17:914][543]LogTemp: Display: [NetworkMatch] CampaignTurnObserved Player=257 Round=3
+[2026.12.21-06.16.19:458][650]LogTemp: Display: [NetworkMatch] CampaignFinal Active=257 Turn=5 Order=256,257 Players=256:0:0:0:1,257:0:7:0:2 Territories=10:256:7:0:0:0,11:256:25:1:0:0,12:257:1:0:0:0,13:256:6:0:0:0,14:257:1:0:0:0,15:256:6:0:0:0,17:257:1:0:0:0,18:257:18:1:0:0,19:256:6:0:0:0,1:257:7:0:0:0,20:257:6:0:0:0,21:257:1:0:0:0,22:257:5:0:0:0,23:256:6:0:0:0,24:256:16:1:0:0,25:256:6:0:0:0,26:256:6:0:0:0,27:256:6:0:0:0,28:257:1:0:0:0,29:256:5:0:0:0,2:257:6:0:0:0,30:256:1:0:0:0,31:256:21:1:0:0,32:256:1:0:0:0,33:257:1:0:0:0,34:256:1:0:0:0,35:256:1:0:0:0,36:256:1:0:0:0,37:257:6:0:0:0,38:257:6:0:0:0,39:257:6:0:0:0,3:257:6:0:0:0,40:257:16:1:0:0,41:256:1:0:0:0,42:257:6:0:0:0,43:257:22:1:0:0,4:257:6:0:0:0,5:256:5:0:0:0,6:256:7:0:0:0,7:256:6:0:0:0,8:257:6:0:0:0,9:257:6:0:0:0
+[2026.12.21-06.16.19:458][650]LogTemp: Display: [NetworkMatch] CampaignTurnsComplete

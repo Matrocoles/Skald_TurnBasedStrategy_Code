@@ -1,0 +1,10 @@
+﻿[1/9] Compile [x64] OpeningChoiceWidget.cpp
+[2/9] Compile [x64] Module.Skald.16.cpp
+[3/9] Compile [x64] OverviewHUD.cpp
+[4/9] Compile [x64] NetworkMatchDriver.cpp
+[5/9] Compile [x64] Module.Skald.15.cpp
+[6/9] Compile [x64] SkaldMainHUDWidget.cpp
+[7/9] Link [x64] UnrealEditor-Skald.lib
+[8/9] Link [x64] UnrealEditor-Skald.dll
+Total time in Unreal Build Accelerator local executor: 19.05 seconds
+Total execution time: 24.50 seconds

@@ -1,0 +1,23 @@
+﻿Reflection code generated for SkaldEditor in 2.8550109 seconds
+[1/21] Compile [x64] CampaignTurnSaveTest.cpp
+[2/21] Compile [x64] CampaignEngineeringTest.cpp
+[3/21] Compile [x64] Module.Skald.10.cpp
+[4/21] Compile [x64] Module.Skald.13.cpp
+[5/21] Compile [x64] Module.Skald.11.cpp
+[6/21] Compile [x64] Module.Skald.14.cpp
+[7/21] Compile [x64] Module.Skald.2.cpp
+[8/21] Compile [x64] Module.Skald.12.cpp
+[9/21] Compile [x64] Module.Skald.16.cpp
+[10/21] Compile [x64] Module.Skald.5.cpp
+[11/21] Compile [x64] Module.Skald.8.cpp
+[12/21] Compile [x64] Module.Skald.15.cpp
+[13/21] Compile [x64] Module.Skald.9.cpp
+[14/21] Compile [x64] OverviewHUD.cpp
+[15/21] Compile [x64] NetworkMatchDriver.cpp
+[16/21] Compile [x64] SkaldMainHUDWidget.cpp
+[17/21] Compile [x64] Skald_GameMode.cpp
+[18/21] Compile [x64] Skald_PlayerController.cpp
+[19/21] Link [x64] UnrealEditor-Skald.lib
+[20/21] Link [x64] UnrealEditor-Skald.dll
+Total time in Unreal Build Accelerator local executor: 50.24 seconds
+Total execution time: 58.75 seconds

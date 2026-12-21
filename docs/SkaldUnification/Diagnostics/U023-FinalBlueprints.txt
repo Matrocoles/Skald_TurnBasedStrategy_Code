@@ -1,0 +1,17 @@
+﻿[2026.12.21-06.43.22:991][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_GM generated=Skald_GM_C status=not exposed in Python
+[2026.12.21-06.43.23:017][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_GS generated=Skald_GS_C status=not exposed in Python
+[2026.12.21-06.43.23:034][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PC generated=Skald_PC_C status=not exposed in Python
+[2026.12.21-06.43.23:058][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PController generated=Skald_PController_C status=not exposed in Python
+[2026.12.21-06.43.23:078][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_TM generated=Skald_TM_C status=not exposed in Python
+[2026.12.21-06.43.23:094][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PlayerState generated=Skald_PlayerState_C status=not exposed in Python
+[2026.12.21-06.43.23:112][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_AiController generated=Skald_AiController_C status=not exposed in Python
+[2026.12.21-06.43.23:132][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_MainHUDBP generated=Skald_MainHUDBP_C status=not exposed in Python
+[2026.12.21-06.43.23:146][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_DeployWidget generated=Skald_DeployWidget_C status=not exposed in Python
+[2026.12.21-06.43.23:163][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_BattleHudWidget_SmallerUI generated=Skald_BattleHudWidget_SmallerUI_C status=not exposed in Python
+[2026.12.21-06.43.23:181][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_BatlleGameMode_SC generated=Skald_BatlleGameMode_SC_C status=not exposed in Python
+[2026.12.21-06.43.23:195][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_PrepareForBattleWidget generated=Skald_PrepareForBattleWidget_C status=not exposed in Python
+[2026.12.21-06.43.23:211][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_FighterSelectionWidget generated=Skald_FighterSelectionWidget_C status=not exposed in Python
+[2026.12.21-06.43.23:226][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_FighterEntryWidget generated=Skald_FighterEntryWidget_C status=not exposed in Python
+[2026.12.21-06.43.23:243][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_BattleResultWidget generated=Skald_BattleResultWidget_C status=not exposed in Python
+[2026.12.21-06.43.23:243][  0]LogPython: [U021Blueprint] Checked 15 Blueprints in memory; no packages saved.
+[2026.12.21-06.43.23:243][  0]LogInit: Display: Success - 0 error(s), 0 warning(s)

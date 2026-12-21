@@ -1,0 +1,6 @@
+﻿[1/5] Compile [x64] CampaignEngineeringTest.cpp
+[2/5] Compile [x64] CampaignTurnSaveTest.cpp
+[3/5] Link [x64] UnrealEditor-Skald.lib
+[4/5] Link [x64] UnrealEditor-Skald.dll
+Total time in Unreal Build Accelerator local executor: 5.82 seconds
+Total execution time: 11.81 seconds

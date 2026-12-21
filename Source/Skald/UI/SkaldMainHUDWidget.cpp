@@ -526,6 +526,7 @@ void USkaldMainHUDWidget::UpdateTurnBanner(int32 InCurrentPlayerID,
 
 void USkaldMainHUDWidget::UpdatePhaseBanner(ETurnPhase InPhase) {
   ClearStrategicInitiativeWaitIfNeeded();
+  if (CurrentPhase == ETurnPhase::EndActions && InPhase != CurrentPhase) HideStatusMessage();
   CurrentPhase = InPhase;
 
   BP_SetPhaseText(CurrentPhase);
@@ -823,6 +824,7 @@ void USkaldMainHUDWidget::RefreshPlayerList(
 void USkaldMainHUDWidget::RefreshFromState(
     int32 InCurrentPlayerID, int32 InTurnNumber, ETurnPhase InPhase,
     const TArray<FS_PlayerData> &Players) {
+  if (CurrentPhase == ETurnPhase::EndActions && (InPhase != CurrentPhase || InCurrentPlayerID != CurrentPlayerID)) HideStatusMessage();
   CurrentPlayerID = InCurrentPlayerID;
   TurnNumber = InTurnNumber;
   CurrentPhase = InPhase;
@@ -1824,6 +1826,11 @@ void USkaldMainHUDWidget::UpdateResources(int32 ResourceAmount) {
 }
 
 void USkaldMainHUDWidget::ShowErrorMessage(const FString &Message) {
+  if (CurrentPhase == ETurnPhase::EndActions && StatusLine) {
+    ShowStatusMessage(FText::FromString(Message), 4.f);
+    AddOverviewEvent(Message, FLinearColor(1.f, .49f, .36f));
+    return;
+  }
   if (GEngine) {
     GEngine->AddOnScreenDebugMessage(-1, 4.f, FColor::Red, Message);
   }
@@ -2185,7 +2192,8 @@ void USkaldMainHUDWidget::PickRetreatDestination(int32 TerritoryID) {
 
 bool USkaldMainHUDWidget::HasTroopDialog() const {
   return (IsValid(ActiveConfirmWidget) && ActiveConfirmWidget->IsInViewport()) ||
-         (IsValid(ActiveDeployWidget) && ActiveDeployWidget->IsInViewport());
+         (IsValid(ActiveDeployWidget) && ActiveDeployWidget->IsInViewport()) ||
+         (IsValid(CouncilLayer) && CouncilLayer->IsVisible());
 }
 
 void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {
