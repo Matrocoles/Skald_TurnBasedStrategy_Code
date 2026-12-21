@@ -1,0 +1,50 @@
+{
+  "passed": false,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Test infrastructure failure",
+  "run_id": "NetworkMatch-d2b3f9gt",
+  "runtime_seconds": 599.3125974000432,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 2400,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 10568,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 20016,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "capture_tactical": "2560x1080",
+  "failure": "Tactical progression watchdog: Battle=a94545e2-43d3-812f-5c4b-ef93944771a4 Stage=2 Phase=2 Round=4 Player=256 Fighter=None Rolling=0 Elapsed=143.0 Idle=71.3 Decision=finish exhausted activation Confirmed=move Dwarf_2hAxe_C_0 target=X=10 Y=46 ap=1 Unconfirmed= Units=Orc_2hAxe_C_0[1,42 hp=17 ap=0 move=4 rolling=0 moving=0];Orc_2hAxe_C_1[1,28 hp=17 ap=0 move=4 rolling=0 moving=0];Orc_2hAxe_C_2[1,10 hp=17 ap=0 move=4 rolling=0 moving=0];Orc_2hAxe_C_3[1,26 hp=17 ap=0 move=4 rolling=0 moving=0];Orc_2hAxe_C_4[2,47 hp=17 ap=0 move=4 rolling=0 moving=0];Dwarf_2hAxe_C_0[10,46 hp=18 ap=0 move=6 rolling=0 moving=0];Dwarf_Archer_C_0[22,42 hp=12 ap=0 move=4 rolling=0 moving=0]",
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "RevoltScenarioComplete": true,
+    "NeutralScenarioComplete": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

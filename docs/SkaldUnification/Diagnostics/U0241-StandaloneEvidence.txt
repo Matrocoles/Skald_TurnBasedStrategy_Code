@@ -1,0 +1,2 @@
+[2026.12.21-19.49.33:538][144]LogTemp: Display: [ArtifactStandalone] Postbattle custody restored
+[2026.12.21-19.49.14:675][167]LogTemp: Display: [ArtifactStandalone] Postbattle custody saved

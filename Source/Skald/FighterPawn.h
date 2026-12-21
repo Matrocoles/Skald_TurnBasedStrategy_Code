@@ -80,6 +80,7 @@ class SKALD_API AFighterPawn : public APawn {
   GENERATED_BODY()
 
   friend class UGridOverlayComponent;
+  friend class FSkaldArtifactHitTest;
 
 public:
   AFighterPawn();

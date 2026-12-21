@@ -2576,10 +2576,10 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
     return false;
   }
 
-  if (!HasAuthority() || IsMoving()) return false;
+  if (!HasAuthority() || IsMoving() || IsResolvingQueuedAttack()) return false;
   int32 Checks = 0;
   for (AFighterPawn* Enemy : FighterSnapshot) {
-    if (!IsValid(Enemy) || Enemy==this || Enemy->Faction==Faction || !Enemy->IsAlive()) continue;
+    if (!IsValid(Enemy) || Enemy==this || Enemy->Faction==Faction || !Enemy->IsAlive() || Enemy->IsActorBeingDestroyed()) continue;
     if (SkaldKit::Contact(GetFootprintDistanceToFighter(Enemy))) ++Checks;
   }
   auto* Game = GetGameInstance<USkaldGameInstance>();
@@ -2862,7 +2862,7 @@ bool AFighterPawn::AttemptPhysicalAttackRoll(AFighterPawn *Target) {
   }
 
   // Only use the manual physical roll flow if we actually have dice.
-  if (Stats.AttackDice <= 0) {
+  if (PendingAttackAttackerSnapshot.AttackDice <= 0) {
     return false; // fall back to normal auto-resolution path
   }
 
@@ -2870,7 +2870,6 @@ bool AFighterPawn::AttemptPhysicalAttackRoll(AFighterPawn *Target) {
 
   // Store context so we know what to resolve when the player hits Roll.
   PendingPhysicalAttackTarget = Target;
-  DeclareKitAttack(Target);
 
   PendingPhysicalRollValues.Reset();
   bPendingPhysicalRollValuesApplied = false;
@@ -2893,7 +2892,7 @@ bool AFighterPawn::AttemptPhysicalAttackRoll(AFighterPawn *Target) {
 
   UE_LOG(LogTemp, Log,
          TEXT("AttemptPhysicalAttackRoll: awaiting physical roll... (Attacker=%s, Target=%s, Dice=%d)"),
-         *GetName(), *GetNameSafe(Target), FMath::Max(0, Stats.AttackDice));
+         *GetName(), *GetNameSafe(Target), FMath::Max(0, PendingAttackAttackerSnapshot.AttackDice));
 
   // Ask the battle manager / HUD to show the Roll button for this pawn when a
   // human-controlled fighter attacks. AI-controlled fighters bypass the UI and
@@ -2927,7 +2926,7 @@ void AFighterPawn::RequestAIAutoManualAttackRoll() {
     return;
   }
 
-  if (Stats.AttackDice <= 0) {
+  if (PendingAttackAttackerSnapshot.AttackDice <= 0) {
     return;
   }
 
@@ -2983,7 +2982,7 @@ void AFighterPawn::TriggerManualAttackRoll() {
     return;
   }
 
-  if (Stats.AttackDice <= 0) {
+  if (PendingAttackAttackerSnapshot.AttackDice <= 0) {
     return;
   }
 
@@ -3007,7 +3006,7 @@ void AFighterPawn::ExecuteManualAttackRoll() {
   }
 
   AFighterPawn *Target = PendingPhysicalAttackTarget.Get();
-  if (!Target || Stats.AttackDice <= 0) {
+  if (!Target || PendingAttackAttackerSnapshot.AttackDice <= 0) {
     return;
   }
 
@@ -3618,12 +3617,13 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
 
   bKitFullAttack = !bActionAlreadyPaid && RangeOverride==INDEX_NONE;
   bKitDamageReady = false;
+  DeclareKitAttack(Target);
   if (AttemptPhysicalAttackRoll(Target)) {
     return;
   }
 
   FDiceRollResult DiceResult =
-      UGridBattleManager::ResolveAttackDice(Stats, Target->Stats, *RandomStream);
+      UGridBattleManager::ResolveAttackDice(PendingAttackAttackerSnapshot, PendingAttackDefenderSnapshot, *RandomStream);
   DiceResult.HighStakesFaction = Faction;
 
   StartQueuedAttack(Target, MoveTemp(DiceResult));

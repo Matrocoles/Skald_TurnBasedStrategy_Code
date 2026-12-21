@@ -645,6 +645,7 @@ private:
   int32 KitIndex = 0;
   bool bKitDropped = false;
   bool bKitPlanning = false;
+  TWeakObjectPtr<AFighterPawn> KitPlanningFocus;
   FString LastKitNotice;
   double KitNoticeUntil = 0;
   void SyncKit(AFighterPawn* Inspected);

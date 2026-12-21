@@ -1,0 +1,107 @@
+{
+  "passed": true,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-24ri_fyz",
+  "runtime_seconds": 786.8612901000306,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 2400,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 17984,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 14976,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "capture_tactical": "2560x1080",
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "RevoltScenarioComplete": true,
+    "NeutralScenarioComplete": true
+  },
+  "observation": {
+    "tabletop": {
+      "batches": 28,
+      "opener": 256,
+      "reverse_choices": true
+    },
+    "revolts": {
+      "checks": 3,
+      "loyal": 1,
+      "rising": 2,
+      "matching_state": true,
+      "final": "Owner=256 Grant=6 Neutral=1 Territories=10:256:6:0:0:0:0:0,11:256:10:0:0:0:0:0,12:257:6:0:0:0:0:0,13:256:6:0:0:0:0:0,14:257:6:0:0:0:0:0,15:257:6:0:0:0:0:0,17:257:5:0:0:0:0:0,18:256:16:0:0:0:0:0,19:256:6:0:0:0:0:0,1:257:6:0:0:0:0:0,20:257:1:0:0:0:0:0,21:257:1:0:0:0:0:0,22:256:6:0:0:0:0:0,23:256:6:0:0:0:0:0,24:257:11:0:0:0:0:0,25:256:6:0:0:0:0:0,26:257:6:0:0:0:0:0,27:256:6:0:0:0:0:0,28:257:1:0:0:0:0:0,29:256:5:0:0:0:0:0,2:257:6:0:0:0:0:0,30:256:1:0:0:0:0:0,31:257:18:0:0:0:0:0,32:257:1:0:0:0:0:0,33:256:1:0:0:0:0:0,34:257:1:0:0:0:0:0,35:256:1:0:0:0:0:0,36:257:6:0:0:0:0:0,37:256:1:0:0:0:0:0,38:257:6:0:0:0:0:0,39:257:6:0:0:0:0:0,3:0:3:0:0:1:3:1,40:256:18:0:0:0:0:0,41:256:1:0:0:0:0:0,42:256:1:0:0:0:0:0,43:257:16:0:0:0:0:0,4:257:6:0:0:0:0:0,5:256:6:0:0:0:0:0,6:256:6:0:0:0:0:0,7:256:11:0:0:0:0:0,8:257:6:0:0:0:0:0,9:257:6:0:0:0:0:0",
+      "matching_rolls": 47
+    },
+    "continuity": {
+      "rolls": [
+        25,
+        22
+      ],
+      "capital": {
+        "Site": 11,
+        "Before": 10,
+        "Sent": 5,
+        "AttackLeft": 0,
+        "DefenceLeft": 10,
+        "Owner": 256,
+        "Army": 10
+      },
+      "conquest": {
+        "Active": 256,
+        "Turn": 2,
+        "From": 7,
+        "Source": 1,
+        "To": 3,
+        "Owner": 256,
+        "Army": 10,
+        "Neutral": 0,
+        "Due": 3
+      }
+    },
+    "carrier": {
+      "carrier": [
+        3,
+        6,
+        32
+      ],
+      "capture": [
+        3,
+        256,
+        32
+      ]
+    },
+    "tactical_captures": [
+      "Client-Tactical-Inspection.png",
+      "Client-Tactical-Planning.png",
+      "Host-Tactical-Inspection.png"
+    ]
+  },
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

@@ -1,5 +1,9 @@
 # Selected diagnostics
 
+## U02.4.1 evidence (21 December 2026)
+
+See [U02.4.1 validation](../U02-4-1-Validation.md). `U0241-` records contain initial and final compilation/test results, selected failed attempts and successful retries, actual artifact and natural combat observations, and the postbattle standalone save/relaunch report. Captures are referenced by local filename. Raw binary, screenshot and save content remain local; the failure records document the RenderCore shader error, observation timing and battle restoration retry corrections.
+
 ## U02.4 evidence (21 December 2026)
 
 See [U02.4 validation](../U02-4-Validation.md). The `U024-` files contain filtered compilation and individual automation results, the two artifact scenarios, rendered Reliquary captures by filename, Engineering and the natural revolt/neutral conquest run, and final standalone delivery/save/relaunch/offering process results. Original screenshots and disposable save files remain local under Saved. The commands used the retained local content and UE 5.5.4 source engine.
@@ -44,3 +48,7 @@ See [U02.2.1 validation](../U02-2-1-Validation.md). U0221-prefixed text and JSON
 ## U02.3 evidence
 
 See [U02.3 validation](../U02-3-Validation.md). U023-prefixed text and JSON files contain selected build, automation, equipment synchronization, UI event and screenshot-dimension evidence. Original screenshots and full logs remain under Saved/Diagnostics locally. No binary content is included.
+
+## U02.4.1 evidence
+
+See [U02.4.1 validation](../U02-4-1-Validation.md). U0241-prefixed reports record the editor builds, 83-test regression, Blueprint compilation, Engineering transport, natural revolt and neutral conquest, rendered tactical carrier planning and postbattle standalone save/relaunch. The final reversed scenario is `U0241-NetworkMatch-24ri_fyz-Report.json`. Failed attempts are retained alongside successful retries. Full logs and screenshots remain local.

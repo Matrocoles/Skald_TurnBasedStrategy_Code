@@ -33,3 +33,8 @@ Repeat each with --reverse-choices --pkt-lag 35 --pkt-loss 1 --pkt-jitter 5. The
 Inspect 1600×900 and 2560×1080. Test both human sides and AI, duplicate fighter names, swapping majors, deactivation, pre-activation Hold on a wounded Amulet carrier, leave home, failed attacks, pickup on the last action, out-of-range rejection, a spent Amulet changing sides, and an immediate subsequent battle with no artifacts. Confirm HP, action counts and ownership before and after return. Confirm fresh save/relaunch and prior saves using isolated slots. Keep binary evidence local.
 
 Portable tests cover loadout combinations, hit modifiers, reductions, reroll sequences and synthetic peer logs. No editor, rendered, packaged or remote runtime result is claimed here.
+
+
+## Integration validation
+
+See [U02.4.1 validation](U02-4-1-Validation.md) for local engine compilation, regression and multiplayer evidence, corrections and outstanding parity gaps.

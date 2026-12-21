@@ -49,12 +49,19 @@ int main() {
             }
         }
     }
+    for(int Threshold : {3,4}) for(bool BootsReady : {false,true})
     for(int A=1; A<=6; ++A) for(int B=1; B<=6; ++B) for(int C=1; C<=6; ++C) {
         int Values[]={A,B,C}, N=0;
         bool Used=false;
-        const bool Passed=CheckExit(2,4,true,Used,[&](){ assert(N<3); return Values[N++]; });
-        assert(Used==(A<4 || B<4) && N==2+Used);
-        assert(Passed==((A>=4)+(B>=4)+(C>=4)>=2 && (A>=4 || B>=4)));
+        const bool Passed=CheckExit(2,Threshold,BootsReady,Used,[&](){ assert(N<3); return Values[N++]; });
+        assert(Used==(BootsReady && (A<Threshold || B<Threshold)) && N==2+Used);
+        const bool Expected = BootsReady ? ((A>=Threshold)+(B>=Threshold)+(C>=Threshold)>=2 && (A>=Threshold || B>=Threshold))
+                                         : A>=Threshold && B>=Threshold;
+        assert(Passed==Expected);
     }
+    // A single reroll cannot rescue two failed checks against three enemies.
+    int ThreeChecks[]{1,6,2,6}, Next=0;
+    bool BootsSpent=false;
+    assert(!CheckExit(3,4,true,BootsSpent,[&](){ return ThreeChecks[Next++]; }) && BootsSpent && Next==4);
     std::cout<<Count<<" legal loadout transitions and tactical resolution checks passed\n";
 }

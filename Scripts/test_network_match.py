@@ -399,7 +399,11 @@ def main():
                         help="Render and exercise the War Council and baggage widgets for both engineering seats.")
     parser.add_argument("--tactical-artifacts", action="store_true",
                         help="Add controlled relics to Engineering or natural neutral conquest.")
+    parser.add_argument("--capture-tactical", choices=("1600x900", "2560x1080"),
+                        help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     args = parser.parse_args()
+    if args.capture_tactical and not (args.tactical_artifacts and args.natural_revolts):
+        parser.error("--capture-tactical requires --tactical-artifacts --natural-revolts")
     if args.tactical_artifacts and (not (args.engineering or args.natural_revolts) or args.capture_council):
         parser.error("--tactical-artifacts requires --engineering or --natural-revolts without council capture")
     if args.capture_council and not (args.engineering or args.artifacts):
@@ -529,13 +533,15 @@ def main():
 
         def launch(role, url):
             log = report_dir / f"{role}.log"
-            rendered = args.capture_overview or args.capture_dice or args.capture_council
-            width, height = (args.capture_council or "1600x900").split("x")
+            rendered = args.capture_overview or args.capture_dice or args.capture_council or args.capture_tactical
+            width, height = (args.capture_tactical or args.capture_council or "1600x900").split("x")
             rendering = (["-dx12", "-RenderOffscreen", "-windowed", f"-ResX={width}", f"-ResY={height}"]
                          if rendered else ["-NullRHI"])
             if args.capture_council:
                 rendering.append("-ForceRes")
                 rendering.append(f"-SkaldCouncilCapture={report_dir / (role + '-Council')}")
+            if args.capture_tactical:
+                rendering.extend(("-ForceRes", f"-SkaldTacticalCapture={report_dir / (role + '-Tactical')}"))
             if args.capture_overview:
                 rendering.append(f"-SkaldOverviewCapture={report_dir / (role + '-Overview.png')}")
             if args.capture_dice:
@@ -550,12 +556,14 @@ def main():
                  *(["-SkaldReverseChoices"] if args.reverse_choices else []),
                  *(["-SkaldArtifactRun"] if args.artifacts else []),
                  *([f"-SkaldArtifactFixtureSlot=Automation_Artifact_{report_dir.name}"]
-                   if args.artifacts and args.capture_council and role == "Host" else []),
+                   if role == "Host" and ((args.artifacts and args.capture_council) or
+                                          (args.tactical_artifacts and args.natural_revolts)) else []),
                  *(["-SkaldTacticalArtifacts"] if args.tactical_artifacts else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
-                 *(["-SkaldRevoltScenario", "-ExecCmds=t.MaxFPS 60"] if args.revolts else []),
+                 *(["-SkaldRevoltScenario", "-ExecCmds=t.MaxFPS 60,ShowFlag.AmbientCubemap 0" if args.capture_tactical
+                    else "-ExecCmds=t.MaxFPS 60"] if args.revolts else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
                  *(["-SkaldObserveSync"] if args.observe_sync else []),
                  *(["-SkaldDiceFairness"] if args.dice_fairness and role == "Host" else []),
@@ -711,6 +719,20 @@ def main():
                 observation["continuity"] = verify_continuity(*texts)
                 if args.tactical_artifacts:
                     observation["carrier"] = verify_tactical_artifacts(texts, observation["continuity"]["conquest"])
+                    if not any("[ArtifactStandalone] Postbattle fixture saved" in log for log in texts):
+                        raise RuntimeError("Missing validated postbattle fixture")
+                if args.capture_tactical:
+                    dimensions = tuple(map(int, args.capture_tactical.split("x")))
+                    captures = list(report_dir.glob("*-Tactical-*.png"))
+                    if not any(path.name.endswith("-Planning.png") for path in captures) or not any(
+                            "[NetworkMatch] ArtifactUI PlanningConfirmed" in log for log in texts):
+                        raise RuntimeError("Missing rendered carrier planning or widget lock-in")
+                    for path in captures:
+                        with path.open("rb") as stream:
+                            header = stream.read(24)
+                        if header[:8] != b"\x89PNG\r\n\x1a\n" or struct.unpack(">II", header[16:24]) != dimensions:
+                            raise RuntimeError(f"Wrong tactical capture dimensions: {path.name}")
+                    observation["tactical_captures"] = sorted(path.name for path in captures)
             else:
                 withdrawals = re.findall(r"\[CapitalWithdrawal\] Site=(\d+) Destination=(\d+) Regulars=(\d+) Garrison=(\d+) Rebels=(\d+)", host)
                 if len(withdrawals) != 1 or withdrawals[0][2:] != ("4", "10", "7"):
@@ -870,7 +892,7 @@ def main():
                 "numeric_rolls": sum(" Mode=Numeric " in record for record in records)
             }
         report = {"passed": failure is None, "execution": ("packaged DirectX 12 offscreen" if args.package_exe
-                                                            else "same-machine DirectX 12 offscreen Development Editor" if args.capture_overview or args.capture_dice or args.capture_council
+                                                            else "same-machine DirectX 12 offscreen Development Editor" if args.capture_overview or args.capture_dice or args.capture_council or args.capture_tactical
                                                             else "same-machine headless Development Editor"),
                   "classification": classification, "run_id": report_dir.name,
                   "runtime_seconds": time.monotonic() - started,
@@ -880,6 +902,7 @@ def main():
                   "rules_only": args.rules_only, "retreat_only": args.retreat_only,
                   "complete": args.complete, "disconnect": args.disconnect, "capture_overview": args.capture_overview, "capture_dice": args.capture_dice,
                   "capture_council": args.capture_council,
+                  "capture_tactical": args.capture_tactical,
                   "failure": failure, "checkpoints": checkpoints, "observation": observation,
                   "emulation": {"lag_ms": args.pkt_lag, "loss_pct": args.pkt_loss, "jitter_ms": args.pkt_jitter}}
         (report_dir / "Report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

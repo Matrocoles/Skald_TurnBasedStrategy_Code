@@ -37,6 +37,7 @@
 #include "Skald_TurnManager.h"
 #include "Territory.h"
 #include "UI/BattleResultWidget.h"
+#include "UI/BattleHUDWidget.h"
 #include "UI/PhysicalDiceView.h"
 #include "SettingsWidget.h"
 #include "UI/AttackFeedback.h"
@@ -63,6 +64,10 @@ struct FNetworkMatchDriver
     bool bArtifactRun = false;
     bool bTacticalArtifacts = false;
     bool bKitObserved = false;
+    FString TacticalCapturePrefix;
+    bool bKitInspectionCaptured = false;
+    bool bKitInspectionRequested = false;
+    double KitPlanningVisibleAt = 0.0;
     TSet<int32> StockedSeats;
     bool bArtifactSeeded = false;
     int32 SearchSite = 0;
@@ -186,6 +191,8 @@ struct FNetworkMatchDriver
     TSet<FString> SeenTacticalPositions;
     int32 LastTotalHealth = INDEX_NONE;
     int32 LastCompletedRollCount = 0;
+    int32 LastObservedTacticalRound = 0;
+    int32 LastCombatProgressRound = 0;
     bool bReportedTacticalStall = false;
     double LastTacticalProgress = 0.0;
     double TacticalStartedAt = 0.0;
@@ -412,17 +419,66 @@ struct FNetworkMatchDriver
         if (bTacticalArtifacts && State.GetActiveBattlePayload().bNeutralDefence && !bKitObserved) {
             for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It) {
                 if (It->bIsAttacker || It->CarriedKit!=32 || It->ActiveKit!=32 || !It->BattleSlot) continue;
+                const bool bDefender = PC.GetPlayerState<ASkaldPlayerState>() &&
+                    PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId()==State.GetActiveBattlePayload().DefenderPlayerID;
+                if (bDefender && !TacticalCapturePrefix.IsEmpty() && (State.ArtifactPlanning & 2)) {
+                    auto* HUD = PC.GetBattleHUD();
+                    if (!HUD || !HUD->WidgetTree) return;
+                    TArray<UWidget*> Widgets;
+                    HUD->WidgetTree->GetAllWidgets(Widgets);
+                    for (UWidget* Widget : Widgets) {
+                        auto* Button = Cast<UButton>(Widget);
+                        auto* Caption = Button ? Cast<UTextBlock>(Button->GetContent()) : nullptr;
+                        if (!Caption || Caption->GetText().ToString()!=TEXT("Lock in") || !Button->IsVisible() || !Button->GetIsEnabled()) continue;
+                        if (!KitPlanningVisibleAt) KitPlanningVisibleAt = FPlatformTime::Seconds();
+                        if (FPlatformTime::Seconds() - KitPlanningVisibleAt < 2.0) return;
+                        const FString Path = TacticalCapturePrefix + TEXT("-Planning.png");
+                        if (!IFileManager::Get().FileExists(*Path)) {
+                            if (!FScreenshotRequest::IsScreenshotRequested()) FScreenshotRequest::RequestScreenshot(Path,true,false);
+                            return;
+                        }
+                        Button->OnClicked.Broadcast();
+                        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] ArtifactUI PlanningConfirmed"));
+                        break;
+                    }
+                    if (!IFileManager::Get().FileExists(*(TacticalCapturePrefix + TEXT("-Planning.png")))) return;
+                } else if (bDefender) PC.ServerBattleArtifact(*It,5,0);
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Carrier Site=%d Slot=%d Mask=%d"),
                     TargetTerritoryId,It->BattleSlot,It->CarriedKit);
                 bKitObserved = true;
-                if (PC.GetPlayerState<ASkaldPlayerState>() &&
-                    PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId()==State.GetActiveBattlePayload().DefenderPlayerID)
-                    PC.ServerBattleArtifact(*It,5,0);
+                break;
+            }
+        }
+        if (bKitObserved && !TacticalCapturePrefix.IsEmpty() && !bKitInspectionCaptured &&
+            !State.ArtifactPlanning && State.GetReplicatedBattleRound()>0 && State.GetBattleInitiativeWinner()!=ESkaldFaction::None) {
+            for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It) {
+                if (It->bIsAttacker || !(It->CarriedKit & 32) || !It->IsAlive()) continue;
+                if (!bKitInspectionRequested) {
+                    if (PC.IsFriendlyFighter(*It)) PC.RequestLockedInEntrySelection(*It);
+                    else PC.RequestEnemyLockedInEntrySelection(*It);
+                    bKitInspectionRequested = true;
+                }
+                auto* HUD = PC.GetBattleHUD();
+                if (!HUD || !HUD->WidgetTree) return;
+                TArray<UWidget*> Widgets;
+                HUD->WidgetTree->GetAllWidgets(Widgets);
+                const FString Path = TacticalCapturePrefix + TEXT("-Inspection.png");
+                if (IFileManager::Get().FileExists(*Path)) bKitInspectionCaptured = true;
+                else for (UWidget* Widget : Widgets) {
+                    auto* Label = Cast<UTextBlock>(Widget);
+                    if (Label && Label->IsVisible() && Label->GetText().ToString().StartsWith(TEXT("Fallbrink Pendant"))) {
+                        if (!FScreenshotRequest::IsScreenshotRequested()) FScreenshotRequest::RequestScreenshot(Path,true,false);
+                        break;
+                    }
+                }
+                // Capture must not indefinitely prevent the initiative/activation driver.
                 break;
             }
         }
         if (State.GetReplicatedBattleRound() < 1 || State.GetBattleInitiativeWinner() == ESkaldFaction::None)
         {
+            if (bLoggedRound && (bComplete || bNaturalRevolts) && State.GetReplicatedBattleRound()>0)
+                ObserveTacticalProgress(PC, State, Game, nullptr);
             if (State.BattlePhase == EBattlePhase::Deploy)
             {
                 PC.ServerRequestBattleInitiative();
@@ -582,6 +638,7 @@ struct FNetworkMatchDriver
             SeenTacticalPositions.Reset();
             LastTotalHealth = INDEX_NONE;
             LastCompletedRollCount = 0;
+            LastObservedTacticalRound = LastCombatProgressRound = State.GetReplicatedBattleRound();
             bReportedTacticalStall = false;
             ObservedFighter.Reset();
             LastMovingFighter.Reset();
@@ -591,15 +648,19 @@ struct FNetworkMatchDriver
             LastConfirmedAction.Reset();
             LastUnconfirmedAction.Reset();
         }
+        const int32 Round = State.GetReplicatedBattleRound();
+        if (Round != LastObservedTacticalRound) {
+            LastObservedTacticalRound = Round;
+            LastTacticalProgress = Now;
+        }
         const UNetworkMatchDiceProbe* Probe = DiceProbe.Get();
         const int32 CompletedRollCount = Probe ? Probe->GetCompletedRollCount() : 0;
         if (CompletedRollCount != LastCompletedRollCount)
         {
             LastCompletedRollCount = CompletedRollCount;
-            if (LastConfirmedAction.StartsWith(TEXT("attack")))
-            {
-                LastTacticalProgress = Now;
-            }
+            // Initiative results are real authoritative progress too. The
+            // separate round-based combat check still catches idle cycles.
+            LastTacticalProgress = Now;
         }
         if (AFighterPawn* Observed = ObservedFighter.Get())
         {
@@ -609,6 +670,8 @@ struct FNetworkMatchDriver
                 LastConfirmedAction = ObservedAction;
                 if (ObservedAction.StartsWith(TEXT("attack")))
                 {
+                    LastCombatProgressRound = Round;
+                    LastTacticalProgress = Now;
                     UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalAttackStarted %s"), *ObservedAction);
                 }
                 ObservedFighter.Reset();
@@ -638,22 +701,25 @@ struct FNetworkMatchDriver
             LastTotalHealth = TotalHealth;
             SeenTacticalPositions.Reset();
             LastTacticalProgress = Now;
+            LastCombatProgressRound = Round;
         }
         if (!SeenTacticalPositions.Contains(PositionKey))
         {
             SeenTacticalPositions.Add(PositionKey);
             LastTacticalProgress = Now;
+            LastCombatProgressRound = Round;
         }
-        if (!bReportedTacticalStall && Now - LastTacticalProgress >= 55.0)
+        const bool bIdleRounds = Round - LastCombatProgressRound >= 4;
+        if (!bReportedTacticalStall && (Now - LastTacticalProgress >= 55.0 || bIdleRounds))
         {
             bReportedTacticalStall = true;
             const ATurnManager* Turns = PC.GetTurnManager();
             const USkaldDiceManager* Dice = Game.GetSubsystem<USkaldDiceManager>();
-            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalStall Battle=%s Stage=%d Phase=%d Round=%d Player=%d Fighter=%s Rolling=%d Elapsed=%.1f Idle=%.1f Decision=%s Confirmed=%s Unconfirmed=%s Units=%s"),
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalStall Battle=%s Stage=%d Phase=%d Round=%d Player=%d Fighter=%s Rolling=%d Elapsed=%.1f Idle=%.1f LastCombatRound=%d Decision=%s Confirmed=%s Unconfirmed=%s Units=%s"),
                 *Token, static_cast<int32>(State.BattlePhase),
                 Turns ? static_cast<int32>(Turns->GetCurrentPhase()) : INDEX_NONE,
                 State.GetReplicatedBattleRound(), State.ActivePlayerId, *GetNameSafe(Fighter),
-                Dice && Dice->HasActiveRolls(), Now - TacticalStartedAt, Now - LastTacticalProgress,
+                Dice && Dice->HasActiveRolls(), Now - TacticalStartedAt, Now - LastTacticalProgress, LastCombatProgressRound,
                 *TacticalDecision, *LastConfirmedAction, *LastUnconfirmedAction,
                 *FString::Join(Details, TEXT(";")));
         }
@@ -1113,9 +1179,11 @@ struct FNetworkMatchDriver
         if (!GI) return;
         const bool bRestore = ArtifactStandaloneMode == TEXT("Restore");
         const bool bOffering = ArtifactStandaloneMode == TEXT("Offering");
+        const bool bBattleSave = ArtifactStandaloneMode == TEXT("BattleSave");
+        const bool bBattleRestore = ArtifactStandaloneMode == TEXT("BattleRestore");
         const FString LiveSlot = ArtifactFixtureSlot + TEXT("_Live");
         if (!bArtifactTravelRequested) {
-            auto* Save = USkaldSaveGameLibrary::LoadSkaldGame(bRestore || bOffering ? LiveSlot : ArtifactFixtureSlot, 0);
+            auto* Save = USkaldSaveGameLibrary::LoadSkaldGame(bRestore || bOffering || bBattleRestore ? LiveSlot : ArtifactFixtureSlot, 0);
             FText Error;
             if (!Save || !USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save, Error)) {
                 UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Invalid fixture: %s"), *Error.ToString());
@@ -1125,7 +1193,9 @@ struct FNetworkMatchDriver
             const int32 Owner = Save->GameFlow.TurnOrder[Save->GameFlow.ActiveTurnIndex].PlayerId;
             auto* Seat = Save->Players.FindByPredicate([Owner](const FPlayerSaveStruct& P) { return P.PlayerID == Owner; });
             if (!Seat) return;
-            if (!bRestore && !bOffering) {
+            if (bBattleSave || bBattleRestore) {
+                ArtifactExpectedSave.Reset(Save);
+            } else if (!bRestore && !bOffering) {
                 auto* Held = Save->Territories.FindByPredicate([Owner](const FS_Territory& T) { return T.OwnerPlayerID == Owner && T.Relics.Held; });
                 if (!Held) return;
                 for (auto& Capital : Save->Territories) {
@@ -1180,6 +1250,33 @@ struct FNetworkMatchDriver
             Turns->GetActiveController() != PC) return;
         for (TActorIterator<AWorldMap> Map(&World); Map; ++Map) {
             if (Map->Territories.Num() != 42) continue;
+            if (bBattleSave || bBattleRestore) {
+                const auto& ExpectedSave = *ArtifactExpectedSave.Get();
+                if (Turns->GetCurrentPhase()!=ExpectedSave.GameFlow.CurrentPhase ||
+                    Seat->GetStablePlayerId()!=ExpectedSave.GameFlow.TurnOrder[ExpectedSave.GameFlow.ActiveTurnIndex].PlayerId ||
+                    !Turns->CanAcceptStrategicCommand()) return;
+                bool bHasRecoveredItem = false;
+                for (const auto& Expected : ExpectedSave.Territories) {
+                    const auto* Site = Map->GetTerritoryById(Expected.TerritoryID);
+                    if (!Site || (Site->OwningPlayer ? Site->OwningPlayer->GetStablePlayerId() : 0)!=FMath::Max(0,Expected.OwnerPlayerID) ||
+                        Site->ArmyUnits!=Expected.ArmyUnits || Site->Relics.Held!=Expected.Relics.Held ||
+                        Site->Relics.Retired!=Expected.Relics.Retired || Site->Relics.Used()!=Expected.Relics.Used() ||
+                        Site->Unrest.bNeutral!=Expected.Unrest.bNeutral || Site->Unrest.DueTurn!=Expected.Unrest.DueTurn) return;
+                    bHasRecoveredItem |= Site->OwningPlayer==Seat && !!(Site->Relics.Held & 32);
+                }
+                const auto* State = World.GetGameState<ASkaldGameState>();
+                if (!bHasRecoveredItem || !State || State->ArtifactPlanning || State->ArtifactSpent || State->ArtifactDrops || State->ArtifactReserve) return;
+                for (TActorIterator<AFighterPawn> It(&World); It; ++It) if (It->CarriedKit || It->ActiveKit) return;
+                if (bBattleSave) {
+                    auto* Save = NewObject<USkaldSaveGame>();
+                    Mode->FillSaveGame(Save);
+                    FText Error;
+                    if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error) || !USkaldSaveGameLibrary::SaveSkaldGame(Save,LiveSlot,0)) return;
+                }
+                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] %s"), bBattleSave ? TEXT("Postbattle custody saved") : TEXT("Postbattle custody restored"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
             auto* Field = Map->GetTerritoryById(ArtifactFrom);
             auto* Capital = Map->GetTerritoryById(ArtifactTo);
             if (!Capital || Capital->OwningPlayer != Seat || (!bRestore && !bOffering && (!Field || Field->OwningPlayer != Seat))) continue;
@@ -1359,6 +1456,9 @@ struct FNetworkMatchDriver
                     }
                 }
             }
+            // The server seeds artifact custody when this phase begins. The
+            // phase and territory actors can arrive in separate packets.
+            if (bTacticalArtifacts) return;
             UE_LOG(LogTemp, Error, TEXT("[NetworkMatch] No supplied capital with a friendly regular route"));
             WorksStep = -1;
             return;
@@ -1649,7 +1749,11 @@ struct FNetworkMatchDriver
             }
         }
 
-        if (ActiveSeat && ActiveSeat->Campaign.Turn > 0 && Turns.GetCurrentPhase() == ETurnPhase::Reinforcement)
+        // Observe the active seat's persistent round counter even if the
+        // reinforcement phase has already advanced before this polling tick.
+        if (ActiveSeat && ActiveSeat->Campaign.Turn > 0 &&
+            (Turns.GetCurrentPhase() == ETurnPhase::Reinforcement || Turns.GetCurrentPhase() == ETurnPhase::Attack ||
+             Turns.GetCurrentPhase() == ETurnPhase::EndActions))
         {
             const FString Key = FString::Printf(TEXT("Player=%d Round=%d"), ActiveSeat->GetStablePlayerId(), ActiveSeat->Campaign.Turn);
             if (!ObservedCampaignTurns.Contains(Key))
@@ -1832,6 +1936,23 @@ struct FNetworkMatchDriver
                 for (const ATerritory* T : Map->Territories)
                     if (IsValid(T) && T->TerritoryID > 0) Seen.Add(T->TerritoryID);
                 if (Seen.Num() != 42) continue;
+                if (bTacticalArtifacts && Turns.HasAuthority() && ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_")) &&
+                    To->OwningPlayer == From->OwningPlayer && (To->Relics.Held & 32)) {
+                    auto* Mode = World.GetAuthGameMode<ASkaldGameMode>();
+                    if (!Mode || !Turns.CanAcceptStrategicCommand()) return true;
+                    auto* Save = NewObject<USkaldSaveGame>();
+                    Mode->FillSaveGame(Save);
+                    const int32 HumanId = State.ActivePlayerId;
+                    for (auto& Controller : Save->Controllers) Controller.bIsAI = Controller.PlayerId != HumanId;
+                    for (auto& Participant : Save->GameFlow.TurnOrder) Participant.bIsAI = Participant.PlayerId != HumanId;
+                    FText Error;
+                    if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error) || !USkaldSaveGameLibrary::SaveSkaldGame(Save,ArtifactFixtureSlot,0)) {
+                        UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Postbattle snapshot rejected: %s"), *Error.ToString());
+                        return true;
+                    }
+                    UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Postbattle fixture saved"));
+                    ArtifactFixtureSlot.Reset();
+                }
                 LogWorldCheckpoint(TEXT("NeutralPublicState"), State, **Map);
                 if (bTacticalArtifacts)
                     UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Captured Site=%d Owner=%d Mask=%d"),
@@ -2601,7 +2722,8 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
         FParse::Value(FCommandLine::Get(), TEXT("SkaldArtifactFixtureSlot="), Driver->ArtifactFixtureSlot);
         FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
         if (!Driver->ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_")) || Driver->CouncilCapturePrefix.IsEmpty() ||
-            (Standalone != TEXT("Create") && Standalone != TEXT("Restore") && Standalone != TEXT("Offering"))) return;
+            (Standalone != TEXT("Create") && Standalone != TEXT("Restore") && Standalone != TEXT("Offering") &&
+             Standalone != TEXT("BattleSave") && Standalone != TEXT("BattleRestore"))) return;
         FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
             [Driver](float DeltaTime) { return Driver->Tick(DeltaTime); }), 0.25f);
         return;
@@ -2616,6 +2738,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
     Driver->bEngineeringRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldEngineeringRun"));
     Driver->bTacticalArtifacts = FParse::Param(FCommandLine::Get(), TEXT("SkaldTacticalArtifacts"));
+    FParse::Value(FCommandLine::Get(), TEXT("SkaldTacticalCapture="), Driver->TacticalCapturePrefix);
     Driver->bArtifactRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldArtifactRun"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
     FParse::Value(FCommandLine::Get(), TEXT("SkaldArtifactFixtureSlot="), Driver->ArtifactFixtureSlot);

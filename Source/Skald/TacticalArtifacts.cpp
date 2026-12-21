@@ -31,6 +31,7 @@ void ASkaldGameState::BeginArtifactPlanning(const FS_BattlePayload& Payload) {
   GetWorldTimerManager().ClearTimer(ArtifactDeadline);
   ArtifactCells.Init(FIntPoint::ZeroValue, 10);
   ArtifactNotice.Reset();
+  SetBattleRoundState(0, ESkaldFaction::None, 0, 0, true);
   if (!(Payload.AttackingArtifacts | Payload.DefendingArtifacts)) {
     GI->GridBattleManager->StartRound();
     return;

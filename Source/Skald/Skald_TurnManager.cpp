@@ -3946,6 +3946,10 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
     FTimerManager &TimerManager = RetryWorld->GetTimerManager();
     if (!TimerManager.IsTimerActive(PendingBattleResolutionRetryHandle)) {
       FTimerDelegate RetryDelegate = FTimerDelegate::CreateWeakLambda(this, [this, Token]() {
+        // The one-shot may still be considered active while its callback is
+        // executing. Release its handle so a second deferred restoration can
+        // schedule another retry instead of stalling after the first one.
+        PendingBattleResolutionRetryHandle.Invalidate();
         const USkaldGameInstance *Game = GetGameInstance<USkaldGameInstance>();
         if (!Game) {
           return;

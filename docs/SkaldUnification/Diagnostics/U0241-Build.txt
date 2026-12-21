@@ -1,0 +1,16 @@
+Reflection code generated for SkaldEditor in 24.1539746 seconds
+Building SkaldEditor...
+[1/13] Compile [x64] BattleHUDInteraction.cpp
+[2/13] Compile [x64] Module.Skald.1.cpp
+[3/13] Compile [x64] BattleHUDWidget.cpp
+[4/13] Compile [x64] CompactBattleHUD.cpp
+[5/13] Compile [x64] Module.Skald.14.cpp
+[6/13] Compile [x64] Module.Skald.15.cpp
+[7/13] Compile [x64] Module.Skald.13.cpp
+[8/13] Compile [x64] Module.Skald.12.cpp
+[9/13] Compile [x64] NetworkMatchDriver.cpp
+[10/13] Compile [x64] Skald_PlayerController.cpp
+[11/13] Link [x64] UnrealEditor-Skald.lib
+[12/13] Link [x64] UnrealEditor-Skald.dll
+[13/13] WriteMetadata SkaldEditor.target (UBA disabled)
+Total execution time: 75.98 seconds

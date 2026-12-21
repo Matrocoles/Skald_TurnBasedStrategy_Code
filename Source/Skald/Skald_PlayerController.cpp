@@ -8788,8 +8788,9 @@ void ASkaldPlayerController::UpdateBattleRoundDisplay(
   if (!BattleHudWidget)
     return;
 
-  const FText RoundText = FText::Format(
-      NSLOCTEXT("Skald", "BattleRound", "Round {0}"), FText::AsNumber(RoundNumber));
+  const FText RoundText = RoundNumber > 0 ? FText::Format(
+      NSLOCTEXT("Skald", "BattleRound", "Round {0}"), FText::AsNumber(RoundNumber)) :
+      NSLOCTEXT("Skald", "BattlePreparationRound", "Preparation");
 
   FText InitiativeText;
   if (InitiativeWinner != ESkaldFaction::None) {

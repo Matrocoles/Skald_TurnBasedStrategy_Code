@@ -1,0 +1,119 @@
+{
+  "passed": true,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-qp0zc1x6",
+  "runtime_seconds": 73.3992730001919,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 300,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 18984,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 19284,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "capture_tactical": null,
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "CampaignTurnsComplete": true
+  },
+  "observation": {
+    "tabletop": {
+      "batches": 28,
+      "opener": 256,
+      "reverse_choices": true
+    },
+    "engineering": [
+      "256:12:0:1",
+      "256:24:9:1",
+      "257:43:9:1",
+      "257:9:0:1"
+    ],
+    "deliveries": [
+      [
+        256,
+        12,
+        1
+      ],
+      [
+        257,
+        9,
+        2
+      ]
+    ],
+    "campaign_turns": {
+      "turn_order": [
+        [
+          256,
+          1
+        ],
+        [
+          257,
+          1
+        ],
+        [
+          256,
+          2
+        ],
+        [
+          257,
+          2
+        ],
+        [
+          256,
+          3
+        ]
+      ],
+      "rounds_completed": 2,
+      "legal_fortifications_per_seat": 4,
+      "locked_arrival_rejected": true,
+      "fourth_action_rejected": true,
+      "out_of_turn_rejected": true,
+      "invalid_amount_rejected": true,
+      "disconnected_route_probes": 2,
+      "grants": {
+        "256": [
+          7,
+          7
+        ],
+        "257": [
+          7,
+          7
+        ]
+      },
+      "final_armies": {
+        "256": 134,
+        "257": 134
+      },
+      "final_state": "Active=256 Turn=5 Order=256,257 Players=256:0:7:0:1,257:0:0:0:2 Territories=10:257:6:0:0:0,11:256:22:1:0:0,12:256:7:0:0:0,13:256:6:0:0:0,14:257:1:0:0:0,15:257:5:0:0:0,17:256:6:0:0:0,18:257:22:1:0:0,19:257:6:0:0:0,1:256:5:0:0:0,20:257:6:0:0:0,21:256:6:0:0:0,22:257:1:0:0:0,23:256:6:0:0:0,24:256:16:1:0:0,25:257:1:0:0:0,26:257:1:0:0:0,27:257:1:0:0:0,28:256:6:0:0:0,29:256:5:0:0:0,2:257:6:0:0:0,30:257:1:0:0:0,31:257:16:1:0:0,32:256:1:0:0:0,33:257:1:0:0:0,34:256:1:0:0:0,35:256:1:0:0:0,36:257:7:0:0:0,37:256:1:0:0:0,38:257:6:0:0:0,39:256:1:0:0:0,3:256:7:0:0:0,40:256:18:1:0:0,41:257:5:0:0:0,42:256:1:0:0:0,43:257:23:1:0:0,4:256:6:0:0:0,5:257:6:0:0:0,6:257:6:0:0:0,7:256:6:0:0:0,8:256:6:0:0:0,9:257:7:0:0:0"
+    }
+  },
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

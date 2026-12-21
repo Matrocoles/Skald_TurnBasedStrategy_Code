@@ -548,6 +548,8 @@ void UBattleHUDWidget::BuildCompactLayout() {
   KitTitle = L.Text(TEXT(""),17);
   KitDetail = L.Text(TEXT(""),14);
   KitHint = L.Text(TEXT(""),13);
+  KitDetail->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",14));
+  KitHint->SetFont(FCoreStyle::GetDefaultFontStyle("Regular",13));
   L.Fit(Tray,KitTitle.Get(),79,7,551,25);
   L.Fit(Tray,KitDetail.Get(),79,32,551,21);
   L.Fit(Tray,KitHint.Get(),79,53,551,20);
@@ -560,12 +562,12 @@ void UBattleHUDWidget::BuildCompactLayout() {
   };
   for (int32 I=0; I<10; ++I) {
     auto* Glyph = L.Make<UCanvasPanel>();
-    L.Place(Tray,Glyph,19,14,54,54);
+    L.Place(Tray,Glyph,25,16,49,49);
     KitGlyphs.Add(Glyph);
     const FLinearColor Ink = I<3 ? FLinearColor(1,.62f,.14f) : FLinearColor(.72f,.82f,.91f);
     for (int32 Y=0; Y<7; ++Y)
       for (int32 X=0; X<7; ++X)
-        if (Marks[I][Y] & (64>>X)) L.Rule(Glyph,X*7,Y*7,7,7,Ink);
+        if (Marks[I][Y] & (64>>X)) L.Rule(Glyph,X*6,Y*6,6,6,Ink);
     auto* DropLabel = L.Text(TEXT(""),14);
     DropLabel->SetColorAndOpacity(FSlateColor(Ink));
     auto* Pin = L.Place(Root,DropLabel,0,0,190,26,1);
@@ -578,6 +580,7 @@ void UBattleHUDWidget::BuildCompactLayout() {
     L.Skin(Action,60);
     L.Place(Tray,Action,12+I*105,76,102,39);
     auto* Caption = L.Text(TEXT(""),12);
+    Caption->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",13));
     L.FillButton(Action,Caption);
     KitButtons.Add(Action);
     KitCaptions.Add(Caption);
@@ -909,11 +912,23 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
   int32 Options = Drops;
   AFighterPawn* Holders[10]{};
   AFighterPawn* Acting = nullptr;
+  AFighterPawn* PlanningAlly = nullptr;
   bKitPlanning = State->ArtifactPlanning!=0;
+  if (!bKitPlanning) KitPlanningFocus.Reset();
+  if (bKitPlanning) {
+    if (RoundText) RoundText->SetText(NSLOCTEXT("Skald", "ArtifactPlanningRound", "Preparation"));
+    if (PlayersTurnText) {
+      const bool LocalPlanning = (Seat->GetStablePlayerId()==Battle.AttackerPlayerID && (State->ArtifactPlanning & 1)) ||
+          (Seat->GetStablePlayerId()==Battle.DefenderPlayerID && (State->ArtifactPlanning & 2));
+      PlayersTurnText->SetText(LocalPlanning ? NSLOCTEXT("Skald", "ArtifactPlanningLocal", "Choose artifacts") :
+          NSLOCTEXT("Skald", "ArtifactPlanningWait", "Waiting for artifacts"));
+    }
+  }
   if (bKitPlanning || Drops || (IsValid(Inspected) && Inspected->CarriedKit)) {
     for (TActorIterator<AFighterPawn> It(GetWorld()); It; ++It) {
       auto* Pawn = *It;
       if (!Pawn->IsAlive()) continue;
+      if (bKitPlanning && !PlanningAlly && Ours(Pawn)) PlanningAlly=Pawn;
       if (Pawn->IsCurrentlyActive() && Ours(Pawn)) Acting = Pawn;
       if (bKitPlanning ? (!Ours(Pawn) || !(State->ArtifactPlanning & (Pawn->bIsAttacker ? 1 : 2)))
                        : Pawn!=Inspected) continue;
@@ -938,7 +953,17 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
     Marker->SetText(FText::FromString(TEXT("◆  Artifact")));
     if (auto* Cell=Cast<UCanvasPanelSlot>(Marker->Slot)) Cell->SetPosition(Location);
   }
-  if (!Options) { KitPanel->SetVisibility(Gone); return; }
+  auto FocusPlanningCarrier = [&](AFighterPawn* Candidate) {
+    if (bKitPlanning && Candidate && Ours(Candidate) && KitPlanningFocus.Get()!=Candidate) {
+      KitPlanningFocus=Candidate;
+      PC->RequestLockedInEntrySelection(Candidate);
+    }
+  };
+  if (!Options) {
+    KitPanel->SetVisibility(Gone);
+    if (!KitPlanningFocus.IsValid()) FocusPlanningCarrier(PlanningAlly);
+    return;
+  }
   for (int32 I=0; I<10 && !(Options & SkaldKit::Bit(KitIndex)); ++I) KitIndex=(KitIndex+1)%10;
   for (int32 I=0; I<10; ++I) KitGlyphs[I]->SetVisibility(I==KitIndex ? Passive : Gone);
   const int32 Flag = SkaldKit::Bit(KitIndex);
@@ -946,6 +971,7 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
   bKitDropped = !!(Drops & Flag);
   auto* Holder = bKitDropped ? Acting : Holders[KitIndex];
   KitOwner = Holder;
+  FocusPlanningCarrier(Holder);
   const bool Active = Holder && !!(Holder->ActiveKit & Flag);
   const bool Auto = Active && !(Holder->ReservedKit & Flag);
   const bool CanUse = Active && Ours(Holder) && (SkaldKit::Optional & Flag);
@@ -962,7 +988,7 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
   FString Detail = bKitDropped ? FString(TEXT("Move into contact   /   Pick up for 1 action")) :
       Holder ? FString::Printf(TEXT("#%d  %s    /    %s"),Holder->BattleSlot,*Holder->GetFighterId().ToString(),Item.Bonus) : FString();
   KitDetail->SetText(FText::FromString(Detail));
-  const FString Hint = bKitPlanning ? FString(TEXT("45 s to lock in   /   Activating replaces conflicts   /   Hold pauses optional use")) :
+  const FString Hint = bKitPlanning ? FString(TEXT("Lock in within 45 s   /   Activation replaces conflicts   /   Hold pauses use")) :
       bKitDropped ? FString(TEXT("Equip replaces conflicting effects. Carry keeps the item inactive.")) :
       FString(Item.Ability);
   KitHint->SetText(FText::FromString(Hint));

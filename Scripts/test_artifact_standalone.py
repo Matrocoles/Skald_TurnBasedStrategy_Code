@@ -13,6 +13,7 @@ def main():
     parser.add_argument("--fixture", required=True, help="NetworkMatch report directory name")
     parser.add_argument("--resolution", choices=("1600x900", "2560x1080"), required=True)
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--postbattle", action="store_true", help="Save and restore a completed artifact battle snapshot")
     args = parser.parse_args()
     if not args.fixture.startswith("NetworkMatch-") or not args.fixture.replace("-", "").replace("_", "").isalnum():
         parser.error("Use a disposable rendered NetworkMatch fixture name")
@@ -24,11 +25,13 @@ def main():
     editor = args.engine_root / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
     report = {"fixture": args.fixture, "resolution": args.resolution, "stages": []}
     try:
-        for mode, marker, shots in (
+        scenarios = (("BattleSave", "Postbattle custody saved", ()),
+                     ("BattleRestore", "Postbattle custody restored", ())) if args.postbattle else (
             ("Create", "Live delivery saved", ("Baggage", "BaggageLoaded")),
             ("Restore", "Restored delivery, armies, phase and travel lock", ()),
             ("Offering", "Offering retired artifact and granted local troops", ("Offering", "OfferingSelected")),
-        ):
+        )
+        for mode, marker, shots in scenarios:
             log = directory / f"{mode}.log"
             process = subprocess.Popen([
                 str(editor), str(project / "Skald.uproject"), "/Game/Blueprints/Maps/Skald_Lobby", "-game",
