@@ -1,4 +1,5 @@
 #include "Skald_PlayerController.h"
+#include "CampaignWarband.h"
 #include "Maritime.h"
 #include "UI/OpeningChoiceWidget.h"
 #include "UI/RevoltChoiceWidget.h"
@@ -4629,6 +4630,37 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
         NotifyActionError(TEXT("This attack is unavailable while the campaign updates."));
         return;
     }
+    TArray<FSkaldWarrior> Marching;
+    int32 StayingKit=0;
+    if (AttackerPS && AttackerPS->Campaign.Version==1) {
+      auto& Book=AttackerPS->Campaign;
+      if (Book.bPhysicians) {
+        NotifyActionError(TEXT("Resolve Field Physicians in Warbands first."));
+        return;
+      }
+      if (Book.HasCompany(FromID)) {
+        std::vector<int> Indices;
+        const int32 Paid=SkaldMarch::Select(Book.Warband,FromID,ArmySent,Source->bIsCapital ? 10 : 1,Indices);
+        if (Paid!=ArmySent || Paid<=0) {
+          NotifyActionError(TEXT("Select whole survivors in Warbands. Leave 10 points in a capital or 1 elsewhere."));
+          return;
+        }
+        const auto Profiles=UFighterDataLibrary::GetFightersForFaction(this,AttackerPS->Faction);
+        for (int32 I : Indices) {
+          const auto& Member=Book.Warband[I];
+          if (!Profiles.ContainsByPredicate([&](const FFighterDefinition& D) {
+            return D.Id==Member.Profile && D.Stats.ArmyCost==Member.Cost && D.Stats.Health==Member.Maximum;
+          })) {
+            NotifyActionError(TEXT("A locked fighter no longer matches the faction data. End this turn to release the roster."));
+            return;
+          }
+        }
+        for (int32 I : Indices) Marching.Add(Book.Warband[I]);
+        for (const auto& Row : Book.Warband)
+          if (Row.Site==FromID && !Marching.ContainsByPredicate([&](const FSkaldWarrior& M){return M.Identity==Row.Identity;}))
+            StayingKit |= Row.Kit;
+      }
+    }
     const bool Neutral = AttackerPS && AttackerPS->Campaign.Version == 1 && !DefenderPS && Target->Unrest.bNeutral;
     if (Neutral && Target->ArmyUnits > 0) {
       for (auto *Other : TurnManager->GetControllers()) {
@@ -4645,11 +4677,15 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
       SkaldWorks::Stock Load;
       if (LadderToken >= 0) Load.Qty[LadderToken] = 1;
       Hold.Write(Load);
-      Hold.Artifacts = Source->Relics.Held;
+      Hold.Artifacts = Source->Relics.Held & ~StayingKit;
       if (!SkaldSea::Embark(AttackerPS, Source, Target, ArmySent, Hold, false))
         NotifyActionError(TEXT("The fleet needs enough boats and mobile escorts."));
-      else ClientEngineeringMessage(FString::Printf(TEXT("Sailing for %s  /  %d troops  /  D10 next turn"),
+      else {
+        AttackerPS->Campaign.CommitMarch(Marching,FromID,0,false);
+        AttackerPS->ForceNetUpdate();
+        ClientEngineeringMessage(FString::Printf(TEXT("Sailing for %s  /  %d troops  /  D10 next turn"),
           *Target->TerritoryName, ArmySent));
+      }
       return;
     }
     if (Neutral && Target->bIsCapital && Target->ArmyUnits == 0) {
@@ -4667,6 +4703,12 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
     if (Neutral && Target->ArmyUnits == 0) {
       Source->ArmyUnits -= ArmySent;
       Target->RecordConquest(AttackerPS);
+      AttackerPS->Campaign.CommitMarch(Marching,FromID,ToID,true);
+      for (const auto& Row : Marching) {
+        Target->Relics.Held |= Row.Kit & Source->Relics.Held;
+        Source->Relics.Held &= ~Row.Kit;
+      }
+      AttackerPS->ForceNetUpdate();
       Target->OwningPlayer = AttackerPS;
       Target->ArmyUnits = ArmySent;
       Source->ForceNetUpdate();
@@ -10872,4 +10914,30 @@ void ASkaldPlayerController::ServerNotifyAIAttackOverviewComplete_Implementation
     }
 
     Attacker->NotifyAIAttackPresentationReady();
+}
+
+bool ASkaldPlayerController::HasCompanyReportOverlay() const {
+  return BattleResultWidget && BattleResultWidget->IsInViewport() && BattleResultWidget->IsVisible();
+}
+
+void ASkaldPlayerController::ServerWarbandOrder_Implementation(FGuid ReportId,FGuid FighterKey,bool bRecovery,bool bHold) {
+  if (!EnsureTurnManager(TEXT("Warband")) || TurnManager->GetActiveController()!=this ||
+      !TurnManager->CanAcceptStrategicCommand() || TurnManager->GetCurrentPhase()!=ETurnPhase::Attack) return;
+  auto* Side=GetPlayerState<ASkaldPlayerState>();
+  if (!Side || Side->IsEliminated || Side->Campaign.Version!=1) return;
+  auto& Book=Side->Campaign;
+  if (!ReportId.IsValid() || ReportId!=Book.RecoveryId) return;
+  if (bRecovery) {
+    if (!Book.bPhysicians) return;
+    if (FighterKey.IsValid() && !Book.LastBattle.ContainsByPredicate([&](const FSkaldWarrior& R) {
+          return R.Identity==FighterKey && R.FirstRoll>0 && R.Replacement==0;
+        })) return;
+    if (!Book.CompleteRecovery(FighterKey,FighterKey.IsValid() ? FMath::RandRange(1,10) : 0)) return;
+  } else {
+    if (Book.bPhysicians) return;
+    auto* Row=Book.Warband.FindByPredicate([&](const FSkaldWarrior& R){return R.Identity==FighterKey;});
+    if (!Row || Row->bStationed) return;
+    Row->bHold=bHold;
+  }
+  Side->ForceNetUpdate();
 }

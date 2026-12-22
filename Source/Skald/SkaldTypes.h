@@ -5,6 +5,7 @@
 #include "CampaignArtifacts.h"
 #include "CampaignEngineering.h"
 #include "CampaignFate.h"
+#include "CampaignWarband.h"
 #include "SkaldTypes.generated.h"
 
 class UTexture2D;
@@ -117,6 +118,38 @@ struct SKALD_API FS_ArmyUnit
     bool IsSelected = false;
 };
 
+// A campaign fighter is a paid instance, independent of pawn lifetime.
+// Site is the current holding. Dead entries live only in the last report.
+USTRUCT()
+struct SKALD_API FSkaldWarrior
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    FGuid Identity;
+    UPROPERTY(SaveGame)
+    FName Profile;
+    UPROPERTY(SaveGame)
+    int32 Site = 0;
+    UPROPERTY(SaveGame)
+    int32 Cost = 0;
+    UPROPERTY(SaveGame)
+    int32 Maximum = 0;
+    UPROPERTY(SaveGame)
+    int32 HP = 0;
+    UPROPERTY(SaveGame)
+    int32 Kit = 0;
+    UPROPERTY(SaveGame)
+    bool bHold = false;
+    UPROPERTY(SaveGame)
+    bool bStationed = false;
+    UPROPERTY(SaveGame)
+    bool bHurt = false;
+    UPROPERTY(SaveGame)
+    int32 FirstRoll = 0;
+    UPROPERTY(SaveGame)
+    int32 Replacement = 0;
+};
+
 USTRUCT(BlueprintType)
 struct SKALD_API FS_BattlePayload
 {
@@ -124,6 +157,8 @@ struct SKALD_API FS_BattlePayload
 
     UPROPERTY()
     int32 BattleFate = 0;
+    UPROPERTY()
+    TArray<FSkaldWarrior> Marching;
     UPROPERTY()
     bool bRevolt = false;
     UPROPERTY()
@@ -423,6 +458,9 @@ struct SKALD_API FGridBattleResolution
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     int32 DefenderCasualties = 0;
 
+    UPROPERTY()
+    TArray<FSkaldWarrior> CompanyReport;
+
     /** Surviving attacker army cost that should garrison the captured territory. */
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     int32 AttackerSurvivorArmyCost = 0;
@@ -547,6 +585,54 @@ struct SKALD_API FSkaldCampaignSeat
     TArray<FSkaldEndAction> EndActions;
     UPROPERTY(SaveGame)
     TArray<int32> FateHistory;
+    UPROPERTY(SaveGame)
+    TArray<FSkaldWarrior> Warband;
+    UPROPERTY(SaveGame)
+    TArray<FSkaldWarrior> LastBattle;
+    UPROPERTY(SaveGame)
+    FGuid RecoveryId;
+    UPROPERTY(SaveGame)
+    bool bPhysicians = false;
+
+    bool CompleteRecovery(FGuid Choice, int32 Face) {
+        if (Choice.IsValid()) {
+            if (!bPhysicians || Face<1 || Face>10) return false;
+            auto* Pick=LastBattle.FindByPredicate([&](const FSkaldWarrior& R){return R.Identity==Choice;});
+            if (!Pick || !Pick->FirstRoll || Pick->Replacement) return false;
+            Pick->Replacement=Face;
+        }
+        for (const auto& Report : LastBattle) {
+            if (!Report.FirstRoll) continue;
+            auto* Live=Warband.FindByPredicate([&](const FSkaldWarrior& R){return R.Identity==Report.Identity;});
+            if (Live) Live->HP=SkaldMarch::Recover(Report.HP,Report.Maximum,
+                Report.Replacement ? Report.Replacement : Report.FirstRoll);
+        }
+        bPhysicians=false;
+        return true;
+    }
+    bool HasCompany(int32 Location) const {
+        for (const auto& Row : Warband) if (Row.Site==Location) return true;
+        return false;
+    }
+    void ReleaseCompany() {
+        // Ordinary survivors revert to full-health points already counted
+        // at their holdings. Releasing a lock never credits points again.
+        Warband.Reset();
+        LastBattle.Reset();
+        RecoveryId.Invalidate();
+        bPhysicians=false;
+    }
+    void CommitMarch(const TArray<FSkaldWarrior>& Sent,int32 From,int32 To,bool Peaceful) {
+        if (Sent.IsEmpty()) return;
+        for (int32 I=Warband.Num()-1; I>=0; --I) {
+            auto& Unit=Warband[I];
+            if (Unit.Site!=From) continue;
+            if (Sent.ContainsByPredicate([&](const FSkaldWarrior& M){ return M.Identity==Unit.Identity; })) {
+                if (Peaceful) Unit.Site=To;
+                else Warband.RemoveAt(I);
+            } else Unit.bHold=Unit.bStationed=true;
+        }
+    }
     UPROPERTY(SaveGame)
     int32 FateRound = 0;
     UPROPERTY(SaveGame)

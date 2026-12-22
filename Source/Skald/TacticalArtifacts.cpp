@@ -57,6 +57,11 @@ void ASkaldGameState::BeginArtifactPlanning(const FS_BattlePayload& Payload) {
       AFighterPawn* Best = nullptr;
       int32 BestScore = MIN_int32;
       for (auto* Unit : Team) {
+        if (AttackSide && Payload.Marching.IsValidIndex(Unit->CampaignIndex) &&
+            (Payload.Marching[Unit->CampaignIndex].Kit & Flag)) {
+          Best=Unit;
+          break;
+        }
         const int32 Score = ((Unit->ActiveKit & SkaldKit::Conflicts(Flag)) ? -10000 : 0)
             + ((Flag & SkaldKit::Armour) ? Unit->Stats.Health : Unit->Stats.AttackDice)
             + ((Flag == SkaldKit::Gloves && Unit->GetAttackType()==EFighterAttackType::Melee) ? 50 : 0);

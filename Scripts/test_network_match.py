@@ -77,6 +77,38 @@ def verify_tactical_artifacts(logs, conquest=None):
     return deliveries[0]
 
 
+def verify_warband(host, client):
+    """Check both ledgers against independent integer recovery and map cost."""
+    pattern = (r"\[NetworkMatch\] Warrior Id=(\w+) Site=(\d+) Cost=(\d+) Max=(\d+) "
+               r"HP=(\d+) Hurt=(\d+) D10=(\d+) Reroll=(\d+) After=(\d+) Kit=(\d+)")
+    rows = sorted(re.findall(pattern, host))
+    if not rows or rows != sorted(re.findall(pattern, client)):
+        raise RuntimeError("Missing or mismatched warband records")
+    final = re.search(r"\[NetworkMatch\] NeutralFinal .*?To=(\d+) Owner=\d+ Army=(\d+)", host)
+    if not final:
+        raise RuntimeError("Missing occupation totals")
+    ids = set()
+    points = dice = replacements = held = 0
+    for key, *fields in rows:
+        site, cost, maximum, hp, hurt, first, second, after, kit = map(int, fields)
+        if key in ids or site != int(final[1]) or cost <= 0 or not 0 <= hp <= maximum or maximum == 0:
+            raise RuntimeError("Invalid fighter or occupation")
+        ids.add(key)
+        if bool(first) != (0 < hp < maximum and bool(hurt)) or first > 10 or second > 10 or (second and not first):
+            raise RuntimeError("Ineligible recovery die")
+        if after != min(maximum, hp + maximum * (second or first) // 10):
+            raise RuntimeError("Incorrect recovered HP")
+        if kit & held or (not hp and kit):
+            raise RuntimeError("Invalid carrier")
+        held |= kit
+        points += cost if hp else 0
+        dice += bool(first)
+        replacements += bool(second)
+    if points != int(final[2]) or replacements > 1:
+        raise RuntimeError("Invalid survivor cost or reroll count")
+    return dict(fighters=len(ids), points=points, recovery=dice, rerolls=replacements)
+
+
 def verify_continuity(host, client):
     """Require two played battles and a settled capture. A fair loss isn't conquest evidence."""
     def require(condition, reason):
@@ -778,6 +810,7 @@ def main():
             observation["revolts"] = {"checks":3,"loyal":1,"rising":2,"matching_state":True,"final":final[0],"matching_rolls":len(rolls[0]&rolls[1])}
             if args.natural_revolts:
                 observation["continuity"] = verify_continuity(*texts)
+                observation["warband"] = verify_warband(*texts)
                 battle_fates = [re.findall(r"\[NetworkMatch\] BattleFate Card=(\d+) Suppressed=(\d+)", raw) for raw in texts]
                 return_fates = [re.findall(r"\[NetworkMatch\] ReturnedFate Round=(\d+) Card=(\d+) Draws=(\d+)", raw) for raw in texts]
                 if not battle_fates[0] or battle_fates[0] != battle_fates[1] or not return_fates[0] or return_fates[0] != return_fates[1]:

@@ -1,4 +1,5 @@
 #include "Skald_TurnManager.h"
+#include "CampaignWarband.h"
 #include "Maritime.h"
 #include "TacticalArtifacts.h"
 #include "CampaignDeployment.h"
@@ -1401,6 +1402,12 @@ void ATurnManager::AdvanceTurn() {
         (!CanAcceptStrategicCommand() ||
          (CurrentPhase != ETurnPhase::EndActions && CurrentPhase != ETurnPhase::EndTurn))) return;
   }
+  if (PreviousController) {
+    if (auto* Outgoing=PreviousController->GetPlayerState<ASkaldPlayerState>()) {
+      Outgoing->Campaign.ReleaseCompany();
+      Outgoing->ForceNetUpdate();
+    }
+  }
   const int32 PreviousIndex = CurrentIndex;
 
   Controllers.RemoveAll([](const TWeakObjectPtr<ASkaldPlayerController> &Ptr) {
@@ -2181,6 +2188,16 @@ void ATurnManager::ConfirmDefenderRetreatDestination(
              AttackerSource->ArmyUnits, ArmyToMove);
       ArmyToMove = AttackerSource->ArmyUnits;
     }
+    if (AttackerState) {
+      const auto& Sent=ActiveRetreatContext.BattlePayload.Marching;
+      AttackerState->Campaign.CommitMarch(Sent,AttackerSource->TerritoryID,DefendingTerritory->TerritoryID,true);
+      for (const auto& Row : Sent) {
+        DefendingTerritory->Relics.Held |= AttackerSource->Relics.Held & Row.Kit;
+        AttackerSource->Relics.Held &= ~Row.Kit;
+      }
+      AttackerState->ForceNetUpdate();
+      AttackerSource->ForceNetUpdate();
+    }
     AttackerSource->ArmyUnits -= ArmyToMove;
     AttackerSource->RefreshAppearance();
     DefendingTerritory->ArmyUnits = ArmyToMove;
@@ -2389,10 +2406,29 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
     return;
   }
 
+  // Rebuild the subset even for a preparation initiated through Blueprint.
+  // Client-provided profile/HP/custody must never become campaign state.
   FS_BattlePayload NormalizedBattle = Battle;
-  if (auto* ActivePC = GetActiveController())
-    if (auto* PublicSide = ActivePC->GetPlayerState<ASkaldPlayerState>())
-      NormalizedBattle.BattleFate = PublicSide->Campaign.Fate();
+  NormalizedBattle.Marching.Reset();
+  if (auto* ActivePC = GetActiveController()) {
+    if (auto* PublicSide = ActivePC->GetPlayerState<ASkaldPlayerState>()) {
+      const auto& CampaignBook=PublicSide->Campaign;
+      NormalizedBattle.BattleFate = CampaignBook.Fate();
+      if (!Battle.bRevolt && !Battle.bOceanLanding && CampaignBook.HasCompany(Battle.FromTerritoryID)) {
+        auto* Board=ResolveWorldMap();
+        auto* Origin=Board ? Board->GetTerritoryById(Battle.FromTerritoryID) : nullptr;
+        std::vector<int> Picks;
+        if (!Origin || Origin->OwningPlayer!=PublicSide || CampaignBook.bPhysicians ||
+            !SkaldMarch::Select(CampaignBook.Warband,Battle.FromTerritoryID,Battle.ArmyCountSent,
+                              Origin->bIsCapital ? 10 : 1,Picks)) {
+          if (auto* Instance=GetGameInstance<USkaldGameInstance>()) Instance->bTurnStateFrozenForTravel=false;
+          ActivePC->ClientEngineeringMessage(TEXT("Choose whole fighters for this march."));
+          return;
+        }
+        for (int32 I : Picks) NormalizedBattle.Marching.Add(CampaignBook.Warband[I]);
+      }
+    }
+  }
 
   if (NormalizedBattle.DefenderArmyCount <= 0) {
     NormalizedBattle.DefenderArmyCount = NormalizedBattle.ArmyCountSent;
@@ -2601,6 +2637,12 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
     const auto* OriginSite = ArtifactMap->GetTerritoryById(NormalizedBattle.FromTerritoryID);
     const auto* BattleSite = ArtifactMap->GetTerritoryById(NormalizedBattle.TargetTerritoryID);
     if (!NormalizedBattle.bOceanLanding) NormalizedBattle.AttackingArtifacts = !NormalizedBattle.bRevolt && OriginSite ? OriginSite->Relics.Held : 0;
+    if (AttackerState && !NormalizedBattle.Marching.IsEmpty()) {
+      for (const auto& Row : AttackerState->Campaign.Warband)
+        if (Row.Site==NormalizedBattle.FromTerritoryID &&
+            !NormalizedBattle.Marching.ContainsByPredicate([&](const FSkaldWarrior& M){return M.Identity==Row.Identity;}))
+          NormalizedBattle.AttackingArtifacts &= ~Row.Kit;
+    }
     NormalizedBattle.DefendingArtifacts = BattleSite ? BattleSite->Relics.Held : 0;
   }
   if (GameState) {
@@ -4363,6 +4405,44 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
       UE_LOG(LogSkald, Error, TEXT("Missing ladder reservation for assault from %d"), Source->TerritoryID);
     }
   }
+  // The point ledger above remains authoritative. A report never awards
+  // points. Existing survivors at the source become the occupation force.
+  if (AttackerPS && AttackerPS->Campaign.Version==1 && !Battle.bRevolt &&
+      !Resolution.CompanyReport.IsEmpty()) {
+    auto& Book=AttackerPS->Campaign;
+    Book.CommitMarch(Battle.Marching,Source->TerritoryID,Target->TerritoryID,false);
+    Book.LastBattle=Resolution.CompanyReport;
+    Book.RecoveryId=FGuid::NewGuid();
+    Book.bPhysicians=false;
+    FGuid Candidate;
+    int32 BestGain=0;
+    int32 Living=0;
+    for (auto& Row : Book.LastBattle) {
+      Row.Site=Target->TerritoryID;
+      Row.Kit &= Target->Relics.Held;
+      if (Row.HP<=0) continue;
+      Living+=Row.Cost;
+      if (SkaldMarch::Eligible(Row.HP,Row.Maximum,Row.bHurt)) {
+        Row.FirstRoll=FMath::RandRange(1,10);
+        // AI compares the exact capped mean recovery to the revealed roll.
+        int32 Gain=0;
+        for (int32 Face=1; Face<=10; ++Face)
+          Gain+=SkaldMarch::Recover(Row.HP,Row.Maximum,Face)-
+                SkaldMarch::Recover(Row.HP,Row.Maximum,Row.FirstRoll);
+        if (Gain>BestGain) { BestGain=Gain; Candidate=Row.Identity; }
+        Book.bPhysicians=Book.Fate()==16;
+      }
+      if (Target->OwningPlayer==AttackerPS) Book.Warband.Add(Row);
+    }
+    ensureMsgf(Living==Resolution.AttackerSurvivorArmyCost,TEXT("Attacking company and grid survivors disagree"));
+    if (!Book.bPhysicians || AttackerPS->bIsAI) {
+      if (Book.bPhysicians && Candidate.IsValid()) Book.CompleteRecovery(Candidate,FMath::RandRange(1,10));
+      else Book.CompleteRecovery(FGuid(),0);
+    }
+    UE_LOG(LogSkald,Display,TEXT("[Warband] Player=%d Site=%d Sent=%d Surviving=%d Physicians=%d"),
+        AttackerPS->GetStablePlayerId(),Target->TerritoryID,AttackerCommitted,Living,Book.bPhysicians);
+    AttackerPS->ForceNetUpdate();
+  }
   Resolution.AttackerCommittedArmyCost = AttackerCommitted;
   Resolution.DefenderCommittedArmyCost = DefenderCommitted;
   Resolution.SourceArmyRemaining = Source->ArmyUnits;
@@ -4644,6 +4724,7 @@ bool ATurnManager::CapturePendingBattleResolution(
 
   FGridBattleResolution Resolution;
   Resolution.bValid = true;
+  Resolution.CompanyReport = GameInstance->GridBattleManager->CompanyReport;
   Resolution.AttackerSurvivorArmyCost =
       GameInstance->GridBattleManager->GetAttackerSurvivorCost();
   Resolution.DefenderSurvivorArmyCost =
@@ -4802,6 +4883,7 @@ void ATurnManager::AdvancePhase() {
   const auto *Player = Active ? Active->GetPlayerState<ASkaldPlayerState>() : nullptr;
   const bool Tabletop = Player && Player->Campaign.Version == 1;
   if (Tabletop && !CanAcceptStrategicCommand()) return;
+  if (Tabletop && Player->Campaign.bPhysicians) return;
   const ETurnPhase PreviousPhase = CurrentPhase;
   if (CurrentPhase == ETurnPhase::Reinforcement) {
     BeginAttackPhase();

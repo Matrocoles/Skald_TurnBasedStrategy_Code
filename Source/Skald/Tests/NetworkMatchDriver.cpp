@@ -2518,6 +2518,22 @@ struct FNetworkMatchDriver
                 for (const ATerritory* T : Map->Territories)
                     if (IsValid(T) && T->TerritoryID > 0) Seen.Add(T->TerritoryID);
                 if (Seen.Num() != 42) continue;
+                const auto& Company=From->OwningPlayer->Campaign;
+                if (To->OwningPlayer==From->OwningPlayer) {
+                    if (Company.LastBattle.IsEmpty()) return true;
+                    if (Company.bPhysicians) {
+                        auto* Local=Cast<ASkaldPlayerController>(World.GetFirstPlayerController());
+                        if (Local && Local->GetPlayerState<ASkaldPlayerState>()==From->OwningPlayer) {
+                            for (const auto& R : Company.LastBattle) if (R.FirstRoll) {
+                                Local->ServerWarbandOrder(Company.RecoveryId,R.Identity,true,false);
+                                // Replay must not reroll a second time.
+                                Local->ServerWarbandOrder(Company.RecoveryId,R.Identity,true,false);
+                                break;
+                            }
+                        }
+                        return true;
+                    }
+                }
                 if (bTacticalArtifacts && Turns.HasAuthority() && ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_")) &&
                     To->OwningPlayer == From->OwningPlayer && (To->Relics.Held & 32)) {
                     auto* Mode = World.GetAuthGameMode<ASkaldGameMode>();
@@ -2538,6 +2554,12 @@ struct FNetworkMatchDriver
                 if (bMaritimeRun) {
                     if (SkaldSea::Between(From,To) != SkaldSea::Route::Passage || SkaldSea::Boats(From) != 1 || SkaldSea::Boats(To) != 0) return true;
                     UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] MaritimeReturn From=%d To=%d SourceBoats=%d TargetBoats=%d"), From->TerritoryID, To->TerritoryID, SkaldSea::Boats(From), SkaldSea::Boats(To));
+                }
+                for (const auto& R : Company.LastBattle) {
+                    const auto* Live=Company.Warband.FindByPredicate([&](const FSkaldWarrior& M){return M.Identity==R.Identity;});
+                    UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] Warrior Id=%s Site=%d Cost=%d Max=%d HP=%d Hurt=%d D10=%d Reroll=%d After=%d Kit=%d"),
+                        *R.Identity.ToString(),R.Site,R.Cost,R.Maximum,R.HP,int32(R.bHurt),R.FirstRoll,R.Replacement,
+                        Live ? Live->HP : 0,Live ? Live->Kit : 0);
                 }
                 LogWorldCheckpoint(TEXT("NeutralPublicState"), State, **Map);
                 if (bTacticalArtifacts)

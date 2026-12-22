@@ -989,6 +989,25 @@ void ASkald_BattleGameMode::BeginPreBattleSelection(ASkaldPlayerState *AttackerP
     DefenderPS->bArmyLockedIn = false;
   }
 
+  if (auto* Campaign = GetGameInstance<USkaldGameInstance>()) {
+    const auto& Company = Campaign->PendingBattle.Marching;
+    if (AttackerPS && BattleManager && !Company.IsEmpty()) {
+      const auto Profiles = BattleManager->GetFightersForFaction(AttackerPS->Faction);
+      int32 Paid=0;
+      for (const auto& Row : Company) {
+        const auto* Profile=Profiles.FindByPredicate([&](const FFighterDefinition& D){ return D.Id==Row.Profile; });
+        if (!Profile || Profile->Stats.ArmyCost!=Row.Cost || Profile->Stats.Health!=Row.Maximum) {
+          UE_LOG(LogSkaldBattle, Error, TEXT("Campaign fighter profile changed during travel: %s"), *Row.Profile.ToString());
+          return;
+        }
+        AttackerPS->PendingArmy.Add(*Profile);
+        Paid+=Row.Cost;
+      }
+      AttackerPS->bArmyLockedIn=Paid==AttackerBudget;
+      AttackerPS->ForceNetUpdate();
+    }
+  }
+
   // Replicate the final budgets/participant rows before clients react to the
   // FighterSelection phase. The old ordering showed the widget first, then
   // reset/upserted participants, which let InitializeFighterSelectionIfNeeded
@@ -1014,7 +1033,7 @@ void ASkald_BattleGameMode::BeginPreBattleSelection(ASkaldPlayerState *AttackerP
     }
   };
 
-  ShowSelectionForHuman(AttackerPS, AttackerBudget);
+  if (AttackerPS && !AttackerPS->bArmyLockedIn) ShowSelectionForHuman(AttackerPS, AttackerBudget);
   ShowSelectionForHuman(DefenderPS, DefenderBudget);
 
   LogParticipantLockState(TEXT("BeginPreBattleSelection"));
@@ -1431,6 +1450,7 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
     SyncGS->SetActiveBattlePayload(Battle);
   }
 
+  GI->PendingBattle = Battle;
   BeginPreBattleSelection(AttackerPS, DefenderPS, AttackerBudget, DefenderBudget);
   UE_LOG(LogSkaldBattle, Log,
          TEXT("BattleGM: BeginPreBattleSelection started (AttackerID=%d DefenderID=%d Budgets=%d/%d)"),
@@ -1444,10 +1464,10 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
   SyncBattlePlayerEntry(AttackerPS);
   SyncBattlePlayerEntry(DefenderPS);
 
-  AutoCommitAIArmy(AttackerPS, AttackerPS->bIsAI ? AttackerBudget : 0);
+  if (!AttackerPS->bArmyLockedIn) AutoCommitAIArmy(AttackerPS, AttackerPS->bIsAI ? AttackerBudget : 0);
   AutoCommitAIArmy(DefenderPS, DefenderPS->bIsAI ? DefenderBudget : 0);
 
-  if (AttackerPS && AttackerPS->bIsAI && AttackerPS->bArmyLockedIn) {
+  if (AttackerPS && AttackerPS->bArmyLockedIn) {
     RegisterPlayerLockIn(ResolveBattlePlayerId(AttackerPS));
   }
   if (DefenderPS && DefenderPS->bIsAI && DefenderPS->bArmyLockedIn) {
@@ -1458,8 +1478,6 @@ void ASkald_BattleGameMode::SetupPendingBattle() {
   SetupInProgressToken.Reset();
   LastCompletedSetupSignature = SetupSignature;
   ActiveSetupSignature = 0;
-  GI->PendingBattle = Battle;
-
   TryAdvanceAfterLockIn();
 
   UE_LOG(LogSkaldBattle, Log,
@@ -1948,7 +1966,23 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
         Pawn->SetActorLocation(AdjustedLocation, /*bSweep*/ true, &HitResult);
       }
       Pawn->Stats = Def.Stats;
+      if (bAsAttacker && !GI->PendingBattle.bRevolt) {
+        FSkaldWarrior Record;
+        if (GI->PendingBattle.Marching.IsValidIndex(RosterIndex))
+          Record=GI->PendingBattle.Marching[RosterIndex];
+        else {
+          Record.Identity=FGuid::NewGuid();
+          Record.Profile=Def.Id;
+          Record.Maximum=Record.HP=Def.Stats.Health;
+          Record.Cost=Def.Stats.ArmyCost;
+        }
+        Record.bHurt=false;
+        Record.FirstRoll=Record.Replacement=0;
+        Pawn->Stats.Health=Record.HP;
+        Pawn->CampaignIndex=BattleManager->CompanyReport.Add(Record);
+      }
       Pawn->InitializeMaxHealth(Def.Stats.Health);
+      Pawn->bCampaignDamage=false;
       Pawn->FighterId = Def.Id;
       Pawn->FighterPortrait = Def.Portrait;
       Pawn->Faction = Def.Faction;
@@ -2080,6 +2114,7 @@ void ASkald_BattleGameMode::TryLaunchBattle() {
          AttackerDefs.Num(), DefenderDefs.Num());
 
   GI->GridBattleManager->InitBattle(Attackers, Defenders);
+  GI->GridBattleManager->CompanyReport.Reset();
 
   SpawnFighterSide(AttackerDefs, /*bAsAttacker=*/true);
   SpawnFighterSide(DefenderDefs, /*bAsAttacker=*/false);
@@ -2603,6 +2638,13 @@ bool ASkald_BattleGameMode::ValidateAndRecordSelection(
     return false;
   }
 
+  if (const auto* Instance=GetGameInstance<USkaldGameInstance>()) {
+    if (!Instance->PendingBattle.Marching.IsEmpty() &&
+        ResolveBattlePlayerId(PlayerState)==Instance->PendingBattle.AttackerPlayerID) {
+      OutReason=TEXT("This attacking warband is locked for the turn.");
+      return false;
+    }
+  }
   const int32 Budget = PlayerState->PendingArmyBudget;
   if (SelectedFighters.Num() == 0 && Budget > 0) {
     OutReason = TEXT("No fighters selected");

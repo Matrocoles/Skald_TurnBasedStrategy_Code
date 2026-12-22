@@ -358,6 +358,8 @@ public:
   int32 ReservedKit = 0;
   UPROPERTY(Replicated)
   int32 BattleSlot = 0;
+  int32 CampaignIndex = INDEX_NONE;
+  bool bCampaignDamage = false;
   int32 EffectiveKit() const;
   FFighterStats KitDisplayStats(bool Melee = true) const;
   int32 FateMovement() const;

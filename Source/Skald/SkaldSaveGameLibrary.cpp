@@ -182,6 +182,40 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     if (Seat.Version != 1) continue;
     if (Seat.Turn < 0 || Seat.Turn == MAX_int32 || Seat.EndActions.Num() > SkaldCampaign::BaseActions+1) return false;
     if (Seat.GuildRecipient && !PlayerIds.Contains(Seat.GuildRecipient)) return false;
+    if (!Seat.Warband.IsEmpty() && !Seat.RecoveryId.IsValid()) return false;
+    if (Seat.RecoveryId.IsValid()==Seat.LastBattle.IsEmpty()) return false;
+    if (Seat.bPhysicians && (Seat.Fate()!=16 || Phase!=ETurnPhase::Attack)) return false;
+    TSet<FGuid> Members;
+    TMap<int32,int64> PaidBySite;
+    int32 Carried=0;
+    for (const auto& R : Seat.Warband) {
+      if (!R.Identity.IsValid() || Members.Contains(R.Identity) || R.Profile.IsNone() ||
+          R.Cost<=0 || R.HP<=0 || R.HP>R.Maximum || (R.bStationed && !R.bHold) ||
+          !SkaldRelics::Valid(R.Kit) || (Carried & R.Kit)) return false;
+      Members.Add(R.Identity);
+      Carried |= R.Kit;
+      PaidBySite.FindOrAdd(R.Site)+=R.Cost;
+      const auto* Location=Save.Territories.FindByPredicate([&](const FS_Territory& T){return T.TerritoryID==R.Site;});
+      if (!Location || Location->OwnerPlayerID!=Player.PlayerID) return false;
+      if (Phase==ETurnPhase::Attack && (PaidBySite[R.Site]>Location->ArmyUnits ||
+          (R.Kit & ~Location->Relics.Held))) return false;
+    }
+    TSet<FGuid> Reports;
+    int32 Replacements=0, Dice=0;
+    for (const auto& R : Seat.LastBattle) {
+      if (!R.Identity.IsValid() || Reports.Contains(R.Identity) || R.Profile.IsNone() || R.Cost<=0 ||
+          R.Maximum<=0 || R.HP<0 || R.HP>R.Maximum || R.FirstRoll<0 || R.FirstRoll>10 ||
+          R.Replacement<0 || R.Replacement>10 ||
+          (R.FirstRoll!=0)!=SkaldMarch::Eligible(R.HP,R.Maximum,R.bHurt)) return false;
+      Reports.Add(R.Identity);
+      if (R.FirstRoll) ++Dice;
+      if (R.Replacement && (!R.FirstRoll || Seat.Fate()!=16 || Seat.bPhysicians || ++Replacements>1)) return false;
+      if (Seat.bPhysicians && R.HP>0 && !Seat.Warband.ContainsByPredicate([&](const FSkaldWarrior& M) {
+         return M.Identity==R.Identity && M.HP==R.HP && M.Maximum==R.Maximum &&
+                M.Cost==R.Cost && M.Profile==R.Profile && M.Site==R.Site;
+      })) return false;
+    }
+    if (Seat.bPhysicians && !Dice) return false;
     if (Seat.Fleet.Die==11 && Seat.OrderFate()!=28) return false;
     if (Seat.AmnestySite && (Player.PlayerID!=PendingRollOwner || Seat.AmnestySite!=PendingSite)) return false;
     if (NeedsBoardRoll && Player.PlayerID==PendingRollOwner && !Seat.AmnestySite) return false;
@@ -270,7 +304,7 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
                                     : Save.SavedTurnPlayerID;
     if (PendingRollOwner && (Phase != ETurnPhase::Revolt || ActiveId != PendingRollOwner)) return false;
     for (const auto& Player : Save.Players)
-      if (Player.Campaign.bChoosingRelics && Player.PlayerID != ActiveId) return false;
+      if ((Player.Campaign.bChoosingRelics || Player.Campaign.bPhysicians) && Player.PlayerID != ActiveId) return false;
     if (Phase == ETurnPhase::EndActions) {
       for (const auto& Player : Save.Players) {
         if (Player.PlayerID != ActiveId) continue;

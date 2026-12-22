@@ -4183,6 +4183,7 @@ void AFighterPawn::UpdateHealthDisplay(int32 NewHealth) {
     LastKnownHealth = NewHealth;
     bHasRecordedHealth = true;
   } else if (NewHealth < LastKnownHealth) {
+    if (HasAuthority()) bCampaignDamage = true;
     const int32 Damage = LastKnownHealth - NewHealth;
     const int32 EffectiveMax = FMath::Max(SafeMax, 1);
     const float DamageRatio = static_cast<float>(Damage) /
@@ -4214,6 +4215,7 @@ void AFighterPawn::HandleHealthChanged(int32 NewHealth) {
 
   const bool bHasPreviousHealth = bHasRecordedHealth;
   const bool bDamageTaken = bHasPreviousHealth && NewHealth < LastKnownHealth;
+  if (HasAuthority() && bDamageTaken) bCampaignDamage=true;
 
   if (bDamageTaken && !bHoldHealthDisplay) {
     bHoldHealthDisplay = true;

@@ -1305,6 +1305,12 @@ bool ASkaldAIController::EvaluateBestStrategicAttack(
         }
       }
 
+      if (InPlayerState->Campaign.HasCompany(Source->TerritoryID)) {
+        std::vector<int> Picks;
+        UnitsToSend=SkaldMarch::Select(InPlayerState->Campaign.Warband,Source->TerritoryID,
+            UnitsToSend,Source->bIsCapital ? 10 : 1,Picks,false);
+        if (!UnitsToSend || (bTargetIsCapital && UnitsToSend<20)) continue;
+      }
       if (InPlayerState->Campaign.Version == 1 && !SkaldSea::CanSail(Source,Neighbor,UnitsToSend)) continue;
       if (!SkaldHelpers::MeetsCapitalAttackRequirement(bTargetIsCapital,
                                                        UnitsToSend)) {
@@ -1344,7 +1350,12 @@ bool ASkaldAIController::ExecuteStrategicAttack(AWorldMap *WorldMap,
   if (InPlayerState->Campaign.Version == 1 && !InPlayerState->Campaign.Fleet.Points) {
     for (ATerritory *Port : WorldMap->Territories) {
       if (!Port || Port->OwningPlayer != InPlayerState || !SkaldSea::Boats(Port)) continue;
-      const int32 Send = FMath::Min(Port->MobilePoints(), FMath::Min(MAX_int32/20,SkaldSea::Boats(Port))*20);
+      int32 Send = FMath::Min(Port->MobilePoints(), FMath::Min(MAX_int32/20,SkaldSea::Boats(Port))*20);
+      if (InPlayerState->Campaign.HasCompany(Port->TerritoryID)) {
+        std::vector<int> Picks;
+        Send=SkaldMarch::Select(InPlayerState->Campaign.Warband,Port->TerritoryID,Send,Port->bIsCapital ? 10 : 1,Picks,false);
+        if (!Send) continue;
+      }
       for (ATerritory *Landing : WorldMap->Territories) {
         if (SkaldSea::Between(Port,Landing) != SkaldSea::Route::Ocean ||
             Landing->OwningPlayer == InPlayerState || Landing->ArmyUnits >= Send-4 ||

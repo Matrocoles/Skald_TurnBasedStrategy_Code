@@ -414,6 +414,8 @@ public:
     UFUNCTION(BlueprintCallable, BlueprintPure, Category="Skald|Battle")
     int32 GetDefenderSurvivors();
 
+    // Populated on the server at spawn, finalized once before battle end.
+    TArray<FSkaldWarrior> CompanyReport;
     /** Total army cost of surviving attackers. Equivalent to GetAttackerSurvivors. */
     UFUNCTION(BlueprintCallable, BlueprintPure, Category="Skald|Battle")
     int32 GetAttackerSurvivorCost() const;

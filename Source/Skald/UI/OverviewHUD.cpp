@@ -1,5 +1,7 @@
 #include "UI/SkaldMainHUDWidget.h"
 #include "FateCatalogue.h"
+#include "FighterDataLibrary.h"
+#include "Components/ProgressBar.h"
 #include "Components/Image.h"
 #include "Components/AudioComponent.h"
 #include "Kismet/GameplayStatics.h"
@@ -311,6 +313,31 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   FateToggle=Seal;
   FateToggle->SetVisibility(Hidden);
   auto* CardFrame=Panel(364,FateRows);
+  auto* Banner=WidgetTree->ConstructWidget<USkaldCouncilButton>();
+  Banner->Host=this;
+  Banner->Command=-110;
+  Banner->OnClicked.AddDynamic(Banner,&USkaldCouncilButton::ChooseOrder);
+  Banner->SetBackgroundColor(FLinearColor(.14f,.066f,.026f));
+  auto* Muster=WidgetTree->ConstructWidget<UTextBlock>();
+  Style(Muster,16,Gold,230);
+  Muster->SetText(FText::FromString(TEXT("Warbands")));
+  CastChecked<UButtonSlot>(Banner->AddChild(Muster))->SetPadding(FMargin(14,9));
+  Dock(WidgetTree,OverviewLayer,Banner,.75f,1,.58f,.76f,HAlign_Right,VAlign_Bottom);
+  CompanyToggle=Banner;
+  CompanyToggle->SetVisibility(Hidden);
+  CompanyLayer=WidgetTree->ConstructWidget<UCanvasPanel>();
+  auto* Surface=OverviewLayer->AddChildToCanvas(CompanyLayer);
+  Surface->SetAnchors(FAnchors(0,0,1,1));
+  Surface->SetOffsets(FMargin(0));
+  Surface->SetZOrder(60);
+  auto* Curtain=WidgetTree->ConstructWidget<UButton>();
+  Curtain->SetBackgroundColor(FLinearColor(0,0,0,.54f));
+  auto* Screen=CompanyLayer->AddChildToCanvas(Curtain);
+  Screen->SetAnchors(FAnchors(0,0,1,1));
+  Screen->SetOffsets(FMargin(0));
+  auto* RollFrame=Panel(505,CompanyRows);
+  Dock(WidgetTree,CompanyLayer,RollFrame,.06f,.94f,.04f,.96f,HAlign_Center,VAlign_Center);
+  CompanyLayer->SetVisibility(Hidden);
   FatePanel=Dock(WidgetTree,OverviewLayer,CardFrame,.24f,.74f,.075f,.79f,HAlign_Center,VAlign_Center);
   UWidgetLayoutLibrary::SlotAsCanvasSlot(FatePanel)->SetZOrder(25);
   FatePanel->SetVisibility(Hidden);
@@ -436,6 +463,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
   auto *PC = GetOwningPlayer();
   if (!PC || !GetWorld() || GetWorld()->bIsTearingDown) return;
   TickFate(Seconds);
+  TickCompany(Seconds);
   if (ActivityRemaining > 0.f) {
     ActivityRemaining -= Seconds;
     if (ActivityRemaining <= 0.f) {
@@ -724,6 +752,23 @@ void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
   if (!CouncilLayer) return;
   auto *Controller = Cast<ASkaldPlayerController>(GetOwningPlayer());
   auto *Seat = Controller ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (Command<=-110 && Command>=-116) {
+    if (!Seat || !Controller) return;
+    const auto& Book=Seat->Campaign;
+    if (Book.RecoveryId!=ShownCompany) return;
+    if (Command==-110) bCompanyOpen=!bCompanyOpen;
+    if (Command==-111) --CompanyPage;
+    if (Command==-112) ++CompanyPage;
+    if (Command==-113 && !Book.bPhysicians) { bCompanyReport=!bCompanyReport; CompanyPage=0; }
+    if (Command==-114 && Book.bPhysicians)
+      Controller->ServerWarbandOrder(ShownCompany,ShownMember,true,false);
+    if (Command==-115 && Book.bPhysicians)
+      Controller->ServerWarbandOrder(ShownCompany,FGuid(),true,false);
+    if (Command==-116 && !Book.bPhysicians)
+      Controller->ServerWarbandOrder(ShownCompany,ShownMember,false,!bShownHold);
+    bCompanyDirty=true;
+    return;
+  }
   if (Command<=-101 && Command>=-105) {
     if (!Seat) return;
     const auto& Chronicle=Seat->Campaign;
@@ -1329,5 +1374,142 @@ void USkaldMainHUDWidget::TickFate(float Seconds) {
     if (Index>0) Option(-102,TEXT("Earlier round"));
     if (FatePage) Option(-103,TEXT("Later round"));
     Option(-101,TEXT("Close chronicle"));
+  }
+}
+
+void USkaldMainHUDWidget::TickCompany(float Seconds) {
+  using namespace SkaldOverview;
+  auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer());
+  const auto* Side=PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (!CompanyLayer || !CompanyToggle) return;
+  if (!Side || !Side->Campaign.RecoveryId.IsValid() || CurrentPhase!=ETurnPhase::Attack ||
+      CurrentPlayerID!=Side->GetStablePlayerId() || PC->HasCompanyReportOverlay() ||
+      HasTroopDialog() || (CouncilLayer && CouncilLayer->IsVisible()) ||
+      (GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()))) {
+    CompanyLayer->SetVisibility(Hidden);
+    CompanyToggle->SetVisibility(Hidden);
+    return;
+  }
+  const auto& Book=Side->Campaign;
+  if (ShownCompany!=Book.RecoveryId) {
+    ShownCompany=Book.RecoveryId;
+    bCompanyOpen=false;
+    bCompanyReport=true;
+    bCompanyDirty=true;
+    CompanyPage=0;
+    AddOverviewEvent(TEXT("Battle settled    /    Review Warbands"),Gold);
+  }
+  if (Book.bPhysicians) {
+    if (!bCompanyOpen) {
+      const int32 Eligible=Book.LastBattle.IndexOfByPredicate([](const FSkaldWarrior& R){return R.FirstRoll!=0;});
+      if (Eligible!=INDEX_NONE) CompanyPage=Eligible;
+    }
+    bCompanyOpen=true;
+    bCompanyReport=true;
+  }
+  CompanyToggle->SetVisibility(bCompanyOpen ? Hidden : ESlateVisibility::Visible);
+  CompanyLayer->SetVisibility(bCompanyOpen ? ChildrenOnly : Hidden);
+  if (!bCompanyOpen) return;
+  const auto& List=bCompanyReport ? Book.LastBattle : Book.Warband;
+  if (List.IsEmpty()) { bCompanyOpen=false; return; }
+  CompanyPage=(CompanyPage+List.Num())%List.Num();
+  const auto& Row=List[CompanyPage];
+  if (!bCompanyDirty && ShownMember==Row.Identity && bShownHold==Row.bHold && bShownDecision==Book.bPhysicians) {
+    if (CompanyHealth && CompanyTime<1.f) {
+      CompanyTime=FMath::Min(1.f,CompanyTime+Seconds*2.f);
+      CompanyHealth->SetPercent(FMath::InterpEaseOut(CompanyFrom,CompanyTo,CompanyTime,2.f));
+    }
+    return;
+  }
+  ShownMember=Row.Identity;
+  bShownDecision=Book.bPhysicians;
+  bShownHold=Row.bHold;
+  bCompanyDirty=false;
+  CompanyRows->ClearChildren();
+  auto Line=[&](const FString& Value,int32 Points,FLinearColor Ink) {
+    LineFor(WidgetTree,CompanyRows,Value,Points,Ink,490);
+  };
+  auto Order=[&](int32 Code,const FString& Label) {
+    auto* Action=WidgetTree->ConstructWidget<USkaldCouncilButton>();
+    Action->Command=Code;
+    Action->Host=this;
+    Action->OnClicked.AddDynamic(Action,&USkaldCouncilButton::ChooseOrder);
+    Action->SetBackgroundColor(FLinearColor(.15f,.076f,.038f));
+    auto* Caption=WidgetTree->ConstructWidget<UTextBlock>();
+    Style(Caption,15,Gold,460);
+    Caption->SetText(FText::FromString(Label));
+    CastChecked<UButtonSlot>(Action->AddChild(Caption))->SetPadding(FMargin(6,7));
+    CompanyRows->AddChildToVerticalBox(Action)->SetPadding(FMargin(8,2));
+  };
+  Line(Book.bPhysicians ? TEXT("THE FIELD PHYSICIANS") :
+       bCompanyReport ? TEXT("WARBAND RECOVERY") : TEXT("MARCHING ORDERS"),21,Gold);
+  const auto* Site=OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(Row.Site) : nullptr;
+  int32 Living=0,Fallen=0,Ready=0;
+  for (const auto& Member : List) {
+    if (!bCompanyReport && Member.Site!=Row.Site) continue;
+    if (Member.HP) Living+=Member.Cost;
+    else Fallen+=Member.Cost;
+    if (Member.HP && !Member.bHold) Ready+=Member.Cost;
+  }
+  Line(FString::Printf(TEXT("%s    /    %d points    /    %d %s"),
+    Site ? *Site->TerritoryName : TEXT("Battlefield"),Living,bCompanyReport ? Fallen : Ready,
+    bCompanyReport ? TEXT("lost") : TEXT("available before garrison")),15,Ivory);
+  const auto Profiles=UFighterDataLibrary::GetFightersForFaction(PC,Side->Faction);
+  for (const auto& Def : Profiles) if (Def.Id==Row.Profile) {
+    if (auto* Texture=Def.Portrait.LoadSynchronous()) {
+      auto* Medallion=WidgetTree->ConstructWidget<UImage>();
+      FSlateBrush Icon;
+      Icon.SetResourceObject(Texture);
+      Icon.ImageSize=FVector2D(86,86);
+      Icon.DrawAs=ESlateBrushDrawType::Image;
+      Medallion->SetBrush(Icon);
+      CompanyRows->AddChildToVerticalBox(Medallion)->SetHorizontalAlignment(HAlign_Center);
+    }
+    break;
+  }
+  Line(FString::Printf(TEXT("%s   /   %s   /   Cost %d"),*FName::NameToDisplayString(Row.Profile.ToString(),false),
+      *Row.Identity.ToString().Left(5),Row.Cost),17,Ivory);
+  const int32 Die=Row.Replacement ? Row.Replacement : Row.FirstRoll;
+  const int32 End=bCompanyReport && !Book.bPhysicians ? SkaldMarch::Recover(Row.HP,Row.Maximum,Die) : Row.HP;
+  CompanyFrom=float(Row.HP)/FMath::Max(1,Row.Maximum);
+  CompanyTo=float(End)/FMath::Max(1,Row.Maximum);
+  CompanyTime=0.f;
+  CompanyHealth=WidgetTree->ConstructWidget<UProgressBar>();
+  CompanyHealth->SetFillColorAndOpacity(FLinearColor(.65f,.08f,.04f));
+  CompanyHealth->SetPercent(CompanyFrom);
+  auto* Track=WidgetTree->ConstructWidget<USizeBox>();
+  Track->SetHeightOverride(15);
+  Track->SetContent(CompanyHealth);
+  CompanyRows->AddChildToVerticalBox(Track)->SetPadding(FMargin(35,6));
+  Line(Row.HP ? FString::Printf(TEXT("%d / %d HP"),End,Row.Maximum) : FString(TEXT("FALLEN")),18,Row.HP ? Ivory : Loss);
+  if (Row.Kit) Line(SkaldRelics::TitleFor(Row.Kit),14,Gold);
+  if (bCompanyReport && Site && Site->OwningPlayer==Side) {
+    int32 Unassigned=Site->Relics.Held;
+    for (const auto& Carrier : Book.Warband) if (Carrier.Site==Row.Site) Unassigned &= ~Carrier.Kit;
+    if (Unassigned) Line(FString(TEXT("At holding   /   "))+SkaldRelics::TitleFor(Unassigned),14,Gold);
+  }
+  if (bCompanyReport) {
+    if (Die) {
+      FString Roll=FString::Printf(TEXT("D10   %d"),Row.FirstRoll);
+      if (Row.Replacement) Roll+=FString::Printf(TEXT("    /    Replacement   %d"),Row.Replacement);
+      Line(Roll+FString::Printf(TEXT("    /    +%d HP%s"),SkaldMarch::Recover(Row.HP,Row.Maximum,Die)-Row.HP,
+           Book.bPhysicians ? TEXT(" pending") : TEXT("")),16,Gain);
+    } else Line(Row.HP ? TEXT("No recovery roll needed") : TEXT("Cost removed from the army"),14,Gold);
+  } else {
+    Line(TEXT("Hold fighters here to exclude them from the next attack. Leave 10 points at a capital or 1 elsewhere."),14,Ivory);
+    if (Row.bStationed) Line(TEXT("Stationed until end of turn"),15,Gold);
+    else Order(-116,Row.bHold ? TEXT("Return to marching force") : TEXT("Hold at this territory"));
+  }
+  if (List.Num()>1) {
+    Order(-111,TEXT("Previous fighter"));
+    Order(-112,FString::Printf(TEXT("Next fighter    /    %d of %d"),CompanyPage+1,List.Num()));
+  }
+  if (Book.bPhysicians) {
+    Line(TEXT("Reroll one die or keep all rolls. The new result is final."),14,Ivory);
+    if (Row.FirstRoll) Order(-114,TEXT("Reroll this fighter's D10"));
+    Order(-115,TEXT("Keep all rolls"));
+  } else {
+    if (!Book.Warband.IsEmpty()) Order(-113,bCompanyReport ? TEXT("Marching orders") : TEXT("Last battle"));
+    Order(-110,TEXT("Return to campaign"));
   }
 }

@@ -714,6 +714,26 @@ protected:
   float FateTimer = 0.f;
   bool bFatePinned = false;
   void TickFate(float Seconds);
+  UPROPERTY(Transient)
+  UButton* CompanyToggle=nullptr;
+  UPROPERTY(Transient)
+  class UCanvasPanel* CompanyLayer=nullptr;
+  UPROPERTY(Transient)
+  class UVerticalBox* CompanyRows=nullptr;
+  UPROPERTY(Transient)
+  class UProgressBar* CompanyHealth=nullptr;
+  FGuid ShownCompany;
+  FGuid ShownMember;
+  int32 CompanyPage=0;
+  bool bCompanyOpen=false;
+  bool bCompanyReport=true;
+  bool bCompanyDirty=true;
+  bool bShownHold=false;
+  bool bShownDecision=false;
+  float CompanyFrom=0.f;
+  float CompanyTo=0.f;
+  float CompanyTime=0.f;
+  void TickCompany(float Seconds);
   bool bChartOpen = false;
   bool bConfirmScuttle = false;
   int32 SailingPoints = 1;

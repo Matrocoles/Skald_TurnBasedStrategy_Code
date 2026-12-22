@@ -1921,6 +1921,12 @@ void UGridBattleManager::EndBattle()
     AttackerSurvivorArmyCost = 0;
     DefenderSurvivorArmyCost = 0;
     int32 GuardSurvivors = 0;
+    TArray<int32> EntryHealth;
+    for (auto& Row : CompanyReport) {
+        EntryHealth.Add(Row.HP);
+        Row.HP=0;
+        Row.Kit=0;
+    }
 
     for (AFighterPawn* Fighter : InitiativeOrder)
     {
@@ -1930,6 +1936,12 @@ void UGridBattleManager::EndBattle()
             {
                 ++AttackerSurvivorUnitCount;
                 AttackerSurvivorArmyCost += Fighter->Stats.ArmyCost;
+                if (CompanyReport.IsValidIndex(Fighter->CampaignIndex)) {
+                    auto& Row=CompanyReport[Fighter->CampaignIndex];
+                    Row.HP=FMath::Clamp(int32(Fighter->Stats.Health),1,Row.Maximum);
+                    Row.Kit=Fighter->CarriedKit;
+                    Row.bHurt=Fighter->bCampaignDamage || Row.HP<EntryHealth[Fighter->CampaignIndex];
+                }
             }
             else
             {

@@ -877,6 +877,9 @@ public:
   void ServerResolveRevolt(int32 Site, int32 Turn, ESkaldFaction Choice);
   UFUNCTION(Server, Reliable)
   void ServerAmnesty(int32 SiteId, int32 Turn, bool bReroll);
+  bool HasCompanyReportOverlay() const;
+  UFUNCTION(Server, Reliable)
+  void ServerWarbandOrder(FGuid ReportId, FGuid FighterKey, bool bRecovery, bool bHold);
   UFUNCTION(Server, Reliable)
   void ServerSearchArtifact(int32 SiteId, int32 Turn, int32 ExpectedActions);
   UFUNCTION(Server, Reliable)
