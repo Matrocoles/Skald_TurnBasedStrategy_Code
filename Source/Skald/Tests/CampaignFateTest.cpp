@@ -38,7 +38,15 @@ bool FSkaldFateOrdersTest::RunTest(const FString&) {
     SkaldCampaign::BeginTurn(Seat,[](SkaldCampaign::OpeningStep){});
     TestEqual(TEXT("New search budget"),Seat.LeftFor(Kind::Search),4);
     TestEqual(TEXT("Unchanged movement budget"),Seat.LeftFor(Kind::Move),3);
-    for (int32 I=1; I<=30; ++I) TestTrue(TEXT("Named Fate"),*SkaldFate::Lookup(I).Name!=0);
+    for (int32 I=1; I<=30; ++I) {
+        TestTrue(TEXT("Named Fate"),*SkaldFate::Lookup(I).Name!=0);
+        const FBox2f UV=SkaldFate::ArtworkUV(I);
+        const int32 Column=(I-1)%5, Row=(I-1)/5;
+        TestEqual(TEXT("Atlas left pixel"),FMath::RoundToInt(UV.Min.X*1145.f),Column*229+2);
+        TestEqual(TEXT("Atlas top pixel"),FMath::RoundToInt(UV.Min.Y*1374.f),Row*229+2);
+        TestEqual(TEXT("Atlas right pixel"),FMath::RoundToInt(UV.Max.X*1145.f),(Column+1)*229-2);
+        TestEqual(TEXT("Atlas bottom pixel"),FMath::RoundToInt(UV.Max.Y*1374.f),(Row+1)*229-2);
+    }
     return true;
 }
 

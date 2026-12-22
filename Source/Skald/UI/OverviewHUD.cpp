@@ -315,7 +315,14 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   UWidgetLayoutLibrary::SlotAsCanvasSlot(FatePanel)->SetZOrder(25);
   FatePanel->SetVisibility(Hidden);
   const FString AtlasPath=FPaths::ProjectContentDir() / TEXT("SkaldHUD/FateAtlas.png");
-  if (FPaths::FileExists(AtlasPath)) FateArtwork=FImageUtils::ImportFileAsTexture2D(AtlasPath);
+  if (FPaths::FileExists(AtlasPath)) {
+    auto* Atlas = FImageUtils::ImportFileAsTexture2D(AtlasPath);
+    if (Atlas && Atlas->GetSizeX() == SkaldFate::AtlasWidth && Atlas->GetSizeY() == SkaldFate::AtlasHeight) {
+      FateArtwork = Atlas;
+    } else {
+      UE_LOG(LogTemp, Warning, TEXT("[Fate] Artwork unavailable or invalid dimensions; using text chronicle"));
+    }
+  }
   auto *Full = OverviewLayer->AddChildToCanvas(CouncilLayer);
   Full->SetAnchors(FAnchors(0,0,1,1));
   Full->SetOffsets(FMargin(0));
@@ -1279,12 +1286,19 @@ void USkaldMainHUDWidget::TickFate(float Seconds) {
     auto* Art=WidgetTree->ConstructWidget<UImage>();
     FSlateBrush Brush;
     Brush.SetResourceObject(FateArtwork);
-    Brush.ImageSize=FVector2D(190,190);
+    Brush.ImageSize=FVector2D(220,220);
     Brush.DrawAs=ESlateBrushDrawType::Image;
-    const FVector2f Origin(float((Id-1)%5)/5.f,float((Id-1)/5)/6.f);
-    Brush.SetUVRegion(FBox2f(Origin+FVector2f(.002f,.002f),Origin+FVector2f(.198f,1.f/6.f-.002f)));
+    Brush.SetUVRegion(SkaldFate::ArtworkUV(Id));
     Art->SetBrush(Brush);
-    FateRows->AddChildToVerticalBox(Art)->SetHorizontalAlignment(HAlign_Center);
+    Art->SetVisibility(Passive);
+    auto* Mount = WidgetTree->ConstructWidget<UBorder>();
+    Mount->SetBrushColor(FLinearColor(.40f,.24f,.10f));
+    Mount->SetPadding(FMargin(2.f));
+    Mount->SetVisibility(Passive);
+    Mount->AddChild(Art);
+    auto* ArtSlot = FateRows->AddChildToVerticalBox(Mount);
+    ArtSlot->SetHorizontalAlignment(HAlign_Center);
+    ArtSlot->SetPadding(FMargin(0.f,4.f));
   }
   LineFor(WidgetTree,FateRows,Face.Name,21,Gold,358);
   if (FatePage) LineFor(WidgetTree,FateRows,TEXT("Past event / no longer active"),14,Gold,350);

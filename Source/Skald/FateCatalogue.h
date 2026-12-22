@@ -3,6 +3,24 @@
 
 // The Fates of Skald, Volume II 4.1. Names and effects follow printed order.
 namespace SkaldFate {
+constexpr int32 AtlasColumns = 5;
+constexpr int32 AtlasRows = 6;
+constexpr int32 AtlasCellPixels = 229;
+constexpr int32 AtlasWidth = AtlasColumns * AtlasCellPixels;
+constexpr int32 AtlasHeight = AtlasRows * AtlasCellPixels;
+
+inline FBox2f ArtworkUV(int32 Id) {
+    // Two source pixels on each edge exclude the printed grid divider and
+    // prevent filtering from sampling a neighbouring card.
+    const int32 Column = (Id - 1) % AtlasColumns;
+    const int32 Row = (Id - 1) / AtlasColumns;
+    const FVector2f Min(float(Column * AtlasCellPixels + 2) / AtlasWidth,
+                        float(Row * AtlasCellPixels + 2) / AtlasHeight);
+    const FVector2f Max(float((Column + 1) * AtlasCellPixels - 2) / AtlasWidth,
+                        float((Row + 1) * AtlasCellPixels - 2) / AtlasHeight);
+    return FBox2f(Min, Max);
+}
+
 struct Face { const TCHAR* Name; const TCHAR* Category; const TCHAR* Rule; bool Reference; };
 inline const Face& Lookup(int Id) {
     static const Face Cards[] = {

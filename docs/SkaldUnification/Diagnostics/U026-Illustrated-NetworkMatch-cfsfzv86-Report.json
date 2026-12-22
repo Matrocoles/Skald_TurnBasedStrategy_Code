@@ -1,0 +1,141 @@
+{
+  "passed": true,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-cfsfzv86",
+  "runtime_seconds": 157.71402000030503,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 360,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 19292,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 16544,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": "2560x1080",
+  "capture_tactical": null,
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "CampaignTurnsComplete": true
+  },
+  "observation": {
+    "auto_deploy": [
+      [
+        "256",
+        "64"
+      ],
+      [
+        "257",
+        "64"
+      ]
+    ],
+    "tabletop": {
+      "batches": 28,
+      "opener": 257,
+      "reverse_choices": true
+    },
+    "engineering": [
+      "256:15:0:1",
+      "256:24:9:1",
+      "257:11:9:1",
+      "257:6:0:1"
+    ],
+    "council_captures": [
+      "Host-Council-Open.png",
+      "Host-Council-Next.png",
+      "Host-Council-Selected.png",
+      "Host-Council-BaggageZero.png",
+      "Host-Council-BaggageLoaded.png",
+      "Host-Council-FateReveal.png",
+      "Host-Council-FateChronicle.png",
+      "Host-Council-FateEarlier.png",
+      "Host-Council-FateLater.png",
+      "Client-Council-Open.png",
+      "Client-Council-Next.png",
+      "Client-Council-Selected.png",
+      "Client-Council-BaggageZero.png",
+      "Client-Council-BaggageLoaded.png",
+      "Client-Council-FateReveal.png",
+      "Client-Council-FateChronicle.png",
+      "Client-Council-FateEarlier.png",
+      "Client-Council-FateLater.png"
+    ],
+    "campaign_turns": {
+      "turn_order": [
+        [
+          257,
+          1
+        ],
+        [
+          256,
+          1
+        ],
+        [
+          257,
+          2
+        ],
+        [
+          256,
+          2
+        ],
+        [
+          257,
+          3
+        ]
+      ],
+      "rounds_completed": 2,
+      "legal_fortifications_per_seat": 4,
+      "locked_arrival_rejected": true,
+      "fourth_action_rejected": true,
+      "out_of_turn_rejected": true,
+      "invalid_amount_rejected": true,
+      "disconnected_route_probes": 2,
+      "grants": {
+        "256": [
+          7,
+          5
+        ],
+        "257": [
+          7,
+          5
+        ]
+      },
+      "final_armies": {
+        "256": 132,
+        "257": 132
+      },
+      "final_state": "Active=257 Turn=5 Order=257,256 Players=256:0:0:0:1,257:0:7:0:2 Territories=10:257:6:0:0:0,11:257:16:1:0:0,12:256:6:0:0:0,13:257:6:0:0:0,14:256:1:0:0:0,15:256:7:0:0:0,17:257:6:0:0:0,18:256:15:1:0:0,19:257:6:0:0:0,1:257:6:0:0:0,20:257:6:0:0:0,21:256:6:0:0:0,22:257:6:0:0:0,23:256:1:0:0:0,24:256:16:1:0:0,25:256:6:0:0:0,26:257:6:0:0:0,27:256:6:0:0:0,28:256:6:0:0:0,29:257:1:0:0:0,2:257:6:0:0:0,30:257:6:0:0:0,31:257:13:1:0:0,32:256:6:0:0:0,33:256:6:0:0:0,34:257:5:0:0:0,35:257:1:0:0:0,36:257:6:0:0:0,37:256:6:0:0:0,38:256:5:0:0:0,39:257:1:0:0:0,3:256:5:0:0:0,40:257:15:1:0:0,41:256:1:0:0:0,42:256:1:0:0:0,43:256:18:1:0:0,4:257:7:0:0:0,5:257:1:0:0:0,6:257:6:0:0:0,7:256:1:0:0:0,8:256:7:0:0:0,9:256:6:0:0:0"
+    },
+    "fate": {
+      "round_one": 0,
+      "round_two": 5
+    }
+  },
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

@@ -1,5 +1,9 @@
 # Selected diagnostics
 
+## U02.6 illustrated Fate evidence
+
+See [illustrated validation](../U02-6-Illustrated-Validation.md). `U026-Illustrated-` text reports include the final 89-test regression, both initial and final host/client illustrated resolutions, missing-file fallback, actual UFS staging and extracted PNG checksum. Binary artwork and screenshots remain local.
+
 ## U02.6 evidence (22 December 2026)
 
 See [U02.6 validation](../U02-6-Validation.md). `U026-` reports include initial compilation and test-fixture failures, final 89 Unreal tests, rendered campaign Fate and history interaction, audio component startup, natural battle/return under emulation, and standalone saved Fate restoration and fresh-match cleanup. Screenshots, local saves, personal configuration and binary assets remain local.

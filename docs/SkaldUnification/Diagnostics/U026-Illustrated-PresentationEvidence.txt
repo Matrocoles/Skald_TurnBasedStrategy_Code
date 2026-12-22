@@ -1,0 +1,92 @@
+Artwork SHA256: f9e85b1bfe8a682538e72fccb4df3640159428d0569f83fb97495f86bf4ae51c
+Image 1145x1374 RGB; 30 cells 229x229; 225x225 inner crops; row-major ID order.
+UE Win64 Development editor and game receipts: $(ProjectDir)/Content/SkaldHUD/FateAtlas.png, UFS.
+UAT BuildCookRun -skipbuild -skipcook -stage -pak -iostore: exit 0, staged manifest path Skald/Content/SkaldHUD/FateAtlas.png.
+UnrealPak list: original asset entry, Oodle compression, compressed size 3634577 bytes.
+UnrealPak extraction: SHA256 f9e85b1bfe8a682538e72fccb4df3640159428d0569f83fb97495f86bf4ae51c.
+Existing cooked data reused, staging-only certification.
+NetworkMatch-zpxw8szz
+  Client-Council-FateChronicle.png 1600x900
+  Client-Council-FateEarlier.png 1600x900
+  Client-Council-FateLater.png 1600x900
+  Client-Council-FateReveal.png 1600x900
+  Host-Council-FateChronicle.png 1600x900
+  Host-Council-FateEarlier.png 1600x900
+  Host-Council-FateLater.png 1600x900
+  Host-Council-FateReveal.png 1600x900
+Host [2026.12.22-16.59.27:027][287]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Host [2026.12.22-16.59.33:342][756]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Host [2026.12.22-16.59.40:764][512]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=4 Draws=1
+Host [2026.12.22-16.59.50:333][ 28]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+Client [2026.12.22-16.59.22:223][634]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Client [2026.12.22-16.59.33:141][478]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Client [2026.12.22-16.59.33:141][478]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=4 Draws=1
+Client [2026.12.22-16.59.50:180][790]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+NetworkMatch-k881szpb
+  Client-Council-FateChronicle.png 2560x1080
+  Client-Council-FateEarlier.png 2560x1080
+  Client-Council-FateLater.png 2560x1080
+  Client-Council-FateReveal.png 2560x1080
+  Host-Council-FateChronicle.png 2560x1080
+  Host-Council-FateEarlier.png 2560x1080
+  Host-Council-FateLater.png 2560x1080
+  Host-Council-FateReveal.png 2560x1080
+Host [2026.12.22-17.01.18:500][342]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Host [2026.12.22-17.01.25:724][836]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Host [2026.12.22-17.01.36:158][948]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=5 Draws=1
+Host [2026.12.22-17.01.48:376][448]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+Client [2026.12.22-17.01.13:757][622]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Client [2026.12.22-17.01.25:270][414]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Client [2026.12.22-17.01.25:270][414]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=5 Draws=1
+Client [2026.12.22-17.01.48:311][ 43]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+NetworkMatch-7f1lgj0a
+  Client-Council-FateChronicle.png 1600x900
+  Client-Council-FateEarlier.png 1600x900
+  Client-Council-FateLater.png 1600x900
+  Client-Council-FateReveal.png 1600x900
+  Host-Council-FateChronicle.png 1600x900
+  Host-Council-FateEarlier.png 1600x900
+  Host-Council-FateLater.png 1600x900
+  Host-Council-FateReveal.png 1600x900
+Host [2026.12.22-17.09.09:248][431]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Host [2026.12.22-17.09.20:133][249]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Host [2026.12.22-17.09.20:133][249]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=25 Draws=1
+Host [2026.12.22-17.09.37:305][526]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+Client [2026.12.22-17.09.13:938][158]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Client [2026.12.22-17.09.20:098][607]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Client [2026.12.22-17.09.27:805][391]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=25 Draws=1
+Client [2026.12.22-17.09.37:396][915]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+NetworkMatch-cfsfzv86
+  Client-Council-FateChronicle.png 2560x1080
+  Client-Council-FateEarlier.png 2560x1080
+  Client-Council-FateLater.png 2560x1080
+  Client-Council-FateReveal.png 2560x1080
+  Host-Council-FateChronicle.png 2560x1080
+  Host-Council-FateEarlier.png 2560x1080
+  Host-Council-FateLater.png 2560x1080
+  Host-Council-FateReveal.png 2560x1080
+Host [2026.12.22-17.11.31:493][557]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Host [2026.12.22-17.11.39:190][857]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Host [2026.12.22-17.11.55:529][710]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=5 Draws=1
+Host [2026.12.22-17.12.08:536][206]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+Client [2026.12.22-17.11.26:783][550]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Client [2026.12.22-17.11.39:089][532]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Client [2026.12.22-17.11.39:090][532]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=5 Draws=1
+Client [2026.12.22-17.12.08:490][131]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+NetworkMatch-xoer0otq
+  Client-Council-FateChronicle.png 1600x900
+  Client-Council-FateEarlier.png 1600x900
+  Client-Council-FateLater.png 1600x900
+  Client-Council-FateReveal.png 1600x900
+  Host-Council-FateChronicle.png 1600x900
+  Host-Council-FateEarlier.png 1600x900
+  Host-Council-FateLater.png 1600x900
+  Host-Council-FateReveal.png 1600x900
+Host [2026.12.22-17.48.17:158][345]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Host [2026.12.22-17.48.23:446][835]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Host [2026.12.22-17.48.30:865][621]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=4 Draws=1
+Host [2026.12.22-17.48.40:195][147]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+Client [2026.12.22-17.48.12:363][118]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Client [2026.12.22-17.48.23:227][978]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Client [2026.12.22-17.48.23:228][978]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=4 Draws=1
+Client [2026.12.22-17.48.40:167][318]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified

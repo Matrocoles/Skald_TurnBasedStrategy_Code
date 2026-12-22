@@ -33,3 +33,5 @@ Portable C++ and Python checks ran in the development workspace. Unreal, packagi
 ## Local integration evidence
 
 See [U02.6 validation](U02-6-Validation.md) for the verified editor build, regression counts, rendered interfaces, campaign and natural combat outcomes, save restoration and remaining artwork and tabletop discrepancies.
+
+The [illustrated integration follow-up](U02-6-Illustrated-Validation.md) verifies the installed PNG, all card mappings, rendered illustrations, fallback and packaged asset integrity.
