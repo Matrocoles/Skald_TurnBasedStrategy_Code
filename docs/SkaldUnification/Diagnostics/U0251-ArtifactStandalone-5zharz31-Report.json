@@ -1,0 +1,18 @@
+{
+  "fixture": "NetworkMatch-3ojw4g4d",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "BattleSave",
+      "pid": 20000,
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "mode": "BattleRestore",
+      "pid": 11856,
+      "exit_code": 0,
+      "passed": true
+    }
+  ]
+}

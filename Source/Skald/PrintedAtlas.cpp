@@ -93,7 +93,7 @@ bool AWorldMap::ApplyPrintedAtlas() {
     Ordered[I] = Site;
   }
   auto *Surface = SkaldPrint::FindSurface(this);
-  auto *Mesh = Surface ? Surface->GetStaticMesh() : nullptr;
+  UStaticMesh *Mesh = Surface ? Surface->GetStaticMesh() : nullptr;
   if (!Mesh) {
     UE_LOG(LogTemp, Warning, TEXT("[PrintedAtlas] No unique map surface. Tag the map plane actor SkaldAtlas."));
     return false;
@@ -112,8 +112,9 @@ bool AWorldMap::ApplyPrintedAtlas() {
   FVector Normal = FVector::CrossProduct(U,V).GetSafeNormal();
   if (Normal.Z < 0.) Normal *= -1.;
   if (Normal.Z < .95 || U.ContainsNaN() || V.ContainsNaN()) return false;
-  UE_LOG(LogTemp, Display, TEXT("[PrintedAtlas] %s 42 anchors via %s. U=%s V=%s"),
-      *Surface->GetPathName(), Measured ? TEXT("UV0") : TEXT("XY bounds"), *U.ToString(), *V.ToString());
+  UE_LOG(LogTemp, Display, TEXT("[PrintedAtlas] %s 42 anchors via %s. Corner=%s U=%s V=%s"),
+      *Surface->GetPathName(), Measured ? TEXT("UV0") : TEXT("XY bounds"),
+      *Transform.TransformPosition(Frame.Corner).ToString(), *U.ToString(), *V.ToString());
   bool bAllPlaced = true;
   for (int32 I=0; I<Territories.Num(); ++I) {
     auto *Site = Ordered[I];

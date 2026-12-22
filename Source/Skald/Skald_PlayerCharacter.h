@@ -261,6 +261,10 @@ protected:
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Overview")
         float OverviewMaxZoom = 3200.f;
 
+        /** Allow the full printed board to fit above the command tray. */
+        UPROPERTY(EditAnywhere, Category="Camera|Overview")
+        float PrintedAtlasMaxZoom = 6000.f;
+
         /** Amount applied to the overview zoom each time the mouse wheel turns. */
         UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Camera|Overview")
         float OverviewZoomStep = 180.f;
@@ -361,6 +365,7 @@ private:
 	/** Update the strategic overview camera each frame. */
         void UpdateOverviewCamera(float DeltaTime);
         void InitializeOverviewCamera();
+        float GetOverviewZoomLimit() const;
         FVector ComputeOverviewPivotLocation() const;
         void RefreshOverviewPivot();
         bool ShouldProcessBattleMouseInput() const;

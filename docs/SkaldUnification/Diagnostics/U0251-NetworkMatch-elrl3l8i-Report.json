@@ -1,0 +1,43 @@
+{
+  "passed": false,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Test infrastructure failure",
+  "run_id": "NetworkMatch-elrl3l8i",
+  "runtime_seconds": 67.64870990021154,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 300,
+    "idle": 120
+  },
+  "processes": [],
+  "five_battles": false,
+  "rules_only": true,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "capture_tactical": null,
+  "failure": "Command '['<engine>/Engine\\\\Binaries\\\\ThirdParty\\\\DotNet\\\\8.0.300\\\\win-x64\\\\dotnet.exe', '<engine>/Engine\\\\Binaries\\\\DotNET\\\\UnrealBuildTool\\\\UnrealBuildTool.dll', 'SkaldEditor', 'Win64', 'Development', '-Project=<project>/Skald.uproject', '-NoXGE', '-NoUBTMakefiles', '-MaxParallelActions=4', '-Log=<project>/Saved\\\\Diagnostics\\\\NetworkMatch-elrl3l8i\\\\Build.log']' returned non-zero exit status 6.",
+  "checkpoints": {
+    "LobbyReady": false,
+    "MatchIdentity": false,
+    "TerritoryIds": false,
+    "PlacementEnded": false,
+    "BattlePreparation": false,
+    "FighterSelectionSubmitted": false,
+    "BattleLoaded": false,
+    "BattleRound": false,
+    "TacticalAttackStarted": false,
+    "BattleReturned": false,
+    "DiceAgreement": false,
+    "TurnResumed": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  }
+}

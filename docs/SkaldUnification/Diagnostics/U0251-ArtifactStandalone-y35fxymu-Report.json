@@ -1,0 +1,12 @@
+{
+  "fixture": "NetworkMatch-gty7i_pd",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "AtlasRestart",
+      "pid": 18516,
+      "exit_code": 0,
+      "passed": true
+    }
+  ]
+}

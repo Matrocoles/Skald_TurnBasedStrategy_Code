@@ -1,0 +1,49 @@
+{
+  "passed": false,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Test infrastructure failure",
+  "run_id": "NetworkMatch-uitic5i3",
+  "runtime_seconds": 365.3352012997493,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 360,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 11796,
+      "exit_code": 4294967295,
+      "stopped_by_runner": false
+    },
+    {
+      "role": "Host",
+      "pid": 11232,
+      "exit_code": 4294967295,
+      "stopped_by_runner": false
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": "1600x900",
+  "capture_tactical": null,
+  "failure": "Required processes did not reach TerritoryIds. An Unreal process exited.",
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": false,
+    "PlacementEnded": false,
+    "CampaignTurnsComplete": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  }
+}

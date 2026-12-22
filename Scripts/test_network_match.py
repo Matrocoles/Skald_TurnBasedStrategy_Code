@@ -399,12 +399,15 @@ def main():
                         help="Extend --tabletop campaign rounds with construction and equipment transport.")
     parser.add_argument("--capture-council", choices=("1600x900", "2560x1080"),
                         help="Render and exercise the War Council and baggage widgets for both engineering seats.")
+    parser.add_argument("--atlas", action="store_true", help="Verify printed anchors, canonical graph and optional rendered North Up and troop counters.")
     parser.add_argument("--maritime", action="store_true", help="Use a controlled ordinary sea route for the natural neutral conquest.")
     parser.add_argument("--tactical-artifacts", action="store_true",
                         help="Add controlled relics to Engineering or natural neutral conquest.")
     parser.add_argument("--capture-tactical", choices=("1600x900", "2560x1080"),
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     args = parser.parse_args()
+    if args.atlas and not args.tabletop:
+        parser.error("--atlas requires --tabletop")
     if args.maritime and not args.natural_revolts:
         parser.error("--maritime requires --natural-revolts")
     if args.capture_tactical and not (args.tactical_artifacts and args.natural_revolts):
@@ -573,6 +576,7 @@ def main():
                  *(["-SkaldTacticalArtifacts"] if args.tactical_artifacts else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
                  *(["-SkaldMaritimeRun"] if args.maritime else []),
+                 *(["-SkaldAtlasRun"] if args.atlas else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
                  *(["-SkaldRevoltScenario", "-ExecCmds=t.MaxFPS 60,ShowFlag.AmbientCubemap 0" if args.capture_tactical
@@ -710,6 +714,40 @@ def main():
             observation["tabletop"] = dict(batches=batches, opener=opener,
                                             reverse_choices=args.reverse_choices)
             print(f"Verified tabletop opening with {batches} batches and player {opener} first.")
+        if args.atlas:
+            raw_peers = [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)]
+            atlas_pattern = r"\[NetworkMatch\] AtlasLayout Stage=(\w+) Sites=42 Capitals=6 Immediate=83 Ocean=1 Positions=([^\r\n]+)"
+            layouts = [dict(re.findall(atlas_pattern, raw)) for raw in raw_peers]
+            required = ["Opening"] + ([] if args.placement_only else ["Return"])
+            pins = re.findall(r'\{"([^"\r\n]+)",(\d+),(\d+)\}', (checkout / "Source/Skald/PrintedAtlas.h").read_text(encoding="utf-8"))
+            if len(pins) != 42:
+                raise RuntimeError("Printed atlas pin count differs from canonical count")
+            frame = re.search(r"\[PrintedAtlas\].*?42 anchors via (?:UV0|XY bounds)\. Corner=X=([-.\d]+) Y=([-.\d]+) Z=([-.\d]+) U=X=([-.\d]+) Y=([-.\d]+) Z=([-.\d]+) V=X=([-.\d]+) Y=([-.\d]+) Z=([-.\d]+)", raw_peers[0])
+            if not frame:
+                raise RuntimeError("Missing measured atlas surface transform")
+            cx, cy, _, ux, uy, _, vx, vy, _ = map(float, frame.groups())
+            max_error = 0.
+            for stage in required:
+                if any(stage not in peer for peer in layouts):
+                    raise RuntimeError(f"Missing canonical atlas layout at {stage}")
+                rows = [[row.split(":") for row in peer[stage].split(",")] for peer in layouts]
+                if any(len(peer) != 42 for peer in rows):
+                    raise RuntimeError("Missing atlas territory")
+                for idx, (host, client) in enumerate(zip(*rows)):
+                    if host[:2] != client[:2] or int(host[0]) != idx:
+                        raise RuntimeError("Printed atlas stable identity disagreement")
+                    _, x, y = pins[idx]
+                    expected = (cx + ux*int(x)/1250 + vx*int(y)/937.5, cy + uy*int(x)/1250 + vy*int(y)/937.5)
+                    for row in (host, client):
+                        error = max(abs(float(row[2])-expected[0]), abs(float(row[3])-expected[1]))
+                        max_error = max(max_error,error)
+                        if error > 1.5:
+                            raise RuntimeError(f"Atlas anchor {pins[idx][0]} at {stage} differs by {error:.2f} units")
+                    if abs(float(host[4])-float(client[4])) > 1.5:
+                        raise RuntimeError("Atlas vertical position differs between peers")
+            if args.capture_council and any("AtlasUI NorthConfirmed TokensSelected RouteCardsVerified" not in raw for raw in raw_peers):
+                raise RuntimeError("Missing rendered Atlas widget interaction on one seat")
+            observation["atlas"] = dict(territories=42, capitals=6, connections=84, immediate=83, max_xy_error=max_error, stages=required)
         if args.revolts:
             texts = [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)]
             host = texts[0]

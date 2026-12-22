@@ -52,6 +52,15 @@
 #include "CampaignRevolt.h"
 #include "CampaignDeployment.h"
 #include "TotalWarRules.h"
+#include "PrintedAtlas.h"
+#include "Skald_PlayerCharacter.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "GameFramework/PlayerInput.h"
+#include "LobbyMenuWidget.h"
+#include "StartGameWidget.h"
+#include "Components/ComboBoxString.h"
+#include "Components/EditableTextBox.h"
+#include "Components/SpinBox.h"
 
 namespace
 {
@@ -91,6 +100,16 @@ struct FNetworkMatchDriver
     FString ContinuityGate;
     bool bNaturalRevolts = false;
     bool bMaritimeRun = false;
+    bool bAtlasRun = false, bAtlasOpeningLogged = false, bAtlasReturnLogged = false;
+    TWeakObjectPtr<USkaldGameInstance> RestartGameInstance;
+    int32 RestartRun = 0, RestartMenuStep = 0, RestartManualSite = 0, RestartBefore = 0;
+    bool bRestartQuit = false, bRestartAutoSent = false, bRestartManualSent = false;
+    double RestartManualAt = 0.;
+    int32 AtlasUIStep = -3;
+    double AtlasUIAt = 0.;
+    FVector AtlasCameraLocation = FVector::ZeroVector, AtlasPanOrigin = FVector::ZeroVector, AtlasForwardPan = FVector::ZeroVector;
+    float AtlasYaw = 0.f, AtlasZoom = 0.f, AtlasInitialZoom = 0.f;
+
     bool bNeutralSent = false;
     bool bNeutralLogged = false;
     int32 NaturalReturns = 0;
@@ -224,7 +243,8 @@ struct FNetworkMatchDriver
                 continue;
             }
             if (!ArtifactStandaloneMode.IsEmpty()) {
-                TickArtifactStandalone(*World, *PC);
+                if (ArtifactStandaloneMode == TEXT("AtlasRestart")) TickAtlasRestart(*World,*PC);
+                else TickArtifactStandalone(*World, *PC);
                 continue;
             }
             if (bHost && !DiceCapturePrefix.IsEmpty() && !bSettingsCaptureComplete)
@@ -1004,6 +1024,11 @@ struct FNetworkMatchDriver
         {
             return;
         }
+        if (bAtlasRun && !bAtlasReturnLogged) {
+            for (TActorIterator<AWorldMap> Map(PC.GetWorld()); Map; ++Map)
+                if (ObservePrintedAtlas(**Map,TEXT("Return"))) { bAtlasReturnLogged = true; break; }
+            if (!bAtlasReturnLogged) return;
+        }
         // In the diagnostic run both seats sample the same quiet phase before issuing commands.
         if (bObserveSync && ReturnSamples < 5)
         {
@@ -1176,6 +1201,99 @@ struct FNetworkMatchDriver
         return false;
     }
 
+    void TickAtlasRestart(UWorld& World, APlayerController& Local)
+    {
+        if (World.GetNetMode() != NM_Standalone) return;
+        auto* Game = World.GetGameInstance<USkaldGameInstance>();
+        if (!Game) return;
+        if (!RestartGameInstance.IsValid()) RestartGameInstance = Game;
+        if (RestartGameInstance.Get() != Game) return;
+        if (UGameplayStatics::GetCurrentLevelName(&World,true) == TEXT("Skald_Lobby")) {
+            if (bRestartQuit) {
+                if (Game->IsTravelPending() || Game->bIsInBattleMap || Game->bResumeTurns || Game->bTurnStateFrozenForTravel ||
+                    Game->LoadedSaveGame || Game->HasTerminalMatchResult() || !Game->CachedWorldMapTerritories.IsEmpty()) return;
+                bRestartQuit = false;
+                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Atlas restart returned to lobby with cleared session"));
+            }
+            TArray<UUserWidget*> Widgets;
+            if (RestartMenuStep == 0) {
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&Local,Widgets,ULobbyMenuWidget::StaticClass(),true);
+                for (auto* Widget : Widgets) if (auto* Menu = Cast<ULobbyMenuWidget>(Widget))
+                    if (Menu->IsInViewport() && Menu->StartButton && Menu->StartButton->IsVisible()) { Menu->StartButton->OnClicked.Broadcast(); ++RestartMenuStep; break; }
+                return;
+            }
+            UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&Local,Widgets,UStartGameWidget::StaticClass(),true);
+            for (auto* Widget : Widgets) if (auto* Menu = Cast<UStartGameWidget>(Widget)) {
+                if (!Menu->IsInViewport()) continue;
+                if (RestartMenuStep == 1 && Menu->SingleplayerButton && Menu->SingleplayerButton->IsVisible()) {
+                    Menu->SingleplayerButton->OnClicked.Broadcast(); ++RestartMenuStep; return;
+                }
+                if (RestartMenuStep == 2 && Menu->DisplayNameBox && Menu->FactionComboBox && Menu->AICountSpinBox && Menu->LockInButton) {
+                    const FString Faction = StaticEnum<ESkaldFaction>()->GetNameStringByValue(int64(ESkaldFaction::Human));
+                    Menu->DisplayNameBox->SetText(FText::FromString(TEXT("Atlas Restart Test")));
+                    Menu->FactionComboBox->SetSelectedOption(Faction);
+                    Menu->AICountSpinBox->SetValue(1.f);
+                    if (Menu->FactionComboBox->GetSelectedOption() != Faction) return;
+                    ++RestartMenuStep;
+                    Menu->LockInButton->OnClicked.Broadcast();
+                    return;
+                }
+            }
+            return;
+        }
+        if (bRestartQuit) return;
+        auto* PC = Cast<ASkaldPlayerController>(&Local);
+        auto* Seat = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
+        auto* Turns = PC ? PC->GetTurnManager() : nullptr;
+        if (!PC || !Seat || !Turns || !PC->GetHUDWidget()) return;
+        if (PC->OpeningChoice) {
+            const int32 Contest = PC->OpeningChoice->bCampaign ? 2 : 1;
+            if (LastChoice != Contest) { LastChoice = Contest; PC->ServerChooseFirst(PC->OpeningChoice->bCampaign,true); }
+            return;
+        }
+        if (Seat->InitiativeRoll <= 0) { PC->ServerConfirmStrategicInitiativeRollReady(); return; }
+        if (!Seat->bTabletopSetup || Turns->GetCurrentPhase()!=ETurnPhase::ArmyPlacement || Turns->GetActiveController()!=PC) return;
+        if (RestartRun==0 && bRestartAutoSent && Seat->DeployableUnits < SkaldTotalWar::Reserve) {
+            UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Atlas restart quitting during automatic opening reserve=%d"),Seat->DeployableUnits);
+            RestartRun = 1;
+            RestartMenuStep = LastChoice = 0;
+            bRestartQuit = true;
+            Game->ReturnToMainMenu();
+            return;
+        }
+        for (TActorIterator<AWorldMap> Map(&World); Map; ++Map) {
+            if (!Map->IsWorldActive() || Map->Territories.Num()!=42) continue;
+            if (!RestartRun && !bRestartAutoSent && Seat->DeployableUnits==SkaldTotalWar::Reserve) {
+                if (!ObservePrintedAtlas(**Map,TEXT("BeforeQuit"))) return;
+                bRestartAutoSent=ClickCouncil(*PC->GetHUDWidget(),TEXT("Auto Deploy"));
+                return;
+            }
+            if (RestartRun==1 && !bRestartManualSent) {
+                if (Seat->DeployableUnits != SkaldTotalWar::Reserve) {
+                    UE_LOG(LogTemp,Error,TEXT("[ArtifactStandalone] Fresh manual placement changed unexpectedly reserve=%d"),Seat->DeployableUnits);
+                    FPlatformMisc::RequestExitWithStatus(false,1);
+                    return;
+                }
+                if (!RestartManualAt) { RestartManualAt=FPlatformTime::Seconds()+2.; return; }
+                if (FPlatformTime::Seconds()<RestartManualAt || !ObservePrintedAtlas(**Map,TEXT("FreshMatch"))) return;
+                for (ATerritory* Site : Map->Territories) if (Site && Site->OwningPlayer==Seat) {
+                    RestartManualSite=Site->TerritoryID; RestartBefore=Site->ArmyUnits;
+                    bRestartManualSent=true;
+                    PC->ServerDeployUnits(RestartManualSite,5);
+                    return;
+                }
+            }
+            if (RestartRun==1 && bRestartManualSent && Seat->DeployableUnits==64) {
+                const auto* Site=Map->GetTerritoryById(RestartManualSite);
+                if (Site && Site->ArmyUnits==RestartBefore+5) {
+                    UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Atlas same-process fresh manual deployment verified"));
+                    FPlatformMisc::RequestExit(false);
+                }
+                return;
+            }
+        }
+    }
+
     void TickArtifactStandalone(UWorld& World, APlayerController& Local)
     {
         if (World.GetNetMode() != NM_Standalone) return;
@@ -1190,7 +1308,8 @@ struct FNetworkMatchDriver
         const bool bFleetAdvance = ArtifactStandaloneMode == TEXT("FleetAdvance");
         const bool bFleetArrival = ArtifactStandaloneMode == TEXT("FleetArrivalRestore");
         const FString LiveSlot = ArtifactFixtureSlot + (bFleetArrival ? TEXT("_FleetArrival") :
-            bFleetSave || bFleetRestore || bFleetAdvance ? TEXT("_FleetLive") : TEXT("_Live"));
+            bFleetSave || bFleetRestore || bFleetAdvance ? TEXT("_FleetLive") :
+            bAtlasRun ? TEXT("_AtlasLive") : TEXT("_Live"));
         if (!bArtifactTravelRequested) {
             auto* Save = USkaldSaveGameLibrary::LoadSkaldGame(bRestore || bOffering || bBattleRestore || bFleetRestore || bFleetAdvance || bFleetArrival ? LiveSlot : ArtifactFixtureSlot, 0);
             FText Error;
@@ -1367,6 +1486,10 @@ struct FNetworkMatchDriver
                 return;
             }
             if (bBattleSave || bBattleRestore || bFleetRestore || bFleetArrival) {
+                if (bAtlasRun && !bAtlasOpeningLogged) {
+                    if (!ObservePrintedAtlas(**Map,TEXT("SaveRestore"))) return;
+                    bAtlasOpeningLogged=true;
+                }
                 const auto& ExpectedSave = *ArtifactExpectedSave.Get();
                 if (Turns->GetCurrentPhase()!=ExpectedSave.GameFlow.CurrentPhase ||
                     Seat->GetStablePlayerId()!=ExpectedSave.GameFlow.TurnOrder[ExpectedSave.GameFlow.ActiveTurnIndex].PlayerId ||
@@ -1390,6 +1513,7 @@ struct FNetworkMatchDriver
                             Site ? Site->Unrest.bNeutral : -1, Expected.Unrest.bNeutral, Site ? Site->Unrest.DueTurn : -1, Expected.Unrest.DueTurn);
                         return;
                     }
+                    if (bAtlasRun && bBattleRestore && !Site->GetActorLocation().Equals(Expected.Location,.1)) return;
                     bHasRecoveredItem |= Site->OwningPlayer==Seat && !!(Site->Relics.Held & 32);
                 }
                 if (bFleetRestore || bFleetArrival) {
@@ -1496,6 +1620,179 @@ struct FNetworkMatchDriver
             }
             return;
         }
+    }
+
+    bool ObservePrintedAtlas(AWorldMap& Map, const TCHAR* Stage)
+    {
+        using namespace SkaldTotalWar;
+        if (!Map.IsWorldActive() || Map.Territories.Num() != UE_ARRAY_COUNT(Cards)) return false;
+        ATerritory* Sites[UE_ARRAY_COUNT(Cards)]{};
+        TSet<int32> Ids;
+        for (ATerritory* Site : Map.Territories) {
+            if (!IsValid(Site) || !Site->bPrintedAnchor || !Site->bAtlasRules || Site->TerritoryID <= 0 || Ids.Contains(Site->TerritoryID)) return false;
+            const int32 I = SkaldPrint::Index(TCHAR_TO_UTF8(*Site->TerritoryName));
+            if (I<0 || Sites[I] || Site->bIsCapital != Cards[I].Capital || Site->ContinentID != Cards[I].Realm) return false;
+            Sites[I] = Site;
+            Ids.Add(Site->TerritoryID);
+            if (Map.HasAuthority()) {
+                const auto* Position = Map.SpawnedLocations.Find(Site->TerritoryID);
+                if (!Position || !Position->Equals(Site->GetActorLocation(), .1)) return false;
+            }
+        }
+        int32 Count = 0;
+        TArray<FString> Layout;
+        for (int32 I=0; I<UE_ARRAY_COUNT(Cards); ++I) {
+            TSet<ATerritory*> Expected;
+            for (const auto& Link : Links) {
+                if (Link.Kind == ERoute::Ocean) continue;
+                if (Link.A == I) Expected.Add(Sites[Link.B]);
+                if (Link.B == I) Expected.Add(Sites[Link.A]);
+            }
+            if (Sites[I]->AdjacentTerritories.Num() != Expected.Num()) return false;
+            for (auto* Adjacent : Sites[I]->AdjacentTerritories) if (!Expected.Contains(Adjacent)) return false;
+            Count += Expected.Num();
+            const auto Position = Sites[I]->GetActorLocation();
+            Layout.Add(FString::Printf(TEXT("%d:%d:%.2f:%.2f:%.2f"),I,Sites[I]->TerritoryID,Position.X,Position.Y,Position.Z));
+        }
+        if (Count != 166) return false;
+        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AtlasLayout Stage=%s Sites=42 Capitals=6 Immediate=83 Ocean=1 Positions=%s"), Stage, *FString::Join(Layout,TEXT(",")));
+        return true;
+    }
+
+    bool ExercisePrintedAtlas(ASkaldPlayerController& PC, AWorldMap& Map)
+    {
+        auto* Pawn = Cast<ASkald_PlayerCharacter>(PC.GetPawn());
+        auto* HUD = PC.GetHUDWidget();
+        auto* Boom = Pawn ? Pawn->FindComponentByClass<USpringArmComponent>() : nullptr;
+        if (!Pawn || !Boom || !HUD || !HUD->WidgetTree || HUD->HasTroopDialog()) return false;
+        auto Find = [&](const TCHAR* Name) -> ATerritory* {
+            for (ATerritory* T : Map.Territories) if (T && T->TerritoryName == Name) return T;
+            return nullptr;
+        };
+        auto ClickToken = [&](ATerritory* Site) {
+            TArray<UWidget*> Widgets;
+            HUD->WidgetTree->GetAllWidgets(Widgets);
+            for (UWidget* Widget : Widgets) {
+                auto* Token = Cast<USkaldMapTokenButton>(Widget);
+                if (Token && Token->Holding.Get() == Site && Token->GetParent() && Token->GetParent()->IsVisible()) {
+                    Token->OnClicked.Broadcast();
+                    return true;
+                }
+            }
+            return false;
+        };
+        auto HasRoute = [&](const TCHAR* Label) {
+            TArray<UWidget*> Widgets;
+            HUD->WidgetTree->GetAllWidgets(Widgets);
+            for (auto* Widget : Widgets) if (auto* Text = Cast<UTextBlock>(Widget))
+                if (Text->IsVisible() && Text->GetText().ToString().Contains(Label)) return true;
+            return false;
+        };
+        auto* Top = Find(TEXT("Howling Veil"));
+        auto* West = Find(TEXT("Frayton"));
+        auto* East = Find(TEXT("Killbrooke"));
+        auto* Bridge = Find(TEXT("Brell"));
+        if (!Top || !West || !East || !Bridge) return false;
+        constexpr double Alpha = (SkaldPrint::Pins[0].X-SkaldPrint::Pins[10].X)/(SkaldPrint::Pins[33].X-SkaldPrint::Pins[10].X);
+        const float North = (Top->GetActorLocation()-FMath::Lerp(West->GetActorLocation(),East->GetActorLocation(),Alpha)).Rotation().Yaw;
+        const double Now = FPlatformTime::Seconds();
+        switch (AtlasUIStep) {
+        case -3:
+            AtlasPanOrigin=Pawn->GetActorLocation();
+            AtlasYaw=PC.GetControlRotation().Yaw;
+            PC.InputKey(FInputKeyParams(EKeys::W,IE_Pressed,1.));
+            PC.InputKey(FInputKeyParams(EKeys::D,IE_Pressed,1.));
+            AtlasUIAt=Now+.3;
+            ++AtlasUIStep;
+            break;
+        case -2:
+            if (Now<AtlasUIAt) break;
+            PC.InputKey(FInputKeyParams(EKeys::W,IE_Released,0.));
+            PC.InputKey(FInputKeyParams(EKeys::D,IE_Released,0.));
+            AtlasForwardPan=Pawn->GetActorLocation()-AtlasPanOrigin;
+            AtlasPanOrigin=Pawn->GetActorLocation();
+            PC.InputKey(FInputKeyParams(EKeys::S,IE_Pressed,1.));
+            PC.InputKey(FInputKeyParams(EKeys::A,IE_Pressed,1.));
+            PC.InputKey(FInputKeyParams(EKeys::E,IE_Pressed,1.));
+            AtlasUIAt=Now+.3;
+            ++AtlasUIStep;
+            break;
+        case -1:
+            if (Now<AtlasUIAt) break;
+            PC.InputKey(FInputKeyParams(EKeys::S,IE_Released,0.));
+            PC.InputKey(FInputKeyParams(EKeys::A,IE_Released,0.));
+            PC.InputKey(FInputKeyParams(EKeys::E,IE_Released,0.));
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AtlasKeyboard WASD=%d E=%d"),
+                AtlasForwardPan.Size()>10. && FVector::DotProduct(AtlasForwardPan,Pawn->GetActorLocation()-AtlasPanOrigin)<0.,
+                FMath::Abs(FMath::FindDeltaAngleDegrees(AtlasYaw,PC.GetControlRotation().Yaw))>2.);
+            ++AtlasUIStep;
+            break;
+        case 0:
+            // Frame the board for inspection using the production zoom and
+            // north control. Centering the local camera is presentation only.
+            PC.RequestSelectTerritory(nullptr);
+            Pawn->SetActorLocation(FVector(Map.GetActorLocation().X,Map.GetActorLocation().Y,Pawn->GetActorLocation().Z));
+            AtlasInitialZoom=Boom->TargetArmLength;
+            Pawn->AdjustZoom(-100.f);
+            AtlasUIAt = Now+1.5;
+            ++AtlasUIStep;
+            break;
+        case 1:
+            if (Now < AtlasUIAt) break;
+            AtlasZoom = Boom->TargetArmLength;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AtlasZoom From=%.1f To=%.1f"),AtlasInitialZoom,AtlasZoom);
+            AtlasCameraLocation = Pawn->GetActorLocation();
+            AtlasYaw = PC.GetControlRotation().Yaw;
+            PC.InputKey(FInputKeyParams(EKeys::Q, IE_Pressed, 1.));
+            AtlasUIAt = Now+.45;
+            ++AtlasUIStep;
+            break;
+        case 2:
+            if (Now < AtlasUIAt) break;
+            PC.InputKey(FInputKeyParams(EKeys::Q, IE_Released, 0.));
+            if (FMath::Abs(FMath::FindDeltaAngleDegrees(AtlasYaw,PC.GetControlRotation().Yaw)) < 2.) {
+                // Offscreen input can lack Slate keyboard focus; exercise
+                // the same bound native axis handler explicitly in that case.
+                for (int32 I=0; I<30; ++I) Pawn->BattleRotateCamera(-1.f);
+            }
+            AtlasUIAt = Now+1.;
+            ++AtlasUIStep;
+            break;
+        case 3:
+            if (Now < AtlasUIAt || FMath::Abs(FMath::FindDeltaAngleDegrees(AtlasYaw,PC.GetControlRotation().Yaw)) < 2.) break;
+            if (ClickCouncil(*HUD,TEXT("North Up"))) { AtlasUIAt=Now+1.5; ++AtlasUIStep; }
+            break;
+        case 4:
+            if (Now < AtlasUIAt || FMath::Abs(FMath::FindDeltaAngleDegrees(North,PC.GetControlRotation().Yaw)) > 2. ||
+                !Pawn->GetActorLocation().Equals(AtlasCameraLocation,5.) || !FMath::IsNearlyEqual(Boom->TargetArmLength,AtlasZoom,5.f)) break;
+            if (CouncilScreenshot(TEXT("AtlasNorth")) && ClickToken(West)) { AtlasUIAt=Now+1.; ++AtlasUIStep; }
+            break;
+        case 5:
+            if (Now < AtlasUIAt || !West->IsSelectionVisibleToLocalPlayer() || !HasRoute(TEXT("Ocean (2 turns)"))) break;
+            if (CouncilScreenshot(TEXT("AtlasOcean"))) {
+                PC.RequestSelectTerritory(nullptr);
+                Pawn->SetActorLocation(AtlasCameraLocation);
+                AtlasUIAt=Now+.5;
+                ++AtlasUIStep;
+            }
+            break;
+        case 6:
+            if (Now >= AtlasUIAt && !Map.GetLocalSelection()) {
+                Pawn->SetActorLocation(AtlasCameraLocation);
+                if (ClickToken(Bridge)) { AtlasUIAt=Now+1.; ++AtlasUIStep; }
+            }
+            break;
+        case 7:
+            if (Now < AtlasUIAt || !Bridge->IsSelectionVisibleToLocalPlayer() || !HasRoute(TEXT("Bridge")) || !HasRoute(TEXT("Sea"))) break;
+            if (CouncilScreenshot(TEXT("AtlasBridge"))) {
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AtlasUI NorthConfirmed TokensSelected RouteCardsVerified"));
+                ++AtlasUIStep;
+                return true;
+            }
+            break;
+        default: return true;
+        }
+        return false;
     }
 
     bool ExerciseCouncil(ASkaldPlayerController& PC, ATerritory* Capital)
@@ -2462,6 +2759,11 @@ struct FNetworkMatchDriver
             TickReturn(PC, *State, *Turns);
             return;
         }
+        if (bAtlasRun && Turns && !bAtlasOpeningLogged && Turns->GetCurrentPhase() == ETurnPhase::ArmyPlacement) {
+            for (TActorIterator<AWorldMap> AtlasMap(World); AtlasMap; ++AtlasMap)
+                if (ObservePrintedAtlas(**AtlasMap,TEXT("Opening"))) { bAtlasOpeningLogged = true; break; }
+            if (!bAtlasOpeningLogged) return;
+        }
         // Both peers must report completion, including the non-active seat.
         if (!bFinishedPlacement && Turns && Player->Campaign.Version == 1 &&
             !Player->bTabletopSetup && PC.OpeningRollPurpose == 2 && bValidatedTerritoryIds &&
@@ -2503,6 +2805,7 @@ struct FNetworkMatchDriver
                     if (!Rally || Site->ArmyUnits < Rally->ArmyUnits) Rally = Site;
                 }
                 if (!Rally || Owned != 21 || Ids.Num() != 42) return;
+                if (bAtlasRun && !CouncilCapturePrefix.IsEmpty() && !ExercisePrintedAtlas(PC,**Map)) return;
                 if (!bValidatedTerritoryIds)
                 {
                     Ids.Sort();
@@ -2938,13 +3241,14 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     if (FParse::Value(FCommandLine::Get(), TEXT("SkaldArtifactStandalone="), Standalone)) {
         auto Driver = MakeShared<FNetworkMatchDriver>();
         Driver->ArtifactStandaloneMode = Standalone;
+        Driver->bAtlasRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldAtlasRun"));
         FParse::Value(FCommandLine::Get(), TEXT("SkaldArtifactFixtureSlot="), Driver->ArtifactFixtureSlot);
         FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
         if (!Driver->ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_")) || Driver->CouncilCapturePrefix.IsEmpty() ||
             (Standalone != TEXT("Create") && Standalone != TEXT("Restore") && Standalone != TEXT("Offering") &&
              Standalone != TEXT("BattleSave") && Standalone != TEXT("BattleRestore") &&
              Standalone != TEXT("FleetSave") && Standalone != TEXT("FleetRestore") &&
-             Standalone != TEXT("FleetAdvance") && Standalone != TEXT("FleetArrivalRestore"))) return;
+             Standalone != TEXT("FleetAdvance") && Standalone != TEXT("FleetArrivalRestore") && Standalone != TEXT("AtlasRestart"))) return;
         FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
             [Driver](float DeltaTime) { return Driver->Tick(DeltaTime); }), 0.25f);
         return;
@@ -2968,6 +3272,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     FParse::Value(FCommandLine::Get(), TEXT("SkaldContinuityGate="), Driver->ContinuityGate);
     Driver->bNaturalRevolts = Driver->bRevoltScenario && !Driver->ContinuityGate.IsEmpty();
     Driver->bMaritimeRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldMaritimeRun"));
+    Driver->bAtlasRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldAtlasRun"));
     Driver->bObserveSync |= Driver->bRevoltScenario;
     Driver->bComplete = FParse::Param(FCommandLine::Get(), TEXT("SkaldCompleteMatch"));
     Driver->bRetreatOnly = FParse::Param(FCommandLine::Get(), TEXT("SkaldRetreatOnly"));

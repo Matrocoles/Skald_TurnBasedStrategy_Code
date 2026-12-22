@@ -680,6 +680,7 @@ void AWorldMap::SelectTerritory(ATerritory *Territory,
                                           ? Territory->ShouldAffectLocalSelection(
                                                 SelectingPlayerId)
                                           : (bIsGlobalSelection ||
+                                             SelectedByPlayerId == SelectingPlayerId ||
                                              IsSelectingPlayerLocal(
                                                  SelectingPlayerId));
   if (SelectingPlayerId != INDEX_NONE) {

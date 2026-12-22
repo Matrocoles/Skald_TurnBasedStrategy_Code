@@ -370,7 +370,6 @@ void ASkaldPlayerState::SetSelectedTerritory(ATerritory *Territory) {
 void ASkaldPlayerState::ApplySelectedTerritoryToWorldMap(bool bAllowRetry) {
   if (!SelectedTerritory) {
     ClearSelectionReplayTimer();
-    return;
   }
 
   const int32 StableId = GetStablePlayerId();
@@ -385,9 +384,9 @@ void ASkaldPlayerState::ApplySelectedTerritoryToWorldMap(bool bAllowRetry) {
 
   if (AWorldMap *WorldMap = Cast<AWorldMap>(
           UGameplayStatics::GetActorOfClass(World, AWorldMap::StaticClass()))) {
-    WorldMap->SelectTerritory(SelectedTerritory.Get(), true, StableId);
+    WorldMap->SelectTerritory(SelectedTerritory.Get(), IsValid(SelectedTerritory.Get()), StableId);
     ClearSelectionReplayTimer();
-  } else if (bAllowRetry && !World->GetTimerManager().IsTimerActive(
+  } else if (SelectedTerritory && bAllowRetry && !World->GetTimerManager().IsTimerActive(
                                  SelectionReplayTimerHandle)) {
     World->GetTimerManager().SetTimer(
         SelectionReplayTimerHandle, this,

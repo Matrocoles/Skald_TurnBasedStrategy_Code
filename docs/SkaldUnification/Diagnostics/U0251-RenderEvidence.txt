@@ -1,0 +1,116 @@
+NetworkMatch-gh_0vg4o
+  Client-Council-AtlasBridge.png 1600x900
+  Client-Council-AtlasNorth.png 1600x900
+  Client-Council-AtlasOcean.png 1600x900
+  Client-Council-AutoDeploy.png 1600x900
+  Client-Council-BaggageLoaded.png 1600x900
+  Client-Council-BaggageZero.png 1600x900
+  Client-Council-Next.png 1600x900
+  Client-Council-Open.png 1600x900
+  Client-Council-Selected.png 1600x900
+  Client-Council-Voyages.png 1600x900
+  Client-Council-VoyagesNext.png 1600x900
+  Host-Council-AtlasBridge.png 1600x900
+  Host-Council-AtlasNorth.png 1600x900
+  Host-Council-AtlasOcean.png 1600x900
+  Host-Council-AutoDeploy.png 1600x900
+  Host-Council-BaggageLoaded.png 1600x900
+  Host-Council-BaggageZero.png 1600x900
+  Host-Council-Next.png 1600x900
+  Host-Council-Open.png 1600x900
+  Host-Council-Selected.png 1600x900
+  Host-Council-Voyages.png 1600x900
+  Host-Council-VoyagesNext.png 1600x900
+Host [2026.12.22-04.58.46:013][895]LogTemp: Display: [PrintedAtlas] /Game/Blueprints/Maps/OverviewMap.OverviewMap:PersistentLevel.StaticMeshActor_1.StaticMeshComponent0 42 anchors via UV0. Corner=X=-3992.500 Y=-4102.500 Z=0.000 U=X=8025.000 Y=0.000 Z=0.000 V=X=0.000 Y=8025.000 Z=-0.000
+Host [2026.12.22-04.58.57:254][819]LogTemp: Display: [NetworkMatch] AtlasKeyboard WASD=1 E=1
+Host [2026.12.22-04.58.59:026][966]LogTemp: Display: [NetworkMatch] AtlasZoom From=0.0 To=5999.5
+Host [2026.12.22-04.59.06:869][409]LogTemp: Display: [NetworkMatch] AtlasUI NorthConfirmed TokensSelected RouteCardsVerified
+Client [2026.12.22-04.59.08:150][197]LogTemp: Display: [NetworkMatch] AtlasKeyboard WASD=1 E=1
+Client [2026.12.22-04.59.09:961][336]LogTemp: Display: [NetworkMatch] AtlasZoom From=0.0 To=5999.6
+Client [2026.12.22-04.59.17:746][774]LogTemp: Display: [NetworkMatch] AtlasUI NorthConfirmed TokensSelected RouteCardsVerified
+NetworkMatch-1i_w3trx
+  Client-Council-AtlasBridge.png 2560x1080
+  Client-Council-AtlasNorth.png 2560x1080
+  Client-Council-AtlasOcean.png 2560x1080
+  Client-Council-AutoDeploy.png 2560x1080
+  Client-Council-BaggageLoaded.png 2560x1080
+  Client-Council-BaggageZero.png 2560x1080
+  Client-Council-Next.png 2560x1080
+  Client-Council-Open.png 2560x1080
+  Client-Council-Selected.png 2560x1080
+  Client-Council-Voyages.png 2560x1080
+  Client-Council-VoyagesNext.png 2560x1080
+  Host-Council-AtlasBridge.png 2560x1080
+  Host-Council-AtlasNorth.png 2560x1080
+  Host-Council-AtlasOcean.png 2560x1080
+  Host-Council-AutoDeploy.png 2560x1080
+  Host-Council-BaggageLoaded.png 2560x1080
+  Host-Council-BaggageZero.png 2560x1080
+  Host-Council-Next.png 2560x1080
+  Host-Council-Open.png 2560x1080
+  Host-Council-Selected.png 2560x1080
+  Host-Council-Voyages.png 2560x1080
+  Host-Council-VoyagesNext.png 2560x1080
+Host [2026.12.22-05.03.00:519][645]LogTemp: Display: [PrintedAtlas] /Game/Blueprints/Maps/OverviewMap.OverviewMap:PersistentLevel.StaticMeshActor_1.StaticMeshComponent0 42 anchors via UV0. Corner=X=-3992.500 Y=-4102.500 Z=0.000 U=X=8025.000 Y=0.000 Z=0.000 V=X=0.000 Y=8025.000 Z=-0.000
+Host [2026.12.22-05.03.06:916][116]LogTemp: Display: [NetworkMatch] AtlasKeyboard WASD=1 E=1
+Host [2026.12.22-05.03.08:726][254]LogTemp: Display: [NetworkMatch] AtlasZoom From=0.0 To=5999.6
+Host [2026.12.22-05.03.17:552][674]LogTemp: Display: [NetworkMatch] AtlasUI NorthConfirmed TokensSelected RouteCardsVerified
+Client [2026.12.22-05.03.19:073][ 19]LogTemp: Display: [NetworkMatch] AtlasKeyboard WASD=1 E=1
+Client [2026.12.22-05.03.20:867][146]LogTemp: Display: [NetworkMatch] AtlasZoom From=0.0 To=5999.6
+Client [2026.12.22-05.03.29:593][563]LogTemp: Display: [NetworkMatch] AtlasUI NorthConfirmed TokensSelected RouteCardsVerified
+U0251InspectAtlas.log
+[2026.12.22-02.18.50:034][  0]LogPython: Warning: <project>/Saved/Diagnostics/U0251InspectAtlas.py:7: DeprecationWarning: EditorLevelLibrary: Function 'load_level' on 'EditorLevelLibrary' is deprecated: The Editor Scripting Utilities Plugin is deprecated - Use the function in Level Editor Subsystem
+[2026.12.22-02.19.00:573][  0]LogPython: Warning: <project>/Saved/Diagnostics/U0251InspectAtlas.py:8: DeprecationWarning: EditorLevelLibrary: Function 'get_all_level_actors' on 'EditorLevelLibrary' is deprecated: The Editor Scripting Utilities Plugin is deprecated - Use the function in Editor Actor Utilities Subsystem
+[2026.12.22-02.19.00:577][  0]LogPython: [U0251Atlas] texture ('/Game/Blueprints/Map/MapPNGs/T_Skald_Overworld_8K.T_Skald_Overworld_8K', 8192, 6144)
+[2026.12.22-02.19.00:578][  0]LogPython: [U0251Atlas] actor ('Plane', 'StaticMeshActor', <Struct 'Vector' (<address>) {x: 20.000000, y: -90.000000, z: 0.000000}>, <Struct 'Rotator' (<address>) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>, <Struct 'Vector' (<address>) {x: 80.250000, y: 80.250000, z: 80.250000}>, [])
+[2026.12.22-02.19.00:579][  0]LogPython: [U0251Atlas] mesh ('/Engine/BasicShapes/Plane.Plane', <Struct 'Box' (<address>) {min: {x: -50.000000, y: -50.000000, z: -0.000000}, max: {x: 50.000000, y: 50.000000, z: 0.000000}, is_valid: True}>, False)
+[2026.12.22-02.19.00:579][  0]LogPython: [U0251Atlas] world bounds (<Struct 'Vector' (<address>) {x: 20.000000, y: -90.000000, z: 0.000000}>, <Struct 'Vector' (<address>) {x: 4012.500000, y: 4012.500000, z: 0.000000}>)
+[2026.12.22-02.19.00:579][  0]LogPython: [U0251Atlas] material /Game/Blueprints/Map/MapPNGs/Skald_Map_Upscaled_8K_Mat2.Skald_Map_Upscaled_8K_Mat2
+[2026.12.22-02.19.00:580][  0]LogPython: [U0251Atlas] textures []
+[2026.12.22-02.19.00:580][  0]LogPython: [U0251Atlas] base colour node ('MaterialExpressionTextureSample', 'MaterialExpressionTextureSample_3')
+[2026.12.22-02.19.00:580][  0]LogPython: [U0251Atlas] node texture /Game/Blueprints/Map/MapPNGs/T_Skald_Overworld_8K.T_Skald_Overworld_8K
+[2026.12.22-02.19.00:580][  0]LogPython: [U0251Atlas] inputs 'NoneType' object has no attribute 'get_class'
+[2026.12.22-02.19.00:581][  0]LogPython: [U0251Atlas] actor ('Skald_WorldMap', 'Skald_WorldMap_C', <Struct 'Vector' (<address>) {x: 120.000000, y: -10.000000, z: 2.000000}>, <Struct 'Rotator' (<address>) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>, <Struct 'Vector' (<address>) {x: 1.000000, y: 1.000000, z: 1.000000}>, [])
+[2026.12.22-02.19.00:581][  0]LogPython: [U0251Atlas] align_printed_atlas True
+[2026.12.22-02.19.00:581][  0]LogPython: [U0251Atlas] atlas_surface None
+[2026.12.22-02.19.00:581][  0]LogPython: [U0251Atlas] atlas_quarter_turns 0
+[2026.12.22-02.19.00:581][  0]LogPython: [U0251Atlas] mirror_atlas_u False
+[2026.12.22-02.19.00:581][  0]LogPython: [U0251Atlas] atlas_clearance 1.0
+[2026.12.22-02.19.00:599][  0]LogPython: [U0251Atlas] actor ('Plane', 'StaticMeshActor', <Struct 'Vector' (<address>) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Rotator' (<address>) {pitch: 0.000000, yaw: 0.000000, roll: 0.000000}>, <Struct 'Vector' (<address>) {x: 1.000000, y: 1.000000, z: 1.000000}>, [])
+[2026.12.22-02.19.00:599][  0]LogPython: [U0251Atlas] mesh ('/Engine/BasicShapes/Plane.Plane', <Struct 'Box' (<address>) {min: {x: -50.000000, y: -50.000000, z: -0.000000}, max: {x: 50.000000, y: 50.000000, z: 0.000000}, is_valid: True}>, False)
+[2026.12.22-02.19.00:599][  0]LogPython: [U0251Atlas] world bounds (<Struct 'Vector' (<address>) {x: 0.000000, y: 0.000000, z: 0.000000}>, <Struct 'Vector' (<address>) {x: 0.000000, y: 0.000000, z: 0.000000}>)
+[2026.12.22-02.19.00:599][  0]LogPython: [U0251Atlas] material /Game/GothicTemple/Environment/FogSheet/MI_FogSheet_01.MI_FogSheet_01
+[2026.12.22-02.19.00:599][  0]LogPython: [U0251Atlas] textures MaterialEditingLibrary: Failed to convert parameter 'material' when calling function 'MaterialEditingLibrary.GetUsedTextures' on 'Default__MaterialEditingLibrary'
+[2026.12.22-02.19.00:599][  0]LogPython: [U0251Atlas] base colour MaterialEditingLibrary: Failed to convert parameter 'material' when calling function 'MaterialEditingLibrary.GetMaterialPropertyInputNode' on 'Default__MaterialEditingLibrary'
+[2026.12.22-02.19.00:607][  0]LogPython: [U0251Atlas] finished read-only asset inspection; no packages saved
+[2026.12.22-02.19.00:607][  0]LogInit: Display: LogPython: Warning: <project>/Saved/Diagnostics/U0251InspectAtlas.py:7: DeprecationWarning: EditorLevelLibrary: Function 'load_level' on 'EditorLevelLibrary' is deprecated: The Editor Scripting Utilities Plugin is deprecated - Use the function in Level Editor Subsystem
+[2026.12.22-02.19.00:608][  0]LogInit: Display: LogPython: Warning: <project>/Saved/Diagnostics/U0251InspectAtlas.py:8: DeprecationWarning: EditorLevelLibrary: Function 'get_all_level_actors' on 'EditorLevelLibrary' is deprecated: The Editor Scripting Utilities Plugin is deprecated - Use the function in Editor Actor Utilities Subsystem
+[2026.12.22-02.19.00:608][  0]LogInit: Display: Success - 0 error(s), 2 warning(s)
+U0251TagAtlasRetry.log
+[2026.12.22-02.57.59:972][  0]LogPython: [U0251Atlas] Verified target /Game/Blueprints/Maps/OverviewMap.OverviewMap:PersistentLevel.StaticMeshActor_1
+[2026.12.22-02.58.02:565][  0]LogPython: [U0251Atlas] Tagged verified Plane SkaldAtlas; saved OverviewMap only
+[2026.12.22-02.58.02:565][  0]LogPython: [U0251Atlas] Direct sample coordinate index 0
+[2026.12.22-02.58.09:253][  0]LogPython: [U0251Atlas] Texture inspection export success=True
+[2026.12.22-02.58.09:253][  0]LogInit: Display: Success - 0 error(s), 0 warning(s)
+U0251Blueprints.log
+[2026.12.22-05.07.37:588][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_GM generated=Skald_GM_C status=not exposed in Python
+[2026.12.22-05.07.37:607][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_GS generated=Skald_GS_C status=not exposed in Python
+[2026.12.22-05.07.37:632][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PC generated=Skald_PC_C status=not exposed in Python
+[2026.12.22-05.07.37:652][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PController generated=Skald_PController_C status=not exposed in Python
+[2026.12.22-05.07.37:670][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_TM generated=Skald_TM_C status=not exposed in Python
+[2026.12.22-05.07.37:686][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PlayerState generated=Skald_PlayerState_C status=not exposed in Python
+[2026.12.22-05.07.37:701][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_AiController generated=Skald_AiController_C status=not exposed in Python
+[2026.12.22-05.07.37:721][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_MainHUDBP generated=Skald_MainHUDBP_C status=not exposed in Python
+[2026.12.22-05.07.37:747][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_Lobbymenu generated=Skald_Lobbymenu_C status=not exposed in Python
+[2026.12.22-05.07.37:761][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_StartGameWidget generated=Skald_StartGameWidget_C status=not exposed in Python
+[2026.12.22-05.07.37:774][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_DeployWidget generated=Skald_DeployWidget_C status=not exposed in Python
+[2026.12.22-05.07.37:790][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_BattleHudWidget_SmallerUI generated=Skald_BattleHudWidget_SmallerUI_C status=not exposed in Python
+[2026.12.22-05.07.37:808][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_BatlleGameMode_SC generated=Skald_BatlleGameMode_SC_C status=not exposed in Python
+[2026.12.22-05.07.37:823][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_PrepareForBattleWidget generated=Skald_PrepareForBattleWidget_C status=not exposed in Python
+[2026.12.22-05.07.37:846][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_FighterSelectionWidget generated=Skald_FighterSelectionWidget_C status=not exposed in Python
+[2026.12.22-05.07.37:866][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_FighterEntryWidget generated=Skald_FighterEntryWidget_C status=not exposed in Python
+[2026.12.22-05.07.37:887][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_BattleResultWidget generated=Skald_BattleResultWidget_C status=not exposed in Python
+[2026.12.22-05.07.37:907][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_SaveGameWidget generated=Skald_SaveGameWidget_C status=not exposed in Python
+[2026.12.22-05.07.37:923][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_LoadGameWidget generated=Skald_LoadGameWidget_C status=not exposed in Python
+[2026.12.22-05.07.37:923][  0]LogPython: [U021Blueprint] Checked 19 Blueprints in memory; no packages saved.
+[2026.12.22-05.07.37:923][  0]LogInit: Display: Success - 0 error(s), 0 warning(s)

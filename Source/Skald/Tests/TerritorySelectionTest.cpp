@@ -105,6 +105,29 @@ bool FTerritorySelectionFlowTest::RunTest(const FString &Parameters) {
   TestNull(TEXT("Remote deselection cleared cache"),
            Map->GetSelectionForPlayer(RemotePlayerId));
 
+  PlayerState->SetSelectedTerritory(nullptr);
+  TestNull(TEXT("Replicated deselection clears the local map cache"), Map->GetLocalSelection());
+  TestNull(TEXT("Replicated deselection clears per-player selection"), Map->GetSelectionForPlayer(PlayerState->GetStablePlayerId()));
+  TestNull(TEXT("Replicated deselection clears highlighted territory"), Map->SelectedTerritory);
+
+  GameState->SetActivePlayerId(RemotePlayerId);
+  Map->SelectTerritory(OtherTerr, false, RemotePlayerId);
+  TestEqual(TEXT("Active remote selection is visible"), Map->SelectedTerritory, OtherTerr);
+  Map->SelectTerritory(nullptr, false, RemotePlayerId);
+  TestNull(TEXT("Active remote deselection clears displayed selection"), Map->SelectedTerritory);
+  GameState->SetActivePlayerId(PlayerState->GetStablePlayerId());
+
+  OtherTerr->bPrintedAnchor = true;
+  PC->SetTurnManager(TurnManager);
+  PC->bServerSelectCalled = false;
+  TestTrue(TEXT("Foreign printed holding supports deployment inspection"), PC->IsPrintedForeignDeploymentInspection(OtherTerr));
+  PC->RequestSelectTerritory(OtherTerr);
+  TestFalse(TEXT("Foreign inspection does not request server selection"), PC->bServerSelectCalled);
+  TestNull(TEXT("Foreign inspection preserves no authoritative deployment target"), PlayerState->GetSelectedTerritory());
+  TestTrue(TEXT("Foreign holding shows local inspection"), OtherTerr->IsSelectionVisibleToLocalPlayer());
+  PC->RequestSelectTerritory(nullptr);
+  TestFalse(TEXT("Closing inspection clears local visual"), OtherTerr->IsSelectionVisibleToLocalPlayer());
+
   World->GetGameInstance()->RemoveLocalPlayer(LocalPlayer);
   return true;
 }

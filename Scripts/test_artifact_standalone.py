@@ -15,6 +15,8 @@ def main():
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--postbattle", action="store_true", help="Save and restore a completed artifact battle snapshot")
     parser.add_argument("--maritime", action="store_true", help="Depart using a controlled postbattle port, save at sea and relaunch")
+    parser.add_argument("--atlas", action="store_true", help="Verify printed layout during save restoration")
+    parser.add_argument("--atlas-restart", action="store_true", help="Start, quit during automatic placement, and start a fresh match in one process")
     args = parser.parse_args()
     if args.maritime and args.postbattle:
         parser.error("Choose one standalone scenario")
@@ -37,6 +39,8 @@ def main():
         if args.maritime:
             scenarios = (("FleetSave", "At-sea fleet saved", ()), ("FleetRestore", "At-sea fleet restored", ()),
                          ("FleetAdvance", "Post-attrition fleet saved", ()), ("FleetArrivalRestore", "Post-attrition fleet restored", ()))
+        if args.atlas_restart:
+            scenarios = (("AtlasRestart", "Atlas same-process fresh manual deployment verified", ()),)
         for mode, marker, shots in scenarios:
             log = directory / f"{mode}.log"
             process = subprocess.Popen([
@@ -44,6 +48,7 @@ def main():
                 "-dx12", "-RenderOffscreen", "-ForceRes", "-windowed", f"-ResX={width}", f"-ResY={height}",
                 "-nosound", "-unattended", "-nop4", "-nosplash", f"-abslog={log}",
                 f"-SkaldArtifactStandalone={mode}", f"-SkaldArtifactFixtureSlot={slot}",
+                *(["-SkaldAtlasRun"] if args.atlas or args.atlas_restart else []),
                 f"-SkaldCouncilCapture={directory / mode}",
             ], cwd=project, creationflags=subprocess.CREATE_NO_WINDOW)
             stage = {"mode": mode, "pid": process.pid, "exit_code": None, "passed": False}

@@ -62,7 +62,7 @@ ASkald_PlayerCharacter::ASkald_PlayerCharacter()
 	bCachedCameraLag = CameraBoom->bEnableCameraLag;
 	CachedCameraLagSpeed = CameraBoom->CameraLagSpeed;
 	bCachedDoCollisionTest = CameraBoom->bDoCollisionTest;
-	DesiredOverviewZoom = FMath::Clamp(OverviewSpawnZoom, OverviewMinZoom, OverviewMaxZoom);
+	DesiredOverviewZoom = FMath::Clamp(OverviewSpawnZoom, OverviewMinZoom, GetOverviewZoomLimit());
         OverviewDefaultPitch = OverviewTopDownPitch;
         OverviewFocusLocation = GetActorLocation();
         OverviewWorldPivot = OverviewFocusLocation;
@@ -105,7 +105,7 @@ void ASkald_PlayerCharacter::BeginPlay()
                 bCachedCameraLag = CameraBoom->bEnableCameraLag;
                 CachedCameraLagSpeed = CameraBoom->CameraLagSpeed;
                 bCachedDoCollisionTest = CameraBoom->bDoCollisionTest;
-                DesiredOverviewZoom = FMath::Clamp(OverviewSpawnZoom, OverviewMinZoom, OverviewMaxZoom);
+                DesiredOverviewZoom = FMath::Clamp(OverviewSpawnZoom, OverviewMinZoom, GetOverviewZoomLimit());
                 CameraBoom->TargetArmLength = DesiredOverviewZoom;
                 OverviewDefaultPitch = OverviewTopDownPitch;
                 DesiredOverviewRotation = FRotator(OverviewDefaultPitch, GetActorRotation().Yaw, 0.f);
@@ -280,6 +280,16 @@ FVector2D ASkald_PlayerCharacter::GetLockedOverviewPitchRange() const
         return FVector2D(ClampedMin, ClampedMax);
 }
 
+float ASkald_PlayerCharacter::GetOverviewZoomLimit() const
+{
+        if (WorldMap && WorldMap->Territories.Num() == 42 &&
+            IsValid(WorldMap->Territories[0].Get()) && WorldMap->Territories[0]->bPrintedAnchor)
+        {
+                return FMath::Max(OverviewMaxZoom, PrintedAtlasMaxZoom);
+        }
+        return OverviewMaxZoom;
+}
+
 void ASkald_PlayerCharacter::FacePrintedNorth(FVector Direction)
 {
         if (!IsLocallyControlled() || bBattleCameraActive || OverviewDiceCameraState.bActive ||
@@ -293,7 +303,7 @@ void ASkald_PlayerCharacter::InitializeOverviewCamera()
 
         if (CameraBoom)
         {
-                DesiredOverviewZoom = FMath::Clamp(OverviewSpawnZoom, OverviewMinZoom, OverviewMaxZoom);
+                DesiredOverviewZoom = FMath::Clamp(OverviewSpawnZoom, OverviewMinZoom, GetOverviewZoomLimit());
                 CameraBoom->TargetArmLength = DesiredOverviewZoom;
         }
 
@@ -601,7 +611,7 @@ void ASkald_PlayerCharacter::AdjustZoom(float Value)
 	else
 {
 		const float TargetZoom = DesiredOverviewZoom - (Value * OverviewZoomStep * SkaldCameraFactor(&USkaldGameUserSettings::CameraZoom));
-		DesiredOverviewZoom = FMath::Clamp(TargetZoom, OverviewMinZoom, OverviewMaxZoom);
+		DesiredOverviewZoom = FMath::Clamp(TargetZoom, OverviewMinZoom, GetOverviewZoomLimit());
 	        }
 }
 
@@ -661,7 +671,7 @@ bool ASkald_PlayerCharacter::BeginStrategicInitiativeCameraView()
 
         if (CameraBoom)
         {
-                DesiredOverviewZoom = FMath::Clamp(OverviewDiceCameraZoom, OverviewMinZoom, OverviewMaxZoom);
+                DesiredOverviewZoom = FMath::Clamp(OverviewDiceCameraZoom, OverviewMinZoom, GetOverviewZoomLimit());
                 CameraBoom->TargetArmLength = DesiredOverviewZoom;
         }
 
@@ -700,7 +710,7 @@ void ASkald_PlayerCharacter::EndStrategicInitiativeCameraView()
 
         if (CameraBoom)
         {
-                DesiredOverviewZoom = FMath::Clamp(OverviewDiceCameraState.OriginalZoom, OverviewMinZoom, OverviewMaxZoom);
+                DesiredOverviewZoom = FMath::Clamp(OverviewDiceCameraState.OriginalZoom, OverviewMinZoom, GetOverviewZoomLimit());
                 CameraBoom->TargetArmLength = DesiredOverviewZoom;
         }
 
@@ -748,7 +758,7 @@ void ASkald_PlayerCharacter::UpdateOverviewCamera(float DeltaTime)
 
         const float CurrentArmLength = CameraBoom->TargetArmLength;
         const float InterpZoom = FMath::FInterpTo(CurrentArmLength, DesiredOverviewZoom, DeltaTime, OverviewZoomInterpSpeed);
-        CameraBoom->TargetArmLength = FMath::Clamp(InterpZoom, OverviewMinZoom, OverviewMaxZoom);
+        CameraBoom->TargetArmLength = FMath::Clamp(InterpZoom, OverviewMinZoom, GetOverviewZoomLimit());
 
         // Consume one frame of axes so a UI-only dialog cannot leave the camera drifting.
         const FVector2D Pan = OverviewPanInput.SizeSquared() > 1.0 ? OverviewPanInput.GetSafeNormal() : OverviewPanInput;
@@ -786,7 +796,7 @@ void ASkald_PlayerCharacter::UpdateOverviewCamera(float DeltaTime)
                 LockedOverviewTerritory.Reset();
                 const FVector Direction = FRotator(0.f, CurrentOverviewRotation.Yaw, 0.f)
                         .RotateVector(FVector(Pan.X, Pan.Y, 0.f));
-                const float ZoomAlpha = FMath::GetRangePct(OverviewMinZoom, OverviewMaxZoom, CameraBoom->TargetArmLength);
+                const float ZoomAlpha = FMath::GetRangePct(OverviewMinZoom, GetOverviewZoomLimit(), CameraBoom->TargetArmLength);
                 AddActorWorldOffset(Direction * OverviewPanSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraPan) * (1.f + ZoomAlpha) * DeltaTime);
         }
 

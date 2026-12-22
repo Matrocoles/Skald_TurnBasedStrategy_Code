@@ -29,7 +29,7 @@ constexpr int Index(std::string_view Name) {
   return -1;
 }
 constexpr bool Complete() {
-  if (sizeof(Pins)/sizeof(Pins[0]) != sizeof(SkaldTotalWar::Cards)/sizeof(SkaldTotalWar::Cards[0])) return false;
+  if constexpr (sizeof(Pins)/sizeof(Pins[0]) != sizeof(SkaldTotalWar::Cards)/sizeof(SkaldTotalWar::Cards[0])) return false;
   int I=0;
   for (auto Card : SkaldTotalWar::Cards)
     if (Index(Card.Name) != I++) return false;

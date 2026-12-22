@@ -5195,6 +5195,12 @@ void ASkaldPlayerController::HandleOverviewTerritoryPress(ATerritory *Territory)
   RequestSelectTerritory(Territory);
 }
 
+bool ASkaldPlayerController::IsPrintedForeignDeploymentInspection(const ATerritory *Territory) const {
+  const auto *Seat = GetPlayerState<ASkaldPlayerState>();
+  return IsValid(Territory) && Territory->bPrintedAnchor && Seat && Territory->OwningPlayer != Seat && TurnManager &&
+      (TurnManager->GetCurrentPhase() == ETurnPhase::ArmyPlacement || TurnManager->GetCurrentPhase() == ETurnPhase::Reinforcement);
+}
+
 void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
   if (!IsLocalController()) {
     return;
@@ -5222,7 +5228,14 @@ void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
                                                  Territory->TerritoryID)
                                : FString(TEXT("None"));
 
-  if (!IsMyTurn()) {
+  // Printed counters expose public map information even while deployment
+  // restricts authoritative selection to friendly holdings.
+  const bool bForeignInspection = IsMyTurn() && IsPrintedForeignDeploymentInspection(Territory);
+  if (!IsMyTurn() || bForeignInspection) {
+    if (bForeignInspection) {
+      const auto *Seat = GetPlayerState<ASkaldPlayerState>();
+      if (Seat && Seat->GetSelectedTerritory()) ServerSelectTerritory(nullptr);
+    }
     if (ATerritory *PreviousVisual = VisualOnlySelectedTerritory.Get()) {
       if (PreviousVisual != Territory) {
         PreviousVisual->SetLocalVisualSelection(false);
@@ -5239,7 +5252,7 @@ void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
     }
 
     UE_LOG(LogSkald, Verbose,
-           TEXT("RequestSelectTerritory applied visual-only off-turn selection of %s for %s"),
+           TEXT("RequestSelectTerritory applied visual-only inspection of %s for %s"),
            *TerrDesc, *GetName());
     return;
   }
@@ -5247,6 +5260,7 @@ void ASkaldPlayerController::RequestSelectTerritory(ATerritory *Territory) {
   if (ATerritory *PreviousVisual = VisualOnlySelectedTerritory.Get()) {
     PreviousVisual->SetLocalVisualSelection(false);
     VisualOnlySelectedTerritory.Reset();
+    if (!Territory && MainHUD) MainHUD->ClearTerritoryInfo();
   }
 
   UE_LOG(LogSkald, Log,
@@ -5782,6 +5796,8 @@ void ASkaldPlayerController::HandleTerritorySelected(ATerritory *Terr) {
 
   if (!Terr) {
     MainHUD->ClearTerritoryInfo();
+    if (auto *Inspected = VisualOnlySelectedTerritory.Get(); IsPrintedForeignDeploymentInspection(Inspected))
+      MainHUD->InspectOverviewTerritory(Inspected);
     return;
   }
 
@@ -6285,7 +6301,7 @@ void ASkaldPlayerController::HandleReplicatedTurnOwnership() {
     return;
   }
 
-  if (bIsMyTurn) {
+  if (bIsMyTurn && !IsPrintedForeignDeploymentInspection(VisualOnlySelectedTerritory.Get())) {
     if (ATerritory *PreviousVisual = VisualOnlySelectedTerritory.Get()) {
       PreviousVisual->SetLocalVisualSelection(false);
       VisualOnlySelectedTerritory.Reset();
@@ -6531,7 +6547,7 @@ void ASkaldPlayerController::HandleWorldStateChanged() {
   // Update territory info for the currently selected territory if available.
   if (ASkaldPlayerState *PS = GetPlayerState<ASkaldPlayerState>();
       PS && !MainHUD->IsPickingRetreatDestination()) {
-    if (ATerritory *Terr = IsMyTurn() ? PS->SelectedTerritory.Get() : VisualOnlySelectedTerritory.Get()) {
+    if (ATerritory *Terr = IsMyTurn() && !IsPrintedForeignDeploymentInspection(VisualOnlySelectedTerritory.Get()) ? PS->SelectedTerritory.Get() : VisualOnlySelectedTerritory.Get()) {
       MainHUD->InspectOverviewTerritory(Terr);
     }
   }

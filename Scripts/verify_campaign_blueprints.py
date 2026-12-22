@@ -9,6 +9,8 @@ paths = [
     "/Game/C++_BPs/Skald_PlayerState",
     "/Game/C++_BPs/Skald_AiController",
     "/Game/C++_BPs/Skald_MainHUDBP",
+    "/Game/C++_BPs/Skald_Lobbymenu",
+    "/Game/Blueprints/UI/Skald_StartGameWidget",
     "/Game/Blueprints/UI/Skald_DeployWidget",
     "/Game/Blueprints/UI/Skald_BattleHudWidget_SmallerUI",
     "/Game/C++_BPs/Skald_BatlleGameMode_SC",

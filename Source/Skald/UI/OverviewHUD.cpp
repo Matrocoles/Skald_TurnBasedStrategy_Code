@@ -386,6 +386,10 @@ void USkaldMainHUDWidget::InspectOverviewTerritory(ATerritory *Territory) {
       Territory->OwningPlayer->GetResolvedPlayerName(TEXT("OverviewCard")) : FString(TEXT("Neutral"));
   UpdateTerritoryInfo(Territory->TerritoryName, Owner, Territory->ArmyUnits);
   InspectedTerritory = Territory;
+  if (auto *PC = Cast<ASkaldPlayerController>(GetOwningPlayer()); PC && PC->IsPrintedForeignDeploymentInspection(Territory) && DeployButton) {
+    DeployButton->SetVisibility(ESlateVisibility::Collapsed);
+    DeployButton->SetIsEnabled(false);
+  }
 }
 
 void USkaldMainHUDWidget::ReleaseOverviewTags() {
@@ -577,7 +581,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
         }
       }
       const FVector Anchor = Terr->GetActorLocation() + FVector(0, 0, Printed ? 0 : 105);
-      FVector2D Point;
+      FVector2D Point = FVector2D::ZeroVector;
       const bool Visible = !Terr->IsHidden() &&
           UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Anchor, Point, true) &&
           Point.X >= 15 && Point.Y >= 24 && Point.X < Viewport.X - 15 && Point.Y <= Viewport.Y;

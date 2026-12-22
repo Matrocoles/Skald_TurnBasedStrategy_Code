@@ -1003,6 +1003,8 @@ public:
   UFUNCTION(BlueprintCallable, Category = "Skald|Selection")
   void RequestSelectTerritory(class ATerritory *Territory);
 
+  bool IsPrintedForeignDeploymentInspection(const ATerritory *Territory) const;
+
   /** Server-side processing of a territory selection. Pass nullptr to deselect. */
   UFUNCTION(Server, Reliable)
   void ServerSelectTerritory(class ATerritory *Territory);

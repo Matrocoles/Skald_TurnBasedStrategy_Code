@@ -1,5 +1,9 @@
 # Selected diagnostics
 
+## U02.5.1 evidence (22 December 2026)
+
+See [U02.5.1 validation](../U02-5-1-Validation.md). `U0251-` reports retain the initial build/interaction failures, successful retries, 85 final automation results, normal and emulated multiplayer atlas/campaign/battle checkpoints, standalone save and fresh-match exits, and the render dimensions and asset/Blueprint inspection excerpts. Images and binary assets remain local.
+
 ## U02.4.1 evidence (21 December 2026)
 
 See [U02.4.1 validation](../U02-4-1-Validation.md). `U0241-` records contain initial and final compilation/test results, selected failed attempts and successful retries, actual artifact and natural combat observations, and the postbattle standalone save/relaunch report. Captures are referenced by local filename. Raw binary, screenshot and save content remain local; the failure records document the RenderCore shader error, observation timing and battle restoration retry corrections.

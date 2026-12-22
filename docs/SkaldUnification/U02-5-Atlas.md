@@ -16,3 +16,7 @@ Check [PrintedAtlas] in the log. UV0 means the mesh supplied the projection. XY 
 2. Start a fresh Total War duel. Check both peers have exactly 42 unique IDs, no Spring Isle, and 42 printed anchors. Verify Howling Veil at the top, Frayton on the left ocean arrow, Killbrooke on the right, Sunder Isle lower left and Brell below the bridge. Confirm all six capital stars are visible.
 3. Press North Up from several camera angles. Check that focus and zoom hold. Click troop counts, including opponents off turn and legal retreats. Inspect land, bridge, sea and ocean lists on the selection card. Test both widescreen and ultrawide. Verify the Voyages modal remains open and blocks the labels underneath.
 4. Check an existing tabletop save and a battle return. Compare actor positions with SpawnedLocations and inspect host/client screenshots. Confirm all canonical links remain intact and the great ocean never becomes immediate adjacency. Test the legacy path with alignment disabled.
+
+## Local integration evidence
+
+See [U02.5.1 validation](U02-5-1-Validation.md) for the integrated maritime conflict resolution, actual Plane material/UV inspection, runtime graph and anchor checks, build and rendered multiplayer results.

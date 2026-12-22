@@ -1,0 +1,36 @@
+{
+  "passed": true,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-v7to96jt",
+  "runtime_seconds": 59.863169599790126,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 300,
+    "idle": 120
+  },
+  "processes": [],
+  "five_battles": false,
+  "rules_only": true,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "capture_tactical": null,
+  "failure": null,
+  "checkpoints": {},
+  "observation": {
+    "succeeded": 57,
+    "succeededWithWarnings": 28,
+    "failed": 0,
+    "notRun": 0,
+    "inProcess": 0
+  },
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  }
+}
