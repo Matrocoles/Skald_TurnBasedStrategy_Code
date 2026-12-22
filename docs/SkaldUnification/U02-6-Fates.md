@@ -29,3 +29,7 @@ Portable C++ and Python checks ran in the development workspace. Unreal, packagi
 3. Separately exercise 03 and 28 at sea, 07–12 in revolts including a pending Amnesty save, 13/14/18/26/29 in each order with rejection of invalid fourth and fifth orders, 22 with a three and 27 at offering. Verify 11 after an ownership change. Restore both halves of the round. Try duplicate RPCs, AI and a fresh match.
 4. Compare 01, 02, 21 on the grid, AI and HUD before and after battle travel. Verify unmodified stats and artifact custody in the next ordinary battle. Test 30-card exhaustion and legacy saves.
 5. Inspect host and client at 1600×900 and 2560×1080, including click-through reveal, sound, navigation, missing texture, full labels, card history and Royal Amnesty. Retain screenshots locally. Record failures and missing coverage in the handoff.
+
+## Local integration evidence
+
+See [U02.6 validation](U02-6-Validation.md) for the verified editor build, regression counts, rendered interfaces, campaign and natural combat outcomes, save restoration and remaining artwork and tabletop discrepancies.

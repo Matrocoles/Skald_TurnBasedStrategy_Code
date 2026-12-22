@@ -1,0 +1,49 @@
+{
+  "passed": false,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Execution budget exceeded",
+  "run_id": "NetworkMatch-111oxs5l",
+  "runtime_seconds": 372.46815499989316,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 360,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 13256,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 2308,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": "2560x1080",
+  "capture_tactical": null,
+  "failure": "Required processes did not reach TerritoryIds.",
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": false,
+    "PlacementEnded": false,
+    "CampaignTurnsComplete": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

@@ -1016,6 +1016,9 @@ void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller)
       int32 Fixture = 0;
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
       FParse::Value(FCommandLine::Get(), TEXT("SkaldTestFate="), Fixture);
+      if (PublicSeat.Turn == 3)
+        FParse::Value(FCommandLine::Get(), TEXT("SkaldTestNextFate="), Fixture);
+      if (FateTestCard) Fixture = FateTestCard;
 #endif
       const int32 Card = SkaldFate::Draw(PublicSeat.FateHistory, PublicSeat.FateHistory.Num(),
           [](int N){ return FMath::RandHelper(N); }, Fixture);
@@ -1076,7 +1079,7 @@ void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller)
       if (auto *Map = ResolveWorldMap()) {
         if (PublicSeat.Fate()==12) {
           TArray<ATerritory*> Candidates;
-          for (auto* T : Map->Territories)
+          for (ATerritory* T : Map->Territories)
             if (T && T->OwningPlayer==PS && !T->bIsCapital && !T->Unrest.DueTurn)
               Candidates.Add(T);
           if (!Candidates.IsEmpty()) {

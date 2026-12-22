@@ -1,0 +1,633 @@
+{
+  "succeeded": 61,
+  "succeededWithWarnings": 28,
+  "failed": 0,
+  "notRun": 0,
+  "inProcess": 0,
+  "totalDuration": 1.5929838418960571,
+  "tests": [
+    {
+      "fullTestPath": "Skald.Ability.Active.AttackRangeAndCost",
+      "state": "Success",
+      "warnings": 108,
+      "errors": 0,
+      "duration": 0.008499998599290848
+    },
+    {
+      "fullTestPath": "Skald.Ability.Active.EliteCooldownAndHealing",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.00836160033941269
+    },
+    {
+      "fullTestPath": "Skald.Ability.Active.PresentationTimeout",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.00845000147819519
+    },
+    {
+      "fullTestPath": "Skald.Ability.Active.RallyingShotTurnFlow",
+      "state": "Success",
+      "warnings": 4,
+      "errors": 0,
+      "duration": 0.008439600467681885
+    },
+    {
+      "fullTestPath": "Skald.Ability.Passive.EmpireInitiativeReroll",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.007822699844837189
+    },
+    {
+      "fullTestPath": "Skald.Ability.Passive.FrogTerrainCost",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008952900767326355
+    },
+    {
+      "fullTestPath": "Skald.Ability.Passive.UndeadNecroticResilience",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.00856119766831398
+    },
+    {
+      "fullTestPath": "Skald.AI.DecisionFlow",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008494500070810318
+    },
+    {
+      "fullTestPath": "Skald.AI.ResumeRevolt",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008406300097703934
+    },
+    {
+      "fullTestPath": "Skald.Attack.CapitalRequirement",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008249901235103607
+    },
+    {
+      "fullTestPath": "Skald.Battle.Activation.CasualtyPreservesActiveSide",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008571602404117584
+    },
+    {
+      "fullTestPath": "Skald.Battle.Artifacts.Custody",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008546698838472366
+    },
+    {
+      "fullTestPath": "Skald.Battle.Artifacts.Wounds",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008703798055648804
+    },
+    {
+      "fullTestPath": "Skald.Battle.Combat.DisplayedHitThreshold",
+      "state": "Success",
+      "warnings": 12,
+      "errors": 0,
+      "duration": 0.008531302213668823
+    },
+    {
+      "fullTestPath": "Skald.Battle.HUD.AttackFeedbackQueue",
+      "state": "Success",
+      "warnings": 32,
+      "errors": 0,
+      "duration": 0.04749229922890663
+    },
+    {
+      "fullTestPath": "Skald.Battle.HUD.CampaignReport",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.012571796774864197
+    },
+    {
+      "fullTestPath": "Skald.Battle.HUD.InitiativeAndTurnLabels",
+      "state": "Success",
+      "warnings": 2,
+      "errors": 0,
+      "duration": 0.008550498634576797
+    },
+    {
+      "fullTestPath": "Skald.Battle.Initiative.AutomaticTieReroll",
+      "state": "Success",
+      "warnings": 3,
+      "errors": 0,
+      "duration": 0.03355959802865982
+    },
+    {
+      "fullTestPath": "Skald.Battle.Initiative.WaitsBeforeTurnSwitch",
+      "state": "Success",
+      "warnings": 1,
+      "errors": 0,
+      "duration": 0.008530400693416595
+    },
+    {
+      "fullTestPath": "Skald.Battle.EndBattleIdempotent",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.00828539952635765
+    },
+    {
+      "fullTestPath": "Skald.Camera.BattleFocusTransition",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008476097136735916
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Artifact.AuthoritativeOrders",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008527301251888275
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Artifact.RestoreOrders",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008244600147008896
+    },
+    {
+      "fullTestPath": "Skald.Campaign.EndActions.AICompletion",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008696503937244415
+    },
+    {
+      "fullTestPath": "Skald.Campaign.EndActions.RestoreAndContinue",
+      "state": "Success",
+      "warnings": 5,
+      "errors": 0,
+      "duration": 0.01138089969754219
+    },
+    {
+      "fullTestPath": "Skald.Campaign.EndActions.SaveRoundTrip",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008313097059726715
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Engineering.AuthoritativeOrders",
+      "state": "Success",
+      "warnings": 2,
+      "errors": 0,
+      "duration": 0.008816797286272049
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Engineering.CapitalAssaultAndReturn",
+      "state": "Success",
+      "warnings": 2,
+      "errors": 0,
+      "duration": 0.00860009714961052
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Engineering.RestoreOrders",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008278898894786835
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Fate.AmnestyAuthority",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008660897612571716
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Fate.OpeningAuthority",
+      "state": "Success",
+      "warnings": 2,
+      "errors": 0,
+      "duration": 0.6246181130409241
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Fate.Orders",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008085601031780243
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Fate.SaveRoundTrip",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008797600865364075
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Maritime.Authority",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.00840890035033226
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Maritime.Save",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.011939700692892075
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Revolt.AICommanderCapital",
+      "state": "Success",
+      "warnings": 3,
+      "errors": 0,
+      "duration": 0.008690502494573593
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Revolt.LocalRosterCosts",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008380800485610962
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Revolt.RestoreAndContinue",
+      "state": "Success",
+      "warnings": 3,
+      "errors": 0,
+      "duration": 0.013654500246047974
+    },
+    {
+      "fullTestPath": "Skald.Campaign.Revolt.SaveMidChoice",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008182700723409653
+    },
+    {
+      "fullTestPath": "Skald.Dice.AuthoritativePhysicalFaces",
+      "state": "Success",
+      "warnings": 3,
+      "errors": 0,
+      "duration": 0.09254299849271774
+    },
+    {
+      "fullTestPath": "Skald.GameMode.RegisterPlayerRetriesPlayerState",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008604999631643295
+    },
+    {
+      "fullTestPath": "Skald.GameMode.RetryInitTimerPersists",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008571900427341461
+    },
+    {
+      "fullTestPath": "Skald.GameMode.ShutdownBlocksInitialization",
+      "state": "Success",
+      "warnings": 1,
+      "errors": 0,
+      "duration": 0.00870630145072937
+    },
+    {
+      "fullTestPath": "Skald.GridBattle.ResolveAttackClamp",
+      "state": "Success",
+      "warnings": 1,
+      "errors": 0,
+      "duration": 0.00837860256433487
+    },
+    {
+      "fullTestPath": "Skald.Match.AbandonmentIsDefeat",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008498899638652802
+    },
+    {
+      "fullTestPath": "Skald.Match.EliminationAndTerminalResult",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.00862489640712738
+    },
+    {
+      "fullTestPath": "Skald.Match.RevoltCapitalElimination",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.00835530087351799
+    },
+    {
+      "fullTestPath": "Skald.Match.SessionReset",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008484601974487305
+    },
+    {
+      "fullTestPath": "Skald.Match.StrategicCommandAuthority",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008600998669862747
+    },
+    {
+      "fullTestPath": "Skald.Match.ZeroSurvivorsDraw",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008831501007080078
+    },
+    {
+      "fullTestPath": "Skald.Multiplayer.BattleResolutionSync",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008293300867080688
+    },
+    {
+      "fullTestPath": "Skald.Multiplayer.DeployReplication",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008288100361824036
+    },
+    {
+      "fullTestPath": "Skald.PlayerController.DeployValidationFeedback",
+      "state": "Success",
+      "warnings": 10,
+      "errors": 0,
+      "duration": 0.008273199200630188
+    },
+    {
+      "fullTestPath": "Skald.PlayerController.LockInMovement",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008420698344707489
+    },
+    {
+      "fullTestPath": "Skald.PlayerController.ValidationFeedback",
+      "state": "Success",
+      "warnings": 8,
+      "errors": 0,
+      "duration": 0.008370902389287949
+    },
+    {
+      "fullTestPath": "Skald.Query.DiagonalMovement",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.00861089676618576
+    },
+    {
+      "fullTestPath": "Skald.SaveGame.DeferredOverworldRestore",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.009066201746463776
+    },
+    {
+      "fullTestPath": "Skald.SaveGame.MatchIntegrity",
+      "state": "Success",
+      "warnings": 2,
+      "errors": 0,
+      "duration": 0.012893199920654297
+    },
+    {
+      "fullTestPath": "Skald.SaveGame.SchemaAndUtc",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008513297885656357
+    },
+    {
+      "fullTestPath": "Skald.Territory.Move.Invalid",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008063998073339462
+    },
+    {
+      "fullTestPath": "Skald.Territory.Move.Valid",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008308801800012589
+    },
+    {
+      "fullTestPath": "Skald.Turn.ArmyPlacement.AIAutoAdvance",
+      "state": "Success",
+      "warnings": 2,
+      "errors": 0,
+      "duration": 0.008395101875066757
+    },
+    {
+      "fullTestPath": "Skald.Turn.ArmyPlacement.FailsafeRespectsHuman",
+      "state": "Success",
+      "warnings": 2,
+      "errors": 0,
+      "duration": 0.008626800030469894
+    },
+    {
+      "fullTestPath": "Skald.Turn.ArmyPlacement.InitiativeOrder",
+      "state": "Success",
+      "warnings": 4,
+      "errors": 0,
+      "duration": 0.008593600243330002
+    },
+    {
+      "fullTestPath": "Skald.Turn.ArmyPlacement.SingleInitiativeRoll",
+      "state": "Success",
+      "warnings": 14,
+      "errors": 0,
+      "duration": 0.008327599614858627
+    },
+    {
+      "fullTestPath": "Skald.Turn.FullFlow",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.02879830077290535
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.AIWaitsForPlayerReady",
+      "state": "Success",
+      "warnings": 5,
+      "errors": 0,
+      "duration": 0.008560102432966232
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.BattleResultAcknowledgement",
+      "state": "Success",
+      "warnings": 1,
+      "errors": 0,
+      "duration": 0.008502300828695297
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.DeployableUnitsCalculation",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008580699563026428
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.InitiativeSort",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008629798889160156
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.PendingBattleClears",
+      "state": "Success",
+      "warnings": 6,
+      "errors": 0,
+      "duration": 0.008472997695207596
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.PhaseTransitions",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008293401449918747
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.PreparePromptMatchesWithoutPlayerId",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.007908899337053299
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.RepeatedAttackRetreat",
+      "state": "Success",
+      "warnings": 1,
+      "errors": 0,
+      "duration": 0.008037801831960678
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.ResourceAccumulation",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008604098111391068
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.ReturnMapPrefersPendingBattle",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008560199290513992
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.ReturnMapUsesGameInstancePendingBattle",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008423201739788055
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.ReturnMapUsesPendingReturnMap",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008370500057935715
+    },
+    {
+      "fullTestPath": "Skald.TurnManager.SkipEliminatedPlayers",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008433301001787186
+    },
+    {
+      "fullTestPath": "Skald.UI.Dice.GroupedStrategicInitiative",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.009590700268745422
+    },
+    {
+      "fullTestPath": "Skald.UI.BindingsRemain",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.0084771029651165
+    },
+    {
+      "fullTestPath": "Skald.UI.CommandDialogs",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.027017001062631607
+    },
+    {
+      "fullTestPath": "Skald.UI.DeploySelectionCaching",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.011658001691102982
+    },
+    {
+      "fullTestPath": "Skald.UI.SettingsPersistence",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.01833989843726158
+    },
+    {
+      "fullTestPath": "Skald.World.TerritorySelection",
+      "state": "Success",
+      "warnings": 2,
+      "errors": 0,
+      "duration": 0.00999400019645691
+    },
+    {
+      "fullTestPath": "Skald.WorldMap.FindPath.Blocked",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008528199046850204
+    },
+    {
+      "fullTestPath": "Skald.WorldMap.FindPath.Valid",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008492298424243927
+    },
+    {
+      "fullTestPath": "Skald.WorldMap.MoveBetween.PathTraversal",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008517298847436905
+    },
+    {
+      "fullTestPath": "Skald.WorldMap.DefaultTableUnset",
+      "state": "Success",
+      "warnings": 0,
+      "errors": 0,
+      "duration": 0.008611399680376053
+    }
+  ]
+}

@@ -131,6 +131,9 @@ struct FNetworkMatchDriver
     int32 FortifyTargetStart = 0;
     double FortifyCheckAt = 0.0;
     double CampaignFinalAt = 0.0;
+    int32 FateUIRound = 0;
+    int32 FateUIStep = 0;
+    double FateUIAt = 0.0;
     bool bCampaignCompleteLogged = false;
     bool bCampaignOutOfTurnProbed = false;
     TSet<FString> ObservedCampaignTurns;
@@ -515,6 +518,8 @@ struct FNetworkMatchDriver
             LogTraffic(TEXT("BattleRound"), *PC.GetWorld());
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleRound Round=%d Winner=%d"),
                 State.GetReplicatedBattleRound(), static_cast<int32>(State.GetBattleInitiativeWinner()));
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleFate Card=%d Suppressed=%d"),
+                State.BattleFate,int32(State.bSuppressArtifacts));
             if (USkaldDiceManager* Dice = Game.GetSubsystem<USkaldDiceManager>())
             {
                 DiceProbe.Reset(NewObject<UNetworkMatchDiceProbe>());
@@ -1105,6 +1110,9 @@ struct FNetworkMatchDriver
             }
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] RevoltBattleReturned Faction=%d Phase=%d"),
                 static_cast<int32>(PC.GetPlayerState<ASkaldPlayerState>()->Faction), static_cast<int32>(Turns.GetCurrentPhase()));
+            const auto& Chronicle=PC.GetPlayerState<ASkaldPlayerState>()->Campaign;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] ReturnedFate Round=%d Card=%d Draws=%d"),
+                Chronicle.FateRound,Chronicle.Fate(),Chronicle.FateHistory.Num());
             bSawBattle = bLoggedRound = bLockedFighters = bReturned = bAcknowledged = false;
             bSawPreparation = bIssuedTacticalAttack = false;
             CompletedSmokeAttacks = 0;
@@ -1173,8 +1181,12 @@ struct FNetworkMatchDriver
         {
             auto* Button = Cast<USkaldCouncilButton>(Widget);
             auto* Text = Button ? Cast<UTextBlock>(Button->GetContent()) : nullptr;
-            if (Text && Button->IsVisible() && Button->GetIsEnabled() && Text->GetText().ToString().StartsWith(Prefix))
-                return Button;
+            if (!Text || !Button->GetIsEnabled() || !Text->GetText().ToString().StartsWith(Prefix)) continue;
+            bool Visible = true;
+            for (UWidget* Parent = Button; Parent; Parent = Parent->GetParent()) {
+                if (!Parent->IsVisible()) { Visible = false; break; }
+            }
+            if (Visible) return Button;
         }
         return nullptr;
     }
@@ -1209,6 +1221,22 @@ struct FNetworkMatchDriver
         if (!RestartGameInstance.IsValid()) RestartGameInstance = Game;
         if (RestartGameInstance.Get() != Game) return;
         if (UGameplayStatics::GetCurrentLevelName(&World,true) == TEXT("Skald_Lobby")) {
+            if (!RestartRun && FParse::Param(FCommandLine::Get(),TEXT("SkaldFateRestart"))) {
+                if (bArtifactTravelRequested) return;
+                auto* Save=USkaldSaveGameLibrary::LoadSkaldGame(ArtifactFixtureSlot,0);
+                FText Error;
+                if (!Save || !USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error) ||
+                    Save->Players.IsEmpty() || Save->Players[0].Campaign.FateHistory.IsEmpty()) {
+                    UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Expected valid postbattle Fate fixture"));
+                    FPlatformMisc::RequestExitWithStatus(false,1);
+                    return;
+                }
+                bArtifactTravelRequested=true;
+                Game->ResetSessionData();
+                Game->LoadedSaveGame=Save;
+                UGameplayStatics::OpenLevel(&World,FName(*Save->MapAssetPath));
+                return;
+            }
             if (bRestartQuit) {
                 if (Game->IsTravelPending() || Game->bIsInBattleMap || Game->bResumeTurns || Game->bTurnStateFrozenForTravel ||
                     Game->LoadedSaveGame || Game->HasTerminalMatchResult() || !Game->CachedWorldMapTerritories.IsEmpty()) return;
@@ -1246,6 +1274,16 @@ struct FNetworkMatchDriver
         auto* Seat = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
         auto* Turns = PC ? PC->GetTurnManager() : nullptr;
         if (!PC || !Seat || !Turns || !PC->GetHUDWidget()) return;
+        if (!RestartRun && bArtifactTravelRequested && FParse::Param(FCommandLine::Get(),TEXT("SkaldFateRestart"))) {
+            if (Game->LoadedSaveGame || Seat->Campaign.FateHistory.IsEmpty() || !Turns->CanAcceptStrategicCommand()) return;
+            UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Quitting restored Fate Round=%d Card=%d Draws=%d"),
+                Seat->Campaign.FateRound,Seat->Campaign.Fate(),Seat->Campaign.FateHistory.Num());
+            RestartRun=1;
+            RestartMenuStep=LastChoice=0;
+            bRestartQuit=true;
+            Game->ReturnToMainMenu();
+            return;
+        }
         if (PC->OpeningChoice) {
             const int32 Contest = PC->OpeningChoice->bCampaign ? 2 : 1;
             if (LastChoice != Contest) { LastChoice = Contest; PC->ServerChooseFirst(PC->OpeningChoice->bCampaign,true); }
@@ -1269,6 +1307,13 @@ struct FNetworkMatchDriver
                 return;
             }
             if (RestartRun==1 && !bRestartManualSent) {
+                if (const auto* State=World.GetGameState<ASkaldGameState>())
+                    for (const auto* Side : State->Players)
+                        if (Side && (Side->Campaign.FateRound || !Side->Campaign.FateHistory.IsEmpty() || Side->Campaign.AmnestySite || Side->Campaign.bUsedAmnesty)) {
+                            UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Fresh match retained Fate state"));
+                            FPlatformMisc::RequestExitWithStatus(false,1);
+                            return;
+                        }
                 if (Seat->DeployableUnits != SkaldTotalWar::Reserve) {
                     UE_LOG(LogTemp,Error,TEXT("[ArtifactStandalone] Fresh manual placement changed unexpectedly reserve=%d"),Seat->DeployableUnits);
                     FPlatformMisc::RequestExitWithStatus(false,1);
@@ -1527,6 +1572,20 @@ struct FNetworkMatchDriver
                     bHasRecoveredItem |= !!(Fleet.Cargo.Artifacts & 32);
                 }
                 const auto* State = World.GetGameState<ASkaldGameState>();
+                if (State) {
+                    for (const auto& Expected : ExpectedSave.Players) {
+                        const ASkaldPlayerState* Actual=nullptr;
+                        for (const auto* Side : State->Players)
+                            if (Side && Side->GetStablePlayerId()==Expected.PlayerID) { Actual=Side; break; }
+                        if (!Actual || Actual->Campaign.FateHistory!=Expected.Campaign.FateHistory ||
+                            Actual->Campaign.FateRound!=Expected.Campaign.FateRound ||
+                            Actual->Campaign.GuildRecipient!=Expected.Campaign.GuildRecipient ||
+                            Actual->Campaign.AmnestySite!=Expected.Campaign.AmnestySite ||
+                            Actual->Campaign.bUsedAmnesty!=Expected.Campaign.bUsedAmnesty) return;
+                    }
+                    UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Fate restored Round=%d Card=%d Draws=%d"),
+                        Seat->Campaign.FateRound,Seat->Campaign.Fate(),Seat->Campaign.FateHistory.Num());
+                }
                 if (!bHasRecoveredItem || !State || State->ArtifactPlanning || State->ArtifactSpent || State->ArtifactDrops || State->ArtifactReserve) {
                     UE_CLOG((ArtifactStandaloneStep++ % 20) == 0, LogTemp, Display, TEXT("[ArtifactStandalone] Awaiting clean tactical state recovered=%d state=%d planning=%d spent=%d drops=%d reserve=%d"),
                         bHasRecoveredItem, State!=nullptr, State ? State->ArtifactPlanning : -1, State ? State->ArtifactSpent : -1,
@@ -2171,8 +2230,45 @@ struct FNetworkMatchDriver
         }
     }
 
+    bool ExerciseFateUI(ASkaldPlayerController& PC, const ASkaldPlayerState& Player)
+    {
+        if (CouncilCapturePrefix.IsEmpty() || Player.Campaign.FateHistory.IsEmpty()) return false;
+        const int32 Round = Player.Campaign.FateRound;
+        if (Round > 3) return false;
+        auto* HUD = PC.GetHUDWidget();
+        if (!HUD) return true;
+        const double Now = FPlatformTime::Seconds();
+        if (FateUIRound != Round) {
+            FateUIRound = Round;
+            FateUIStep = 0;
+            FateUIAt = Now + .5;
+        }
+        if (Now < FateUIAt) return true;
+        if (Round == 2) {
+            if (FateUIStep == 0 && CouncilButton(*HUD, TEXT("FATE")) && CouncilScreenshot(TEXT("FateReveal")) &&
+                ClickCouncil(*HUD, TEXT("FATE"))) ++FateUIStep;
+            else if (FateUIStep == 1 && CouncilButton(*HUD, TEXT("Close chronicle")) && CouncilScreenshot(TEXT("FateChronicle")) &&
+                ClickCouncil(*HUD, TEXT("Close chronicle"))) {
+                ++FateUIStep;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] FateUI Round=2 RevealAndChronicleVerified"));
+            }
+            return FateUIStep < 2;
+        }
+        if (FateUIStep == 0 && ClickCouncil(*HUD, TEXT("FATE"))) ++FateUIStep;
+        else if (FateUIStep == 1 && ClickCouncil(*HUD, TEXT("Earlier round"))) ++FateUIStep;
+        else if (FateUIStep == 2 && CouncilButton(*HUD, TEXT("Later round")) && CouncilScreenshot(TEXT("FateEarlier")) &&
+                 ClickCouncil(*HUD, TEXT("Later round"))) ++FateUIStep;
+        else if (FateUIStep == 3 && CouncilButton(*HUD, TEXT("Earlier round")) && CouncilScreenshot(TEXT("FateLater")) &&
+                 ClickCouncil(*HUD, TEXT("Close chronicle"))) {
+            ++FateUIStep;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] FateUI Round=3 HistoryNavigationVerified"));
+        }
+        return FateUIStep < 4;
+    }
+
     bool ObserveCampaignTurns(ASkaldPlayerController& PC, ASkaldGameState& State, ASkaldPlayerState& Player, ATurnManager& Turns, UWorld& World)
     {
+        if (ExerciseFateUI(PC, Player)) return true;
         const ASkaldPlayerState* ActiveSeat = nullptr;
         if (bArtifactRun && Turns.HasAuthority() && !bArtifactSeeded)
         {

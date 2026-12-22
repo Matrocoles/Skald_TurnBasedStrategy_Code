@@ -274,6 +274,28 @@ bool FSkaldEngineeringAuthorityTest::RunTest(const FString&) {
   TestEqual(TEXT("Troops can move without baggage"), Destination->ArmyUnits, 37);
   TestEqual(TEXT("Unselected trebuchet remains at origin"), Yard->Equipment.Read().Qty[SkaldWorks::Trebuchet], 1);
   TestEqual(TEXT("Zero cargo still spends one action"), Owner->Campaign.EndActions.Num(), 3);
+  // Controlled exhausted normal budget, then exercise real validated orders.
+  Owner->Campaign.FateRound = Owner->Campaign.Turn;
+  for (int32 Card : {13,18,29}) {
+    Owner->Campaign.FateHistory = {Card};
+    Owner->Campaign.EndActions.Reset();
+    for (int32 I=0; I<3; ++I) Owner->Campaign.RecordOrder(SkaldFate::Order::Move).Points=1;
+    // Card 29 reserves its unrestricted bonus on the first order. Three normal
+    // actions are represented by explicitly marking those seeded prior orders.
+    for (auto& Prior : Owner->Campaign.EndActions) Prior.bFateBonus=false;
+    if (Card==18) TestFalse(TEXT("Steel cannot construct other equipment"), Mode->ApplyCapitalEngineering(Active,6,SkaldWorks::Boat,Error));
+    TestTrue(TEXT("Eligible fourth construction"), Mode->ApplyCapitalEngineering(Active,6,SkaldWorks::Ladders,Error));
+    TestTrue(TEXT("Fourth construction marked as bonus"), Owner->Campaign.EndActions.Last().bFateBonus);
+    TestFalse(TEXT("Fifth action remains prohibited"), Mode->ApplyCapitalEngineering(Active,2,SkaldWorks::Ladders,Error));
+    TestFalse(TEXT("Cannot reuse capital"), Mode->ApplyCapitalEngineering(Active,6,SkaldWorks::Ladders,Error));
+  }
+  Owner->Campaign.FateHistory={14};
+  Owner->Campaign.EndActions.Reset();
+  for (int32 I=0; I<3; ++I) Owner->Campaign.RecordOrder(SkaldFate::Order::Build).bEngineering=true;
+  TestFalse(TEXT("Forced March cannot build"), Mode->ApplyCapitalEngineering(Active,6,SkaldWorks::Ladders,Error));
+  TestTrue(TEXT("Forced March permits fourth fortification"), Map->FortifyWithEquipment(Yard,Destination,1,EmptyManifest));
+  TestTrue(TEXT("Fourth move marked as bonus"),Owner->Campaign.EndActions.Last().bFateBonus);
+  TestFalse(TEXT("No fifth fortification"),Map->FortifyWithEquipment(Yard,Destination,1,EmptyManifest));
   return true;
 }
 #endif

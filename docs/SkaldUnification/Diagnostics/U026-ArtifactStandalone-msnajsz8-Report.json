@@ -1,0 +1,28 @@
+{
+  "fixture": "NetworkMatch-d13_18br",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "BattleSave",
+      "pid": 19108,
+      "exit_code": 0,
+      "passed": true,
+      "fate": {
+        "round": 2,
+        "card": 21,
+        "draws": 1
+      }
+    },
+    {
+      "mode": "BattleRestore",
+      "pid": 4100,
+      "exit_code": 0,
+      "passed": true,
+      "fate": {
+        "round": 2,
+        "card": 21,
+        "draws": 1
+      }
+    }
+  ]
+}

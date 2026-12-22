@@ -1,0 +1,116 @@
+NetworkMatch-87lj4sw1
+  Client-Council-FateChronicle.png 1600x900
+  Client-Council-FateEarlier.png 1600x900
+  Client-Council-FateLater.png 1600x900
+  Client-Council-FateReveal.png 1600x900
+  Host-Council-FateChronicle.png 1600x900
+  Host-Council-FateEarlier.png 1600x900
+  Host-Council-FateLater.png 1600x900
+  Host-Council-FateReveal.png 1600x900
+Host [2026.12.22-15.22.42:292][796]LogTemp: Display: [NetworkMatch] CampaignGrant Player=256 Round=1 Actual=7 Expected=7
+Host [2026.12.22-15.22.42:292][796]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Host [2026.12.22-15.22.51:686][551]LogSkald: Display: [Fate] Round=2 Card=4 Guilds=0 Seats=2
+Host [2026.12.22-15.22.53:312][626]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Host [2026.12.22-15.22.53:313][626]LogTemp: Display: [NetworkMatch] CampaignGrant Player=256 Round=2 Actual=9 Expected=9
+Host [2026.12.22-15.22.53:313][626]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=4 Draws=1
+Host [2026.12.22-15.23.09:570][774]LogSkald: Display: [Fate] Round=3 Card=30 Guilds=0 Seats=2
+Host [2026.12.22-15.23.11:645][899]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+Client [2026.12.22-15.22.47:093][501]LogTemp: Display: [NetworkMatch] CampaignGrant Player=257 Round=1 Actual=7 Expected=7
+Client [2026.12.22-15.22.47:093][501]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Client [2026.12.22-15.22.53:461][961]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Client [2026.12.22-15.23.01:538][665]LogTemp: Display: [NetworkMatch] CampaignGrant Player=257 Round=2 Actual=9 Expected=9
+Client [2026.12.22-15.23.01:538][665]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=4 Draws=1
+Client [2026.12.22-15.23.11:843][184]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+NetworkMatch-my03w06f
+  Client-Council-FateChronicle.png 2560x1080
+  Client-Council-FateEarlier.png 2560x1080
+  Client-Council-FateLater.png 2560x1080
+  Client-Council-FateReveal.png 2560x1080
+  Host-Council-FateChronicle.png 2560x1080
+  Host-Council-FateEarlier.png 2560x1080
+  Host-Council-FateLater.png 2560x1080
+  Host-Council-FateReveal.png 2560x1080
+Host [2026.12.22-15.24.37:132][286]LogTemp: Display: [NetworkMatch] CampaignGrant Player=256 Round=1 Actual=7 Expected=7
+Host [2026.12.22-15.24.37:132][286]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Host [2026.12.22-15.24.41:732][645]LogSkald: Display: [Fate] Round=2 Card=5 Guilds=0 Seats=2
+Host [2026.12.22-15.24.43:747][748]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Host [2026.12.22-15.24.53:436][853]LogTemp: Display: [NetworkMatch] CampaignGrant Player=256 Round=2 Actual=5 Expected=5
+Host [2026.12.22-15.24.53:436][853]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=5 Draws=1
+Host [2026.12.22-15.25.02:797][238]LogSkald: Display: [Fate] Round=3 Card=30 Guilds=0 Seats=2
+Host [2026.12.22-15.25.05:362][373]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+Client [2026.12.22-15.24.32:339][401]LogTemp: Display: [NetworkMatch] CampaignGrant Player=257 Round=1 Actual=7 Expected=7
+Client [2026.12.22-15.24.32:339][401]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Client [2026.12.22-15.24.43:605][231]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Client [2026.12.22-15.24.43:605][231]LogTemp: Display: [NetworkMatch] CampaignGrant Player=257 Round=2 Actual=5 Expected=5
+Client [2026.12.22-15.24.43:605][231]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=5 Draws=1
+Client [2026.12.22-15.25.05:168][815]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+NetworkMatch-ef_p70j7
+  Client-Tactical-Inspection.png 1600x900
+  Host-Tactical-Inspection.png 1600x900
+  Host-Tactical-Planning.png 1600x900
+Host [2026.12.22-15.27.01:374][989]LogSkald: Display: [Fate] Round=2 Card=21 Guilds=0 Seats=2
+Host [2026.12.22-15.27.28:463][ 75]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Host [2026.12.22-15.34.10:378][ 89]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+Host [2026.12.22-15.34.53:345][396]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Client [2026.12.22-15.27.28:502][357]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Client [2026.12.22-15.34.10:590][ 49]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+Client [2026.12.22-15.34.53:432][741]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+NetworkMatch-d13_18br
+Host [2026.12.22-15.43.33:576][810]LogSkald: Display: [Fate] Round=2 Card=21 Guilds=0 Seats=2
+Host [2026.12.22-15.43.46:615][520]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Host [2026.12.22-15.49.57:240][725]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+Host [2026.12.22-15.50.14:868][760]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Host [2026.12.22-15.54.07:209][676]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+Client [2026.12.22-15.43.46:558][918]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Client [2026.12.22-15.49.57:239][123]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+Client [2026.12.22-15.50.14:944][153]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Client [2026.12.22-15.54.07:062][  0]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+[2026.12.22-15.23.17:108][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_GM generated=Skald_GM_C status=not exposed in Python
+[2026.12.22-15.23.17:130][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_GS generated=Skald_GS_C status=not exposed in Python
+[2026.12.22-15.23.17:153][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PC generated=Skald_PC_C status=not exposed in Python
+[2026.12.22-15.23.17:190][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PController generated=Skald_PController_C status=not exposed in Python
+[2026.12.22-15.23.17:227][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_TM generated=Skald_TM_C status=not exposed in Python
+[2026.12.22-15.23.17:276][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_PlayerState generated=Skald_PlayerState_C status=not exposed in Python
+[2026.12.22-15.23.17:338][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_AiController generated=Skald_AiController_C status=not exposed in Python
+[2026.12.22-15.23.17:422][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_MainHUDBP generated=Skald_MainHUDBP_C status=not exposed in Python
+[2026.12.22-15.23.17:508][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_Lobbymenu generated=Skald_Lobbymenu_C status=not exposed in Python
+[2026.12.22-15.23.17:539][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_StartGameWidget generated=Skald_StartGameWidget_C status=not exposed in Python
+[2026.12.22-15.23.17:577][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_DeployWidget generated=Skald_DeployWidget_C status=not exposed in Python
+[2026.12.22-15.23.17:619][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_BattleHudWidget_SmallerUI generated=Skald_BattleHudWidget_SmallerUI_C status=not exposed in Python
+[2026.12.22-15.23.17:748][  0]LogPython: [U021Blueprint] /Game/C++_BPs/Skald_BatlleGameMode_SC generated=Skald_BatlleGameMode_SC_C status=not exposed in Python
+[2026.12.22-15.23.17:814][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_PrepareForBattleWidget generated=Skald_PrepareForBattleWidget_C status=not exposed in Python
+[2026.12.22-15.23.17:835][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_FighterSelectionWidget generated=Skald_FighterSelectionWidget_C status=not exposed in Python
+[2026.12.22-15.23.17:873][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_FighterEntryWidget generated=Skald_FighterEntryWidget_C status=not exposed in Python
+[2026.12.22-15.23.17:891][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_BattleResultWidget generated=Skald_BattleResultWidget_C status=not exposed in Python
+[2026.12.22-15.23.17:937][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_SaveGameWidget generated=Skald_SaveGameWidget_C status=not exposed in Python
+[2026.12.22-15.23.17:981][  0]LogPython: [U021Blueprint] /Game/Blueprints/UI/Skald_LoadGameWidget generated=Skald_LoadGameWidget_C status=not exposed in Python
+[2026.12.22-15.23.17:981][  0]LogPython: [U021Blueprint] Checked 19 Blueprints in memory; no packages saved.
+[2026.12.22-15.23.17:981][  0]LogInit: Display: Success - 0 error(s), 0 warning(s)
+
+NetworkMatch-hh1rm7up audio enabled
+Host [2026.12.22-16.01.03:080][525]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Host [2026.12.22-16.01.07:650][900]LogTemp: Display: [Fate] Reveal audio component started
+Host [2026.12.22-16.01.09:298][  7]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Host [2026.12.22-16.01.16:690][790]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=15 Draws=1
+Host [2026.12.22-16.01.24:062][184]LogTemp: Display: [Fate] Reveal audio component started
+Host [2026.12.22-16.01.26:133][315]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+Client [2026.12.22-16.00.58:244][485]LogTemp: Display: [NetworkMatch] Fate Round=1 Card=0 Draws=0
+Client [2026.12.22-16.01.07:652][251]LogTemp: Display: [Fate] Reveal audio component started
+Client [2026.12.22-16.01.09:105][339]LogTemp: Display: [NetworkMatch] FateUI Round=2 RevealAndChronicleVerified
+Client [2026.12.22-16.01.09:105][339]LogTemp: Display: [NetworkMatch] Fate Round=2 Card=15 Draws=1
+Client [2026.12.22-16.01.24:069][541]LogTemp: Display: [Fate] Reveal audio component started
+Client [2026.12.22-16.01.26:069][671]LogTemp: Display: [NetworkMatch] FateUI Round=3 HistoryNavigationVerified
+
+NetworkMatch-s2chzb5c
+Client-Tactical-Inspection.png 2560x1080
+Client-Tactical-Planning.png 2560x1080
+Host-Tactical-Inspection.png 2560x1080
+Host [2026.12.22-16.21.40:501][812]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Host [2026.12.22-16.29.06:090][985]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+Host [2026.12.22-16.29.28:968][ 11]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Host [2026.12.22-16.33.51:577][536]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+Client [2026.12.22-16.21.40:559][373]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Client [2026.12.22-16.29.06:253][ 84]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1
+Client [2026.12.22-16.29.24:548][566]LogTemp: Display: [NetworkMatch] ArtifactUI PlanningConfirmed
+Client [2026.12.22-16.29.29:132][734]LogTemp: Display: [NetworkMatch] BattleFate Card=21 Suppressed=1
+Client [2026.12.22-16.33.53:155][407]LogTemp: Display: [NetworkMatch] ReturnedFate Round=2 Card=21 Draws=1

@@ -228,7 +228,7 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   Dock(WidgetTree, OverviewLayer, Banner, .235f, .735f, 0, .23f, HAlign_Center, VAlign_Top)->SetVisibility(Passive);
 
   auto *LogPanel = Panel(282, EventRows);
-  EventFrame = Dock(WidgetTree, OverviewLayer, LogPanel, .735f, 1, .56f, 1, HAlign_Right, VAlign_Bottom);
+  EventFrame = Dock(WidgetTree, OverviewLayer, LogPanel, .735f, 1, .56f, .90f, HAlign_Right, VAlign_Bottom);
   EventFrame->SetVisibility(Hidden);
 
   UVerticalBox *Bottom = nullptr;
@@ -1223,7 +1223,10 @@ void RingFate(UObject* Context) {
     PCM.Add(int16(9400.f*A*(FMath::Sin(2.f*PI*392.f*T)+.6f*FMath::Sin(2.f*PI*587.f*T))));
   }
   Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.GetData()),PCM.Num()*sizeof(int16));
-  if (auto* Sound=UGameplayStatics::SpawnSound2D(Context,Wave,.45f)) Sound->FadeOut(.84f,0.f);
+  if (auto* Sound=UGameplayStatics::SpawnSound2D(Context,Wave,.45f)) {
+    Sound->FadeOut(.84f,0.f);
+    UE_LOG(LogTemp, Display, TEXT("[Fate] Reveal audio component started"));
+  }
 }
 }
 
@@ -1284,6 +1287,7 @@ void USkaldMainHUDWidget::TickFate(float Seconds) {
     FateRows->AddChildToVerticalBox(Art)->SetHorizontalAlignment(HAlign_Center);
   }
   LineFor(WidgetTree,FateRows,Face.Name,21,Gold,358);
+  if (FatePage) LineFor(WidgetTree,FateRows,TEXT("Past event / no longer active"),14,Gold,350);
   LineFor(WidgetTree,FateRows,Face.Rule,15,Ivory,352);
   if (Face.Reference) LineFor(WidgetTree,FateRows,TEXT("Tabletop reference only"),14,Loss,350);
   if (Id==11 && !FatePage) LineFor(WidgetTree,FateRows,

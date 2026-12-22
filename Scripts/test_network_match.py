@@ -406,6 +406,7 @@ def main():
                         help="Add controlled relics to Engineering or natural neutral conquest.")
     parser.add_argument("--capture-tactical", choices=("1600x900", "2560x1080"),
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
+    parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
     args = parser.parse_args()
     if args.atlas and not args.tabletop:
         parser.error("--atlas requires --tabletop")
@@ -562,9 +563,10 @@ def main():
             if args.capture_dice:
                 rendering.append(f"-SkaldDiceCapture={report_dir / (role + '-Dice')}")
             process = subprocess.Popen(
-                [str(editor), str(project), url, "-game", *rendering, "-nosound",
+                [str(editor), str(project), url, "-game", *rendering, *([] if args.sound else ["-nosound"]),
                  # Keep existing fixed-budget round-two fixtures deterministic.
                  f"-SkaldTestFate={int(os.environ.get('SKALD_TEST_FATE', '30'))}",
+                 *([f"-SkaldTestNextFate={4 if int(os.environ.get('SKALD_TEST_FATE', '30')) == 30 else 30}"] if args.campaign_turns and int(os.environ.get('SKALD_TEST_FATE', '30')) else []),
                  "-unattended", "-nop4", "-nosplash",
                  *([] if rendered else ["-ddc=NoZenLocalFallback"]),
                  "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning",
@@ -776,6 +778,15 @@ def main():
             observation["revolts"] = {"checks":3,"loyal":1,"rising":2,"matching_state":True,"final":final[0],"matching_rolls":len(rolls[0]&rolls[1])}
             if args.natural_revolts:
                 observation["continuity"] = verify_continuity(*texts)
+                battle_fates = [re.findall(r"\[NetworkMatch\] BattleFate Card=(\d+) Suppressed=(\d+)", raw) for raw in texts]
+                return_fates = [re.findall(r"\[NetworkMatch\] ReturnedFate Round=(\d+) Card=(\d+) Draws=(\d+)", raw) for raw in texts]
+                if not battle_fates[0] or battle_fates[0] != battle_fates[1] or not return_fates[0] or return_fates[0] != return_fates[1]:
+                    raise RuntimeError("Battle Fate or restored public history diverged")
+                if any(int(card) == 21 and suppressed != "1" or int(card) != 21 and suppressed != "0" for card, suppressed in battle_fates[0]):
+                    raise RuntimeError("Artifact suppression disagrees with battle Fate")
+                if len(set(return_fates[0])) != 1:
+                    raise RuntimeError("Fate changed between battles in the same campaign round")
+                observation["battle_fates"] = {"battle_cards": battle_fates[0], "returns": return_fates[0]}
                 if args.maritime:
                     pattern = r"\[NetworkMatch\] MaritimeReturn From=(\d+) To=(\d+) SourceBoats=1 TargetBoats=0"
                     returns = [re.findall(pattern, raw) for raw in texts]
@@ -884,11 +895,14 @@ def main():
                 dimensions = tuple(map(int, args.capture_council.split("x")))
                 captures = []
                 for role, log in (("Host", host_log), ("Client", client_log)):
+                    for marker in ("Round=2 RevealAndChronicleVerified", "Round=3 HistoryNavigationVerified"):
+                        if not find_marker(log, rf"\[NetworkMatch\] FateUI {marker}\b"):
+                            raise RuntimeError(f"{role} did not exercise Fate UI: {marker}")
                     for action in (() if args.artifacts else ("ConstructionConfirmed", "BaggageConfirmed")):
                         if not find_marker(log, rf"\[NetworkMatch\] CouncilUI {action}\b"):
                             raise RuntimeError(f"{role} did not confirm {action} through the widget")
                     for kind in (("Reliquary", "SearchMiss", "ReliquaryFound") if args.artifacts else
-                                 ("Open", "Next", "Selected", "BaggageZero", "BaggageLoaded")):
+                                 ("Open", "Next", "Selected", "BaggageZero", "BaggageLoaded")) + ("FateReveal", "FateChronicle", "FateEarlier", "FateLater"):
                         path = report_dir / f"{role}-Council-{kind}.png"
                         with path.open("rb") as stream:
                             header = stream.read(24)
@@ -897,6 +911,7 @@ def main():
                         captures.append(path.name)
                 observation["council_captures"] = captures
             observation["campaign_turns"] = {"turn_order": expected_turns, "rounds_completed": 2, "legal_fortifications_per_seat": 4 if args.engineering else 3, "locked_arrival_rejected": True, "fourth_action_rejected": True, "out_of_turn_rejected": True, "invalid_amount_rejected": True, "disconnected_route_probes": disconnected_probes, "grants": grants, "final_armies": armies, "final_state": finals[0]}
+            observation["fate"] = {"round_one": 0, "round_two": next(iter(fate_cards))}
             print("Verified both campaign rounds, fortification limits and final public state.", flush=True)
         if args.capture_dice:
             captures = [report_dir / f"{role}-Dice-{kind}.png" for role in ("Host", "Client") for kind in ("Initiative", "Attack")]

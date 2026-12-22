@@ -209,6 +209,7 @@ bool FSkaldRevoltRestoreAndContinueTest::RunTest(const FString&) {
   Rival->ServerDeployUnits(4,Opponent->DeployableUnits);
   Rival->EndPhase();
   Rival->EndPhase();
+  Turns->FateTestCard = 30;
   Rival->EndTurn();
   TestEqual(TEXT("Neutral growth on following turn"), Regular->ArmyUnits, 4);
 

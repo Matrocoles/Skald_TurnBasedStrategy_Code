@@ -2,6 +2,7 @@
 import argparse
 import json
 from pathlib import Path
+import re
 import struct
 import subprocess
 import tempfile
@@ -17,6 +18,7 @@ def main():
     parser.add_argument("--maritime", action="store_true", help="Depart using a controlled postbattle port, save at sea and relaunch")
     parser.add_argument("--atlas", action="store_true", help="Verify printed layout during save restoration")
     parser.add_argument("--atlas-restart", action="store_true", help="Start, quit during automatic placement, and start a fresh match in one process")
+    parser.add_argument("--fate-restart", action="store_true", help="Restore a postbattle Fate fixture, quit and start a fresh match in one process")
     args = parser.parse_args()
     if args.maritime and args.postbattle:
         parser.error("Choose one standalone scenario")
@@ -39,7 +41,7 @@ def main():
         if args.maritime:
             scenarios = (("FleetSave", "At-sea fleet saved", ()), ("FleetRestore", "At-sea fleet restored", ()),
                          ("FleetAdvance", "Post-attrition fleet saved", ()), ("FleetArrivalRestore", "Post-attrition fleet restored", ()))
-        if args.atlas_restart:
+        if args.atlas_restart or args.fate_restart:
             scenarios = (("AtlasRestart", "Atlas same-process fresh manual deployment verified", ()),)
         for mode, marker, shots in scenarios:
             log = directory / f"{mode}.log"
@@ -48,7 +50,8 @@ def main():
                 "-dx12", "-RenderOffscreen", "-ForceRes", "-windowed", f"-ResX={width}", f"-ResY={height}",
                 "-nosound", "-unattended", "-nop4", "-nosplash", f"-abslog={log}",
                 f"-SkaldArtifactStandalone={mode}", f"-SkaldArtifactFixtureSlot={slot}",
-                *(["-SkaldAtlasRun"] if args.atlas or args.atlas_restart else []),
+                *(["-SkaldAtlasRun"] if args.atlas or args.atlas_restart or args.fate_restart else []),
+                *(["-SkaldFateRestart"] if args.fate_restart else []),
                 f"-SkaldCouncilCapture={directory / mode}",
             ], cwd=project, creationflags=subprocess.CREATE_NO_WINDOW)
             stage = {"mode": mode, "pid": process.pid, "exit_code": None, "passed": False}
@@ -59,8 +62,15 @@ def main():
                 process.terminate()
                 stage["exit_code"] = process.wait(timeout=30)
                 raise RuntimeError(f"{mode} exceeded its execution budget")
-            if stage["exit_code"] != 0 or f"[ArtifactStandalone] {marker}" not in log.read_text(encoding="utf-8", errors="replace"):
+            log_text = log.read_text(encoding="utf-8", errors="replace")
+            if stage["exit_code"] != 0 or f"[ArtifactStandalone] {marker}" not in log_text:
                 raise RuntimeError(f"{mode} did not complete successfully")
+            fate = re.findall(r"\[ArtifactStandalone\] (?:Fate restored|Quitting restored Fate) Round=(\d+) Card=(\d+) Draws=(\d+)", log_text)
+            if fate:
+                round_number, card, draws = map(int, fate[-1])
+                stage["fate"] = {"round": round_number, "card": card, "draws": draws}
+            if args.fate_restart and (not fate or round_number < 2 or not 1 <= card <= 30 or draws < 1):
+                raise RuntimeError("Fresh-match test did not begin with an active Fate")
             for shot in shots:
                 with (directory / f"{mode}-{shot}.png").open("rb") as stream:
                     header = stream.read(24)

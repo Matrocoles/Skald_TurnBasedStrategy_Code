@@ -1,5 +1,9 @@
 # Selected diagnostics
 
+## U02.6 evidence (22 December 2026)
+
+See [U02.6 validation](../U02-6-Validation.md). `U026-` reports include initial compilation and test-fixture failures, final 89 Unreal tests, rendered campaign Fate and history interaction, audio component startup, natural battle/return under emulation, and standalone saved Fate restoration and fresh-match cleanup. Screenshots, local saves, personal configuration and binary assets remain local.
+
 ## U02.5.1 evidence (22 December 2026)
 
 See [U02.5.1 validation](../U02-5-1-Validation.md). `U0251-` reports retain the initial build/interaction failures, successful retries, 85 final automation results, normal and emulated multiplayer atlas/campaign/battle checkpoints, standalone save and fresh-match exits, and the render dimensions and asset/Blueprint inspection excerpts. Images and binary assets remain local.

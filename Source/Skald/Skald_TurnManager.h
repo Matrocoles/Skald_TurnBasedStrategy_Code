@@ -188,6 +188,7 @@ public:
   // Deterministic scenario inputs only; ordinary matches use the server's random roll.
   void SetRevoltTestRoll(int32 SiteId, int32 Die, int32 BoardDie);
   TMap<int32, FIntPoint> RevoltTestRolls;
+  int32 FateTestCard = 0;
   TArray<int32> ArtifactTestRolls;
 #endif
   FTimerHandle RevoltTimer;

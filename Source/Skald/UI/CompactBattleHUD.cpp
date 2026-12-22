@@ -991,7 +991,7 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
   FocusPlanningCarrier(Holder);
   const bool Active = Holder && !!(Holder->ActiveKit & Flag);
   const bool Auto = Active && !(Holder->ReservedKit & Flag);
-  const bool CanUse = Active && Ours(Holder) && (SkaldKit::Optional & Flag);
+  const bool CanUse = !State->bSuppressArtifacts && Active && Ours(Holder) && (SkaldKit::Optional & Flag);
   const bool Near = bKitDropped && Acting && Acting->GetActionsRemaining()>0 &&
       State->ArtifactCells.IsValidIndex(KitIndex) &&
       SkaldKit::Contact(Acting->GetFootprintDistanceToCell(State->ArtifactCells[KitIndex]));
@@ -1003,9 +1003,11 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
   KitTitle->SetText(FText::FromString(FString::Printf(TEXT("%s    /    %s"),Item.Title,Status)));
   KitTitle->SetColorAndOpacity(FSlateColor(KitIndex<3 ? FLinearColor(1,.73f,.28f) : FLinearColor(.8f,.9f,1)));
   FString Detail = bKitDropped ? FString(TEXT("Move into contact   /   Pick up for 1 action")) :
-      Holder ? FString::Printf(TEXT("#%d  %s    /    %s"),Holder->BattleSlot,*Holder->GetFighterId().ToString(),Item.Bonus) : FString();
+      Holder ? FString::Printf(TEXT("#%d  %s    /    %s"),Holder->BattleSlot,*Holder->GetFighterId().ToString(),
+        State->bSuppressArtifacts ? TEXT("Effects inactive") : Item.Bonus) : FString();
   KitDetail->SetText(FText::FromString(Detail));
-  const FString Hint = bKitPlanning ? FString(TEXT("Lock in within 45 s   /   Activation replaces conflicts   /   Hold pauses use")) :
+  const FString Hint = State->bSuppressArtifacts ? FString(TEXT("The Curse of Kings suppresses combat effects. Carrying and pickup remain available.")) :
+      bKitPlanning ? FString(TEXT("Lock in within 45 s   /   Activation replaces conflicts   /   Hold pauses use")) :
       bKitDropped ? FString(TEXT("Equip replaces conflicting effects. Carry keeps the item inactive.")) :
       FString(Item.Ability);
   KitHint->SetText(FText::FromString(Hint));
