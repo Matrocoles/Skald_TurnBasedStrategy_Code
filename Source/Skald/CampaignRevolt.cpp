@@ -101,10 +101,14 @@ void ATurnManager::ProcessRevolts() {
     else Leader->ClientOpeningMessage(TEXT("Revolts   /   Select a marked territory to check loyalty"));
     return;
   }
+  if (Seat->Campaign.AmnestySite) {
+    if (Seat->bIsAI) ResolveAmnesty(Leader, Seat->Campaign.AmnestySite, Seat->Campaign.Turn, true);
+    return;
+  }
   for (auto *Other : GetControllers()) {
     auto *Rival = Other ? Other->GetPlayerState<ASkaldPlayerState>() : nullptr;
     if (!Rival || Rival == Seat || Rival->IsEliminated) continue;
-    const int32 Points = SkaldRevolt::Strength(Next->ArmyUnits);
+    const int32 Points = SkaldRevolt::Strength(Next->ArmyUnits) + int32(Seat->Campaign.Fate()==9);
     TArray<ESkaldFaction> Options;
     for (int32 Index = 1; Index <= int32(ESkaldFaction::Ravpack); ++Index) {
       const auto Pick = ESkaldFaction(Index);
@@ -144,6 +148,7 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
   auto *Site = Map ? Map->GetTerritoryById(SiteId) : nullptr;
   if (!RevoltDue(Site, Seat) || Seat->Campaign.Version != 1 || Seat->Campaign.Turn != Turn) return;
   auto &Local = Site->Unrest;
+  if (Seat->Campaign.AmnestySite) return;
   if (Choice == ESkaldFaction::None) {
     if (Caller != Leader) return;
     for (ATerritory *T : Map->Territories)
@@ -158,7 +163,7 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
     }
 #endif
     if (!Local.Die) Local.Die = FMath::RandRange(1,6);
-    Local.Adjustment = RevoltAdjustment(Site, Map);
+    Local.Adjustment = RevoltAdjustment(Site, Map) + SkaldFate::Loyalty(Seat->Campaign.Fate());
     const bool Rising = SkaldRevolt::Rises(Local.Die, Local.Adjustment);
     const FString Message = FString::Printf(TEXT("%s   /   D6 %d  %+d  =  %d    %s"),
         *Site->TerritoryName, Local.Die, Local.Adjustment, Local.Die + Local.Adjustment,
@@ -168,6 +173,13 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
       if (PS && !PS->bIsAI) PC->ClientOpeningMessage(Message);
     }
     UE_LOG(LogTemp, Display, TEXT("[Revolt] %s"), *Message);
+    if (Rising && Seat->Campaign.Fate()==10 && !Seat->Campaign.bUsedAmnesty) {
+      Seat->Campaign.AmnestySite = SiteId;
+      Seat->ForceNetUpdate();
+      Site->ForceNetUpdate();
+      if (Seat->bIsAI) ResolveAmnesty(Leader, SiteId, Turn, true);
+      return;
+    }
     if (!Rising) { Local = FSkaldUnrest{}; Local.bCleared = true; }
     else Local.BoardDie = Site->bIsCapital ? 0 : (BoardRoll ? BoardRoll : FMath::RandRange(1,6));
     Site->ForceNetUpdate();
@@ -177,7 +189,7 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
   auto *Rival = Caller->GetPlayerState<ASkaldPlayerState>();
   if (!Local.Die || !Rival || Rival == Seat || Rival->IsEliminated || !GetControllers().Contains(Caller) ||
       Choice > ESkaldFaction::Ravpack || Choice == Rival->Faction || Choice == Seat->Faction) return;
-  const int32 Points = SkaldRevolt::Strength(Site->ArmyUnits);
+  const int32 Points = SkaldRevolt::Strength(Site->ArmyUnits) + int32(Seat->Campaign.Fate()==9);
   const auto Roster = UFighterDataLibrary::GetFightersForFaction(Caller, Choice);
   TArray<int32> Selection;
   if (!SkaldRevolt::FullRoster(Roster, Points, Selection)) return;
@@ -201,4 +213,33 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
   if (!Rival->bIsAI) Caller->ClientRevolutionaries(0,0,FString(),0,TArray<ESkaldFaction>());
   GetWorldTimerManager().ClearTimer(RevoltTimer);
   HandleAttackConfirmed(Battle);
+}
+
+void ASkaldPlayerController::ServerAmnesty_Implementation(int32 SiteId,int32 Turn,bool bReroll) {
+  if (EnsureTurnManager(TEXT("RoyalAmnesty"))) TurnManager->ResolveAmnesty(this,SiteId,Turn,bReroll);
+}
+
+void ATurnManager::ResolveAmnesty(ASkaldPlayerController* Caller,int32 SiteId,int32 Turn,bool bReroll) {
+  if (!HasAuthority() || !Caller || Caller!=GetActiveController() || !CanAcceptStrategicCommand() ||
+      CurrentPhase!=ETurnPhase::Revolt || SiteId<=0) return;
+  auto* Side = Caller->GetPlayerState<ASkaldPlayerState>();
+  auto* Board = ResolveWorldMap();
+  auto* Site = Board ? Board->GetTerritoryById(SiteId) : nullptr;
+  if (!Side || !RevoltDue(Site,Side) || !Site->Unrest.Die || Side->Campaign.Turn!=Turn ||
+      Side->Campaign.Fate()!=10 || Side->Campaign.AmnestySite!=SiteId || Side->Campaign.bUsedAmnesty) return;
+  Side->Campaign.AmnestySite=0;
+  auto& Check = Site->Unrest;
+  if (bReroll) {
+    Side->Campaign.bUsedAmnesty=true;
+    Check.Die=FMath::RandRange(1,6);
+    const bool Rising=SkaldRevolt::Rises(Check.Die,Check.Adjustment);
+    for (auto* PC : GetControllers())
+      if (PC) PC->ClientOpeningMessage(FString::Printf(TEXT("Royal Amnesty   /   %s   /   %d %+d   /   %s"),
+         *Site->TerritoryName,Check.Die,Check.Adjustment,Rising ? TEXT("Revolt") : TEXT("Loyal")));
+    if (!Rising) { Check=FSkaldUnrest{}; Check.bCleared=true; }
+  }
+  if (Check.Die && !Site->bIsCapital) Check.BoardDie=FMath::RandRange(1,6);
+  Site->ForceNetUpdate();
+  Side->ForceNetUpdate();
+  ScheduleRevolts();
 }

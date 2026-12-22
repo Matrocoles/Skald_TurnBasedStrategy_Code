@@ -638,6 +638,7 @@ private:
   TWeakObjectPtr<UTextBlock> TacticalTitle;
   TWeakObjectPtr<class UCanvasPanel> KitPanel;
   TWeakObjectPtr<UTextBlock> KitTitle, KitDetail, KitHint;
+  TWeakObjectPtr<UTextBlock> FateRibbon;
   TArray<TWeakObjectPtr<UButton>> KitButtons;
   TArray<TWeakObjectPtr<UTextBlock>> KitCaptions, KitMarkers;
   TArray<TWeakObjectPtr<class UCanvasPanel>> KitGlyphs;

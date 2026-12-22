@@ -4,6 +4,7 @@
 #include "CampaignTurn.h"
 #include "CampaignArtifacts.h"
 #include "CampaignEngineering.h"
+#include "CampaignFate.h"
 #include "SkaldTypes.generated.h"
 
 class UTexture2D;
@@ -121,6 +122,8 @@ struct SKALD_API FS_BattlePayload
 {
     GENERATED_BODY()
 
+    UPROPERTY()
+    int32 BattleFate = 0;
     UPROPERTY()
     bool bRevolt = false;
     UPROPERTY()
@@ -483,6 +486,15 @@ struct SKALD_API FSkaldEndAction
     UPROPERTY(SaveGame)
     bool bEngineering = false;
     UPROPERTY(SaveGame)
+    bool bFateBonus = false;
+    UPROPERTY(SaveGame)
+    bool bBuiltLadders = false;
+    SkaldFate::Order FateKind() const {
+        using Kind = SkaldFate::Order;
+        return bEngineering ? (bBuiltLadders ? Kind::Ladders : Kind::Build) :
+            SearchDie ? Kind::Search : Kind::Move;
+    }
+    UPROPERTY(SaveGame)
     bool bOcean = false;
     UPROPERTY(SaveGame)
     int32 BeforeArrival = INDEX_NONE;
@@ -533,6 +545,35 @@ struct SKALD_API FSkaldCampaignSeat
     bool bOpensRound = false;
     UPROPERTY(SaveGame)
     TArray<FSkaldEndAction> EndActions;
+    UPROPERTY(SaveGame)
+    TArray<int32> FateHistory;
+    UPROPERTY(SaveGame)
+    int32 FateRound = 0;
+    UPROPERTY(SaveGame)
+    int32 GuildRecipient = 0;
+    UPROPERTY(SaveGame)
+    bool bUsedAmnesty = false;
+    UPROPERTY(SaveGame)
+    int32 AmnestySite = 0;
+
+    int32 Fate() const { return FateHistory.IsEmpty() ? 0 : FateHistory.Last(); }
+    // The second seat still has last turn's order log at round change.
+    int32 OrderFate() const {
+        if (FateRound<=0 || Turn<0 || Turn>FateRound) return 0;
+        const int32 Index = FateHistory.Num()-1-(FateRound-Turn);
+        return Turn<=FateRound && FateHistory.IsValidIndex(Index) ? FateHistory[Index] : 0;
+    }
+    int32 LeftFor(SkaldFate::Order Kind = SkaldFate::Order::Any) const {
+        return SkaldFate::Remaining(OrderFate(), EndActions, Kind);
+    }
+    FSkaldEndAction& RecordOrder(SkaldFate::Order Kind) {
+        bool Bonus = SkaldFate::Grants(OrderFate(),Kind);
+        for (const auto& Prior : EndActions) if (Prior.bFateBonus) Bonus=false;
+        auto& Entry = EndActions.AddDefaulted_GetRef();
+        Entry.bFateBonus = Bonus;
+        Entry.bBuiltLadders = Kind == SkaldFate::Order::Ladders;
+        return Entry;
+    }
     UPROPERTY(SaveGame)
     int32 EligibleRelics = 0;
     UPROPERTY(SaveGame)

@@ -15,7 +15,7 @@ inline bool CanSail(const ATerritory *A, const ATerritory *B, int Points) {
 inline bool Embark(ASkaldPlayerState *Side, ATerritory *From, ATerritory *To, int Points,
                    FSkaldStores Cargo, bool Friendly) {
     auto& Seat = Side->Campaign;
-    if (Seat.Fleet.Points || Points <= 0 || Points > From->MobilePoints() ||
+    if ((Friendly && !Seat.LeftFor(SkaldFate::Order::Move)) || Seat.Fleet.Points || Points <= 0 || Points > From->MobilePoints() ||
         From->OwningPlayer != Side || Between(From,To) != Route::Ocean) return false;
     auto Stock = From->Equipment.Read();
     auto Load = Cargo.Read();
@@ -31,7 +31,7 @@ inline bool Embark(ASkaldPlayerState *Side, ATerritory *From, ATerritory *To, in
     Seat.Fleet.Points = Points;
     Seat.Fleet.Cargo = Cargo;
     if (Friendly) {
-        auto &Order = Seat.EndActions.AddDefaulted_GetRef();
+        auto &Order = Seat.RecordOrder(SkaldFate::Order::Move);
         Order.TerritoryID = To->TerritoryID;
         Order.bOcean = true;
     } else if (Seat.Turn == 1) Seat.AttackTargets.AddUnique(To->TerritoryID);

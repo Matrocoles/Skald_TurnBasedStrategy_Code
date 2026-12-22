@@ -697,6 +697,23 @@ protected:
   UButton *AutoToggle = nullptr;
   UPROPERTY(Transient)
   UButton *NorthToggle = nullptr;
+  UPROPERTY(Transient)
+  UButton* FateToggle = nullptr;
+  UPROPERTY(Transient)
+  UTextBlock* FateCaption = nullptr;
+  UPROPERTY(Transient)
+  class UTexture2D* FateArtwork = nullptr;
+  UPROPERTY(Transient)
+  class UVerticalBox* FateRows = nullptr;
+  UPROPERTY(Transient)
+  class UScaleBox* FatePanel = nullptr;
+  int32 FateSeen = 0;
+  int32 FatePage = 0;
+  int32 FateShown = -1;
+  int32 FateChoice = 0;
+  float FateTimer = 0.f;
+  bool bFatePinned = false;
+  void TickFate(float Seconds);
   bool bChartOpen = false;
   bool bConfirmScuttle = false;
   int32 SailingPoints = 1;

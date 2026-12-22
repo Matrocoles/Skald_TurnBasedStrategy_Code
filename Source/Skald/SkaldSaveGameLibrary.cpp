@@ -111,6 +111,8 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
   }
 
   int32 PendingRollOwner = 0;
+  int32 PendingSite = 0;
+  bool NeedsBoardRoll = false;
   int32 Discovered = 0;
   TSet<int32> TerritoryIds;
   for (const FS_Territory& Territory : Save.Territories) {
@@ -137,9 +139,11 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
         (Unrest.bNeutral && (Unrest.NeutralFaction == ESkaldFaction::None ||
                             Unrest.NeutralFaction > ESkaldFaction::Ravpack))) return false;
     if (Unrest.Die) {
-      if (PendingRollOwner || !Unrest.DueTurn || Unrest.Adjustment < -2 || Unrest.Adjustment > 3 ||
-          Unrest.Die + Unrest.Adjustment > 2 || (Territory.IsCapital != (Unrest.BoardDie == 0))) return false;
+      if (PendingRollOwner || !Unrest.DueTurn || Unrest.Adjustment < -3 || Unrest.Adjustment > 4 ||
+          Unrest.Die + Unrest.Adjustment > 2 || (Territory.IsCapital && Unrest.BoardDie != 0)) return false;
       PendingRollOwner = Territory.OwnerPlayerID;
+      PendingSite = Territory.TerritoryID;
+      NeedsBoardRoll = !Territory.IsCapital && !Unrest.BoardDie;
     }
     TerritoryIds.Add(Territory.TerritoryID);
   }
@@ -157,7 +161,7 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     const auto *To = FindPort(Fleet.To);
     if (Player.IsEliminated || Player.Campaign.Version != 1 || !From || !To ||
         SkaldSea::Classify(TCHAR_TO_UTF8(*From->TerritoryName), TCHAR_TO_UTF8(*To->TerritoryName)) != SkaldSea::Route::Ocean ||
-        Fleet.Die < 0 || Fleet.Die > 10 || !Fleet.Cargo.Read().Fits(Fleet.Points) ||
+        Fleet.Die < 0 || Fleet.Die > 11 || !Fleet.Cargo.Read().Fits(Fleet.Points) ||
         Fleet.Cargo.Read().Qty[SkaldWorks::Boat] < SkaldSea::Required(Fleet.Points) ||
         !SkaldRelics::Valid(Fleet.Cargo.Artifacts) || (Fleet.Cargo.Artifacts & Discovered)) return false;
     Discovered |= Fleet.Cargo.Artifacts;
@@ -170,12 +174,36 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     OutError = NSLOCTEXT("SkaldSave", "BattleSnapshot", "This save was made during an unfinished battle.");
     return false;
   }
+  const FSkaldCampaignSeat* PublicFate = nullptr;
   const bool bHasOrder = !Flow.TurnOrder.IsEmpty();
   const ETurnPhase Phase = bHasOrder ? Flow.CurrentPhase : Save.SavedTurnPhase;
   for (const auto& Player : Save.Players) {
     const auto& Seat = Player.Campaign;
     if (Seat.Version != 1) continue;
-    if (Seat.Turn < 0 || Seat.Turn == MAX_int32 || Seat.EndActions.Num() > SkaldCampaign::BaseActions) return false;
+    if (Seat.Turn < 0 || Seat.Turn == MAX_int32 || Seat.EndActions.Num() > SkaldCampaign::BaseActions+1) return false;
+    if (Seat.GuildRecipient && !PlayerIds.Contains(Seat.GuildRecipient)) return false;
+    if (Seat.Fleet.Die==11 && Seat.OrderFate()!=28) return false;
+    if (Seat.AmnestySite && (Player.PlayerID!=PendingRollOwner || Seat.AmnestySite!=PendingSite)) return false;
+    if (NeedsBoardRoll && Player.PlayerID==PendingRollOwner && !Seat.AmnestySite) return false;
+    if ((Seat.bUsedAmnesty || Seat.AmnestySite) && Seat.Fate()!=10) return false;
+    if (Seat.AmnestySite && (Seat.bUsedAmnesty || Phase!=ETurnPhase::Revolt)) return false;
+    if (Seat.FateHistory.IsEmpty()) {
+      if (Seat.FateRound || Seat.GuildRecipient) return false;
+    } else if (Seat.FateRound<2 || Seat.FateRound-1<Seat.FateHistory.Num() ||
+               Seat.FateRound<Seat.Turn || Seat.FateRound>Seat.Turn+int32(!Seat.bOpensRound) ||
+               !SkaldFate::Valid(Seat.FateHistory) || (Seat.Fate()!=11 && Seat.GuildRecipient)) return false;
+    if (PublicFate && (PublicFate->FateHistory!=Seat.FateHistory ||
+        PublicFate->FateRound!=Seat.FateRound || PublicFate->GuildRecipient!=Seat.GuildRecipient)) return false;
+    PublicFate = &Seat;
+    bool UsedBonus=false;
+    for (const auto& Order : Seat.EndActions) {
+      if (Order.bBuiltLadders && !Order.bEngineering) return false;
+      if (Order.bFateBonus) {
+        if (UsedBonus || !SkaldFate::Grants(Seat.OrderFate(),Order.FateKind())) return false;
+        UsedBonus=true;
+      }
+    }
+    if (Seat.EndActions.Num()>SkaldCampaign::BaseActions && !UsedBonus) return false;
     TSet<int32> UsedCapitals;
     if (!SkaldRelics::Valid(Seat.EligibleRelics) || (Seat.EligibleRelics & ~Discovered)) return false;
     if (Seat.bChoosingRelics) {
@@ -203,7 +231,7 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
       if (Action.SearchDie) {
         if (Action.bEngineering || Action.Points || Action.SearchDie < 1 || Action.SearchDie > 4 ||
             Action.Rerolls < 0 || Action.BeforeArrival != INDEX_NONE) return false;
-        if (Action.SearchDie == 4) {
+        if (Action.SearchDie == 4 || (Seat.OrderFate()==22 && Action.SearchDie==3)) {
           const bool Major = Action.RarityDie <= 3;
           if (Action.RarityDie < 1 || Action.RarityDie > 10 || Action.TableDie < 1 ||
               Action.TableDie > (Major ? 6 : 7) ||

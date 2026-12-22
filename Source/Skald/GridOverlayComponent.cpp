@@ -1676,7 +1676,7 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
   ClearHighlights();
 
   const FIntPoint StartCell = Fighter->GetCurrentCell();
-  const int32 Range = Fighter->Stats.Movement;
+  const int32 Range = Fighter->FateMovement();
 
   const FColor SelectionColor = SelectionHighlightColor.ToFColor(true);
   const FColor MovementColor = MovementHighlightColor.ToFColor(true);
@@ -1944,7 +1944,7 @@ void UGridOverlayComponent::HighlightAttack(AFighterPawn *Fighter) {
   ClearHighlights();
 
   const FIntPoint StartCell = Fighter->GetCurrentCell();
-  const int32 Range = Fighter->Stats.AttackRange;
+  const int32 Range = Fighter->FateRange();
 
   const FColor SelectionColor = SelectionHighlightColor.ToFColor(true);
   const FColor AttackColor = AttackHighlightColor.ToFColor(true);

@@ -7,9 +7,9 @@ namespace SkaldRelics {
 constexpr int All = 1023, Major = 7, Lesser = All ^ Major;
 constexpr bool Valid(int Mask) { return Mask >= 0 && Mask <= All; }
 constexpr int Bit(int Index) { return Index>=0 && Index<10 ? 1<<Index : 0; }
-constexpr int Value(int Mask) {
+constexpr int Value(int Mask, bool Ransom=false) {
     int Points=0;
-    for (int I=0; I<10; ++I) if (Mask & Bit(I)) Points += I<3 ? 5 : 3;
+    for (int I=0; I<10; ++I) if (Mask & Bit(I)) Points += (I<3 ? 5 : 3) + int(Ransom);
     return Points;
 }
 constexpr bool CanCarry(int Held, int Locked, int Chosen) {
@@ -18,11 +18,11 @@ constexpr bool CanCarry(int Held, int Locked, int Chosen) {
 enum class Reason { Ready, NoActions, Exhausted, Capital, Spent, Weak, Reinforced };
 
 template<class History>
-Reason Check(const History& Actions, int Site, int Army, bool IsCapital, int Used, int Seen) {
+Reason Check(const History& Actions, int Site, int Army, bool IsCapital, int Used, int Seen, int Left=-1) {
     if (IsCapital) return Reason::Capital;
     if (!Valid(Seen) || Seen==All) return Reason::Exhausted;
     if (Used>=2) return Reason::Spent;
-    if (!SkaldCampaign::Remaining(Actions.Num())) return Reason::NoActions;
+    if (!(Left<0 ? SkaldCampaign::Remaining(Actions.Num()) : Left)) return Reason::NoActions;
     if (Army<5) return Reason::Weak;
     int Before=Army;
     for (const auto& A : Actions) {
@@ -54,11 +54,11 @@ struct Result {
     int Die=0, Rarity=0, Table=0, Index=-1, Rerolls=0;
 };
 template<class Roller>
-Result Search(int Seen, Roller Roll) {
+Result Search(int Seen, Roller Roll, bool Discovery=false) {
     Result R;
     if (!Valid(Seen) || Seen==All) return R;
     R.Die=Roll(4);
-    if (R.Die!=4) return R;
+    if (R.Die!=4 && !(Discovery && R.Die==3)) return R;
     int Pool;
     do {
         R.Rarity=Roll(10);

@@ -876,6 +876,8 @@ public:
   UFUNCTION(Server, Reliable)
   void ServerResolveRevolt(int32 Site, int32 Turn, ESkaldFaction Choice);
   UFUNCTION(Server, Reliable)
+  void ServerAmnesty(int32 SiteId, int32 Turn, bool bReroll);
+  UFUNCTION(Server, Reliable)
   void ServerSearchArtifact(int32 SiteId, int32 Turn, int32 ExpectedActions);
   UFUNCTION(Server, Reliable)
   void ServerOfferArtifacts(int32 Turn, int32 Mask);

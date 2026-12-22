@@ -36,8 +36,8 @@ int Available(const History& Actions, int Territory, int Mobile) {
 }
 
 template<class History>
-bool CanEngineer(const History& Actions, int Capital, bool OwnedCapital) {
-    if (!OwnedCapital || Capital <= 0 || !Remaining(Actions.Num())) return false;
+bool CanEngineer(const History& Actions, int Capital, bool OwnedCapital, int Left = -1) {
+    if (!OwnedCapital || Capital <= 0 || !(Left<0 ? Remaining(Actions.Num()) : Left)) return false;
     for (const auto& Entry : Actions)
         if (Entry.TerritoryID == Capital && Entry.bEngineering) return false;
     return true;

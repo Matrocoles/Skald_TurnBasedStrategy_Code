@@ -3418,8 +3418,9 @@ bool ASkaldGameMode::ApplyCapitalEngineering(ASkaldPlayerController *Requester,
       OutError = TEXT("Choose a capital you control.");
       return false;
     }
-    if (!SkaldCampaign::CanEngineer(History, TerritoryID, true)) {
-      OutError = SkaldCampaign::Remaining(History.Num()) ? TEXT("This capital already engineered this turn.")
+    const auto Kind = UpgradeType==SkaldWorks::Ladders ? SkaldFate::Order::Ladders : SkaldFate::Order::Build;
+    if (!SkaldCampaign::CanEngineer(History, TerritoryID, true, Seat->Campaign.LeftFor(Kind))) {
+      OutError = Seat->Campaign.LeftFor(Kind) ? TEXT("This capital already engineered this turn.")
                                                       : TEXT("No end-of-turn actions remain.");
       return false;
     }
@@ -3429,7 +3430,7 @@ bool ASkaldGameMode::ApplyCapitalEngineering(ASkaldPlayerController *Requester,
       OutError = SkaldWorks::Blocked(Result);
       return false;
     }
-    auto& Entry = History.AddDefaulted_GetRef();
+    auto& Entry = Seat->Campaign.RecordOrder(Kind);
     Entry.TerritoryID = TerritoryID;
     Entry.bEngineering = true;
     Site->Equipment.Write(Stock);
@@ -3437,7 +3438,7 @@ bool ASkaldGameMode::ApplyCapitalEngineering(ASkaldPlayerController *Requester,
     Seat->ForceNetUpdate();
     if (!Seat->bIsAI) Requester->ClientEngineeringMessage(FString::Printf(
         TEXT("%s   /   %s   /   %d actions left"), *Site->TerritoryName,
-        SkaldWorks::Label(UpgradeType), SkaldCampaign::Remaining(History.Num())));
+        SkaldWorks::Label(UpgradeType), Seat->Campaign.LeftFor()));
     return true;
   }
   const ATerritory *Territory = ValidateStrategicTerritoryCommand(

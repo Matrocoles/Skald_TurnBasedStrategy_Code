@@ -2873,7 +2873,11 @@ struct FNetworkMatchDriver
                                 Control.Add(Site->ContinentID, Site->bIsCapital);
                         UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CampaignGrant Player=%d Round=%d Actual=%d Expected=%d"),
                             Player->GetStablePlayerId(), Player->Campaign.Turn, Player->DeployableUnits,
-                            Control.Award(Player->Campaign.Turn == 1));
+                            Control.Award(Player->Campaign.Turn == 1) + (Player->Campaign.Fate()==4 ? 2 :
+                              Player->Campaign.Fate()==15 ? 3 : Player->Campaign.Fate()==5 ? -FMath::Min(2, Control.Base(false)) :
+                              Player->Campaign.Fate()==11 && Player->Campaign.GuildRecipient==Player->GetStablePlayerId() ? 2 : 0));
+                        UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] Fate Round=%d Card=%d Draws=%d"),
+                            Player->Campaign.Turn,Player->Campaign.Fate(),Player->Campaign.FateHistory.Num());
                     }
                     LastGrant = Player->DeployableUnits;
                     LastGrantTurn = Player->Campaign.Turn;

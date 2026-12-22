@@ -590,7 +590,7 @@ void ASkaldAIController::ProcessCurrentPhase() {
       }
     }
     const auto& Orders = PS->Campaign.EndActions;
-    if (TurnManager && PS->Campaign.Version == 1 && SkaldCampaign::Remaining(Orders.Num()) &&
+    if (TurnManager && PS->Campaign.Version == 1 && PS->Campaign.LeftFor(SkaldFate::Order::Search) &&
         !Orders.ContainsByPredicate([](const FSkaldEndAction& A) { return A.SearchDie != 0; })) {
       for (ATerritory* Site : WorldMap->Territories) {
         if (Site && Site->OwningPlayer == PS && !Site->bIsCapital && Site->ArmyUnits >= 5 &&
@@ -600,7 +600,7 @@ void ASkaldAIController::ProcessCurrentPhase() {
         }
       }
     }
-    if (ExecuteStrategicMovement(WorldMap, PS) && SkaldCampaign::Remaining(PS->Campaign.EndActions.Num()))
+    if (ExecuteStrategicMovement(WorldMap, PS) && PS->Campaign.LeftFor())
       ScheduleNextDecisionStep(EnemyTurnStepDelay);
     else
       EndTurn();
@@ -2101,7 +2101,7 @@ bool ASkaldAIController::GatherEnemiesInRange(
     return false;
   }
 
-  const int32 AttackRange = FMath::Max(1, Fighter->Stats.AttackRange);
+  const int32 AttackRange = FMath::Max(1, Fighter->FateRange());
   bool bFoundTarget = false;
   for (TActorIterator<AFighterPawn> It(World); It; ++It) {
     AFighterPawn *Candidate = *It;
@@ -2149,7 +2149,7 @@ int32 ASkaldAIController::CountAlliesThreateningTarget(
       continue;
     }
 
-    const int32 Range = FMath::Max(1, Candidate->Stats.AttackRange);
+    const int32 Range = FMath::Max(1, Candidate->FateRange());
     if (Candidate->GetFootprintDistanceToFighter(Target) > Range) {
       continue;
     }
@@ -2183,7 +2183,7 @@ int32 ASkaldAIController::CountEnemiesThreateningAllyNearTarget(
       continue;
     }
 
-    const int32 AllyThreatRange = FMath::Max(1, Target->Stats.AttackRange);
+    const int32 AllyThreatRange = FMath::Max(1, Target->FateRange());
     if (Target->GetFootprintDistanceToFighter(Ally) <= AllyThreatRange) {
       ++Count;
     }
@@ -2283,7 +2283,7 @@ float ASkaldAIController::ComputeAbilityActivationBonus(
   case EAIFactionAbilityCategory::AoEAttack:
     return 55.f + Fighter->Stats.AttackDamage * 1.5f;
   case EAIFactionAbilityCategory::MovementBuff:
-    return 35.f + Fighter->Stats.Movement * 3.f;
+    return 35.f + Fighter->FateMovement() * 3.f;
   default:
     break;
   }
@@ -2328,7 +2328,7 @@ float ASkaldAIController::ComputeAbilityAttackScoreBonus(
   case EAIFactionAbilityCategory::AttackDebuffEnemy: {
     const float ThreatScore = static_cast<float>(Target->Stats.AttackDamage) *
                                   4.f +
-                              Target->Stats.Movement * 3.f +
+                              Target->FateMovement() * 3.f +
                               Target->Stats.Strength * 2.f;
     Bonus = 20.f + ThreatScore;
 
@@ -2389,7 +2389,7 @@ bool ASkaldAIController::ShouldTriggerAbilityForAttack(
     return false;
   }
 
-  const int32 AttackRange = FMath::Max(1, Fighter->Stats.AttackRange);
+  const int32 AttackRange = FMath::Max(1, Fighter->FateRange());
   bool bHasDirectAttack =
       Fighter->GetFootprintDistanceToFighter(Target) <= AttackRange;
   if (bHasDirectAttack) {
@@ -2526,16 +2526,16 @@ bool ASkaldAIController::TryUseMovementAbility(AFighterPawn *Fighter,
   }
 
   const int32 Distance = Fighter->GetFootprintDistanceToFighter(Target);
-  const int32 AttackRange = FMath::Max(1, Fighter->Stats.AttackRange);
+  const int32 AttackRange = FMath::Max(1, Fighter->FateRange());
   if (Distance <= AttackRange) {
     return false;
   }
 
-  if (Distance <= Fighter->Stats.Movement) {
+  if (Distance <= Fighter->FateMovement()) {
     return false;
   }
 
-  if (Distance <= Fighter->Stats.Movement + AttackRange) {
+  if (Distance <= Fighter->FateMovement() + AttackRange) {
     return false;
   }
 
@@ -2545,7 +2545,7 @@ bool ASkaldAIController::TryUseMovementAbility(AFighterPawn *Fighter,
     ExpectedBonus = 2;
   }
 
-  if (Distance > Fighter->Stats.Movement + ExpectedBonus + AttackRange) {
+  if (Distance > Fighter->FateMovement() + ExpectedBonus + AttackRange) {
     return false;
   }
 
@@ -2750,7 +2750,7 @@ float ASkaldAIController::EvaluateFighterActivationPriority(
   }
 
   Score += Fighter->Stats.AttackDamage * 2.f;
-  Score += Fighter->Stats.Movement * 5.f;
+  Score += Fighter->FateMovement() * 5.f;
   Score += Fighter->Stats.Health;
 
   if (USkaldAbilityComponent *AbilityComponent =
@@ -2764,7 +2764,7 @@ float ASkaldAIController::EvaluateFighterActivationPriority(
     }
   }
 
-  if (Fighter->Stats.AttackRange > 1) {
+  if (Fighter->FateRange() > 1) {
     Score += 10.f;
   }
 
@@ -2833,7 +2833,7 @@ bool ASkaldAIController::TryAttackNearestEnemy(AFighterPawn *Fighter) {
 }
 
 bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
-  if (!Fighter || Fighter->ActionsRemaining <= 0 || Fighter->Stats.Movement <= 0) {
+  if (!Fighter || Fighter->ActionsRemaining <= 0 || Fighter->FateMovement() <= 0) {
     return false;
   }
 
@@ -2855,7 +2855,7 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
     return false;
   }
 
-  const int32 AttackRange = FMath::Max(1, Fighter->Stats.AttackRange);
+  const int32 AttackRange = FMath::Max(1, Fighter->FateRange());
   const TArray<FIntPoint> EnemyFootprint = Enemy->GetOccupiedCells();
 
   auto ComputeDistanceFromAnchor = [&](const FIntPoint &Anchor) {
@@ -2899,7 +2899,7 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
   };
 
   const int32 CurrentDistance = ComputeDistanceFromAnchor(StartCell);
-  const int32 MaxSteps = Fighter->Stats.Movement;
+  const int32 MaxSteps = Fighter->FateMovement();
 
   TSet<FIntPoint> IgnoredCells;
   const TArray<FIntPoint> CurrentFootprint = Fighter->GetOccupiedCells();
@@ -3150,7 +3150,7 @@ AFighterPawn *ASkaldAIController::FindAllyToSupport(
 }
 
 bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
-  if (!Fighter || Fighter->ActionsRemaining <= 0 || Fighter->Stats.Movement <= 0) {
+  if (!Fighter || Fighter->ActionsRemaining <= 0 || Fighter->FateMovement() <= 0) {
     return false;
   }
 
@@ -3195,7 +3195,7 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
   };
 
   const int32 CurrentDistance = ComputeDistanceFromAnchor(StartCell);
-  const int32 MaxSteps = Fighter->Stats.Movement;
+  const int32 MaxSteps = Fighter->FateMovement();
 
   TSet<FIntPoint> IgnoredCells;
   const TArray<FIntPoint> CurrentFootprint = Fighter->GetOccupiedCells();

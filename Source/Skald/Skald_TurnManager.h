@@ -179,6 +179,7 @@ public:
   int32 GetActivePlayerId() const;
   bool CanAcceptStrategicCommand() const;
   void ChooseRevolt(ASkaldPlayerController *Caller, int32 Site, int32 Turn, ESkaldFaction Choice);
+  void ResolveAmnesty(ASkaldPlayerController* Caller, int32 SiteId, int32 Turn, bool bReroll);
   void ScheduleRevolts();
   bool SearchArtifact(ASkaldPlayerController* Caller, int32 SiteId, int32 Turn, int32 ExpectedActions);
   void OfferArtifacts(ASkaldPlayerController* Caller, int32 Turn, int32 Mask);

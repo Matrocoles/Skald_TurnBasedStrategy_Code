@@ -25,6 +25,9 @@ void ChangeKit(AFighterPawn* Unit, int32 Mask) {
 void ASkaldGameState::BeginArtifactPlanning(const FS_BattlePayload& Payload) {
   auto* GI = GetGameInstance<USkaldGameInstance>();
   if (!HasAuthority() || !GI || !GI->GridBattleManager) return;
+  BattleFate = Payload.BattleFate;
+  bSuppressArtifacts = BattleFate==21;
+  ForceNetUpdate();
   ArtifactPlanning = ArtifactSpent = ArtifactDrops = 0;
   ArtifactReserve = 0;
   GI->ArtifactsLeftAtOrigin = 0;
@@ -100,8 +103,21 @@ int32 AFighterPawn::EffectiveKit() const {
   return State && !State->bSuppressArtifacts ? ActiveKit : 0;
 }
 
+int32 AFighterPawn::FateMovement() const {
+  const auto* State = KitState(this);
+  return State && State->BattleFate==1 && Stats.Movement>0 ? FMath::Max(1,Stats.Movement-1) : Stats.Movement;
+}
+
+int32 AFighterPawn::FateRange() const {
+  const auto* State = KitState(this);
+  return State && State->BattleFate==2 && GetAttackType()==EFighterAttackType::Ranged ?
+      FMath::Min(6,int32(Stats.AttackRange)) : Stats.AttackRange;
+}
+
 FFighterStats AFighterPawn::KitDisplayStats(bool Melee) const {
   auto Value = Stats;
+  Value.Movement = FateMovement();
+  Value.AttackRange = FateRange();
   const int32 Mask = EffectiveKit();
   Value.Strength += SkaldKit::Strength(Mask);
   Value.Defence += SkaldKit::Defence(Mask,Melee);

@@ -50,6 +50,8 @@ public:
     UPROPERTY(Replicated)
     bool bSuppressArtifacts = false;
     UPROPERTY(Replicated)
+    int32 BattleFate = 0;
+    UPROPERTY(Replicated)
     FString ArtifactNotice;
     void BeginArtifactPlanning(const FS_BattlePayload& Payload);
     void FinishArtifactPlanning();

@@ -685,7 +685,7 @@ void AFighterPawn::RebuildVisualMovementPath(const FVector &Destination) {
           FMath::Max(FMath::Abs(TargetAnchor.X - StartAnchor.X),
                      FMath::Abs(TargetAnchor.Y - StartAnchor.Y));
       const int32 SearchCostLimit =
-          FMath::Max3(Stats.Movement, EstimatedDistance * 4, 32);
+          FMath::Max3(FateMovement(), EstimatedDistance * 4, 32);
 
       TArray<FVisualPathNode> Frontier;
       Frontier.Reserve(32);
@@ -2140,7 +2140,7 @@ void AFighterPawn::AlignToCurrentCell() {
 }
 
 int32 AFighterPawn::GetDisengageRange() const {
-  return FMath::Max(0, Stats.Movement);
+  return FMath::Max(0, FateMovement());
 }
 
 bool AFighterPawn::ValidateMovementDestination(
@@ -2472,12 +2472,12 @@ ESkaldTacticalBlock AFighterPawn::GetMoveRestriction() const {
   if (bIsEngaged && !CanIgnoreEngagementRestrictions()) {
     return ESkaldTacticalBlock::Engaged;
   }
-  return Stats.Movement > 0 ? ESkaldTacticalBlock::None : ESkaldTacticalBlock::NoMovement;
+  return FateMovement() > 0 ? ESkaldTacticalBlock::None : ESkaldTacticalBlock::NoMovement;
 }
 
 FSkaldMovePreview AFighterPawn::PreviewMove(FIntPoint TargetCell) const {
   FSkaldMovePreview Result;
-  Result.MovementBudget = Stats.Movement;
+  Result.MovementBudget = FateMovement();
   Result.Block = GetMoveRestriction();
   if (Result.Block != ESkaldTacticalBlock::None) {
     return Result;
@@ -2489,7 +2489,7 @@ FSkaldMovePreview AFighterPawn::PreviewMove(FIntPoint TargetCell) const {
   UGridOverlayComponent* Grid = nullptr;
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
-  if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells, TargetCells, Grid, &Result, !!(ReadyKit() & SkaldKit::Pendant))) {
+  if (!ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells, TargetCells, Grid, &Result, !!(ReadyKit() & SkaldKit::Pendant))) {
     Result.Block = Grid ? ESkaldTacticalBlock::Unreachable : ESkaldTacticalBlock::NoGrid;
   }
   return Result;
@@ -2503,7 +2503,7 @@ bool AFighterPawn::CanPreviewAutomationMove(FIntPoint TargetCell) const {
   UGridOverlayComponent* Grid = nullptr;
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
-  return ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells,
+  return ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells,
                                      TargetCells, Grid);
 }
 #endif
@@ -2518,12 +2518,12 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
   TArray<FIntPoint> TargetCells;
   // Try the normal path first. Spend the pendant only when it makes
   // the requested move possible. Never relax a charge or disengage.
-  if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells,
+  if (!ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells,
                                    TargetCells, Grid)) {
     if (!(ReadyKit() & SkaldKit::Pendant)) return;
     PreviousCells.Reset();
     TargetCells.Reset();
-    if (!ValidateMovementDestination(TargetCell, Stats.Movement, PreviousCells, TargetCells, Grid, nullptr, true)) return;
+    if (!ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells, TargetCells, Grid, nullptr, true)) return;
     SpendKit(SkaldKit::Pendant,TEXT("Difficult terrain ignored"));
   }
   if (!Grid) {
@@ -3495,7 +3495,7 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
 
 FSkaldAttackPreview AFighterPawn::PreviewBasicAttack(AFighterPawn* Target) const {
   FSkaldAttackPreview Result;
-  Result.Range = Stats.AttackRange;
+  Result.Range = FateRange();
   FIntPoint SelfCell = CurrentCell;
   FIntPoint TargetCell = FIntPoint::ZeroValue;
   Result.Block = CheckAttackGeometry(Target, Result.Range, SelfCell, TargetCell, Result.Distance);
@@ -3532,7 +3532,7 @@ bool AFighterPawn::CanStartAbilityAttack(AFighterPawn *Target,
     return false;
   }
 
-  const int32 Range = RangeOverride == INDEX_NONE ? Stats.AttackRange : RangeOverride;
+  const int32 Range = RangeOverride == INDEX_NONE ? FateRange() : RangeOverride;
   FIntPoint SelfCell = CurrentCell;
   FIntPoint TargetCell = Target->GetCurrentCell();
   int32 Distance = INDEX_NONE;
@@ -3567,7 +3567,7 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
 
   FIntPoint ClosestSelfCell = CurrentCell;
   FIntPoint ClosestTargetCell = Target->GetCurrentCell();
-  const int32 Range = RangeOverride == INDEX_NONE ? Stats.AttackRange : RangeOverride;
+  const int32 Range = RangeOverride == INDEX_NONE ? FateRange() : RangeOverride;
   int32 Distance = INDEX_NONE;
   if (CheckAttackGeometry(Target, Range, ClosestSelfCell, ClosestTargetCell, Distance) != ESkaldTacticalBlock::None) {
     return;

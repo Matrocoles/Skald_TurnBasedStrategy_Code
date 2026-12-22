@@ -1,6 +1,7 @@
 #include "UI/BattleHUDWidget.h"
 #include "ArtifactCatalogue.h"
 #include "TacticalArtifacts.h"
+#include "FateCatalogue.h"
 #include "Skald_GameState.h"
 #include "Skald_PlayerState.h"
 #include "GridOverlayComponent.h"
@@ -313,6 +314,11 @@ void UBattleHUDWidget::BuildCompactLayout() {
   L.StyleText(TerritoryText, 20);
   TerritoryText->SetFont(TitleFont);
   L.Fit(Strip, TerritoryText, 198, 6, 318, 44);
+  auto* FateLabel = L.Text(TEXT(""),14);
+  FateRibbon = FateLabel;
+  FateLabel->SetColorAndOpacity(FSlateColor(FLinearColor(1.f,.78f,.38f)));
+  L.Fit(Strip,FateLabel,198,33,318,18);
+  FateLabel->SetVisibility(Gone);
   L.Rule(Strip, 528, 14, 1, 28);
   L.StyleText(PlayersTurnText, 18);
   PlayersTurnText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", 17));
@@ -693,9 +699,9 @@ void UBattleHUDWidget::SyncCompactLayout() {
         const auto GuardStats = Unit->KitDisplayStats(Source->GetAttackType()==EFighterAttackType::Melee);
         const int32 Hit = AFighterPawn::HitTarget(AttackStats, GuardStats, Source->GetCriticalHitThreshold());
         auto *Grid = FindGridOverlay();
-        const bool bTooFar = Distance > Source->Stats.AttackRange;
+        const bool bTooFar = Distance > Source->FateRange();
         const bool bBlocked = !bTooFar && Grid &&
-            !Source->HasLineOfSightToFighter(Unit, Source->Stats.AttackRange, Grid);
+            !Source->HasLineOfSightToFighter(Unit, Source->FateRange(), Grid);
         BadgeText = bTooFar ? TEXT("TOO FAR") : bBlocked ? TEXT("SIGHT") : TEXT("HIT / DIE");
         Value = bTooFar ? FString::Printf(TEXT("%d tiles"), Distance) :
             bBlocked ? FString(TEXT("Blocked")) :
@@ -709,7 +715,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
         else if (Unit->IsAwaitingPhysicalAttackRoll()) Detail = TEXT("Attack roll pending");
         else if (bSpent) Detail = TEXT("Acts again next round");
         else if (!bInspectEnemy && Visible(ActivateButton)) Detail = TEXT("Activate to give orders");
-        else Detail = Unit->Stats.AttackRange > 1 ? TEXT("Ranged    /    Unengaged") : TEXT("Melee    /    Unengaged");
+        else Detail = Unit->FateRange() > 1 ? TEXT("Ranged    /    Unengaged") : TEXT("Melee    /    Unengaged");
       }
       Write(TacticalTitle.Get(), Title);
       Write(TacticalDetail.Get(), Detail);
@@ -899,6 +905,17 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
   auto* State = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr;
   const auto* Seat = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
   if (!Seat || !State) { KitPanel->SetVisibility(Gone); return; }
+  if (FateRibbon.IsValid() && TerritoryText) {
+    const int32 CardId=State->BattleFate;
+    const auto& CardFace=SkaldFate::Lookup(CardId);
+    const FString FateName=CardId ? FString(CardFace.Name) + (CardFace.Reference ? TEXT(" (reference)") : TEXT("")) : FString();
+    if (FateRibbon->GetText().ToString()!=FateName) {
+      FateRibbon->SetText(FText::FromString(FateName));
+      FateRibbon->SetVisibility(CardId ? Passive : Gone);
+      TerritoryText->SetRenderTranslation(FVector2D(0,CardId ? -9.f : 0.f));
+      TerritoryText->SetRenderScale(CardId ? FVector2D(.82f,.82f) : FVector2D(1,1));
+    }
+  }
   if (LastKitNotice != State->ArtifactNotice) {
     LastKitNotice = State->ArtifactNotice;
     KitNoticeUntil = GetWorld()->GetTimeSeconds()+2.75;

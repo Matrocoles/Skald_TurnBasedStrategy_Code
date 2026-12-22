@@ -12,6 +12,8 @@
 #include "HAL/PlatformTime.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Modules/ModuleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "Runtime/Launch/Resources/Version.h"
@@ -1009,13 +1011,52 @@ void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller)
     StrategicRoundNumber = PS->Campaign.Turn;
     UE_LOG(LogSkald, Verbose, TEXT("[Campaign] Round=%d Player=%d OpeningStep=%d"),
            StrategicRoundNumber, PS->GetStablePlayerId(), int32(Step));
+    auto& PublicSeat = PS->Campaign;
+    if (Step == SkaldCampaign::OpeningStep::Fate && PublicSeat.FateRound < PublicSeat.Turn) {
+      int32 Fixture = 0;
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+      FParse::Value(FCommandLine::Get(), TEXT("SkaldTestFate="), Fixture);
+#endif
+      const int32 Card = SkaldFate::Draw(PublicSeat.FateHistory, PublicSeat.FateHistory.Num(),
+          [](int N){ return FMath::RandHelper(N); }, Fixture);
+      PublicSeat.FateHistory.Add(Card);
+      PublicSeat.FateRound = PublicSeat.Turn;
+      PublicSeat.GuildRecipient = 0;
+      TArray<ASkaldPlayerState*> Participants;
+      Participants.Add(PS);
+      for (auto* PC : GetControllers())
+        if (auto* P = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr)
+          if (P->Campaign.Version==1) Participants.AddUnique(P);
+      if (Card==11 && Participants.Num()==2) {
+        int32 Balance = 0;
+        if (auto* Board = ResolveWorldMap())
+          for (const ATerritory* T : Board->Territories)
+            if (T && !T->Unrest.bNeutral)
+              Balance += T->OwningPlayer==PS ? 1 : T->OwningPlayer==Participants[1] ? -1 : 0;
+        if (Balance) PublicSeat.GuildRecipient = Participants[Balance>0 ? 1 : 0]->GetStablePlayerId();
+      }
+      for (auto* Side : Participants) {
+        Side->Campaign.bUsedAmnesty = false;
+        Side->Campaign.AmnestySite = 0;
+        if (Side!=PS) {
+          Side->Campaign.FateRound = PublicSeat.Turn;
+          Side->Campaign.FateHistory = PublicSeat.FateHistory;
+          Side->Campaign.GuildRecipient = PublicSeat.GuildRecipient;
+        }
+        Side->ForceNetUpdate();
+      }
+      UE_LOG(LogSkald, Display, TEXT("[Fate] Round=%d Card=%d Guilds=%d Seats=%d"),
+          PublicSeat.Turn, Card, PublicSeat.GuildRecipient, Participants.Num());
+    }
     auto& Fleet = PS->Campaign.Fleet;
     if (Step == SkaldCampaign::OpeningStep::Crossing && Fleet.Points > 0 && !Fleet.Die) {
-      Fleet.Die = FMath::RandRange(1,10);
-      const int32 Lost = SkaldSea::Loss(Fleet.Die, Fleet.Points);
+      const bool Safe = PublicSeat.Fate()==28;
+      // 11 denotes resolved without a roll. Zero remains pending.
+      Fleet.Die = Safe ? 11 : FMath::RandRange(1,10);
+      const int32 Lost = SkaldSea::Loss(Fleet.Die, Fleet.Points, PublicSeat.Fate()==3, Safe);
       Fleet.Points -= Lost;
       if (auto *PC = GetActiveController()) {
-        PC->ClientEngineeringMessage(FString::Printf(TEXT("Great Ocean   /   D10 rolled %d   /   %d lost   /   %d survive"),
+        PC->ClientEngineeringMessage(Safe ? FString(TEXT("Safe Passage   /   No ocean losses")) : FString::Printf(TEXT("Great Ocean   /   D10 rolled %d   /   %d lost   /   %d survive"),
             Fleet.Die, Lost, Fleet.Points));
       }
       if (!Fleet.Points) {
@@ -1033,6 +1074,18 @@ void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller)
       PS->Campaign.bChoosingRelics = false;
       PS->Campaign.EligibleRelics = 0;
       if (auto *Map = ResolveWorldMap()) {
+        if (PublicSeat.Fate()==12) {
+          TArray<ATerritory*> Candidates;
+          for (auto* T : Map->Territories)
+            if (T && T->OwningPlayer==PS && !T->bIsCapital && !T->Unrest.DueTurn)
+              Candidates.Add(T);
+          if (!Candidates.IsEmpty()) {
+            auto* T = Candidates[FMath::RandHelper(Candidates.Num())];
+            T->Unrest.bCleared = false;
+            T->Unrest.DueTurn = PublicSeat.Turn;
+            T->ForceNetUpdate();
+          }
+        }
         // Freeze eligibility before any possible evacuation or loss.
         for (ATerritory *Site : Map->Territories)
           if (Site && Site->OwningPlayer == PS && Site->bIsCapital)
@@ -1092,7 +1145,8 @@ void ATurnManager::ApplyReinforcementsAndResources(ASkaldPlayerState *PS,
   if (PS->Campaign.Version == 1) {
     auto &Seat = PS->Campaign;
     const bool First = Seat.Turn == 1;
-    Seat.Unplaced = Control.Award(First);
+    const int32 BaseGrant = SkaldFate::Income(Seat.Fate(), Control.Base(First), Seat.GuildRecipient==PS->GetStablePlayerId());
+    Seat.Unplaced = Control.Capitals ? BaseGrant + Control.Bonus() : 0;
     PS->DeployableUnits = Seat.Unplaced;
     PS->ForceNetUpdate();
     BroadcastDeployableUnits(PS);
@@ -1100,7 +1154,7 @@ void ATurnManager::ApplyReinforcementsAndResources(ASkaldPlayerState *PS,
       if (auto *Recipient = Cast<ASkaldPlayerController>(PS->GetOwner())) {
         Recipient->ClientOpeningMessage(Control.Capitals ?
             FString::Printf(TEXT("Reinforcements    %d base  +  %d realm bonus    /    %d available"),
-              Control.Base(First),Control.Bonus(),Seat.Unplaced) :
+              BaseGrant,Control.Bonus(),Seat.Unplaced) :
             FString(TEXT("No controlled capital. Reinforcements forfeited this turn.")));
       }
     }
@@ -1486,7 +1540,7 @@ int32 ATurnManager::GetMovementActionsRemaining(int32 PlayerID) const {
     const auto *PC = GetActiveController();
     const auto *PS = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
     return PS && PS->Campaign.Version == 1 && PS->GetStablePlayerId() == PlayerID
-        ? SkaldCampaign::Remaining(PS->Campaign.EndActions.Num()) : 0;
+        ? PS->Campaign.LeftFor(SkaldFate::Order::Move) : 0;
   }
   if (PlayerID <= 0) {
     return 0;
@@ -2333,6 +2387,9 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
   }
 
   FS_BattlePayload NormalizedBattle = Battle;
+  if (auto* ActivePC = GetActiveController())
+    if (auto* PublicSide = ActivePC->GetPlayerState<ASkaldPlayerState>())
+      NormalizedBattle.BattleFate = PublicSide->Campaign.Fate();
 
   if (NormalizedBattle.DefenderArmyCount <= 0) {
     NormalizedBattle.DefenderArmyCount = NormalizedBattle.ArmyCountSent;

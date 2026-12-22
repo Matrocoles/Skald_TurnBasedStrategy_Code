@@ -977,7 +977,7 @@ void ASkaldPlayerController::HighlightAbilityCommandOptions(
   }
 
   const int32 Range = Command.Targeting.RangeOverride == INDEX_NONE
-                           ? Source->Stats.AttackRange
+                           ? Source->FateRange()
                            : Command.Targeting.RangeOverride;
 
   if (Range >= 0) {
@@ -1240,7 +1240,7 @@ bool ASkaldPlayerController::ValidateAbilityTargetFighter(
   }
 
   const int32 Range = Command.Targeting.RangeOverride == INDEX_NONE
-                          ? Source->Stats.AttackRange
+                          ? Source->FateRange()
                           : Command.Targeting.RangeOverride;
   const int32 Distance = Source->GetFootprintDistanceToFighter(Target);
   if (Range >= 0 && Distance > Range) {
@@ -1281,7 +1281,7 @@ bool ASkaldPlayerController::ValidateAbilityTargetCell(
   }
 
   const int32 Range = Command.Targeting.RangeOverride == INDEX_NONE
-                          ? Source->Stats.AttackRange
+                          ? Source->FateRange()
                           : Command.Targeting.RangeOverride;
   const int32 Distance = Source->GetFootprintDistanceToCell(Cell);
   if (Range >= 0 && Distance > Range) {
@@ -7348,7 +7348,7 @@ void ASkaldPlayerController::HandleGridClick() {
     if (Grid) {
       const int32 FootprintSize = LockedActiveFighter->GetFootprintSideLength();
       const FIntPoint StartCell = LockedActiveFighter->GetCurrentCell();
-      const int32 MovementRange = LockedActiveFighter->Stats.Movement;
+      const int32 MovementRange = LockedActiveFighter->FateMovement();
       const TArray<FIntPoint> PreviousCells = LockedActiveFighter->GetOccupiedCells();
 
       int32 BestDistanceToStart = MAX_int32;

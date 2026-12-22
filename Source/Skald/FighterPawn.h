@@ -360,6 +360,8 @@ public:
   int32 BattleSlot = 0;
   int32 EffectiveKit() const;
   FFighterStats KitDisplayStats(bool Melee = true) const;
+  int32 FateMovement() const;
+  int32 FateRange() const;
   int32 ReadyKit() const;
   void SpendKit(int32 Flag, const FString& Notice);
   void OnKitActivation(bool AutoPickup);

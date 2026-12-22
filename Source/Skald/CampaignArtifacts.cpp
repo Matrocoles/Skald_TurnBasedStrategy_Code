@@ -33,7 +33,7 @@ bool ATurnManager::SearchArtifact(ASkaldPlayerController* Caller, int32 SiteId, 
       Seen |= Side->Campaign.Fleet.Cargo.Artifacts;
   auto& History = Seat->Campaign.EndActions;
   if (!SkaldRelics::Valid(Seen) || SkaldRelics::Check(History, SiteId, Site->ArmyUnits,
-      Site->bIsCapital, Site->Relics.Used(), Seen) != SkaldRelics::Reason::Ready) return false;
+      Site->bIsCapital, Site->Relics.Used(), Seen, Seat->Campaign.LeftFor(SkaldFate::Order::Search)) != SkaldRelics::Reason::Ready) return false;
 
   const auto Draw = SkaldRelics::Search(Seen, [this](int Sides) {
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
@@ -46,8 +46,8 @@ bool ATurnManager::SearchArtifact(ASkaldPlayerController* Caller, int32 SiteId, 
     (void)this;
 #endif
     return FMath::RandRange(1, Sides);
-  });
-  auto& Order = History.AddDefaulted_GetRef();
+  }, Seat->Campaign.Fate()==22);
+  auto& Order = Seat->Campaign.RecordOrder(SkaldFate::Order::Search);
   Order.TerritoryID = SiteId;
   Order.SearchDie = Draw.Die;
   Order.RarityDie = Draw.Rarity;
@@ -81,7 +81,7 @@ void ATurnManager::OfferArtifacts(ASkaldPlayerController* Caller, int32 Turn, in
     if (Site->Unrest.DueTurn > 0 && Site->Unrest.DueTurn <= Turn) return;
     const int32 Here = Site->Relics.Held & Mask;
     if (!Site->bIsCapital || !Here) continue;
-    if ((Remaining & Here) != Here || Site->ArmyUnits > MAX_int32 - SkaldRelics::Value(Here)) return;
+    if ((Remaining & Here) != Here || Site->ArmyUnits > MAX_int32 - SkaldRelics::Value(Here, Seat->Campaign.Fate()==27)) return;
     Recipients.Add(Site);
     Remaining &= ~Here;
   }
@@ -93,7 +93,7 @@ void ATurnManager::OfferArtifacts(ASkaldPlayerController* Caller, int32 Turn, in
     Site->Relics.Held &= ~Here;
     Site->Relics.Retired |= Here;
     // GarrisonPoints() reserves the first points of the capital stack.
-    Site->ArmyUnits += SkaldRelics::Value(Here);
+    Site->ArmyUnits += SkaldRelics::Value(Here, Seat->Campaign.Fate()==27);
     Site->RefreshAppearance();
     Site->ForceNetUpdate();
   }

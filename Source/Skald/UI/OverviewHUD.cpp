@@ -1,4 +1,9 @@
 #include "UI/SkaldMainHUDWidget.h"
+#include "FateCatalogue.h"
+#include "Components/Image.h"
+#include "Components/AudioComponent.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundWaveProcedural.h"
 #include "Skald_PlayerCharacter.h"
 #include "PrintedAtlas.h"
 #include "Maritime.h"
@@ -294,6 +299,23 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   Dock(WidgetTree,OverviewLayer,North,0,.18f,.83f,1,HAlign_Left,VAlign_Bottom);
   NorthToggle = North;
   NorthToggle->SetVisibility(Hidden);
+  auto* Seal = WidgetTree->ConstructWidget<USkaldCouncilButton>();
+  Seal->Host=this;
+  Seal->Command=-101;
+  Seal->OnClicked.AddDynamic(Seal,&USkaldCouncilButton::ChooseOrder);
+  Seal->SetBackgroundColor(FLinearColor(.11f,.05f,.023f));
+  FateCaption=WidgetTree->ConstructWidget<UTextBlock>();
+  Style(FateCaption,15,Gold,252);
+  CastChecked<UButtonSlot>(Seal->AddChild(FateCaption))->SetPadding(FMargin(16,10));
+  Dock(WidgetTree,OverviewLayer,Seal,.748f,1,.76f,1,HAlign_Right,VAlign_Bottom);
+  FateToggle=Seal;
+  FateToggle->SetVisibility(Hidden);
+  auto* CardFrame=Panel(364,FateRows);
+  FatePanel=Dock(WidgetTree,OverviewLayer,CardFrame,.24f,.74f,.075f,.79f,HAlign_Center,VAlign_Center);
+  UWidgetLayoutLibrary::SlotAsCanvasSlot(FatePanel)->SetZOrder(25);
+  FatePanel->SetVisibility(Hidden);
+  const FString AtlasPath=FPaths::ProjectContentDir() / TEXT("SkaldHUD/FateAtlas.png");
+  if (FPaths::FileExists(AtlasPath)) FateArtwork=FImageUtils::ImportFileAsTexture2D(AtlasPath);
   auto *Full = OverviewLayer->AddChildToCanvas(CouncilLayer);
   Full->SetAnchors(FAnchors(0,0,1,1));
   Full->SetOffsets(FMargin(0));
@@ -406,6 +428,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
   using namespace SkaldOverview;
   auto *PC = GetOwningPlayer();
   if (!PC || !GetWorld() || GetWorld()->bIsTearingDown) return;
+  TickFate(Seconds);
   if (ActivityRemaining > 0.f) {
     ActivityRemaining -= Seconds;
     if (ActivityRemaining <= 0.f) {
@@ -462,9 +485,9 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
         if (LocalState->Campaign.Version == 1) {
           const auto &Seat = LocalState->Campaign;
           const bool Actions = CurrentPhase == ETurnPhase::EndActions;
-          const int32 Left = SkaldCampaign::Remaining(Seat.EndActions.Num());
+          const int32 Left = Seat.LeftFor();
           if (MoveButton && MoveButton->IsVisible() && IsFortificationPhase(CurrentPhase)) {
-            MoveButton->SetIsEnabled(!Actions || Left > 0);
+            MoveButton->SetIsEnabled(!Actions || Seat.LeftFor(SkaldFate::Order::Move)>0);
             if (auto *Caption = Cast<UTextBlock>(MoveButton->GetContent())) {
               const FString Name = Actions ? TEXT("Fortify") : TEXT("Move");
               if (Caption->GetText().ToString() != Name) Caption->SetText(FText::FromString(Name));
@@ -473,7 +496,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
           const FString Label = Offering ? FString(TEXT("Capital offerings")) : CurrentPhase == ETurnPhase::Revolt ?
               (CurrentPlayerID == LocalState->GetStablePlayerId() ? FString(TEXT("Select a marked site")) : FString(TEXT("Revolt checks"))) :
               Actions && CurrentPlayerID == LocalState->GetStablePlayerId() ?
-              FString::Printf(TEXT("Actions left   %d / %d"), Left, SkaldCampaign::BaseActions) :
+              FString::Printf(TEXT("Actions left   %d / %d"), Left, SkaldCampaign::BaseActions + int32(SkaldFate::Grants(Seat.Fate(), SkaldFate::Order::Any))) :
               LocalState->bTabletopSetup ? FString(TEXT("Total War")) :
               (Seat.Turn == 1 && CurrentPhase == ETurnPhase::Attack ?
                 FString::Printf(TEXT("Targets   %d / 2"), Seat.AttackTargets.Num()) :
@@ -694,6 +717,25 @@ void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
   if (!CouncilLayer) return;
   auto *Controller = Cast<ASkaldPlayerController>(GetOwningPlayer());
   auto *Seat = Controller ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (Command<=-101 && Command>=-105) {
+    if (!Seat) return;
+    const auto& Chronicle=Seat->Campaign;
+    if (Command==-104 || Command==-105) {
+      if (FateChoice && FateChoice==Chronicle.AmnestySite)
+        Controller->ServerAmnesty(FateChoice,Chronicle.Turn,Command==-104);
+    } else if (!Chronicle.AmnestySite) {
+      if (Command==-101) {
+        bFatePinned=!bFatePinned;
+        FatePage=0;
+        FateTimer=0.f;
+      } else {
+        bFatePinned=true;
+        FatePage=FMath::Clamp(FatePage+(Command==-102 ? 1 : -1),0,FMath::Max(0,Chronicle.FateHistory.Num()-1));
+      }
+      FateShown=-1;
+    }
+    return;
+  }
   if (Command == -19) {
     auto *Pawn = Controller ? Cast<ASkald_PlayerCharacter>(Controller->GetPawn()) : nullptr;
     if (!Pawn || !OverviewMap.IsValid() || HasTroopDialog()) return;
@@ -909,7 +951,7 @@ void USkaldMainHUDWidget::DrawCouncil() {
   };
   const auto& History = Seat->Campaign.EndActions;
   const auto Stock = Site->Equipment.Read();
-  const int32 Left = SkaldCampaign::Remaining(History.Num());
+  const int32 Left = Seat->Campaign.LeftFor();
   auto Heading = [&](const FString& Label) { LineFor(WidgetTree, CouncilRows, Label, 20, Gold, 730); };
   auto Note = [&](const FString& Label) { LineFor(WidgetTree, CouncilRows, Label, 15, Ivory, 720); };
   if (bChartOpen) {
@@ -973,7 +1015,7 @@ void USkaldMainHUDWidget::DrawCouncil() {
       Choice(Amount, More, TEXT("+1"), 75, SailingPoints < FMath::Min(Mobile, Capacity));
       Choice(Amount, Five, TEXT("+5"), 75, SailingPoints < FMath::Min(Mobile, Capacity));
       Choice(Amount, FullLoad, TEXT("Max"), 95, Boats && Mobile);
-      const bool Ready = Ally == EndOrders && (!Ally || Left > 0) && (!Ocean || !Fleet.Points) &&
+      const bool Ready = Ally == EndOrders && (!Ally || Seat->Campaign.LeftFor(SkaldFate::Order::Move)>0) && (!Ocean || !Fleet.Points) &&
           SailingPoints <= FMath::Min(Mobile, Capacity) && (Ally || !To->bIsCapital || Stock.CanAssault(SailingPoints));
       if (!Boats) Note(TEXT("Build boats at a capital and escort them here with Fortification."));
       if (Ally != EndOrders) Note(Ally ? TEXT("Friendly transfers use an end action.") : TEXT("Hostile voyages depart during Attack."));
@@ -997,7 +1039,7 @@ void USkaldMainHUDWidget::DrawCouncil() {
         Listed |= Flag;
         Choice(Row(), SkaldCouncil::SelectBase + I, FString::Printf(TEXT("%s%s    /    %s   +%d"),
             (RelicSelection & Flag) ? TEXT("Surrender   •   ") : TEXT(""), SkaldRelics::Catalogue[I].Title,
-            *Holding->TerritoryName, SkaldRelics::Value(Flag)), 692, true, (RelicSelection & Flag) != 0);
+            *Holding->TerritoryName, SkaldRelics::Value(Flag, Seat->Campaign.Fate()==27)), 692, true, (RelicSelection & Flag) != 0);
       }
     }
     if (Listed != Seat->Campaign.EligibleRelics) {
@@ -1007,7 +1049,7 @@ void USkaldMainHUDWidget::DrawCouncil() {
     auto* Options = Row();
     Choice(Options, SkaldCouncil::Keep, TEXT("Keep all"), 210, true);
     Choice(Options, SkaldCouncil::Surrender, FString::Printf(TEXT("Surrender selected   /   +%d troops"),
-        SkaldRelics::Value(RelicSelection)), 436, RelicSelection != 0, true);
+        SkaldRelics::Value(RelicSelection, Seat->Campaign.Fate()==27)), 436, RelicSelection != 0, true);
     return;
   }
   const int32 Locked = SkaldRelics::Locked(History);
@@ -1035,7 +1077,7 @@ void USkaldMainHUDWidget::DrawCouncil() {
     }
     LineFor(WidgetTree, CouncilRows, Label, 17, RelicIndex<3 ? Gold : Gain, 720);
     Note(FString::Printf(TEXT("%s    /    +%d troops after a turn starts at a capital"),
-        (Locked & Flag) ? TEXT("Travel locked this turn") : TEXT("Ready for transport"), SkaldRelics::Value(Flag)));
+        (Locked & Flag) ? TEXT("Travel locked this turn") : TEXT("Ready for transport"), SkaldRelics::Value(Flag, Seat->Campaign.Fate()==27)));
     Note(FString(TEXT("Active carrier    •    ")) + Item.Bonus);
     Note(Item.Ability);
   };
@@ -1054,10 +1096,10 @@ void USkaldMainHUDWidget::DrawCouncil() {
         Searches, Searches == 1 ? TEXT("") : TEXT("es")));
     using Why = SkaldRelics::Reason;
     const auto Status = SkaldRelics::Check(History, CouncilSite, Site->ArmyUnits,
-        Site->bIsCapital, Site->Relics.Used(), Seen);
-    const TCHAR* Hint = TEXT("Find an artifact on a 4. Leave at least four points here after searching.");
+        Site->bIsCapital, Site->Relics.Used(), Seen, Seat->Campaign.LeftFor(SkaldFate::Order::Search));
+    const TCHAR* Hint = Seat->Campaign.Fate()==22 ? TEXT("Discover on 3 or 4. Leave at least four points here.") : TEXT("Find an artifact on a 4. Leave at least four points here after searching.");
     switch (Status) {
-      case Why::NoActions: Hint = TEXT("All three actions spent."); break;
+      case Why::NoActions: Hint = TEXT("No searches left this turn."); break;
       case Why::Exhausted: Hint = TEXT("All ten artifacts have been discovered."); break;
       case Why::Capital: Hint = TEXT("Capitals accept offerings. Search outside the capital."); break;
       case Why::Spent: Hint = TEXT("Searches exhausted under current ownership."); break;
@@ -1102,15 +1144,15 @@ void USkaldMainHUDWidget::DrawCouncil() {
     int32 Artifacts = 0;
     for (int32 I = 0; I < 10; ++I) if (RelicSelection & SkaldRelics::Bit(I)) ++Artifacts;
     Choice(Footer, SkaldCouncil::Confirm, FString::Printf(TEXT("Move %d point%s   /   %d equipment   /   %d artifact%s"),
-        CouncilPoints, CouncilPoints == 1 ? TEXT("") : TEXT("s"), Used, Artifacts, Artifacts == 1 ? TEXT("") : TEXT("s")), 348, Left > 0, true);
+        CouncilPoints, CouncilPoints == 1 ? TEXT("") : TEXT("s"), Used, Artifacts, Artifacts == 1 ? TEXT("") : TEXT("s")), 348, Seat->Campaign.LeftFor(SkaldFate::Order::Move)>0, true);
     return;
   }
   Choice(Nav, SkaldCouncil::Previous, TEXT("Previous holding"), 220, true);
   Choice(Nav, SkaldCouncil::Next, TEXT("Next holding"), 220, true);
   Choice(Nav, SkaldCouncil::Browse, TEXT("Reliquary"), 210, true);
-  const bool CanBuild = SkaldCampaign::CanEngineer(History, CouncilSite, Site->bIsCapital);
+  const bool CanBuild = SkaldCampaign::CanEngineer(History, CouncilSite, Site->bIsCapital, Seat->Campaign.LeftFor(SkaldFate::Order::Ladders));
   const FString Reason = !Site->bIsCapital ? TEXT("Storage only. Build at a capital.") :
-      !Left ? TEXT("No actions left this turn.") : !CanBuild ? TEXT("This capital has already built this turn.") :
+      !Seat->Campaign.LeftFor(SkaldFate::Order::Ladders) ? TEXT("No construction actions left.") : !CanBuild ? TEXT("This capital has already built this turn.") :
       TEXT("One action per order. No troop cost. Numbers show current stock.");
   LineFor(WidgetTree, CouncilRows, Reason, 15, CanBuild ? Gain : Gold, 732);
   auto *Headers = Row();
@@ -1137,7 +1179,7 @@ void USkaldMainHUDWidget::DrawCouncil() {
     if (Code >= SkaldWorks::FixedTrebuchet && Code < SkaldWorks::Count)
       Name += FString::Printf(TEXT(" / %d"), SkaldWorks::Limit(Code));
     if (Issue != SkaldWorks::Issue::Ok) Name += FString(TEXT("\n")) + SkaldWorks::Blocked(Issue);
-    const bool Enabled = CanBuild && Issue == SkaldWorks::Issue::Ok;
+    const bool Enabled = CanBuild && Seat->Campaign.LeftFor(Code==SkaldWorks::Ladders ? SkaldFate::Order::Ladders : SkaldFate::Order::Build)>0 && Issue == SkaldWorks::Issue::Ok;
     Choice(OrderRow, Code, Name, 356, Enabled, CouncilOrder == Code);
     if (CouncilOrder == Code && Enabled) ValidOrder = true;
   }
@@ -1164,4 +1206,110 @@ void USkaldMainHUDWidget::DrawCouncil() {
   Choice(Footer, SkaldCouncil::Close, TEXT("Close"), 162, true);
   Choice(Footer, SkaldCouncil::Confirm, ValidOrder ?
       FString::Printf(TEXT("Confirm   /   %s"), SkaldWorks::Label(CouncilOrder)) : FString(TEXT("Select an order")), 472, ValidOrder, true);
+}
+
+namespace SkaldOverview {
+void RingFate(UObject* Context) {
+  // Short plucked fifth. Stop the streaming source after its release tail.
+  auto* Wave=NewObject<USoundWaveProcedural>();
+  Wave->SetSampleRate(24000);
+  Wave->NumChannels=1;
+  Wave->Duration=.85f;
+  TArray<int16> PCM;
+  PCM.Reserve(20400);
+  for (int32 I=0; I<20400; ++I) {
+    const float T=float(I)/24000.f;
+    const float A=FMath::Min(T*100.f,1.f)*FMath::Exp(-6.f*T);
+    PCM.Add(int16(9400.f*A*(FMath::Sin(2.f*PI*392.f*T)+.6f*FMath::Sin(2.f*PI*587.f*T))));
+  }
+  Wave->QueueAudio(reinterpret_cast<const uint8*>(PCM.GetData()),PCM.Num()*sizeof(int16));
+  if (auto* Sound=UGameplayStatics::SpawnSound2D(Context,Wave,.45f)) Sound->FadeOut(.84f,0.f);
+}
+}
+
+void USkaldMainHUDWidget::TickFate(float Seconds) {
+  using namespace SkaldOverview;
+  if (!FatePanel || !FateToggle) return;
+  const auto* Side=GetOwningPlayer()->GetPlayerState<ASkaldPlayerState>();
+  if (!Side || Side->Campaign.Version!=1 || !Side->Campaign.Fate()) {
+    FateToggle->SetVisibility(Hidden);
+    FatePanel->SetVisibility(Hidden);
+    FateSeen=0;
+    FateShown=-1;
+    bFatePinned=false;
+    return;
+  }
+  const auto& Book=Side->Campaign;
+  const bool Choice=Book.AmnestySite!=0;
+  const bool Fresh=Book.FateRound!=FateSeen;
+  if (Fresh || FateChoice!=Book.AmnestySite) {
+    FateSeen=Book.FateRound;
+    FateChoice=Book.AmnestySite;
+    FatePage=0;
+    FateTimer=Fresh ? 4.5f : 0.f;
+    bFatePinned=false;
+    FateShown=-1;
+    if (Fresh) RingFate(this);
+    FateCaption->SetText(FText::FromString(FString::Printf(TEXT("FATE   /   %d\n%s"),
+        FateSeen,SkaldFate::Lookup(Book.Fate()).Name)));
+  }
+  const bool Blocked=!Choice && (HasTroopDialog() || (CouncilLayer && CouncilLayer->IsVisible()));
+  FateToggle->SetVisibility(Blocked || Choice ? Hidden : ESlateVisibility::Visible);
+  if (Blocked || (!Choice && !bFatePinned && FateTimer<=0)) {
+    FatePanel->SetVisibility(Hidden);
+    return;
+  }
+  const bool Interactive=Choice || bFatePinned;
+  FatePanel->SetVisibility(Interactive ? ChildrenOnly : Passive);
+  if (!Interactive) FateTimer-=Seconds;
+  const float Reveal=Interactive ? 1.f : FMath::Clamp(FMath::Min(4.5f-FateTimer,FateTimer)*5.f,0.f,1.f);
+  FatePanel->SetRenderOpacity(Reveal);
+  FatePanel->SetRenderTranslation(FVector2D(0,(1.f-Reveal)*14.f));
+  const int32 Index=Book.FateHistory.Num()-1-FatePage;
+  if (!Book.FateHistory.IsValidIndex(Index) || FateShown==Index) return;
+  FateShown=Index;
+  FateRows->ClearChildren();
+  const int32 Id=Book.FateHistory[Index];
+  const auto& Face=SkaldFate::Lookup(Id);
+  LineFor(WidgetTree,FateRows,FString::Printf(TEXT("%s   /   ROUND %d   /   %02d"),Face.Category,FateSeen-FatePage,Id),14,Gold,358);
+  if (FateArtwork && !Choice) {
+    auto* Art=WidgetTree->ConstructWidget<UImage>();
+    FSlateBrush Brush;
+    Brush.SetResourceObject(FateArtwork);
+    Brush.ImageSize=FVector2D(190,190);
+    Brush.DrawAs=ESlateBrushDrawType::Image;
+    const FVector2f Origin(float((Id-1)%5)/5.f,float((Id-1)/5)/6.f);
+    Brush.SetUVRegion(FBox2f(Origin+FVector2f(.002f,.002f),Origin+FVector2f(.198f,1.f/6.f-.002f)));
+    Art->SetBrush(Brush);
+    FateRows->AddChildToVerticalBox(Art)->SetHorizontalAlignment(HAlign_Center);
+  }
+  LineFor(WidgetTree,FateRows,Face.Name,21,Gold,358);
+  LineFor(WidgetTree,FateRows,Face.Rule,15,Ivory,352);
+  if (Face.Reference) LineFor(WidgetTree,FateRows,TEXT("Tabletop reference only"),14,Loss,350);
+  if (Id==11 && !FatePage) LineFor(WidgetTree,FateRows,
+    !Book.GuildRecipient ? TEXT("Tied holdings") : Book.GuildRecipient==Side->GetStablePlayerId() ?
+    TEXT("Your faction receives the guilds' aid") : TEXT("Your opponent receives the guilds' aid"),14,Gain,350);
+  auto Option=[&](int32 Code,const TCHAR* Label) {
+    auto* Button=WidgetTree->ConstructWidget<USkaldCouncilButton>();
+    Button->Host=this;
+    Button->Command=Code;
+    Button->OnClicked.AddDynamic(Button,&USkaldCouncilButton::ChooseOrder);
+    Button->SetBackgroundColor(FLinearColor(.16f,.075f,.026f));
+    auto* Text=WidgetTree->ConstructWidget<UTextBlock>();
+    Style(Text,15,Gold,328);
+    Text->SetText(FText::FromString(Label));
+    CastChecked<UButtonSlot>(Button->AddChild(Text))->SetPadding(FMargin(6,6));
+    FateRows->AddChildToVerticalBox(Button)->SetPadding(FMargin(2,2));
+  };
+  if (Choice) {
+    if (auto* Site=OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(FateChoice) : nullptr)
+      LineFor(WidgetTree,FateRows,FString::Printf(TEXT("%s   /   D6 %d   %+d"),*Site->TerritoryName,
+        Site->Unrest.Die,Site->Unrest.Adjustment),16,Loss,352);
+    Option(-104,TEXT("Reroll loyalty"));
+    Option(-105,TEXT("Accept revolt"));
+  } else if (bFatePinned) {
+    if (Index>0) Option(-102,TEXT("Earlier round"));
+    if (FatePage) Option(-103,TEXT("Later round"));
+    Option(-101,TEXT("Close chronicle"));
+  }
 }

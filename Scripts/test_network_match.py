@@ -1,5 +1,6 @@
 """Run the Skald host/client match scenario against the Development Editor."""
 import argparse
+import os
 import hashlib
 import json
 import re
@@ -562,6 +563,8 @@ def main():
                 rendering.append(f"-SkaldDiceCapture={report_dir / (role + '-Dice')}")
             process = subprocess.Popen(
                 [str(editor), str(project), url, "-game", *rendering, "-nosound",
+                 # Keep existing fixed-budget round-two fixtures deterministic.
+                 f"-SkaldTestFate={int(os.environ.get('SKALD_TEST_FATE', '30'))}",
                  "-unattended", "-nop4", "-nosplash",
                  *([] if rendered else ["-ddc=NoZenLocalFallback"]),
                  "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning",
@@ -808,6 +811,7 @@ def main():
             print("Verified controlled revolt checks, tactical return, faction restoration and synchronized reinforcement.", flush=True)
         if args.campaign_turns:
             expected_players = set()
+            fate_cards = set()
             grants = {}
             disconnected_probes = 0
             for peer in (host_log, client_log):
@@ -832,6 +836,16 @@ def main():
                               re.findall(r"\[NetworkMatch\] CampaignGrant Player=(\d+) Round=(\d+) Actual=(\d+) Expected=(\d+)", text)]
                 if len(grant_rows) != 2 or [(pid, round_number) for pid, round_number, _, _ in grant_rows] != [(player, 1), (player, 2)] or any(actual != expected for _, _, actual, expected in grant_rows):
                     raise RuntimeError(f"Campaign income differed for player {player}: {grant_rows}")
+                draws = re.findall(r"\[NetworkMatch\] Fate Round=(\d+) Card=(\d+) Draws=(\d+)", text)
+                if len(draws) != 2 or draws[0] != ("1", "0", "0") or draws[1][::2] != ("2", "1"):
+                    raise RuntimeError(f"Invalid Fate timing for player {player}: {draws}")
+                card = int(draws[1][1])
+                requested = int(os.environ.get("SKALD_TEST_FATE", "30"))
+                if not 1 <= card <= 30 or (requested and card != requested):
+                    raise RuntimeError(f"Unexpected round-two Fate {card} for player {player}")
+                fate_cards.add(card)
+                if len(fate_cards) > 1:
+                    raise RuntimeError("Campaign Fate differs between peers")
                 grants[player] = [actual for _, _, actual, _ in grant_rows]
             if len(expected_players) != 2 or opener not in expected_players:
                 raise RuntimeError("Campaign seats did not match the chosen opener")
