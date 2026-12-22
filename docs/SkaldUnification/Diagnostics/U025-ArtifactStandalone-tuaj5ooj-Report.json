@@ -1,0 +1,13 @@
+{
+  "fixture": "NetworkMatch-3ojw4g4d",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "BattleSave",
+      "pid": 19632,
+      "exit_code": 1,
+      "passed": false
+    }
+  ],
+  "failure": "BattleSave exceeded its execution budget"
+}

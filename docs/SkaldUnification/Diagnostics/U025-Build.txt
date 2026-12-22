@@ -1,0 +1,12 @@
+NetworkMatch-r32csn2t
+Reflection code generated for SkaldEditor in 39.2122555 seconds
+Building SkaldEditor...
+[1/19] Compile [x64] Module.Skald.1.cpp
+Total time in Unreal Build Accelerator local executor: 271.95 seconds
+Total execution time: 342.95 seconds
+
+NetworkMatch-k7jwdg7g
+Building SkaldEditor...
+[1/9] Compile [x64] Module.Skald.14.cpp
+Total time in Unreal Build Accelerator local executor: 27.96 seconds
+Total execution time: 33.37 seconds

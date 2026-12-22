@@ -25,3 +25,8 @@ Portable g++ C++17 warnings-as-errors passed 8 suites including 84 bidirectional
 3. Test both directions at 20 and 21 points. Check that a missing boat on any leg blocks that path and that an alternate friendly land path still works. Verify escort locks, scuttling and duplicate requests.
 4. Save and relaunch with a fleet at sea and again after attrition. Check exactly one D10 per fleet, custody, elimination, changed ownership at either endpoint, defender withdrawal, a populated neutral and an actual battle return. Compare both peers and the next artifact-free battle. Record separate live evidence before claiming parity.
 5. Inspect host and client at 1600×900 and 2560×1080. Check tooltip, manual-to-auto switch, long names, cargo confirmation and landing messages. Keep screenshots, saves and generated assets local.
+
+
+## Local integration results
+
+See [U02.5 validation](U02-5-Validation.md) for the executed build, regressions, rendered UI, maritime conquest, persistence and remaining discrepancies.

@@ -178,6 +178,8 @@ void ASkaldPlayerController::ServerBattleArtifact_Implementation(AFighterPawn* C
   }
   if (!(State->ArtifactPlanning & Side) || Battle->GetCurrentRound()!=0) return;
   if (Command==6 && Carrier->bIsAttacker) {
+    // A landing roster is already at sea; its artifacts cannot return to port.
+    if (State->GetActiveBattlePayload().bOceanLanding) return;
     State->ArtifactReserve ^= Flag;
     State->ForceNetUpdate();
   } else if (Command==0) {

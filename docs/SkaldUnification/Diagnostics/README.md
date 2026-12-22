@@ -52,3 +52,7 @@ See [U02.3 validation](../U02-3-Validation.md). U023-prefixed text and JSON file
 ## U02.4.1 evidence
 
 See [U02.4.1 validation](../U02-4-1-Validation.md). U0241-prefixed reports record the editor builds, 83-test regression, Blueprint compilation, Engineering transport, natural revolt and neutral conquest, rendered tactical carrier planning and postbattle standalone save/relaunch. The final reversed scenario is `U0241-NetworkMatch-24ri_fyz-Report.json`. Failed attempts are retained alongside successful retries. Full logs and screenshots remain local.
+
+## U02.5 evidence
+
+See [U02.5 validation](../U02-5-Validation.md). U025-prefixed text and JSON preserve compilation, 85-test outcomes, Auto Deploy, manual campaign, Engineering, artifacts, natural combat, ordinary sea conquest, final UI capture dimensions and the separate-process fleet and post-conquest save/relaunch results. Failed fixture, transient verification and save-validation attempts are retained alongside their corrections. Raw logs, executable files, device metadata, screenshots and saves stay local.

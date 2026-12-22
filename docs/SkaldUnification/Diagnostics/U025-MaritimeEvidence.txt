@@ -1,0 +1,21 @@
+Natural scenario NetworkMatch-3ojw4g4d
+Temp: Display: [NetworkMatch] MaritimeSeed From=37 To=5 Boats=1
+
+SkaldReady: Display: [CampaignResolution] Site=31 Before=10 Sent=5 AttackLeft=0 DefenceLeft=4 Owner=257 Army=4
+
+Skald: Display: [Maritime] Harbour=/Game/Blueprints/Maps/Skald_BM_Island_01.Skald_BM_Island_01
+
+SkaldReady: Display: [CampaignResolution] Site=5 Before=13 Sent=12 AttackLeft=10 DefenceLeft=0 Owner=257 Army=10
+
+Temp: Display: [ArtifactStandalone] Postbattle fixture saved
+
+Temp: Display: [NetworkMatch] MaritimeReturn From=37 To=5 SourceBoats=1 TargetBoats=0
+
+Temp: Display: [NetworkMatch] Captured Site=5 Owner=257 Mask=32
+
+
+Fleet persistence ArtifactStandalone-8taa3wya
+At-sea fleet saved
+At-sea fleet restored
+Post-attrition fleet saved D10=1 Survivors=6
+Post-attrition fleet restored

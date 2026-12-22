@@ -1,0 +1,30 @@
+{
+  "fixture": "NetworkMatch-155798up",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "FleetSave",
+      "pid": 19540,
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "mode": "FleetRestore",
+      "pid": 15716,
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "mode": "FleetAdvance",
+      "pid": 20256,
+      "exit_code": 0,
+      "passed": true
+    },
+    {
+      "mode": "FleetArrivalRestore",
+      "pid": 19736,
+      "exit_code": 0,
+      "passed": true
+    }
+  ]
+}

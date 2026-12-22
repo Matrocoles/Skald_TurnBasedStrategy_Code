@@ -1,0 +1,19 @@
+[U021Blueprint] /Game/C++_BPs/Skald_GM generated=Skald_GM_C status=not exposed in Python
+[U021Blueprint] /Game/C++_BPs/Skald_GS generated=Skald_GS_C status=not exposed in Python
+[U021Blueprint] /Game/C++_BPs/Skald_PC generated=Skald_PC_C status=not exposed in Python
+[U021Blueprint] /Game/C++_BPs/Skald_PController generated=Skald_PController_C status=not exposed in Python
+[U021Blueprint] /Game/C++_BPs/Skald_TM generated=Skald_TM_C status=not exposed in Python
+[U021Blueprint] /Game/C++_BPs/Skald_PlayerState generated=Skald_PlayerState_C status=not exposed in Python
+[U021Blueprint] /Game/C++_BPs/Skald_AiController generated=Skald_AiController_C status=not exposed in Python
+[U021Blueprint] /Game/C++_BPs/Skald_MainHUDBP generated=Skald_MainHUDBP_C status=not exposed in Python
+[U021Blueprint] /Game/Blueprints/UI/Skald_DeployWidget generated=Skald_DeployWidget_C status=not exposed in Python
+[U021Blueprint] /Game/Blueprints/UI/Skald_BattleHudWidget_SmallerUI generated=Skald_BattleHudWidget_SmallerUI_C status=not exposed in Python
+[U021Blueprint] /Game/C++_BPs/Skald_BatlleGameMode_SC generated=Skald_BatlleGameMode_SC_C status=not exposed in Python
+[U021Blueprint] /Game/Blueprints/UI/Skald_PrepareForBattleWidget generated=Skald_PrepareForBattleWidget_C status=not exposed in Python
+[U021Blueprint] /Game/Blueprints/UI/Skald_FighterSelectionWidget generated=Skald_FighterSelectionWidget_C status=not exposed in Python
+[U021Blueprint] /Game/Blueprints/UI/Skald_FighterEntryWidget generated=Skald_FighterEntryWidget_C status=not exposed in Python
+[U021Blueprint] /Game/Blueprints/UI/Skald_BattleResultWidget generated=Skald_BattleResultWidget_C status=not exposed in Python
+[U021Blueprint] /Game/Blueprints/UI/Skald_SaveGameWidget generated=Skald_SaveGameWidget_C status=not exposed in Python
+[U021Blueprint] /Game/Blueprints/UI/Skald_LoadGameWidget generated=Skald_LoadGameWidget_C status=not exposed in Python
+[U021Blueprint] Checked 17 Blueprints in memory; no packages saved.
+Success - 0 error(s), 0 warning(s)

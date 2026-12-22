@@ -14,7 +14,10 @@ def main():
     parser.add_argument("--resolution", choices=("1600x900", "2560x1080"), required=True)
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--postbattle", action="store_true", help="Save and restore a completed artifact battle snapshot")
+    parser.add_argument("--maritime", action="store_true", help="Depart using a controlled postbattle port, save at sea and relaunch")
     args = parser.parse_args()
+    if args.maritime and args.postbattle:
+        parser.error("Choose one standalone scenario")
     if not args.fixture.startswith("NetworkMatch-") or not args.fixture.replace("-", "").replace("_", "").isalnum():
         parser.error("Use a disposable rendered NetworkMatch fixture name")
     project = Path(__file__).resolve().parents[1]
@@ -31,6 +34,9 @@ def main():
             ("Restore", "Restored delivery, armies, phase and travel lock", ()),
             ("Offering", "Offering retired artifact and granted local troops", ("Offering", "OfferingSelected")),
         )
+        if args.maritime:
+            scenarios = (("FleetSave", "At-sea fleet saved", ()), ("FleetRestore", "At-sea fleet restored", ()),
+                         ("FleetAdvance", "Post-attrition fleet saved", ()), ("FleetArrivalRestore", "Post-attrition fleet restored", ()))
         for mode, marker, shots in scenarios:
             log = directory / f"{mode}.log"
             process = subprocess.Popen([

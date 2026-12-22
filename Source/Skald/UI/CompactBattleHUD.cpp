@@ -1002,9 +1002,9 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
       (Auto ? TEXT("Auto use") : TEXT("Hold use")),bKitDropped ? Near : bKitPlanning || CanUse);
   Button(3,bKitPlanning ? TEXT("Lock in") : TEXT(""),bKitPlanning);
   Button(4,Auto ? TEXT("Auto use") : TEXT("Hold use"),CanUse && !Home);
-  Button(5,Home ? TEXT("Take along") : TEXT("Leave home"),Holder && Holder->bIsAttacker);
+  Button(5,Home ? TEXT("Take along") : TEXT("Leave home"),Holder && Holder->bIsAttacker && !Battle.bOceanLanding);
   for (int32 I=0; I<6; ++I) {
-    const bool Show = bKitPlanning || I==0 || (I==1 && bKitDropped) || (I==2 && (bKitDropped || CanUse));
+    const bool Show = (bKitPlanning && !(I==5 && Battle.bOceanLanding)) || I==0 || (I==1 && bKitDropped) || (I==2 && (bKitDropped || CanUse));
     KitButtons[I]->SetVisibility(Show ? ESlateVisibility::Visible : Gone);
     if (auto* SlotCell = Cast<UCanvasPanelSlot>(KitButtons[I]->Slot)) {
       SlotCell->SetPosition(FVector2D(12+I*(bKitPlanning ? 105 : 210),76));

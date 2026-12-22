@@ -60,7 +60,7 @@ const TArray<FString> FantasyAINames = {
     TEXT("Xandar Starforge"), TEXT("Ysolde Whisperwind"),
     TEXT("Zarek Ironbloom")};
 
-bool IsAIControllerIdentity(const ASkaldPlayerController *Controller) {
+bool IsAIControllerIdentity_GameMode(const ASkaldPlayerController *Controller) {
   if (!Controller) {
     return false;
   }
@@ -94,7 +94,7 @@ static void NormalizeSinglePlayerControllerRoles(UWorld *World,
       continue;
     }
 
-    const bool bShouldBeAI = IsAIControllerIdentity(PC);
+    const bool bShouldBeAI = IsAIControllerIdentity_GameMode(PC);
     if (PS->bIsAI != bShouldBeAI) {
       UE_LOG(LogSkald, Verbose,
              TEXT("NormalizeSinglePlayerControllerRoles: %s bIsAI %d -> %d"),
@@ -369,7 +369,7 @@ void ASkaldGameMode::Logout(AController *Exiting) {
       bAwaitingStrategicInitiativeInput = false;
       if (auto *Dice = ResolveDiceManager()) Dice->SetHoldInitiativeDice(false);
       for (auto *Other : TurnManager->GetControllers()) {
-        if (Other != PC && !IsAIControllerIdentity(Other)) {
+        if (Other != PC && !IsAIControllerIdentity_GameMode(Other)) {
           Other->ClientClearStrategicInitiativeOverlay();
           Other->ClientOpeningMessage(TEXT("Opponent left during setup. Return to the menu to start a new duel."));
         }
@@ -634,13 +634,22 @@ void ASkaldGameMode::RegisterPlayer(ASkaldPlayerController *PC) {
     PS->SetPlayerName(EffectiveName);
   }
 
-  int32 Index = GS->FindTurnIndexForStableId(PS->GetStablePlayerId());
-  if (Index == INDEX_NONE)
-  {
-    Index = GS->PlayerArray.IndexOfByKey(PS);
+  // The saved roster and the freshly registered controller array may have
+  // different orders. In particular an AI restored after the local human
+  // can temporarily have player ID zero. Never overwrite another saved seat.
+  const int32 StableId = PS->GetStablePlayerId();
+  int32 Index = StableId > 0 ? PlayerDataArray.IndexOfByPredicate(
+      [StableId](const FS_PlayerData& Data) { return Data.PlayerID == StableId; }) : INDEX_NONE;
+  if (Index == INDEX_NONE) {
+    const int32 Candidate = GS->PlayerArray.IndexOfByKey(PS);
+    if (PlayerDataArray.IsValidIndex(Candidate) && PlayerDataArray[Candidate].PlayerID <= 0) {
+      Index = Candidate;
+    } else if (StableId > 0) {
+      Index = PlayerDataArray.IndexOfByPredicate([](const FS_PlayerData& Data) { return Data.PlayerID <= 0; });
+    }
   }
   if (PlayerDataArray.IsValidIndex(Index)) {
-    PlayerDataArray[Index].PlayerID = PS->GetPlayerId();
+    PlayerDataArray[Index].PlayerID = StableId > 0 ? StableId : PS->GetPlayerId();
     PlayerDataArray[Index].PlayerName =
         PS->GetResolvedPlayerName(TEXT("RegisterPlayer"));
     PlayerDataArray[Index].DisplayName = PS->PlayerDisplayName;
@@ -1303,7 +1312,7 @@ void ASkaldGameMode::BeginPreBattleSelection(ASkaldPlayerState *A,
     A->bArmyLockedIn = false;
     if (ASkaldPlayerController *APC =
             Cast<ASkaldPlayerController>(A->GetOwner())) {
-      if (IsAIControllerIdentity(APC)) {
+      if (IsAIControllerIdentity_GameMode(APC)) {
         APC = nullptr;
       }
       if (APC) {
@@ -1318,7 +1327,7 @@ void ASkaldGameMode::BeginPreBattleSelection(ASkaldPlayerState *A,
     D->bArmyLockedIn = false;
     if (ASkaldPlayerController *DPC =
             Cast<ASkaldPlayerController>(D->GetOwner())) {
-      if (IsAIControllerIdentity(DPC)) {
+      if (IsAIControllerIdentity_GameMode(DPC)) {
         DPC = nullptr;
       }
       if (DPC) {
@@ -1687,7 +1696,7 @@ void ASkaldGameMode::TryInitializeWorldAndStart() {
            GetWorld()->GetPlayerControllerIterator();
        It; ++It) {
     if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(*It)) {
-      if (!IsAIControllerIdentity(PC) && PC->IsLocalController() &&
+      if (!IsAIControllerIdentity_GameMode(PC) && PC->IsLocalController() &&
           !PC->GetHUDWidget()) {
         bMissingLocalHUD = true;
         UE_LOG(LogSkald, Verbose,
@@ -4243,7 +4252,7 @@ bool ASkaldGameMode::InitializeWorld() {
          It; ++It) {
       if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(*It)) {
         ASkaldPlayerState *PS = PC->GetPlayerState<ASkaldPlayerState>();
-        if (!IsAIControllerIdentity(PC) && PS) {
+        if (!IsAIControllerIdentity_GameMode(PC) && PS) {
           const int32 RollValue = PS->InitiativeRoll;
           const bool bWon = (PS == HighestPS);
           const int32 *RoundPtr = StrategicInitiativeRoundByPlayer.Find(PS);
@@ -4264,7 +4273,7 @@ bool ASkaldGameMode::InitializeWorld() {
         ASkaldPlayerState *PS = PC->GetPlayerState<ASkaldPlayerState>();
         if (USkaldMainHUDWidget *HUD = PC->GetHUDWidget()) {
           HUD->UpdateInitiativeText(Message);
-        } else if (!IsAIControllerIdentity(PC) && PC->IsLocalController()) {
+        } else if (!IsAIControllerIdentity_GameMode(PC) && PC->IsLocalController()) {
           UE_LOG(LogSkald, Warning,
                  TEXT("InitializeWorld: Controller %s missing HUD widget"),
                  *PC->GetName());

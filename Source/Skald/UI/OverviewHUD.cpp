@@ -379,15 +379,15 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
   if (CouncilToggle) CouncilToggle->SetVisibility(CanOpen && !Offering ? ESlateVisibility::Visible : Hidden);
   const auto *Commander = Cast<ASkaldPlayerController>(PC);
   const bool CanOrder = CouncilSeat && Commander && Commander->IsMyTurn() && !bSelectingRetreatDestination &&
-      !bAwaitingStrategicInitiative && !HasTroopDialog() &&
+      !bAwaitingStrategicInitiative &&
       !(GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()));
-  const bool CanAuto = CanOrder && CouncilSeat->DeployableUnits > 0 &&
+  const bool CanAuto = CanOrder && !HasTroopDialog() && CouncilSeat->DeployableUnits > 0 &&
       ((CouncilSeat->bTabletopSetup && CurrentPhase == ETurnPhase::ArmyPlacement) ||
        (CouncilSeat->Campaign.Version == 1 && CurrentPhase == ETurnPhase::Reinforcement));
-  const bool CanChart = CanOrder && CouncilSeat->Campaign.Version == 1 &&
+  const bool CanChart = CanOrder && (!HasTroopDialog() || bChartOpen) && CouncilSeat->Campaign.Version == 1 &&
       (CurrentPhase == ETurnPhase::EndActions || CurrentPhase == ETurnPhase::Attack);
   if (AutoToggle) AutoToggle->SetVisibility(CanAuto ? ESlateVisibility::Visible : Hidden);
-  if (VoyageToggle) VoyageToggle->SetVisibility(CanChart ? ESlateVisibility::Visible : Hidden);
+  if (VoyageToggle) VoyageToggle->SetVisibility(CanChart && !HasTroopDialog() ? ESlateVisibility::Visible : Hidden);
   if (!(bChartOpen ? CanChart : CanOpen) && CouncilLayer && CouncilLayer->IsVisible()) CouncilCommand(SkaldCouncil::Close);
   const bool ShowTray = CanAuto || CanChart || (CanOpen && !Offering) || (Prompt && Prompt->IsVisible() && !Prompt->GetText().IsEmpty()) ||
       (AttackButton && AttackButton->IsVisible()) || (MoveButton && MoveButton->IsVisible()) ||
@@ -856,15 +856,17 @@ void USkaldMainHUDWidget::DrawCouncil() {
                   TEXT("Hostile landing    /    Harbour battle"));
       auto *Amount = Row();
       Choice(Amount, Less, TEXT("-1"), 75, SailingPoints > 1);
-      Choice(Amount, FullLoad, FString::Printf(TEXT("%d troops   /   %d boats needed"), SailingPoints, SkaldSea::Required(SailingPoints)), 316, false, true);
+      const int32 RequiredBoats = SkaldSea::Required(SailingPoints);
+      Choice(Amount, FullLoad, FString::Printf(TEXT("%d point%s   /   %d boat%s"), SailingPoints,
+          SailingPoints == 1 ? TEXT("") : TEXT("s"), RequiredBoats, RequiredBoats == 1 ? TEXT("") : TEXT("s")), 316, false, true);
       Choice(Amount, More, TEXT("+1"), 75, SailingPoints < FMath::Min(Mobile, Capacity));
       Choice(Amount, Five, TEXT("+5"), 75, SailingPoints < FMath::Min(Mobile, Capacity));
       Choice(Amount, FullLoad, TEXT("Max"), 95, Boats && Mobile);
       const bool Ready = Ally == EndOrders && (!Ally || Left > 0) && (!Ocean || !Fleet.Points) &&
           SailingPoints <= FMath::Min(Mobile, Capacity) && (Ally || !To->bIsCapital || Stock.CanAssault(SailingPoints));
       if (!Boats) Note(TEXT("Build boats at a capital and escort them here with Fortification."));
-      else if (Ally != EndOrders) Note(Ally ? TEXT("Friendly transfers use an end action.") : TEXT("Hostile voyages depart during Attack."));
-      Choice(Row(), Sail, Ally ? TEXT("Choose baggage   /   1 action") : TEXT("Launch attack"), 390, Ready, Ready);
+      if (Ally != EndOrders) Note(Ally ? TEXT("Friendly transfers use an end action.") : TEXT("Hostile voyages depart during Attack."));
+      Choice(Row(), Sail, Ally ? TEXT("Baggage (1 action)") : TEXT("Launch attack"), 390, Ready, Ready);
     }
     auto *Foot = Row();
     Choice(Foot, Close, TEXT("Close"), 180, true);

@@ -1,0 +1,50 @@
+{
+  "passed": false,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Test infrastructure failure",
+  "run_id": "NetworkMatch-4ezkl7cb",
+  "runtime_seconds": 776.0021902001463,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 2400,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 18912,
+      "exit_code": 4294967295,
+      "stopped_by_runner": false
+    },
+    {
+      "role": "Host",
+      "pid": 3228,
+      "exit_code": 4294967295,
+      "stopped_by_runner": false
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "capture_tactical": null,
+  "failure": "Required processes did not reach RevoltScenarioComplete. An Unreal process exited.",
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "RevoltScenarioComplete": false,
+    "NeutralScenarioComplete": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  }
+}

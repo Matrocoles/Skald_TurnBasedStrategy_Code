@@ -438,6 +438,8 @@ ATurnManager::ATurnManager() {
   RevoltMaps.Add(TEXT("Village"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01"))));
   RevoltMaps.Add(TEXT("FortDefence"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Skald_BM_Desert_01.Skald_BM_Desert_01"))));
   RevoltMaps.Add(TEXT("Town"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Ruins/Ruins_01.Ruins_01"))));
+  // Existing coastal battlefield, pending the dedicated tabletop Harbour board.
+  RevoltMaps.Add(TEXT("Harbour"), TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Skald_BM_Island_01.Skald_BM_Island_01"))));
 
   PrimaryActorTick.bCanEverTick = false;
   bReplicates = true;
@@ -2780,9 +2782,13 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
       const auto *Harbour = RevoltMaps.Find(FName(TEXT("Harbour")));
       if (Harbour && !Harbour->IsNull()) SelectedBattleMap = *Harbour;
       else {
+        // A Blueprint may still carry its pre-maritime override map. Use the
+        // configured coastal board rather than a random inland battle map.
+        SelectedBattleMap = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Skald_BM_Island_01.Skald_BM_Island_01")));
         for (const auto &Candidate : BattleMaps)
           if (Candidate.ToSoftObjectPath().GetAssetName().Contains(TEXT("Harbour"))) { SelectedBattleMap = Candidate; break; }
       }
+      UE_LOG(LogSkald, Display, TEXT("[Maritime] Harbour=%s"), *SelectedBattleMap.ToString());
     }
     if (SeededBattle.bRevolt) {
       const auto Board = SkaldRevolt::Battlefield(SeededBattle.RevoltBoardDie == 0, SeededBattle.RevoltBoardDie);

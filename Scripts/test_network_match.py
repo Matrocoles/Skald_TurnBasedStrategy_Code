@@ -399,11 +399,14 @@ def main():
                         help="Extend --tabletop campaign rounds with construction and equipment transport.")
     parser.add_argument("--capture-council", choices=("1600x900", "2560x1080"),
                         help="Render and exercise the War Council and baggage widgets for both engineering seats.")
+    parser.add_argument("--maritime", action="store_true", help="Use a controlled ordinary sea route for the natural neutral conquest.")
     parser.add_argument("--tactical-artifacts", action="store_true",
                         help="Add controlled relics to Engineering or natural neutral conquest.")
     parser.add_argument("--capture-tactical", choices=("1600x900", "2560x1080"),
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     args = parser.parse_args()
+    if args.maritime and not args.natural_revolts:
+        parser.error("--maritime requires --natural-revolts")
     if args.capture_tactical and not (args.tactical_artifacts and args.natural_revolts):
         parser.error("--capture-tactical requires --tactical-artifacts --natural-revolts")
     if args.tactical_artifacts and (not (args.engineering or args.natural_revolts) or args.capture_council):
@@ -422,6 +425,10 @@ def main():
         if not args.tabletop or args.complete or args.five_battles or args.retreat_only or args.observe_sync or args.disconnect or args.rules_only or args.package_exe:
             parser.error("--campaign-turns requires an independent --tabletop network scenario")
         args.placement_only = True
+    # Setup allocation can vary the casualty snapshot arriving on the first overview frame.
+    # Require the existing settled-state comparison for the Auto Deploy battle smoke.
+    if args.auto_deploy and not (args.placement_only or args.complete or args.five_battles or args.disconnect or args.retreat_only):
+        args.observe_sync = True
     if args.auto_deploy and not args.tabletop:
         parser.error("--auto-deploy requires --tabletop")
     if args.reverse_choices and not args.tabletop:
@@ -565,6 +572,7 @@ def main():
                                           (args.tactical_artifacts and args.natural_revolts)) else []),
                  *(["-SkaldTacticalArtifacts"] if args.tactical_artifacts else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
+                 *(["-SkaldMaritimeRun"] if args.maritime else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
                  *(["-SkaldRevoltScenario", "-ExecCmds=t.MaxFPS 60,ShowFlag.AmbientCubemap 0" if args.capture_tactical
@@ -727,6 +735,13 @@ def main():
             observation["revolts"] = {"checks":3,"loyal":1,"rising":2,"matching_state":True,"final":final[0],"matching_rolls":len(rolls[0]&rolls[1])}
             if args.natural_revolts:
                 observation["continuity"] = verify_continuity(*texts)
+                if args.maritime:
+                    pattern = r"\[NetworkMatch\] MaritimeReturn From=(\d+) To=(\d+) SourceBoats=1 TargetBoats=0"
+                    returns = [re.findall(pattern, raw) for raw in texts]
+                    seed = re.findall(r"\[NetworkMatch\] MaritimeSeed From=(\d+) To=(\d+) Boats=1", texts[0])
+                    if not seed or returns != [seed, seed] or "[Maritime] Harbour=" not in texts[0]:
+                        raise RuntimeError("Missing agreed ordinary sea return, stationary ferry or Harbour selection")
+                    observation["maritime"] = dict(route=seed[0], ferry_stationary=True)
                 if args.tactical_artifacts:
                     observation["carrier"] = verify_tactical_artifacts(texts, observation["continuity"]["conquest"])
                     if not any("[ArtifactStandalone] Postbattle fixture saved" in log for log in texts):

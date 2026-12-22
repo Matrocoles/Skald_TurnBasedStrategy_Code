@@ -85,11 +85,12 @@ struct FNetworkMatchDriver
     int32 WorksFrom = 0, WorksTo = 0, WorksOther = 0;
     int32 WorksStart = 0, WorksEnd = 0, WorksResources = 0;
     FString CouncilCapturePrefix;
-    int32 CouncilCaptureStep = 0, BaggageCaptureStep = 0;
+    int32 CouncilCaptureStep = 0, BaggageCaptureStep = 0, VoyageCaptureStep = 0;
     TSet<FString> CouncilShots;
     bool bRevoltScenario = false;
     FString ContinuityGate;
     bool bNaturalRevolts = false;
+    bool bMaritimeRun = false;
     bool bNeutralSent = false;
     bool bNeutralLogged = false;
     int32 NaturalReturns = 0;
@@ -1184,9 +1185,14 @@ struct FNetworkMatchDriver
         const bool bOffering = ArtifactStandaloneMode == TEXT("Offering");
         const bool bBattleSave = ArtifactStandaloneMode == TEXT("BattleSave");
         const bool bBattleRestore = ArtifactStandaloneMode == TEXT("BattleRestore");
-        const FString LiveSlot = ArtifactFixtureSlot + TEXT("_Live");
+        const bool bFleetSave = ArtifactStandaloneMode == TEXT("FleetSave");
+        const bool bFleetRestore = ArtifactStandaloneMode == TEXT("FleetRestore");
+        const bool bFleetAdvance = ArtifactStandaloneMode == TEXT("FleetAdvance");
+        const bool bFleetArrival = ArtifactStandaloneMode == TEXT("FleetArrivalRestore");
+        const FString LiveSlot = ArtifactFixtureSlot + (bFleetArrival ? TEXT("_FleetArrival") :
+            bFleetSave || bFleetRestore || bFleetAdvance ? TEXT("_FleetLive") : TEXT("_Live"));
         if (!bArtifactTravelRequested) {
-            auto* Save = USkaldSaveGameLibrary::LoadSkaldGame(bRestore || bOffering || bBattleRestore ? LiveSlot : ArtifactFixtureSlot, 0);
+            auto* Save = USkaldSaveGameLibrary::LoadSkaldGame(bRestore || bOffering || bBattleRestore || bFleetRestore || bFleetAdvance || bFleetArrival ? LiveSlot : ArtifactFixtureSlot, 0);
             FText Error;
             if (!Save || !USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save, Error)) {
                 UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Invalid fixture: %s"), *Error.ToString());
@@ -1196,7 +1202,71 @@ struct FNetworkMatchDriver
             const int32 Owner = Save->GameFlow.TurnOrder[Save->GameFlow.ActiveTurnIndex].PlayerId;
             auto* Seat = Save->Players.FindByPredicate([Owner](const FPlayerSaveStruct& P) { return P.PlayerID == Owner; });
             if (!Seat) return;
-            if (bBattleSave || bBattleRestore) {
+            if (bFleetSave) {
+                // Controlled post-conquest starting board: supply a legal ocean
+                // origin, one boat and the recovered relic. Departure itself
+                // must use the ordinary strategic command, not a seeded fleet.
+                auto* From = Save->Territories.FindByPredicate([Owner](const FS_Territory& T) {
+                    return T.OwnerPlayerID == Owner && (T.TerritoryName == TEXT("Frayton") || T.TerritoryName == TEXT("Killbrooke"));
+                });
+                auto* To = From ? Save->Territories.FindByPredicate([From](const FS_Territory& T) {
+                    return SkaldSea::Classify(TCHAR_TO_UTF8(*From->TerritoryName), TCHAR_TO_UTF8(*T.TerritoryName)) == SkaldSea::Route::Ocean;
+                }) : nullptr;
+                auto* Held = Save->Territories.FindByPredicate([Owner](const FS_Territory& T) { return T.OwnerPlayerID == Owner && (T.Relics.Held & 32); });
+                if (!From || !To || !Held || Seat->Campaign.Fleet.Points) {
+                    UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] No eligible ocean origin or recovered relic in fixture"));
+                    FPlatformMisc::RequestExitWithStatus(false, 1);
+                    return;
+                }
+                Held->Relics.Held &= ~32;
+                From->Relics.Held |= 32;
+                auto Stock = From->Equipment.Read();
+                Stock.Qty[SkaldWorks::Boat] = 1;
+                From->Equipment.Write(Stock);
+                From->ArmyUnits = FMath::Max(From->ArmyUnits, 11);
+                ArtifactFrom = From->TerritoryID;
+                ArtifactTo = To->TerritoryID;
+                ArtifactBeforeFrom = From->ArmyUnits;
+                ArtifactBeforeTo = To->ArmyUnits;
+                ArtifactMask = From->Relics.Held;
+                Save->GameFlow.CurrentPhase = Save->SavedTurnPhase = To->OwnerPlayerID == Owner ? ETurnPhase::EndActions : ETurnPhase::Attack;
+                if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save, Error)) {
+                    UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Invalid fleet starting board: %s"), *Error.ToString());
+                    FPlatformMisc::RequestExitWithStatus(false, 1);
+                    return;
+                }
+            } else if (bFleetAdvance) {
+                // Isolate the next-own-turn attrition checkpoint by loading
+                // a controlled opponent-end-action starting state. The fleet
+                // manifest itself comes from the actual prior departure save.
+                const auto& Fleet = Seat->Campaign.Fleet;
+                if (!Fleet.Points || Fleet.Die || Save->GameFlow.TurnOrder.Num()!=2) return;
+                ArtifactFrom = Fleet.From;
+                ArtifactTo = Fleet.To;
+                ArtifactMask = Fleet.Cargo.Artifacts;
+                ArtifactBeforeFrom = Fleet.Points;
+                ArtifactBeforeTo = Seat->Campaign.Turn;
+                const int32 OtherIndex = 1 - Save->GameFlow.ActiveTurnIndex;
+                const int32 OtherId = Save->GameFlow.TurnOrder[OtherIndex].PlayerId;
+                auto* OtherSeat = Save->Players.FindByPredicate([OtherId](const FPlayerSaveStruct& P) { return P.PlayerID == OtherId; });
+                if (!OtherSeat || !Save->GameFlow.TurnOrder[OtherIndex].bIsAI) return;
+                OtherSeat->DeployableUnits = OtherSeat->Campaign.Unplaced = 0;
+                Save->GameFlow.ActiveTurnIndex = Save->SavedTurnIndex = OtherIndex;
+                Save->SavedTurnPlayerID = OtherId;
+                Save->GameFlow.CurrentPhase = Save->SavedTurnPhase = ETurnPhase::EndActions;
+                // This fixture isolates the crossing from unrelated opening
+                // revolts and offerings that have dedicated coverage.
+                for (auto& Site : Save->Territories)
+                    if (Site.OwnerPlayerID == Owner && Site.Unrest.DueTurn) {
+                        Site.Unrest = FSkaldUnrest{};
+                        Site.Unrest.bCleared = true;
+                    }
+                if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save, Error)) {
+                    UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Invalid attrition starting board: %s"), *Error.ToString());
+                    FPlatformMisc::RequestExitWithStatus(false, 1);
+                    return;
+                }
+            } else if (bBattleSave || bBattleRestore || bFleetRestore || bFleetArrival) {
                 ArtifactExpectedSave.Reset(Save);
             } else if (!bRestore && !bOffering) {
                 auto* Held = Save->Territories.FindByPredicate([Owner](const FS_Territory& T) { return T.OwnerPlayerID == Owner && T.Relics.Held; });
@@ -1253,30 +1323,103 @@ struct FNetworkMatchDriver
             Turns->GetActiveController() != PC) return;
         for (TActorIterator<AWorldMap> Map(&World); Map; ++Map) {
             if (Map->Territories.Num() != 42) continue;
-            if (bBattleSave || bBattleRestore) {
+            if (bFleetSave) {
+                auto* From = Map->GetTerritoryById(ArtifactFrom);
+                auto* To = Map->GetTerritoryById(ArtifactTo);
+                if (!From || !To || From->OwningPlayer != Seat || !Turns->CanAcceptStrategicCommand()) return;
+                if (ArtifactStandaloneStep == 0) {
+                    if (From->ArmyUnits != ArtifactBeforeFrom || To->ArmyUnits != ArtifactBeforeTo ||
+                        From->Relics.Held != ArtifactMask || SkaldSea::Boats(From) != 1) return;
+                    ++ArtifactStandaloneStep;
+                    if (To->OwningPlayer == Seat) {
+                        FSkaldStores Cargo;
+                        Cargo.Artifacts = ArtifactMask;
+                        PC->ServerFortifyWithEquipment(ArtifactFrom, ArtifactTo, 10, Cargo);
+                    } else PC->ServerHandleAttack(ArtifactFrom, ArtifactTo, 10, false);
+                    return;
+                }
+                const auto& Fleet = Seat->Campaign.Fleet;
+                if (Fleet.From != ArtifactFrom || Fleet.To != ArtifactTo || Fleet.Points != 10 || Fleet.Die ||
+                    Fleet.Cargo.Artifacts != ArtifactMask || Fleet.Cargo.Read().Qty[SkaldWorks::Boat] != 1 ||
+                    From->ArmyUnits != ArtifactBeforeFrom-10 || To->ArmyUnits != ArtifactBeforeTo ||
+                    From->Relics.Held || SkaldSea::Boats(From)) return;
+                auto* Save = NewObject<USkaldSaveGame>();
+                Mode->FillSaveGame(Save);
+                FText Error;
+                if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error) || !USkaldSaveGameLibrary::SaveSkaldGame(Save,LiveSlot,0)) return;
+                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] At-sea fleet saved"));
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            if (bFleetAdvance) {
+                const auto& Fleet = Seat->Campaign.Fleet;
+                if (Seat->Campaign.Turn != ArtifactBeforeTo+1 || Turns->GetCurrentPhase() != ETurnPhase::Reinforcement ||
+                    !Turns->CanAcceptStrategicCommand() || Fleet.From != ArtifactFrom || Fleet.To != ArtifactTo ||
+                    Fleet.Die < 1 || Fleet.Die > 10 || Fleet.Points != ArtifactBeforeFrom-SkaldSea::Loss(Fleet.Die,ArtifactBeforeFrom) ||
+                    Fleet.Cargo.Artifacts != ArtifactMask) return;
+                auto* Save = NewObject<USkaldSaveGame>();
+                Mode->FillSaveGame(Save);
+                FText Error;
+                if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error) ||
+                    !USkaldSaveGameLibrary::SaveSkaldGame(Save,ArtifactFixtureSlot+TEXT("_FleetArrival"),0)) return;
+                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Post-attrition fleet saved D10=%d Survivors=%d"), Fleet.Die, Fleet.Points);
+                FPlatformMisc::RequestExit(false);
+                return;
+            }
+            if (bBattleSave || bBattleRestore || bFleetRestore || bFleetArrival) {
                 const auto& ExpectedSave = *ArtifactExpectedSave.Get();
                 if (Turns->GetCurrentPhase()!=ExpectedSave.GameFlow.CurrentPhase ||
                     Seat->GetStablePlayerId()!=ExpectedSave.GameFlow.TurnOrder[ExpectedSave.GameFlow.ActiveTurnIndex].PlayerId ||
-                    !Turns->CanAcceptStrategicCommand()) return;
+                    !Turns->CanAcceptStrategicCommand()) {
+                    UE_CLOG((ArtifactStandaloneStep++ % 20) == 0, LogTemp, Display, TEXT("[ArtifactStandalone] Awaiting restored phase actual=%d expected=%d active=%d command=%d"),
+                        int32(Turns->GetCurrentPhase()), int32(ExpectedSave.GameFlow.CurrentPhase), Seat->GetStablePlayerId(), Turns->CanAcceptStrategicCommand());
+                    return;
+                }
                 bool bHasRecoveredItem = false;
                 for (const auto& Expected : ExpectedSave.Territories) {
                     const auto* Site = Map->GetTerritoryById(Expected.TerritoryID);
                     if (!Site || (Site->OwningPlayer ? Site->OwningPlayer->GetStablePlayerId() : 0)!=FMath::Max(0,Expected.OwnerPlayerID) ||
                         Site->ArmyUnits!=Expected.ArmyUnits || Site->Relics.Held!=Expected.Relics.Held ||
                         Site->Relics.Retired!=Expected.Relics.Retired || Site->Relics.Used()!=Expected.Relics.Used() ||
-                        Site->Unrest.bNeutral!=Expected.Unrest.bNeutral || Site->Unrest.DueTurn!=Expected.Unrest.DueTurn) return;
+                        Site->Unrest.bNeutral!=Expected.Unrest.bNeutral || Site->Unrest.DueTurn!=Expected.Unrest.DueTurn) {
+                        UE_CLOG((ArtifactStandaloneStep++ % 20) == 0, LogTemp, Display,
+                            TEXT("[ArtifactStandalone] Site mismatch Id=%d Owner=%d/%d Army=%d/%d Held=%d/%d Retired=%d/%d Used=%d/%d Neutral=%d/%d Due=%d/%d"),
+                            Expected.TerritoryID, Site && Site->OwningPlayer ? Site->OwningPlayer->GetStablePlayerId() : 0, Expected.OwnerPlayerID,
+                            Site ? Site->ArmyUnits : -1, Expected.ArmyUnits, Site ? Site->Relics.Held : -1, Expected.Relics.Held,
+                            Site ? Site->Relics.Retired : -1, Expected.Relics.Retired, Site ? Site->Relics.Used() : -1, Expected.Relics.Used(),
+                            Site ? Site->Unrest.bNeutral : -1, Expected.Unrest.bNeutral, Site ? Site->Unrest.DueTurn : -1, Expected.Unrest.DueTurn);
+                        return;
+                    }
                     bHasRecoveredItem |= Site->OwningPlayer==Seat && !!(Site->Relics.Held & 32);
                 }
+                if (bFleetRestore || bFleetArrival) {
+                    const auto* ExpectedSeat = ExpectedSave.Players.FindByPredicate([Seat](const FPlayerSaveStruct& P) { return P.PlayerID == Seat->GetStablePlayerId(); });
+                    if (!ExpectedSeat) return;
+                    const auto& ExpectedFleet = ExpectedSeat->Campaign.Fleet;
+                    const auto& Fleet = Seat->Campaign.Fleet;
+                    if (Fleet.From != ExpectedFleet.From || Fleet.To != ExpectedFleet.To || Fleet.Points != ExpectedFleet.Points ||
+                        Fleet.Die != ExpectedFleet.Die || Fleet.Cargo.Artifacts != ExpectedFleet.Cargo.Artifacts ||
+                        Fleet.Cargo.Counts != ExpectedFleet.Cargo.Counts || Seat->Campaign.Turn != ExpectedSeat->Campaign.Turn) return;
+                    bHasRecoveredItem |= !!(Fleet.Cargo.Artifacts & 32);
+                }
                 const auto* State = World.GetGameState<ASkaldGameState>();
-                if (!bHasRecoveredItem || !State || State->ArtifactPlanning || State->ArtifactSpent || State->ArtifactDrops || State->ArtifactReserve) return;
+                if (!bHasRecoveredItem || !State || State->ArtifactPlanning || State->ArtifactSpent || State->ArtifactDrops || State->ArtifactReserve) {
+                    UE_CLOG((ArtifactStandaloneStep++ % 20) == 0, LogTemp, Display, TEXT("[ArtifactStandalone] Awaiting clean tactical state recovered=%d state=%d planning=%d spent=%d drops=%d reserve=%d"),
+                        bHasRecoveredItem, State!=nullptr, State ? State->ArtifactPlanning : -1, State ? State->ArtifactSpent : -1,
+                        State ? State->ArtifactDrops : -1, State ? State->ArtifactReserve : -1);
+                    return;
+                }
                 for (TActorIterator<AFighterPawn> It(&World); It; ++It) if (It->CarriedKit || It->ActiveKit) return;
                 if (bBattleSave) {
                     auto* Save = NewObject<USkaldSaveGame>();
                     Mode->FillSaveGame(Save);
                     FText Error;
-                    if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error) || !USkaldSaveGameLibrary::SaveSkaldGame(Save,LiveSlot,0)) return;
+                    if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error) || !USkaldSaveGameLibrary::SaveSkaldGame(Save,LiveSlot,0)) {
+                        UE_CLOG((ArtifactStandaloneStep++ % 20) == 0, LogTemp, Display, TEXT("[ArtifactStandalone] Save rejected: %s"), *Error.ToString());
+                        return;
+                    }
                 }
-                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] %s"), bBattleSave ? TEXT("Postbattle custody saved") : TEXT("Postbattle custody restored"));
+                UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] %s"), bFleetArrival ? TEXT("Post-attrition fleet restored") : bFleetRestore ? TEXT("At-sea fleet restored") : bBattleSave ? TEXT("Postbattle custody saved") : TEXT("Postbattle custody restored"));
                 FPlatformMisc::RequestExit(false);
                 return;
             }
@@ -1359,6 +1502,17 @@ struct FNetworkMatchDriver
     {
         auto* HUD = PC.GetHUDWidget();
         if (!HUD || !HUD->WidgetTree || !Capital) return false;
+        // Exercise the actual modal chart and let the ordinary HUD refresh run
+        // between interactions. The chart must remain open while it owns input.
+        if (VoyageCaptureStep < 3)
+        {
+            if (VoyageCaptureStep == 0 && ClickCouncil(*HUD, TEXT("Voyages"))) ++VoyageCaptureStep;
+            else if (VoyageCaptureStep == 1 && HUD->HasTroopDialog() && CouncilScreenshot(TEXT("Voyages")) &&
+                     ClickCouncil(*HUD, TEXT("Next"))) ++VoyageCaptureStep;
+            else if (VoyageCaptureStep == 2 && HUD->HasTroopDialog() && CouncilScreenshot(TEXT("VoyagesNext")) &&
+                     ClickCouncil(*HUD, TEXT("Close"))) ++VoyageCaptureStep;
+            return false;
+        }
         switch (CouncilCaptureStep)
         {
         case 0:
@@ -1862,17 +2016,24 @@ struct FNetworkMatchDriver
             ATerritory* Regular = nullptr;
             ATerritory* Capital = nullptr;
             ATerritory* Loyal = nullptr;
+            ATerritory* SeaOrigin = nullptr;
             for (ATerritory* Site : Map->Territories)
             {
                 if (!IsValid(Site) || Site->OwningPlayer != Opener) continue;
                 bool Friendly = false, Hostile = false;
+                ATerritory* FriendlySea = nullptr;
                 for (ATerritory* Neighbor : Site->AdjacentTerritories)
                 {
                     if (!IsValid(Neighbor)) continue;
                     Friendly |= Neighbor->OwningPlayer == Opener && CanWithdrawTo(*Site, *Neighbor);
                     Hostile |= Neighbor->OwningPlayer != Opener;
+                    if (!Neighbor->bIsCapital && SkaldSea::Between(Site, Neighbor) == SkaldSea::Route::Passage &&
+                        (!FriendlySea || Neighbor->OwningPlayer == Opener)) FriendlySea = Neighbor;
                 }
-                if (!Site->bIsCapital && Friendly && Hostile && !Regular) Regular = Site;
+                if (!Site->bIsCapital && Friendly && Hostile && !Regular && (!bMaritimeRun || FriendlySea)) {
+                    Regular = Site;
+                    SeaOrigin = FriendlySea;
+                }
                 if (Site->bIsCapital && !Capital)
                 {
                     int32 OwnedInRealm = 0;
@@ -1887,7 +2048,7 @@ struct FNetworkMatchDriver
                 }
             }
             for (ATerritory* Site : Map->Territories)
-                if (IsValid(Site) && Site->OwningPlayer == Opener && Site != Regular && Site != Capital)
+                if (IsValid(Site) && Site->OwningPlayer == Opener && Site != Regular && Site != Capital && (!bMaritimeRun || Site != SeaOrigin))
                 { Loyal = Site; break; }
             if (!Regular || !Capital || !Loyal)
             {
@@ -1895,6 +2056,31 @@ struct FNetworkMatchDriver
                     TEXT("[NetworkMatch] RevoltFixtureUnavailable Regular=%s Capital=%s Loyal=%s"),
                     *GetNameSafe(Regular), *GetNameSafe(Capital), *GetNameSafe(Loyal));
                 return;
+            }
+            if (bMaritimeRun && SeaOrigin) {
+                // The randomized opening may put the two shores on opposing
+                // sides. Establish the controlled prior-conquest route before
+                // testing real revolt and attack RPCs; never change a capital.
+                if (SeaOrigin->OwningPlayer != Opener) {
+                    ATerritory* Exchange = nullptr;
+                    for (ATerritory* Holding : Map->Territories)
+                        if (Holding && Holding->OwningPlayer == Opener && !Holding->bIsCapital &&
+                            Holding != Regular && Holding != Loyal && !Regular->AdjacentTerritories.Contains(Holding) &&
+                            !Capital->AdjacentTerritories.Contains(Holding)) { Exchange = Holding; break; }
+                    if (!Exchange) return;
+                    Exchange->OwningPlayer = SeaOrigin->OwningPlayer;
+                    SeaOrigin->OwningPlayer = Opener;
+                    Exchange->RefreshAppearance();
+                    Exchange->ForceNetUpdate();
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] MaritimeFixtureExchange From=%d Exchange=%d"), SeaOrigin->TerritoryID, Exchange->TerritoryID);
+                }
+                auto Stock = SeaOrigin->Equipment.Read();
+                Stock.Qty[SkaldWorks::Boat] = 1;
+                SeaOrigin->Equipment.Write(Stock);
+                SeaOrigin->ArmyUnits = FMath::Max(SeaOrigin->ArmyUnits, 13);
+                SeaOrigin->RefreshAppearance();
+                SeaOrigin->ForceNetUpdate();
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] MaritimeSeed From=%d To=%d Boats=1"), SeaOrigin->TerritoryID, Regular->TerritoryID);
             }
             Regular->ArmyUnits = 5;
             // The smoke run also exercises actual evacuation and re-preparation.
@@ -1955,6 +2141,10 @@ struct FNetworkMatchDriver
                     }
                     UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Postbattle fixture saved"));
                     ArtifactFixtureSlot.Reset();
+                }
+                if (bMaritimeRun) {
+                    if (SkaldSea::Between(From,To) != SkaldSea::Route::Passage || SkaldSea::Boats(From) != 1 || SkaldSea::Boats(To) != 0) return true;
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] MaritimeReturn From=%d To=%d SourceBoats=%d TargetBoats=%d"), From->TerritoryID, To->TerritoryID, SkaldSea::Boats(From), SkaldSea::Boats(To));
                 }
                 LogWorldCheckpoint(TEXT("NeutralPublicState"), State, **Map);
                 if (bTacticalArtifacts)
@@ -2334,6 +2524,14 @@ struct FNetworkMatchDriver
                     }
                     if (!IFileManager::Get().FileExists(*OverviewCapturePath)) return;
                 }
+                if (!CouncilCapturePrefix.IsEmpty() && FParse::Param(FCommandLine::Get(), TEXT("SkaldAutoDeploy")) &&
+                    Player->DeployableUnits < SkaldTotalWar::Reserve && !bAutoRequested)
+                {
+                    auto* HUD = PC.GetHUDWidget();
+                    if (HUD && CouncilScreenshot(TEXT("AutoDeploy")) && ClickCouncil(*HUD, TEXT("Auto Deploy")))
+                        bAutoRequested = true;
+                    return;
+                }
                 DeploymentTerritoryId = Rally->TerritoryID;
                 LastBatchReserve = Player->DeployableUnits;
                 const int32 BatchAmount = SkaldTotalWar::BatchLimit(LastBatchReserve);
@@ -2417,11 +2615,12 @@ struct FNetworkMatchDriver
                     const ATerritory* Best = nullptr;
                     for (const ATerritory* Candidate : Target->AdjacentTerritories)
                         if (IsValid(Candidate) && Candidate->OwningPlayer == Player &&
-                            CanWithdrawTo(*Target, *Candidate) && Candidate->MobilePoints() > 0 &&
+                            (bMaritimeRun ? SkaldSea::Between(Target, Candidate) == SkaldSea::Route::Passage &&
+                                SkaldSea::Boats(Candidate) > 0 : CanWithdrawTo(*Target, *Candidate)) && Candidate->MobilePoints() > 0 &&
                             (!Best || Candidate->MobilePoints() > Best->MobilePoints())) Best = Candidate;
                     if (!Best) return;
                     bNeutralSent = true;
-                    PC.ServerHandleAttack(Best->TerritoryID, Target->TerritoryID, Best->MobilePoints(), false);
+                    PC.ServerHandleAttack(Best->TerritoryID, Target->TerritoryID, bMaritimeRun ? FMath::Min(Best->MobilePoints(), 20) : Best->MobilePoints(), false);
                 }
                 else if (Player->Campaign.Turn == 1 || (bNaturalRevolts && bRevoltFinalLogged))
                 {
@@ -2743,7 +2942,9 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
         FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);
         if (!Driver->ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_")) || Driver->CouncilCapturePrefix.IsEmpty() ||
             (Standalone != TEXT("Create") && Standalone != TEXT("Restore") && Standalone != TEXT("Offering") &&
-             Standalone != TEXT("BattleSave") && Standalone != TEXT("BattleRestore"))) return;
+             Standalone != TEXT("BattleSave") && Standalone != TEXT("BattleRestore") &&
+             Standalone != TEXT("FleetSave") && Standalone != TEXT("FleetRestore") &&
+             Standalone != TEXT("FleetAdvance") && Standalone != TEXT("FleetArrivalRestore"))) return;
         FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
             [Driver](float DeltaTime) { return Driver->Tick(DeltaTime); }), 0.25f);
         return;
@@ -2766,6 +2967,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bRevoltScenario = FParse::Param(FCommandLine::Get(), TEXT("SkaldRevoltScenario"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldContinuityGate="), Driver->ContinuityGate);
     Driver->bNaturalRevolts = Driver->bRevoltScenario && !Driver->ContinuityGate.IsEmpty();
+    Driver->bMaritimeRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldMaritimeRun"));
     Driver->bObserveSync |= Driver->bRevoltScenario;
     Driver->bComplete = FParse::Param(FCommandLine::Get(), TEXT("SkaldCompleteMatch"));
     Driver->bRetreatOnly = FParse::Param(FCommandLine::Get(), TEXT("SkaldRetreatOnly"));
