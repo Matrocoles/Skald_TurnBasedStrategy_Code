@@ -3457,6 +3457,10 @@ void ASkaldAIController::ProcessQueuedActivationIntent() {
         ClearActivationTimers();
         PendingActivationFighter=nullptr;
         bProcessingActivation=false;
+        ActivationIntentIterationCount=0;
+        // Unregister broadcasts while this activation is still processing.
+        // A same-side handoff therefore needs an explicit new activation poll.
+        ScheduleTryActivateNextFighter();
         return;
       }
     }

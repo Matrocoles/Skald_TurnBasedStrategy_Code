@@ -87,6 +87,35 @@ bool FSkaldSeaSaveTest::RunTest(const FString&) {
   Fleet.Points = 21;
   Fleet.To = 1;
   TestFalse(TEXT("Invalid endpoint"), USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error));
+  Fleet.From=2;
+  Fleet.To=1;
+  Fleet.Points=3;
+  Load.Qty[SkaldWorks::Boat]=1;
+  Fleet.Cargo.Write(Load);
+  Fleet.Cargo.Artifacts=4;
+  Player.Campaign.Turn=Player.Campaign.FateRound=2;
+  Player.Campaign.FateHistory={16};
+  Player.Campaign.EndActions.Reset();
+  Save->GameFlow.CurrentPhase=ETurnPhase::Attack;
+  auto& Returning=Player.Campaign.LastBattle.AddDefaulted_GetRef();
+  Returning.Identity=FGuid::NewGuid(); Returning.Profile=TEXT("Returning");
+  Returning.Site=1; Returning.Cost=3; Returning.Maximum=10; Returning.HP=4;
+  Returning.FirstRoll=2; Returning.Kit=4; Returning.bHurt=Returning.bWithdrew=Returning.bAtSea=true;
+  Player.Campaign.RecoveryId=FGuid::NewGuid();
+  Player.Campaign.bPhysicians=true;
+  TestTrue(TEXT("Returning wounded fleet with pending choice"), USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error));
+  const FString ReturningSlot=Slot+TEXT("_Returning");
+  if (!TestTrue(TEXT("Write returning fleet"),USkaldSaveGameLibrary::SaveSkaldGame(Save,ReturningSlot,0))) return false;
+  auto* ReturnSave=USkaldSaveGameLibrary::LoadSkaldGame(ReturningSlot,0);
+  UGameplayStatics::DeleteGameInSlot(ReturningSlot,0);
+  if (!TestNotNull(TEXT("Read returning fleet"),ReturnSave)) return false;
+  const auto& RestoredSeat=ReturnSave->Players[0].Campaign;
+  TestTrue(TEXT("Pending report and reversed endpoints persist"),RestoredSeat.bPhysicians &&
+      RestoredSeat.Fleet.From==2 && RestoredSeat.Fleet.To==1 && RestoredSeat.Fleet.Points==3 &&
+      RestoredSeat.LastBattle.Num()==1 && RestoredSeat.LastBattle[0].bAtSea &&
+      RestoredSeat.LastBattle[0].Identity==Returning.Identity && RestoredSeat.LastBattle[0].HP==4);
+  Returning.Cost=4;
+  TestFalse(TEXT("Reject returning fighter total beyond manifest"), USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error));
   return true;
 }
 

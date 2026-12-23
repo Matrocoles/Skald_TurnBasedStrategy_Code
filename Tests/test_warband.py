@@ -1,5 +1,5 @@
 import unittest
-from Scripts.test_network_match import verify_warband, verify_chain
+from Scripts.test_network_match import verify_warband, verify_chain, verify_withdrawal
 
 TRACE = """[NetworkMatch] Warrior Id=A Site=2 Cost=3 Max=15 HP=7 Hurt=1 D10=4 Reroll=1 After=8 Kit=4
 [NetworkMatch] Warrior Id=B Site=2 Cost=3 Max=15 HP=0 Hurt=1 D10=0 Reroll=0 After=0 Kit=0
@@ -52,3 +52,20 @@ class ChainEvidenceTest(unittest.TestCase):
         ):
             with self.assertRaises(RuntimeError):
                 verify_chain(CHAIN, bad)
+
+class WithdrawalTrace(unittest.TestCase):
+    def test_reconciliation_and_rejection(self):
+        evidence = """[NetworkMatch] ChainOrder From=2 To=3 Sent=12 Held=A Army=13
+[NetworkMatch] RefugeSelection Player=2 Site=8 Choices=2
+[NetworkMatch] WithdrawalWarrior Id=B Site=2 Cost=5 HP=3 Max=10 First=2 Replacement=0 Withdrew=1 Kit=4
+[NetworkMatch] WithdrawalWarrior Id=C Site=3 Cost=4 HP=8 Max=10 First=0 Replacement=0 Withdrew=0 Kit=0
+[NetworkMatch] WithdrawalWarrior Id=D Site=3 Cost=3 HP=0 Max=10 First=0 Replacement=0 Withdrew=0 Kit=0
+[NetworkMatch] ChainFinal From=2 To=3 Source=6 Army=4 Turn=2
+"""
+        peer=evidence.replace("[NetworkMatch] RefugeSelection Player=2 Site=8 Choices=2\n","")
+        authority=evidence+"[Withdrawal] Attack=1 Cost=5 Total=5 Capacity=12 Site=2\n[Withdrawal] Attack=0 Cost=2 Total=2 Capacity=20 Site=8\n"
+        self.assertEqual(verify_withdrawal(authority, peer)["dead"],3)
+        for bad in (authority.replace("Source=6","Source=5"), authority.replace("Capacity=20","Capacity=1"),
+                    authority.replace("Site=8\n","Site=9\n"), authority+"[Withdrawal] Attack=1 Cost=5 Total=10 Capacity=12 Site=2\n"):
+            with self.assertRaises(RuntimeError):
+                verify_withdrawal(bad,peer)

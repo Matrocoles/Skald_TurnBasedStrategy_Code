@@ -232,8 +232,8 @@ void UPrepareForBattleWidget::CycleRoute() {
   if (RoutesShown.IsEmpty()) return;
   RouteIndex=(RouteIndex+1)%RoutesShown.Num();
   const auto& Route=RoutesShown[RouteIndex];
-  RouteLabel->SetText(FText::FromString(FString::Printf(TEXT("Battle exit   /   %s   /   %d pts%s"),
-    *Route.Name,Route.Capacity,RoutesShown.Num()>1?TEXT("     Change >"):TEXT(""))));
+  RouteLabel->SetText(FText::FromString(FString::Printf(TEXT("Exit: %s (%d pts)%s"),
+    *Route.Name,Route.Capacity,RoutesShown.Num()>1?TEXT("  >"):TEXT(""))));
 }
 
 void UPrepareForBattleWidget::MarkReady() {
@@ -318,6 +318,7 @@ void UPrepareForBattleWidget::BuildBriefing() {
   RetreatStatusText->SetVisibility(ESlateVisibility::Collapsed);
   RouteButton=WidgetTree->ConstructWidget<UButton>();
   RouteButton->SetBackgroundColor(FLinearColor(.12f,.08f,.035f));
+  RouteButton->SetToolTipText(FText::FromString(TEXT("Choose the in-battle exit before Ready. Fighters must reach an edge and spend one action. Retreat evacuates before battle.")));
   RouteButton->OnClicked.AddDynamic(this,&UPrepareForBattleWidget::CycleRoute);
   Body->AddChildToVerticalBox(RouteButton)->SetPadding(FMargin(14,6));
   auto* RouteBody=WidgetTree->ConstructWidget<UVerticalBox>();

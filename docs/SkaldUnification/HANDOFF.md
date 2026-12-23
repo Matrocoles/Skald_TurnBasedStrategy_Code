@@ -1,6 +1,16 @@
 # SKALD development handoff
 
-Updated 22 December 2026. Start here when resuming development in ChatGPT or Codex.
+Updated 23 December 2026. Start here when resuming development in ChatGPT or Codex.
+
+## Latest U02.7.1 Retreat, Defeat and Survival
+
+Integrated the verified withdrawal checkpoint `e10f7ab7c540fc01ed07e1fe4ec850c4e7ed3f67` over exact parent `6c7542f3fe4fd0f7d537734afe9e574c7ec467f1` into `codex/skald-u0271-withdrawal-integrated`. See [U02-7-1-Validation.md](U02-7-1-Validation.md) for results, complete local corrections and outstanding discrepancies. Original local developer assets, illustrated Fate artwork, saves and stash were retained.
+
+Voluntary tactical withdrawal uses the ordinary active fighter command path, a legal board edge, one action, and valid retreat route/capacity. Fixed attacking identities survive lawful withdrawals, with individual Health and recovery, while defeated attackers cannot occupy. Returning ocean armies retain their fleet state without duplicating land fighters. The local integration fixed two first-header violations, the HUD visibility declaration, withdrawal button eligibility feedback, route caption readability and an AI same-side activation scheduling issue.
+
+Both UE 5.5.4 Development targets compiled and the full 91-case Unreal suite passed, along with 12 portable C++ suites, 23 Python tests and the relevant 19-Blueprint check. The normal and reversed rendered network scenarios passed with 35 ms latency, 1% packet loss and 5 ms jitter. Each completed three natural battles. The normal final assault reconciled ten committed, two returned and eight occupying. The reversed run reconciled ten committed, two returned, two dead and six occupying, including an individual wounded survivor at 13/17 HP. An earlier normal scenario completed a natural defeat (eight dead, two returned), but timed out at the former conquest-only certification gate. Actual cold save/relaunch of wounded and pending warbands, controlled returning fleet persistence and same-process fresh-match cleanup passed. The final authority fixture exercises real AI evacuation and the next same-side activation. Full screenshots remain local.
+
+Remaining limits include live ocean assault/return and attrition, which need a targeted maritime scenario despite validated return-state persistence, live maritime whole-cost limit cases, multi-cell and disengagement combinations, deeper AI path planning, full siege outcomes and separate-machine/packaged certification. Canonical gameplay remains the authority. No binary assets were published.
 
 ## Latest U02.7 Warbands, Wounds and Recovery
 
@@ -37,7 +47,7 @@ SKALD: The Conquest of Realms is a medieval fantasy territorial strategy game wi
 ### Repository and provenance
 
 - Repository: Matrocoles/Skald_TurnBasedStrategy_Code.
-- Current development branch: `codex/skald-u026-fates-integrated`, integrated upstream `cd3a3e5e4c97718bef500826eb3808f9a265a33d`. Previous atlas branch: `codex/skald-u0251-atlas-integrated` at `57285eff95d6eccdcb802cadf11aad5480e2c892`. Previous maritime branch: `codex/skald-u025-maritime` at `8a1f31b75004ab5fd0a1efbe19effb2c8a2e551f`.
+- Current development branch: `codex/skald-u0271-withdrawal-integrated`, integrated upstream `e10f7ab7c540fc01ed07e1fe4ec850c4e7ed3f67`. Previous tested warbands checkpoint: `6c7542f3fe4fd0f7d537734afe9e574c7ec467f1`. Historical Fate branch: `codex/skald-u026-fates-integrated`. Previous atlas branch: `codex/skald-u0251-atlas-integrated` at `57285eff95d6eccdcb802cadf11aad5480e2c892`. Previous maritime branch: `codex/skald-u025-maritime` at `8a1f31b75004ab5fd0a1efbe19effb2c8a2e551f`.
 - Previous development branch: `codex/skald-u0241-tactical-artifacts`, integrated upstream `ce1ccfe2edcbb88c95a756d04d57a651cec6b56a`, directly based on the validated U02.4 `db8aefc063ed63ef4609eef969cff0807eaab1cf`.
 - Historical U02.4 development branch: `codex/skald-u024-artifacts`, integrated upstream `c55088bfa9585ee32e0ff1e64156fa41dc4871d1`, directly based on the validated U02.3 `18be3bc9d33be1e945fd0fea095aa575817c7528`.
 - Prior U02.3 development branch: codex/skald-u023-engineering, integrated upstream 8bc82b249a0ba794cd7515139d94d3e2161552d5, based on tested a7868d8cde0fd8c27ab0eca45339e4eb3cec58df. Prior branch: codex/skald-u0221-campaign-continuity, integrated upstream 7113b368db25a84eb8d700c477318f037b321668, based on tested 1abb1f56ed19555c8602a2436b9d5d740cadf84e. Previous branch: codex/skald-u022-revolts-neutrals, integrated upstream 78b6417c1a0c7c651ec869f63d74ff770e97a8ba. Earlier branch: codex/skald-u021-campaign-turns. U02.1 upstream source: ca7f242139a9ca478266b6ee3242a56421abe1b2, based on validated U02 commit 81cb0fe3e3a68ac52325343436aac8e39096841d. The preceding integrated checkpoint remains codex/skald-unification-integrated at 5756c9482397fc627a69f8456b98cc54b78f7b9c. The earlier documentation-only branch remains codex/skald-compact-battle-hud.

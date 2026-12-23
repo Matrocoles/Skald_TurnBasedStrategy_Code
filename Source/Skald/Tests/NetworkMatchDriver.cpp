@@ -4,6 +4,7 @@
 
 #include "Maritime.h"
 #include "CampaignWarband.h"
+#include "CampaignWithdrawal.h"
 
 #include "Containers/Ticker.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
@@ -114,6 +115,10 @@ struct FNetworkMatchDriver
     float AtlasYaw = 0.f, AtlasZoom = 0.f, AtlasInitialZoom = 0.f;
 
     bool bWarbandChain = false;
+    bool bWithdrawalRun = false;
+    bool bWithdrawalProbe = false, bWithdrawalIssued = false, bRefugeChosen = false;
+    TWeakObjectPtr<AFighterPawn> WithdrawalPawn;
+    int32 ExpectedRefuge = 0;
     int32 ChainSite = 0, ChainTarget = 0, ChainPoints = 0;
     FGuid ChainHeld;
     double ChainStableAt = 0.;
@@ -570,6 +575,15 @@ struct FNetworkMatchDriver
             }
         }
 
+        if (bWithdrawalRun && NaturalReturns==2 && !bWithdrawalIssued && LocalFighter &&
+            !LocalFighter->IsCurrentlyActive() && !WithdrawalPawn.IsValid()) {
+            for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It) {
+                if (!It->IsAlive() || It->bIsAttacker!=bAttacks || It->HasActivatedThisRound()) continue;
+                if (!bAttacks && It->Stats.ArmyCost<LocalFighter->Stats.ArmyCost) LocalFighter=*It;
+                if (bAttacks && It->Stats.Health<It->GetMaxHealth() &&
+                    LocalFighter->Stats.Health>=LocalFighter->GetMaxHealth()) LocalFighter=*It;
+            }
+        }
         if (bPlayToConclusion)
         {
             ObserveTacticalProgress(PC, State, Game, LocalFighter);
@@ -577,7 +591,7 @@ struct FNetworkMatchDriver
                 FPlatformTime::Seconds() >= NextTacticalRequest)
             {
                 NextTacticalRequest = FPlatformTime::Seconds() + 0.75;
-                TickCompleteTactical(PC, *LocalFighter);
+                if (!TickWithdrawal(PC,*LocalFighter)) TickCompleteTactical(PC, *LocalFighter);
             }
             return;
         }
@@ -778,6 +792,81 @@ struct FNetworkMatchDriver
                 *TacticalDecision, *LastConfirmedAction, *LastUnconfirmedAction,
                 *FString::Join(Details, TEXT(";")));
         }
+    }
+
+    bool TickWithdrawal(ASkaldPlayerController& PC, AFighterPawn& Fighter)
+    {
+        if (!bWithdrawalRun || NaturalReturns!=2 || bWithdrawalIssued ||
+            !Fighter.IsCurrentlyActive() || Fighter.GetActionsRemaining()<=0 || Fighter.IsMoving() ||
+            Fighter.IsResolvingQueuedAttack() || Fighter.IsAwaitingPhysicalAttackRoll()) return false;
+        if (WithdrawalPawn.IsValid() && WithdrawalPawn.Get()!=&Fighter) return false;
+        WithdrawalPawn=&Fighter;
+        const auto Here=Fighter.GetCurrentCell();
+        if (!bWithdrawalProbe && !Fighter.AtBattleEdge()) {
+            bWithdrawalProbe=true;
+            PC.ServerExecuteTacticalCommand(&Fighter, EBattleCommandMode::Withdraw,Here,nullptr);
+            UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] WithdrawalInvalid interior"));
+            for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It) {
+                if (It->bIsAttacker!=Fighter.bIsAttacker && It->IsAlive()) {
+                    PC.ServerExecuteTacticalCommand(*It,EBattleCommandMode::Withdraw,It->GetCurrentCell(),nullptr);
+                    UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] WithdrawalInvalid enemy"));
+                    break;
+                }
+            }
+            return true;
+        }
+        if (Fighter.AtBattleEdge() && Fighter.CanBreakAway()) {
+            const FString Path=TacticalCapturePrefix+TEXT("-WithdrawalEdge.png");
+            if (!TacticalCapturePrefix.IsEmpty() && !IFileManager::Get().FileExists(*Path)) {
+                if (!FScreenshotRequest::IsScreenshotRequested()) FScreenshotRequest::RequestScreenshot(Path,true,false);
+                return true;
+            }
+            bWithdrawalIssued=true;
+            UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] WithdrawalRequest Attack=%d Cost=%d Cell=%s HP=%d"),
+                Fighter.bIsAttacker,Fighter.Stats.ArmyCost,*Here.ToString(),Fighter.Stats.Health);
+            auto* HUD=PC.GetBattleHUD();
+            const auto* Property=FindFProperty<FObjectProperty>(UBattleHUDWidget::StaticClass(),TEXT("WithdrawCommand"));
+            auto* Button=HUD && Property ? Cast<UButton>(Property->GetObjectPropertyValue_InContainer(HUD)) : nullptr;
+            if (!TacticalCapturePrefix.IsEmpty() && Button && Button->IsVisible() && Button->GetIsEnabled()) {
+                Button->OnClicked.Broadcast();
+                UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] WithdrawalUI clicked"));
+            } else PC.ServerExecuteTacticalCommand(&Fighter,EBattleCommandMode::Withdraw,Here,nullptr);
+            PC.ServerExecuteTacticalCommand(&Fighter,EBattleCommandMode::Withdraw,Here,nullptr);
+            return true;
+        }
+        if (!Fighter.CanBreakAway()) return false;
+        auto* Grid=Fighter.GetGrid();
+        if (!Grid) return false;
+        if (LastMovingFighter.Get()!=&Fighter || LastMoveOrigin!=Here) {
+            LastMovingFighter=&Fighter;
+            LastMoveOrigin=Here;
+            LastMoveTarget.Reset();
+            RejectedMoveTargets.Reset();
+        } else if (LastMoveTarget.IsSet()) {
+            RejectedMoveTargets.Add(LastMoveTarget.GetValue());
+            LastMoveTarget.Reset();
+        }
+        auto Score=[&](const FIntPoint& Anchor) {
+            int32 Distance=MAX_int32;
+            for (const auto& Cell : Fighter.GetOccupiedCells(Anchor))
+                Distance=FMath::Min(Distance,FMath::Min(FMath::Min(Cell.X,Grid->GetWidth()-1-Cell.X),
+                    FMath::Min(Cell.Y,Grid->GetLength()-1-Cell.Y)));
+            return Distance;
+        };
+        FIntPoint Best=Here;
+        int32 BestScore=Score(Here);
+        const int32 Move=Fighter.Stats.Movement;
+        for (int Y=-Move; Y<=Move; ++Y) for (int X=-Move; X<=Move; ++X) {
+            const FIntPoint Candidate=Here+FIntPoint(X,Y);
+            if (!RejectedMoveTargets.Contains(Candidate) && Score(Candidate)<BestScore && Fighter.CanPreviewAutomationMove(Candidate)) {
+                Best=Candidate;
+                BestScore=Score(Candidate);
+            }
+        }
+        if (Best==Here) return false;
+        LastMoveTarget=Best;
+        PC.ServerExecuteTacticalCommand(&Fighter,EBattleCommandMode::Move,Best,nullptr);
+        return true;
     }
 
     void TickCompleteTactical(ASkaldPlayerController& PC, AFighterPawn& Fighter)
@@ -1087,7 +1176,7 @@ struct FNetworkMatchDriver
         }
         if (!bAcknowledged)
         {
-            if (bObserveSync)
+            if (bObserveSync || (bWithdrawalRun && NaturalReturns==2))
             {
                 TArray<UUserWidget*> Reports;
                 UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC, Reports, UBattleResultWidget::StaticClass(), true);
@@ -1108,6 +1197,13 @@ struct FNetworkMatchDriver
                 const auto* Prop = FindFProperty<FObjectProperty>(UBattleResultWidget::StaticClass(), TEXT("CloseButton"));
                 auto* Button = Prop ? Cast<UButton>(Prop->GetObjectPropertyValue_InContainer(Report)) : nullptr;
                 if (!Button) return;
+                if (bWithdrawalRun && NaturalReturns==2 && !TacticalCapturePrefix.IsEmpty()) {
+                    const FString Path=TacticalCapturePrefix+TEXT("-WithdrawalResults.png");
+                    if (!IFileManager::Get().FileExists(*Path)) {
+                        if (!FScreenshotRequest::IsScreenshotRequested()) FScreenshotRequest::RequestScreenshot(Path,true,false);
+                        return;
+                    }
+                }
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleReportDisplayed Territory=%s Aftermath=%s"),
                     *Territory, *Aftermath);
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleReportLocal Outcome=%s OwnLosses=%s EnemyLosses=%s"),
@@ -1375,13 +1471,15 @@ struct FNetworkMatchDriver
         const bool bRestore = ArtifactStandaloneMode == TEXT("Restore");
         const bool bOffering = ArtifactStandaloneMode == TEXT("Offering");
         const bool bWarbandEndTurn = ArtifactStandaloneMode == TEXT("WarbandEndTurn");
-        const bool bBattleSave = ArtifactStandaloneMode == TEXT("BattleSave") || bWarbandEndTurn;
-        const bool bBattleRestore = ArtifactStandaloneMode == TEXT("BattleRestore");
+        const bool bReturnFleetSave=ArtifactStandaloneMode==TEXT("ReturnFleetSave");
+        const bool bReturnFleetRestore=ArtifactStandaloneMode==TEXT("ReturnFleetRestore");
+        const bool bBattleSave = ArtifactStandaloneMode == TEXT("BattleSave") || bWarbandEndTurn || bReturnFleetSave;
+        const bool bBattleRestore = ArtifactStandaloneMode == TEXT("BattleRestore") || bReturnFleetRestore;
         const bool bFleetSave = ArtifactStandaloneMode == TEXT("FleetSave");
         const bool bFleetRestore = ArtifactStandaloneMode == TEXT("FleetRestore");
         const bool bFleetAdvance = ArtifactStandaloneMode == TEXT("FleetAdvance");
         const bool bFleetArrival = ArtifactStandaloneMode == TEXT("FleetArrivalRestore");
-        const FString LiveSlot = ArtifactFixtureSlot + (bFleetArrival ? TEXT("_FleetArrival") :
+        const FString LiveSlot = ArtifactFixtureSlot + (bReturnFleetSave || bReturnFleetRestore ? TEXT("_ReturnFleetLive") : bFleetArrival ? TEXT("_FleetArrival") :
             bFleetSave || bFleetRestore || bFleetAdvance ? TEXT("_FleetLive") :
             bAtlasRun ? TEXT("_AtlasLive") : TEXT("_Live"));
         if (!bArtifactTravelRequested) {
@@ -1395,7 +1493,46 @@ struct FNetworkMatchDriver
             const int32 Owner = Save->GameFlow.TurnOrder[Save->GameFlow.ActiveTurnIndex].PlayerId;
             auto* Seat = Save->Players.FindByPredicate([Owner](const FPlayerSaveStruct& P) { return P.PlayerID == Owner; });
             if (!Seat) return;
-            if (bFleetSave) {
+            if (bReturnFleetSave) {
+                // A controlled saved return-state fixture. This exercises cold
+                // restoration, independently of the live ocean battle outcome.
+                auto* Origin=Save->Territories.FindByPredicate([Owner](const FS_Territory& T) {
+                    return T.OwnerPlayerID==Owner && (T.TerritoryName==TEXT("Frayton") || T.TerritoryName==TEXT("Killbrooke"));
+                });
+                auto* Far=Origin ? Save->Territories.FindByPredicate([Origin](const FS_Territory& T) {
+                    return SkaldSea::Classify(TCHAR_TO_UTF8(*Origin->TerritoryName),TCHAR_TO_UTF8(*T.TerritoryName))==SkaldSea::Route::Ocean;
+                }) : nullptr;
+                auto* Held=Save->Territories.FindByPredicate([Owner](const FS_Territory& T){return T.OwnerPlayerID==Owner && (T.Relics.Held&32);});
+                if (!Origin || !Far || !Held || Seat->Campaign.Warband.IsEmpty() || Seat->Campaign.Fate()!=16) {
+                    UE_LOG(LogTemp,Error,TEXT("[ArtifactStandalone] Returning fleet fixture requires an owned port, recovered relic and Fate 16"));
+                    FPlatformMisc::RequestExitWithStatus(false,1);
+                    return;
+                }
+                auto Row=Seat->Campaign.Warband[0];
+                Seat->Campaign.ReleaseCompany();
+                Origin->ArmyUnits=FMath::Max(Origin->ArmyUnits,Row.Cost+1)-Row.Cost;
+                Held->Relics.Held &= ~32;
+                auto& Fleet=Seat->Campaign.Fleet;
+                Fleet.From=Far->TerritoryID; Fleet.To=Origin->TerritoryID;
+                Fleet.Points=Row.Cost; Fleet.Die=0;
+                SkaldWorks::Stock Load;
+                Load.Qty[SkaldWorks::Boat]=1;
+                Fleet.Cargo.Write(Load); Fleet.Cargo.Artifacts=32;
+                Row.Site=Origin->TerritoryID; Row.HP=FMath::Max(1,Row.Maximum-2);
+                Row.Kit=32; Row.bAtSea=Row.bWithdrew=Row.bHurt=true;
+                Row.bHold=Row.bStationed=false;
+                Row.FirstRoll=2; Row.Replacement=0;
+                Seat->Campaign.LastBattle={Row};
+                Seat->Campaign.RecoveryId=FGuid::NewGuid();
+                Seat->Campaign.bPhysicians=true;
+                Save->GameFlow.CurrentPhase=Save->SavedTurnPhase=ETurnPhase::Attack;
+                if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error)) {
+                    UE_LOG(LogTemp,Error,TEXT("[ArtifactStandalone] Returning fleet fixture rejected: %s"),*Error.ToString());
+                    FPlatformMisc::RequestExitWithStatus(false,1);
+                    return;
+                }
+                ArtifactExpectedSave.Reset(Save);
+            } else if (bFleetSave) {
                 // Controlled post-conquest starting board: supply a legal ocean
                 // origin, one boat and the recovered relic. Departure itself
                 // must use the ordinary strategic command, not a seeded fleet.
@@ -1618,7 +1755,7 @@ struct FNetworkMatchDriver
                     if (bAtlasRun && bBattleRestore && !Site->GetActorLocation().Equals(Expected.Location,.1)) return;
                     bHasRecoveredItem |= Site->OwningPlayer==Seat && !!(Site->Relics.Held & 32);
                 }
-                if (bFleetRestore || bFleetArrival) {
+                if (bFleetRestore || bFleetArrival || bReturnFleetSave || bReturnFleetRestore) {
                     const auto* ExpectedSeat = ExpectedSave.Players.FindByPredicate([Seat](const FPlayerSaveStruct& P) { return P.PlayerID == Seat->GetStablePlayerId(); });
                     if (!ExpectedSeat) return;
                     const auto& ExpectedFleet = ExpectedSeat->Campaign.Fleet;
@@ -1627,6 +1764,9 @@ struct FNetworkMatchDriver
                         Fleet.Die != ExpectedFleet.Die || Fleet.Cargo.Artifacts != ExpectedFleet.Cargo.Artifacts ||
                         Fleet.Cargo.Counts != ExpectedFleet.Cargo.Counts || Seat->Campaign.Turn != ExpectedSeat->Campaign.Turn) return;
                     bHasRecoveredItem |= !!(Fleet.Cargo.Artifacts & 32);
+                    if (bReturnFleetSave || bReturnFleetRestore)
+                        UE_LOG(LogTemp,Display,TEXT("[ArtifactStandalone] Returning fleet restored From=%d To=%d Points=%d Die=%d Kit=%d"),
+                            Fleet.From,Fleet.To,Fleet.Points,Fleet.Die,Fleet.Cargo.Artifacts);
                 }
                 const auto* State = World.GetGameState<ASkaldGameState>();
                 if (State) {
@@ -1647,7 +1787,7 @@ struct FNetworkMatchDriver
                                 const auto& X=L[I]; const auto& Y=R[I];
                                 if (X.Identity!=Y.Identity || X.Profile!=Y.Profile || X.Site!=Y.Site ||
                                     X.Cost!=Y.Cost || X.Maximum!=Y.Maximum || X.HP!=Y.HP || X.Kit!=Y.Kit ||
-                                    X.bHold!=Y.bHold || X.bStationed!=Y.bStationed || X.bHurt!=Y.bHurt ||
+                                    X.bHold!=Y.bHold || X.bStationed!=Y.bStationed || X.bAtSea!=Y.bAtSea || X.bWithdrew!=Y.bWithdrew || X.bHurt!=Y.bHurt ||
                                     X.FirstRoll!=Y.FirstRoll || X.Replacement!=Y.Replacement) return false;
                             }
                             return true;
@@ -1660,7 +1800,9 @@ struct FNetworkMatchDriver
                     UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Fate restored Round=%d Card=%d Draws=%d"),
                         Seat->Campaign.FateRound,Seat->Campaign.Fate(),Seat->Campaign.FateHistory.Num());
                 }
-                if (!bHasRecoveredItem || !State || State->ArtifactPlanning || State->ArtifactSpent || State->ArtifactDrops || State->ArtifactReserve) {
+                const bool bReturnedCompany=ArtifactFixtureSlot.EndsWith(TEXT("_Withdrawal"));
+                if (bReturnedCompany && !Seat->Campaign.Warband.ContainsByPredicate([](const FSkaldWarrior& R){return R.bWithdrew && R.HP>0;})) return;
+                if ((!bHasRecoveredItem && !bReturnedCompany) || !State || State->ArtifactPlanning || State->ArtifactSpent || State->ArtifactDrops || State->ArtifactReserve) {
                     UE_CLOG((ArtifactStandaloneStep++ % 20) == 0, LogTemp, Display, TEXT("[ArtifactStandalone] Awaiting clean tactical state recovered=%d state=%d planning=%d spent=%d drops=%d reserve=%d"),
                         bHasRecoveredItem, State!=nullptr, State ? State->ArtifactPlanning : -1, State ? State->ArtifactSpent : -1,
                         State ? State->ArtifactDrops : -1, State ? State->ArtifactReserve : -1);
@@ -2501,7 +2643,10 @@ struct FNetworkMatchDriver
                     Friendly |= Neighbor->OwningPlayer == Opener && CanWithdrawTo(*Site, *Neighbor);
                     Hostile |= Neighbor->OwningPlayer != Opener;
                     ChainNeighbor |= Neighbor->OwningPlayer && Neighbor->OwningPlayer != Opener &&
-                        !Neighbor->bIsCapital && CanWithdrawTo(*Site,*Neighbor);
+                        !Neighbor->bIsCapital && CanWithdrawTo(*Site,*Neighbor) &&
+                        (!bWithdrawalRun || Neighbor->AdjacentTerritories.ContainsByPredicate([&](const ATerritory* Exit) {
+                            return Exit && Exit->OwningPlayer==Neighbor->OwningPlayer && SkaldSea::CanSail(Neighbor,Exit,1);
+                        }));
                     if (!Neighbor->bIsCapital && SkaldSea::Between(Site, Neighbor) == SkaldSea::Route::Passage &&
                         (!FriendlySea || Neighbor->OwningPlayer == Opener)) FriendlySea = Neighbor;
                 }
@@ -2564,7 +2709,7 @@ struct FNetworkMatchDriver
                         Neighbor->ArmyUnits=13;
                         Neighbor->ForceNetUpdate();
                     } else if (Neighbor->OwningPlayer && Neighbor->OwningPlayer!=Opener && !Neighbor->bIsCapital) {
-                        Neighbor->ArmyUnits=1;
+                        Neighbor->ArmyUnits=bWithdrawalRun ? 3 : 1;
                         Neighbor->ForceNetUpdate();
                     }
                 }
@@ -2639,7 +2784,10 @@ struct FNetworkMatchDriver
                 const ATerritory* Target=nullptr;
                 for (const ATerritory* Neighbor : From->AdjacentTerritories)
                     if (Neighbor && Neighbor->OwningPlayer && Neighbor->OwningPlayer!=From->OwningPlayer &&
-                        !Neighbor->bIsCapital && CanWithdrawTo(*From,*Neighbor) && (!Target || Neighbor->ArmyUnits<Target->ArmyUnits ||
+                        !Neighbor->bIsCapital && CanWithdrawTo(*From,*Neighbor) &&
+                        (!bWithdrawalRun || Neighbor->AdjacentTerritories.ContainsByPredicate([&](const ATerritory* Exit) {
+                            return Exit && Exit->OwningPlayer==Neighbor->OwningPlayer && SkaldSea::CanSail(Neighbor,Exit,1);
+                        })) && (!Target || Neighbor->ArmyUnits<Target->ArmyUnits ||
                         (Neighbor->ArmyUnits==Target->ArmyUnits && Neighbor->TerritoryID<Target->TerritoryID))) Target=Neighbor;
                 if (!Target) return;
                 ChainSite=From->TerritoryID;
@@ -2680,7 +2828,7 @@ struct FNetworkMatchDriver
             if (!ChainStableAt) ChainStableAt=FPlatformTime::Seconds()+2.;
             if (FPlatformTime::Seconds()<ChainStableAt) return;
             const ATerritory* To=Map->GetTerritoryById(ChainTarget);
-            if (!To || To->OwningPlayer!=From->OwningPlayer || Book.LastBattle.IsEmpty()) return;
+            if (!To || (!bWithdrawalRun && To->OwningPlayer!=From->OwningPlayer) || Book.LastBattle.IsEmpty()) return;
             if (Book.bPhysicians) {
                 if (Own) Local->ServerWarbandOrder(Book.RecoveryId,FGuid(),true,false);
                 return;
@@ -2690,9 +2838,30 @@ struct FNetworkMatchDriver
             for (const auto& R : Book.Warband)
                 UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] ChainSurvivor Id=%s Site=%d HP=%d Cost=%d Kit=%d"),
                     *R.Identity.ToString(),R.Site,R.HP,R.Cost,R.Kit);
+            if (bWithdrawalRun) {
+                if (Turns.HasAuthority() && ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_"))) {
+                    auto* Mode=World.GetAuthGameMode<ASkaldGameMode>();
+                    if (!Mode || !Turns.CanAcceptStrategicCommand()) return;
+                    auto* Save=NewObject<USkaldSaveGame>();
+                    Mode->FillSaveGame(Save);
+                    for (auto& Controller : Save->Controllers) Controller.bIsAI=Controller.PlayerId!=State.ActivePlayerId;
+                    for (auto& Participant : Save->GameFlow.TurnOrder) Participant.bIsAI=Participant.PlayerId!=State.ActivePlayerId;
+                    FText Error;
+                    if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error) ||
+                        !USkaldSaveGameLibrary::SaveSkaldGame(Save,ArtifactFixtureSlot+TEXT("_Withdrawal"),0)) {
+                        UE_LOG(LogTemp,Error,TEXT("[ArtifactStandalone] Withdrawal snapshot rejected: %s"),*Error.ToString());
+                        return;
+                    }
+                    ArtifactFixtureSlot.Reset();
+                    UE_LOG(LogTemp,Display,TEXT("[ArtifactStandalone] Withdrawal fixture saved"));
+                }
+                for (const auto& R : Book.LastBattle)
+                    UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] WithdrawalWarrior Id=%s Site=%d Cost=%d HP=%d Max=%d First=%d Replacement=%d Withdrew=%d Kit=%d"),
+                        *R.Identity.ToString(),R.Site,R.Cost,R.HP,R.Maximum,R.FirstRoll,R.Replacement,R.bWithdrew,R.Kit);
+            }
             LogWorldCheckpoint(TEXT("ChainPublicState"),State,**Map);
-            UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] ChainFinal From=%d To=%d Source=%d Army=%d Turn=%d"),
-                ChainSite,ChainTarget,From->ArmyUnits,To->ArmyUnits,Book.Turn);
+            UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] ChainFinal From=%d To=%d Source=%d Army=%d Turn=%d Captured=%d"),
+                ChainSite,ChainTarget,From->ArmyUnits,To->ArmyUnits,Book.Turn,To->OwningPlayer==From->OwningPlayer);
             bChainFinished=true;
             UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] WarbandChainComplete"));
             return;
@@ -2778,7 +2947,7 @@ struct FNetworkMatchDriver
                         return true;
                     }
                     UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Postbattle fixture saved"));
-                    ArtifactFixtureSlot.Reset();
+                    if (!bWithdrawalRun) ArtifactFixtureSlot.Reset();
                 }
                 if (bMaritimeRun) {
                     if (SkaldSea::Between(From,To) != SkaldSea::Route::Passage || SkaldSea::Boats(From) != 1 || SkaldSea::Boats(To) != 0) return true;
@@ -3049,6 +3218,34 @@ struct FNetworkMatchDriver
                 return;
             }
             const int32 PlayerId = Player->GetStablePlayerId();
+            if (bWithdrawalRun && NaturalReturns==2 && !bRefugeChosen) {
+                TArray<UUserWidget*> Widgets;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC,Widgets,UPrepareForBattleWidget::StaticClass(),true);
+                auto* Brief=Widgets.Num() ? Cast<UPrepareForBattleWidget>(Widgets[0]) : nullptr;
+                if (!Brief) return;
+                if (PlayerId==Ready.DefenderPlayerID) {
+                    if (Brief->RoutesShown.IsEmpty()) return;
+                    if (!ExpectedRefuge) {
+                        if (Brief->RoutesShown.Num()>1) Brief->RouteButton->OnClicked.Broadcast();
+                        ExpectedRefuge=Brief->RoutesShown[Brief->RouteIndex].Site;
+                    }
+                    if (!bRefugeChosen) PC.ServerChooseRefuge(Brief->DefendedSite,-1);
+                }
+                if (!TacticalCapturePrefix.IsEmpty()) {
+                    const FString Path=TacticalCapturePrefix+TEXT("-WithdrawalBriefing.png");
+                    if (!IFileManager::Get().FileExists(*Path)) {
+                        if (!FScreenshotRequest::IsScreenshotRequested()) FScreenshotRequest::RequestScreenshot(Path,true,false);
+                        return;
+                    }
+                }
+                bRefugeChosen=true;
+                UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] RefugeSelection Player=%d Site=%d Choices=%d"),
+                    PlayerId,ExpectedRefuge,Brief->RoutesShown.Num());
+                if (Brief->PrepareForBattleButton && Brief->PrepareForBattleButton->GetIsEnabled()) {
+                    Brief->PrepareForBattleButton->OnClicked.Broadcast();
+                    return;
+                }
+            }
             if ((Ready.AttackerPlayerID == PlayerId && !Ready.bAttackerReady) ||
                 (Ready.DefenderPlayerID == PlayerId && !Ready.bDefenderReady))
             {
@@ -3069,6 +3266,16 @@ struct FNetworkMatchDriver
             const TArray<FFighterDefinition> Available =
                 UFighterDataLibrary::GetFightersForFaction(&PC, Player->Faction);
             const auto& Payload = State->GetActiveBattlePayload();
+            if (bWithdrawalRun && NaturalReturns==2 && Player->GetStablePlayerId()==Payload.DefenderPlayerID) {
+                TArray<int32> Picks;
+                if (!SkaldRevolt::FieldArmy(Available,Payload.DefenderArmyCount,0,Picks) || Picks.Num()<2) return;
+                TArray<FFighterDefinition> Army;
+                for (int32 I : Picks) Army.Add(Available[I]);
+                bLockedFighters=true;
+                PC.Server_LockInSelection(Army);
+                UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] FighterSelectionSubmitted WithdrawalDefence"));
+                return;
+            }
             if (Payload.bRevolt || Payload.bNeutralDefence || Payload.AssaultLadderToken != INDEX_NONE)
             {
                 const bool IsAttacker = Player->GetStablePlayerId() == Payload.AttackerPlayerID;
@@ -3282,7 +3489,7 @@ struct FNetworkMatchDriver
                             (!Best || Candidate->MobilePoints() > Best->MobilePoints())) Best = Candidate;
                     if (!Best) return;
                     bNeutralSent = true;
-                    PC.ServerHandleAttack(Best->TerritoryID, Target->TerritoryID, bMaritimeRun ? FMath::Min(Best->MobilePoints(), 20) : Best->MobilePoints(), false);
+                    PC.ServerHandleAttack(Best->TerritoryID, Target->TerritoryID, bMaritimeRun ? FMath::Min(Best->MobilePoints(), 20) : bWithdrawalRun ? FMath::Min(Best->MobilePoints(),12) : Best->MobilePoints(), false);
                 }
                 else if (Player->Campaign.Turn == 1 || (bNaturalRevolts && bRevoltFinalLogged))
                 {
@@ -3606,6 +3813,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
         if (!Driver->ArtifactFixtureSlot.StartsWith(TEXT("Automation_Artifact_")) || Driver->CouncilCapturePrefix.IsEmpty() ||
             (Standalone != TEXT("Create") && Standalone != TEXT("Restore") && Standalone != TEXT("Offering") &&
              Standalone != TEXT("BattleSave") && Standalone != TEXT("BattleRestore") && Standalone != TEXT("WarbandEndTurn") &&
+             Standalone != TEXT("ReturnFleetSave") && Standalone != TEXT("ReturnFleetRestore") &&
              Standalone != TEXT("FleetSave") && Standalone != TEXT("FleetRestore") &&
              Standalone != TEXT("FleetAdvance") && Standalone != TEXT("FleetArrivalRestore") && Standalone != TEXT("AtlasRestart"))) return;
         FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(
@@ -3623,6 +3831,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bEngineeringRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldEngineeringRun"));
     Driver->bTacticalArtifacts = FParse::Param(FCommandLine::Get(), TEXT("SkaldTacticalArtifacts"));
     Driver->bWarbandChain = FParse::Param(FCommandLine::Get(), TEXT("SkaldWarbandChain"));
+    Driver->bWithdrawalRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldWithdrawalRun"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldTacticalCapture="), Driver->TacticalCapturePrefix);
     Driver->bArtifactRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldArtifactRun"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);

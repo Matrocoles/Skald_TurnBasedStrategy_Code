@@ -15,6 +15,8 @@ def main():
     parser.add_argument("--resolution", choices=("1600x900", "2560x1080"), required=True)
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--warband-end-turn", action="store_true", help="Restore a recovered roster and finish its turn through ordinary campaign commands.")
+    parser.add_argument("--returning-fleet", action="store_true", help="Cold restore a controlled pending recovery fleet with reversed endpoints.")
+    parser.add_argument("--withdrawal-save", action="store_true", help="Restore the isolated post-withdrawal snapshot.")
     parser.add_argument("--pending-warband", action="store_true", help="Load the isolated pending recovery snapshot from a warband chain.")
     parser.add_argument("--postbattle", action="store_true", help="Save and restore a completed artifact battle snapshot")
     parser.add_argument("--maritime", action="store_true", help="Depart using a controlled postbattle port, save at sea and relaunch")
@@ -31,7 +33,7 @@ def main():
     project = Path(__file__).resolve().parents[1]
     directory = Path(tempfile.mkdtemp(prefix="ArtifactStandalone-", dir=project / "Saved/Diagnostics"))
     print(f"Logs and report: {directory}", flush=True)
-    slot = f"Automation_Artifact_{args.fixture}" + ("_Pending" if args.pending_warband else "")
+    slot = f"Automation_Artifact_{args.fixture}" + ("_Withdrawal" if args.withdrawal_save else "_Pending" if args.pending_warband else "")
     width, height = map(int, args.resolution.split("x"))
     editor = args.engine_root / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
     report = {"fixture": args.fixture, "resolution": args.resolution, "stages": []}
@@ -45,6 +47,8 @@ def main():
         if args.maritime:
             scenarios = (("FleetSave", "At-sea fleet saved", ()), ("FleetRestore", "At-sea fleet restored", ()),
                          ("FleetAdvance", "Post-attrition fleet saved", ()), ("FleetArrivalRestore", "Post-attrition fleet restored", ()))
+        if args.returning_fleet:
+            scenarios = (("ReturnFleetSave", "Postbattle custody saved", ()), ("ReturnFleetRestore", "Postbattle custody restored", ()))
         if args.warband_end_turn:
             scenarios = (("WarbandEndTurn", "End turn released warband without crediting army points", ()),)
         if args.atlas_restart or args.fate_restart:
@@ -74,6 +78,13 @@ def main():
             warband = re.findall(r"\[ArtifactStandalone\] Warband restored Fighters=(\d+) Reports=(\d+) Pending=(\d+)", log_text)
             if warband:
                 stage["warbands"] = [dict(zip(("fighters", "reports", "pending"), map(int, row))) for row in warband]
+            if args.returning_fleet:
+                fleets = re.findall(r"\[ArtifactStandalone\] Returning fleet restored From=(\d+) To=(\d+) Points=(\d+) Die=(\d+) Kit=(\d+)", log_text)
+                if not fleets or not any(int(row[2]) and int(row[1]) for row in warband):
+                    raise RuntimeError("Returning fleet and pending recovery were not restored")
+                stage["fleet"] = dict(zip(("from", "to", "points", "die", "kit"), map(int, fleets[-1])))
+                if len(report["stages"])>1 and stage["fleet"] != report["stages"][0]["fleet"]:
+                    raise RuntimeError("Fleet manifest changed after relaunch")
             if args.pending_warband and not any(int(row[2]) and int(row[0]) for row in warband):
                 raise RuntimeError("Pending recovery was not restored")
             fate = re.findall(r"\[ArtifactStandalone\] (?:Fate restored|Quitting restored Fate) Round=(\d+) Card=(\d+) Draws=(\d+)", log_text)

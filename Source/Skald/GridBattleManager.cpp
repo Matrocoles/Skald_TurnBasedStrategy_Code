@@ -1,5 +1,5 @@
-#include "CampaignWithdrawal.h"
 #include "GridBattleManager.h"
+#include "CampaignWithdrawal.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "TimerManager.h"

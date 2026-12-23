@@ -1,0 +1,66 @@
+{
+  "fixture": "NetworkMatch-fk76zt3u",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "ReturnFleetSave",
+      "pid": 20348,
+      "exit_code": 0,
+      "passed": true,
+      "warbands": [
+        {
+          "fighters": 0,
+          "reports": 0,
+          "pending": 0
+        },
+        {
+          "fighters": 0,
+          "reports": 1,
+          "pending": 1
+        }
+      ],
+      "fleet": {
+        "from": 14,
+        "to": 32,
+        "points": 2,
+        "die": 0,
+        "kit": 32
+      },
+      "fate": {
+        "round": 2,
+        "card": 16,
+        "draws": 1
+      }
+    },
+    {
+      "mode": "ReturnFleetRestore",
+      "pid": 14304,
+      "exit_code": 0,
+      "passed": true,
+      "warbands": [
+        {
+          "fighters": 0,
+          "reports": 0,
+          "pending": 0
+        },
+        {
+          "fighters": 0,
+          "reports": 1,
+          "pending": 1
+        }
+      ],
+      "fleet": {
+        "from": 14,
+        "to": 32,
+        "points": 2,
+        "die": 0,
+        "kit": 32
+      },
+      "fate": {
+        "round": 2,
+        "card": 16,
+        "draws": 1
+      }
+    }
+  ]
+}

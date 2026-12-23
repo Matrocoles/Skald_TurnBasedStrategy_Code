@@ -1,5 +1,5 @@
-#include "CampaignWithdrawal.h"
 #include "FighterPawn.h"
+#include "CampaignWithdrawal.h"
 #include "TacticalArtifacts.h"
 #include "Skald_GameState.h"
 #include "Skald_PlayerController.h"

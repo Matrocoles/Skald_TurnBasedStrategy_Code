@@ -134,7 +134,8 @@ def verify_chain(host, client):
         if len(ids) != len(survivors) or request["Held"] in sent or request["Held"] not in ids:
             raise RuntimeError("Held fighter or unique identities were lost")
         at_target = [fields(row) for row in survivors if fields(row)["Site"] == result["To"]]
-        if not at_target or any(row["Id"] not in sent for row in at_target) or sum(int(row["Cost"]) for row in at_target) != int(result["Army"]):
+        captured = result.get("Captured", "1") == "1"
+        if any(row["Id"] not in sent for row in at_target) or (captured and (not at_target or sum(int(row["Cost"]) for row in at_target) != int(result["Army"]))) or (not captured and at_target):
             raise RuntimeError("Unexpected survivor identity or casualty accounting")
         rolls = dict(re.findall(r"\[NetworkMatch\] Dice RollId=(\S+) Values=([1-6](?:,[1-6])*)", raw.split("[NetworkMatch] NaturalStart ")[-1]))
         if not rolls or not rows("ChainPublicState"):
@@ -144,6 +145,43 @@ def verify_chain(host, client):
     if a!=b:
         raise RuntimeError("Chained battle state disagreed between peers")
     return {"order":a[0][0],"fighters":len(a[1]),"survivors":len(a[2]),"final":a[3][0],"rolls":len(a[4])}
+
+def verify_withdrawal(host, client):
+    """Require actual authoritative exits and matching returned fighter identities."""
+    exits = re.findall(r"\[Withdrawal\] Attack=(\d+) Cost=(\d+) Total=(\d+) Capacity=(\d+) Site=(\d+)", host)
+    if len(exits) != 2 or sorted(int(row[0]) for row in exits) != [0, 1]:
+        raise RuntimeError("Expected one actual tactical exit per side")
+    for side, cost, used, capacity, site in (map(int, row) for row in exits):
+        if not 0 < cost == used <= capacity or site <= 0:
+            raise RuntimeError("Withdrawal capacity or destination invalid")
+    pattern = r"\[NetworkMatch\] WithdrawalWarrior ([^\r\n]+)"
+    a, b = sorted(re.findall(pattern, host)), sorted(re.findall(pattern, client))
+    if not a or a != b:
+        raise RuntimeError("Withdrawal fighter records differ between peers")
+    returned = [row for row in a if "Withdrew=1" in row]
+    if len(returned) != 1:
+        raise RuntimeError("Expected exactly one returning attacker")
+    row = dict(re.findall(r"(\w+)=(\S+)", returned[0]))
+    attack = next(exit for exit in exits if exit[0] == "1")
+    if row["Cost"] != attack[1] or row["Site"] != attack[4] or int(row["HP"]) <= 0:
+        raise RuntimeError("Returning fighter did not reconcile with the authoritative exit")
+    defender = next(exit for exit in exits if exit[0] == "0")
+    selected = [int(site) for raw in (host, client) for site in re.findall(
+        r"\[NetworkMatch\] RefugeSelection Player=\d+ Site=(\d+) Choices=\d+", raw) if int(site)]
+    if selected != [int(defender[4])]:
+        raise RuntimeError("Defender withdrawal disagrees with selected route")
+    records = [dict(re.findall(r"(\w+)=(\S+)", event)) for event in a]
+    order = re.search(r"\[NetworkMatch\] ChainOrder From=(\d+) To=(\d+) Sent=(\d+) Held=\w+ Army=(\d+)", host)
+    final = re.search(r"\[NetworkMatch\] ChainFinal From=\d+ To=\d+ Source=(\d+) Army=(\d+) Turn=\d+(?: Captured=(\d))?", host)
+    if not order or not final or len({r["Id"] for r in records}) != len(records):
+        raise RuntimeError("Missing reconciliation or duplicate fighter identities")
+    sent, before = int(order[3]), int(order[4])
+    dead = sum(int(r["Cost"]) for r in records if int(r["HP"]) == 0)
+    occupied = sum(int(r["Cost"]) for r in records if int(r["HP"]) > 0 and r["Withdrew"] == "0")
+    captured = final[3] != "0"
+    if sum(int(r["Cost"]) for r in records) != sent or dead + occupied + int(attack[1]) != sent or (captured and occupied != int(final[2])) or (not captured and occupied) or before - sent + int(attack[1]) != int(final[1]):
+        raise RuntimeError("Withdrawn, killed and occupying costs do not reconcile")
+    return {"exits": exits, "returned": returned[0], "reports": len(a), "dead": dead, "occupying": occupied, "refuge": selected[0], "captured": captured}
 
 def verify_continuity(host, client):
     """Require two played battles and a settled capture. A fair loss isn't conquest evidence."""
@@ -460,6 +498,7 @@ def main():
                         help="Place one opening batch manually, then automate remaining batches and reinforcements.")
     parser.add_argument("--campaign-turns", action="store_true", help="Validate two tabletop campaign rounds and fortification through real RPCs.")
     parser.add_argument("--revolts", action="store_true", help="Controlled tabletop revolt and neutral scenario with ordinary server commands.")
+    parser.add_argument("--withdrawal", action="store_true", help="Exercise tactical exits in the chained conquest.")
     parser.add_argument("--warband-chain", action="store_true", help="Continue a natural neutral conquest into a second legal attack with its surviving warband.")
     parser.add_argument("--natural-revolts", action="store_true",
                         help="Play a capital rising and populated neutral conquest to completion with --tabletop.")
@@ -477,6 +516,8 @@ def main():
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
     args = parser.parse_args()
+    if args.withdrawal and not args.warband_chain:
+        parser.error("--withdrawal requires --warband-chain")
     if args.warband_chain and not (args.tabletop and args.natural_revolts and args.tactical_artifacts) or args.warband_chain and args.maritime:
         parser.error("--warband-chain requires --tabletop --natural-revolts --tactical-artifacts on land")
     if args.atlas and not args.tabletop:
@@ -651,6 +692,7 @@ def main():
                  *([f"-SkaldArtifactFixtureSlot=Automation_Artifact_{report_dir.name}"]
                    if role == "Host" and ((args.artifacts and args.capture_council) or
                                           (args.tactical_artifacts and args.natural_revolts)) else []),
+                 *(["-SkaldWithdrawalRun"] if args.withdrawal else []),
                  *(["-SkaldWarbandChain"] if args.warband_chain else []),
                  *(["-SkaldTacticalArtifacts"] if args.tactical_artifacts else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
@@ -857,6 +899,8 @@ def main():
                 if args.warband_chain:
                     initial = ["[NetworkMatch] NaturalStart ".join(raw.split("[NetworkMatch] NaturalStart ")[:3]) for raw in texts]
                     observation["chain"] = verify_chain(*texts)
+                    if args.withdrawal:
+                        observation["withdrawal"] = verify_withdrawal(*texts)
                 observation["continuity"] = verify_continuity(*initial)
                 observation["warband"] = verify_warband(*initial)
                 battle_fates = [re.findall(r"\[NetworkMatch\] BattleFate Card=(\d+) Suppressed=(\d+)", raw) for raw in texts]

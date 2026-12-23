@@ -1,0 +1,52 @@
+{
+  "passed": false,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Execution budget exceeded",
+  "run_id": "NetworkMatch-fk76zt3u",
+  "runtime_seconds": 2138.3130628000945,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 2100,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 2220,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 15684,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "capture_tactical": "1600x900",
+  "failure": "Required processes did not reach WarbandChainComplete.",
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "RevoltScenarioComplete": true,
+    "NeutralScenarioComplete": true,
+    "ChainOrder": true,
+    "WarbandChainComplete": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

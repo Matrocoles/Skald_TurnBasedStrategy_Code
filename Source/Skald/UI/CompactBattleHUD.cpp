@@ -621,15 +621,16 @@ void UBattleHUDWidget::SyncCompactLayout() {
   if (WithdrawCommand) {
     auto* State=GetWorld()?GetWorld()->GetGameState<ASkaldGameState>():nullptr;
     const auto* Payload=State?&State->GetActiveBattlePayload():nullptr;
-    const bool Show=Payload && !Visible(ActivateButton) && IsValid(Unit) && !bInspectEnemy && Unit==ActiveLockedInFighter.Get() &&
+    const bool Show=Payload && (!ActivateButton || !ActivateButton->IsVisible()) && IsValid(Unit) && !bInspectEnemy && Unit==ActiveLockedInFighter.Get() &&
       Unit->IsCurrentlyActive() && Unit->GetActionsRemaining()>0 && Unit->AtBattleEdge() &&
       (Unit->bIsAttacker ? !Payload->bRevolt : Payload->Refuge.Site>0 && !Unit->bCapitalGarrison);
     WithdrawCommand->SetVisibility(Show ? ESlateVisibility::Visible : Gone);
     if (Show) {
       const int32 Free=Payload->Refuge.Capacity-State->RetreatPointsUsed;
       const bool Full=!Unit->bIsAttacker && Free<Unit->Stats.ArmyCost;
-      WithdrawCommand->SetIsEnabled(!Full && !Unit->IsMoving() && !Unit->IsEngaged());
-      if (Unit->IsEngaged()) ExitHint=TEXT("Disengage before withdrawing");
+      WithdrawCommand->SetIsEnabled(!Full && !Unit->IsMoving() && Unit->CanBreakAway() && !Unit->ActorHasTag(TEXT("KnockedDown")) && !Unit->IsResolvingQueuedAttack());
+      if (Unit->ActorHasTag(TEXT("KnockedDown"))) ExitHint=TEXT("Stand up before withdrawing");
+      else if (!Unit->CanBreakAway()) ExitHint=TEXT("Disengage before withdrawing");
       else if (Full) ExitHint=TEXT("Not enough capacity for this fighter");
       else if (!Unit->bIsAttacker) ExitHint=FString::Printf(TEXT("Withdraw to %s   /   %d pts available   /   1 action"),
           *Payload->Refuge.Name,Free);

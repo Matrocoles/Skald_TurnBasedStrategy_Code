@@ -1,0 +1,316 @@
+
+## NetworkMatch-fk76zt3u/Client.log
+[2026.12.23-15.36.12:859][ 70]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=24 To=24 Sent=5 Defence=10
+[2026.12.23-15.42.35:627][959]LogTemp: Display: [NetworkMatch] BattleReturned Source=24,257,8 Target=24,257,8 Active=257
+[2026.12.23-15.42.38:128][109]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Revel Aftermath=Loopback Client retained the territory. Garrison   8
+[2026.12.23-15.42.38:129][109]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   2 EnemyLosses=Casualties   5
+[2026.12.23-15.42.38:379][124]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=7
+[2026.12.23-15.43.00:983][ 13]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=8 To=7 Sent=17 Defence=3
+[2026.12.23-15.56.04:361][400]LogTemp: Display: [NetworkMatch] BattleReturned Source=8,257,1 Target=7,257,12 Active=257
+[2026.12.23-15.56.07:611][595]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Argoth Aftermath=Loopback Client captured the territory. Garrison   12
+[2026.12.23-15.56.07:611][595]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   5 EnemyLosses=Casualties   3
+[2026.12.23-15.56.07:861][610]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=2
+[2026.12.23-15.56.11:644][799]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=8 Source=1 To=7 Owner=257 Army=12 Neutral=0 Due=3
+[2026.12.23-15.56.12:144][828]LogTemp: Display: [NetworkMatch] ChainOrder From=7 To=3 Sent=10 Held=3C72071744456C06BC5D008EC7420E60 Army=12
+[2026.12.23-15.56.12:144][828]LogTemp: Display: [NetworkMatch] ChainExpected Id=68B5630E4C4BEA6DE58B8EA387B6D66B Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.12:144][828]LogTemp: Display: [NetworkMatch] ChainExpected Id=8D958A774C3B21328238348A3F75EC4C Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.12:144][828]LogTemp: Display: [NetworkMatch] ChainExpected Id=821C12A345BE7B5359C07AB172B890E9 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.12:144][828]LogTemp: Display: [NetworkMatch] ChainExpected Id=988167D6494050EF580E16A98A0BBD0B Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.12:144][828]LogTemp: Display: [NetworkMatch] ChainExpected Id=CF53C29F46513379D077FDBC39E11588 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.13:153][876]LogTemp: Display: [NetworkMatch] RefugeSelection Player=257 Site=0 Choices=0
+[2026.12.23-15.56.26:809][396]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=7 To=3 Sent=10 Defence=3
+[2026.12.23-15.56.26:809][396]LogTemp: Display: [NetworkMatch] ChainMarch Id=68B5630E4C4BEA6DE58B8EA387B6D66B Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.26:809][396]LogTemp: Display: [NetworkMatch] ChainMarch Id=8D958A774C3B21328238348A3F75EC4C Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.26:809][396]LogTemp: Display: [NetworkMatch] ChainMarch Id=821C12A345BE7B5359C07AB172B890E9 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.26:809][396]LogTemp: Display: [NetworkMatch] ChainMarch Id=988167D6494050EF580E16A98A0BBD0B Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.26:809][396]LogTemp: Display: [NetworkMatch] ChainMarch Id=CF53C29F46513379D077FDBC39E11588 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.55:845][641]LogTemp: Display: [NetworkMatch] WithdrawalRequest Attack=1 Cost=2 Cell=X=0 Y=47 HP=17
+[2026.12.23-16.07.29:824][923]LogTemp: Display: [NetworkMatch] BattleReturned Source=7,257,4 Target=3,256,2 Active=257
+[2026.12.23-16.07.32:079][ 48]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Skarlstorm Aftermath=Loopback Host retained the territory. Garrison   2
+[2026.12.23-16.07.32:080][ 48]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   8 EnemyLosses=Casualties   0
+[2026.12.23-16.07.32:330][ 63]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=2
+
+## NetworkMatch-fk76zt3u/Host.log
+[2026.12.23-15.36.12:632][543]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=24 To=24 Sent=5 Defence=10
+[2026.12.23-15.42.29:641][166]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Orc, AttackerCasualties=5, DefenderCasualties=2
+[2026.12.23-15.42.35:147][386]LogTemp: Display: [NetworkMatch] BattleReturned Source=24,257,10 Target=24,257,10 Active=256
+[2026.12.23-15.42.37:654][533]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Revel Aftermath=Loopback Client retained the territory. Garrison   8
+[2026.12.23-15.42.37:654][533]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   5 EnemyLosses=Casualties   2
+[2026.12.23-15.42.38:155][563]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=7
+[2026.12.23-15.43.00:563][464]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=8 To=7 Sent=17 Defence=3
+[2026.12.23-15.55.57:836][140]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Orc, AttackerCasualties=5, DefenderCasualties=3
+[2026.12.23-15.56.03:998][388]LogTemp: Display: [NetworkMatch] BattleReturned Source=8,257,18 Target=7,0,3 Active=256
+[2026.12.23-15.56.04:250][398]LogSkald: Display: [Warband] Player=257 Site=7 Sent=17 Surviving=12 Physicians=1
+[2026.12.23-15.56.07:017][563]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Argoth Aftermath=Loopback Client captured the territory. Garrison   12
+[2026.12.23-15.56.07:017][563]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   3 EnemyLosses=Casualties   5
+[2026.12.23-15.56.07:268][578]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=2
+[2026.12.23-15.56.09:522][713]LogTemp: Display: [ArtifactStandalone] Pending warband fixture saved
+[2026.12.23-15.56.10:772][789]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=8 Source=1 To=7 Owner=257 Army=12 Neutral=0 Due=3
+[2026.12.23-15.56.12:017][863]LogTemp: Display: [NetworkMatch] ChainOrder From=7 To=3 Sent=10 Held=3C72071744456C06BC5D008EC7420E60 Army=12
+[2026.12.23-15.56.12:017][864]LogTemp: Display: [NetworkMatch] ChainExpected Id=68B5630E4C4BEA6DE58B8EA387B6D66B Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.12:017][864]LogTemp: Display: [NetworkMatch] ChainExpected Id=8D958A774C3B21328238348A3F75EC4C Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.12:017][864]LogTemp: Display: [NetworkMatch] ChainExpected Id=821C12A345BE7B5359C07AB172B890E9 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.12:017][864]LogTemp: Display: [NetworkMatch] ChainExpected Id=988167D6494050EF580E16A98A0BBD0B Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.12:017][864]LogTemp: Display: [NetworkMatch] ChainExpected Id=CF53C29F46513379D077FDBC39E11588 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.13:023][911]LogTemp: Display: [NetworkMatch] RefugeSelection Player=256 Site=4 Choices=3
+[2026.12.23-15.56.26:876][424]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=7 To=3 Sent=10 Defence=3
+[2026.12.23-15.56.26:876][424]LogTemp: Display: [NetworkMatch] ChainMarch Id=68B5630E4C4BEA6DE58B8EA387B6D66B Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.26:876][424]LogTemp: Display: [NetworkMatch] ChainMarch Id=8D958A774C3B21328238348A3F75EC4C Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.26:876][424]LogTemp: Display: [NetworkMatch] ChainMarch Id=821C12A345BE7B5359C07AB172B890E9 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.26:876][424]LogTemp: Display: [NetworkMatch] ChainMarch Id=988167D6494050EF580E16A98A0BBD0B Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.26:876][424]LogTemp: Display: [NetworkMatch] ChainMarch Id=CF53C29F46513379D077FDBC39E11588 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-15.56.40:876][ 33]LogTemp: Display: [NetworkMatch] WithdrawalInvalid interior
+[2026.12.23-15.56.40:876][ 33]LogTemp: Display: [NetworkMatch] WithdrawalInvalid enemy
+[2026.12.23-15.56.44:123][152]LogTemp: Display: [NetworkMatch] WithdrawalRequest Attack=0 Cost=1 Cell=X=47 Y=3 HP=12
+[2026.12.23-15.56.44:124][152]LogSkaldBattle: Display: [Withdrawal] Attack=0 Cost=1 Total=1 Capacity=3 Site=4
+[2026.12.23-15.57.01:319][174]LogSkaldBattle: Display: [Withdrawal] Attack=1 Cost=2 Total=2 Capacity=10 Site=7
+[2026.12.23-16.07.22:606][141]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Human, AttackerCasualties=8, DefenderCasualties=0
+[2026.12.23-16.07.29:545][331]LogSkald: Display: [Warband] Player=257 Site=3 Sent=10 Surviving=2 Physicians=0
+[2026.12.23-16.07.29:560][331]LogTemp: Display: [NetworkMatch] BattleReturned Source=7,257,4 Target=3,256,2 Active=257
+[2026.12.23-16.07.32:072][475]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Skarlstorm Aftermath=Loopback Host retained the territory. Garrison   2
+[2026.12.23-16.07.32:072][475]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   0 EnemyLosses=Casualties   8
+[2026.12.23-16.07.32:322][490]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=2
+
+## NetworkMatch-f9nbi66_/Client.log
+[2026.12.23-16.31.10:393][342]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=11 To=11 Sent=5 Defence=10
+[2026.12.23-16.38.42:258][134]LogTemp: Display: [NetworkMatch] BattleReturned Source=11,257,6 Target=11,257,6 Active=257
+[2026.12.23-16.38.46:365][280]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Achre Aftermath=Loopback Client retained the territory. Garrison   6
+[2026.12.23-16.38.46:365][280]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   4 EnemyLosses=Casualties   5
+[2026.12.23-16.38.46:633][292]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=1
+[2026.12.23-16.39.21:817][805]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=1 To=3 Sent=12 Defence=3
+[2026.12.23-16.47.35:257][970]LogTemp: Display: [NetworkMatch] BattleReturned Source=1,257,6 Target=3,257,12 Active=257
+[2026.12.23-16.47.37:784][120]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Skarlstorm Aftermath=Loopback Client captured the territory. Garrison   12
+[2026.12.23-16.47.37:784][120]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   0 EnemyLosses=Casualties   3
+[2026.12.23-16.47.38:040][127]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=2
+[2026.12.23-16.47.41:748][294]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=1 Source=6 To=3 Owner=257 Army=12 Neutral=0 Due=3
+[2026.12.23-16.47.42:245][323]LogTemp: Display: [NetworkMatch] ChainOrder From=3 To=4 Sent=10 Held=FC0B8B234B0F67B0B2786CB5A8580AE9 Army=12
+[2026.12.23-16.47.42:245][323]LogTemp: Display: [NetworkMatch] ChainExpected Id=71465A734F76C7321A5A9B804C12EF61 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.47.42:245][323]LogTemp: Display: [NetworkMatch] ChainExpected Id=16444A724040069EE2F79CB93F787128 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.47.42:245][324]LogTemp: Display: [NetworkMatch] ChainExpected Id=9ED4A6F04BF46EC0A30274A28A7ED0A1 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.47.42:245][324]LogTemp: Display: [NetworkMatch] ChainExpected Id=44B11DD24A57D24D140C7C860C5A4424 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.47.42:245][324]LogTemp: Display: [NetworkMatch] ChainExpected Id=4C70255A48FBF9771EDAC493EC18DD07 Profile=Orc 2h Axe HP=13 Cost=2 Kit=0
+[2026.12.23-16.47.43:455][370]LogTemp: Display: [NetworkMatch] RefugeSelection Player=257 Site=0 Choices=0
+[2026.12.23-16.48.06:936][864]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=3 To=4 Sent=10 Defence=3
+[2026.12.23-16.48.06:936][864]LogTemp: Display: [NetworkMatch] ChainMarch Id=71465A734F76C7321A5A9B804C12EF61 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.48.06:936][864]LogTemp: Display: [NetworkMatch] ChainMarch Id=16444A724040069EE2F79CB93F787128 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.48.06:936][864]LogTemp: Display: [NetworkMatch] ChainMarch Id=9ED4A6F04BF46EC0A30274A28A7ED0A1 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.48.06:936][864]LogTemp: Display: [NetworkMatch] ChainMarch Id=44B11DD24A57D24D140C7C860C5A4424 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.48.06:936][864]LogTemp: Display: [NetworkMatch] ChainMarch Id=4C70255A48FBF9771EDAC493EC18DD07 Profile=Orc 2h Axe HP=13 Cost=2 Kit=0
+[2026.12.23-16.48.33:160][ 35]LogTemp: Display: [NetworkMatch] WithdrawalRequest Attack=1 Cost=2 Cell=X=0 Y=39 HP=13
+[2026.12.23-16.48.33:160][ 36]LogTemp: Display: [NetworkMatch] WithdrawalUI clicked
+[2026.12.23-16.53.19:753][870]LogTemp: Display: [NetworkMatch] BattleReturned Source=3,257,12 Target=4,256,3 Active=256
+[2026.12.23-16.53.22:752][ 50]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Direford Aftermath=Loopback Client captured the territory. Garrison   6
+[2026.12.23-16.53.22:753][ 50]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   2 EnemyLosses=Casualties   2
+[2026.12.23-16.53.23:015][ 58]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=2
+[2026.12.23-16.53.25:268][193]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=FC0B8B234B0F67B0B2786CB5A8580AE9 Site=3 HP=2 Cost=2 Kit=0
+[2026.12.23-16.53.25:268][193]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=71465A734F76C7321A5A9B804C12EF61 Site=4 HP=17 Cost=2 Kit=32
+[2026.12.23-16.53.25:268][193]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=9ED4A6F04BF46EC0A30274A28A7ED0A1 Site=4 HP=17 Cost=2 Kit=0
+[2026.12.23-16.53.25:268][193]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=44B11DD24A57D24D140C7C860C5A4424 Site=4 HP=17 Cost=2 Kit=0
+[2026.12.23-16.53.25:268][193]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=4C70255A48FBF9771EDAC493EC18DD07 Site=3 HP=13 Cost=2 Kit=0
+[2026.12.23-16.53.25:268][193]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=71465A734F76C7321A5A9B804C12EF61 Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=32
+[2026.12.23-16.53.25:268][193]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=16444A724040069EE2F79CB93F787128 Site=4 Cost=2 HP=0 Max=17 First=0 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-16.53.25:268][193]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=9ED4A6F04BF46EC0A30274A28A7ED0A1 Site=4 Cost=2 HP=14 Max=17 First=5 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-16.53.25:268][194]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=44B11DD24A57D24D140C7C860C5A4424 Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-16.53.25:268][194]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=4C70255A48FBF9771EDAC493EC18DD07 Site=3 Cost=2 HP=13 Max=17 First=0 Replacement=0 Withdrew=1 Kit=0
+[2026.12.23-16.53.25:268][194]LogTemp: Display: [NetworkMatch] ChainFinal From=3 To=4 Source=4 Army=6 Turn=2 Captured=1
+[2026.12.23-16.53.25:268][194]LogTemp: Display: [NetworkMatch] WarbandChainComplete
+
+## NetworkMatch-f9nbi66_/Host.log
+[2026.12.23-16.31.09:754][506]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=11 To=11 Sent=5 Defence=10
+[2026.12.23-16.38.14:597][833]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Orc, AttackerCasualties=5, DefenderCasualties=4
+[2026.12.23-16.38.39:574][  4]LogTemp: Display: [NetworkMatch] BattleReturned Source=11,257,10 Target=11,257,10 Active=256
+[2026.12.23-16.38.44:983][116]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Achre Aftermath=Loopback Client retained the territory. Garrison   6
+[2026.12.23-16.38.44:983][116]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   5 EnemyLosses=Casualties   4
+[2026.12.23-16.38.46:455][205]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=7
+[2026.12.23-16.39.15:904][723]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=1 To=3 Sent=12 Defence=3
+[2026.12.23-16.47.27:978][462]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Orc, AttackerCasualties=0, DefenderCasualties=3
+[2026.12.23-16.47.35:042][622]LogTemp: Display: [NetworkMatch] BattleReturned Source=1,257,18 Target=3,0,3 Active=256
+[2026.12.23-16.47.35:044][622]LogSkald: Display: [Warband] Player=257 Site=3 Sent=12 Surviving=12 Physicians=0
+[2026.12.23-16.47.37:607][759]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Skarlstorm Aftermath=Loopback Client captured the territory. Garrison   12
+[2026.12.23-16.47.37:607][759]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   3 EnemyLosses=Casualties   0
+[2026.12.23-16.47.37:859][771]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=2
+[2026.12.23-16.47.40:177][907]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=1 Source=6 To=3 Owner=257 Army=12 Neutral=0 Due=3
+[2026.12.23-16.47.42:203][ 22]LogTemp: Display: [NetworkMatch] ChainOrder From=3 To=4 Sent=10 Held=FC0B8B234B0F67B0B2786CB5A8580AE9 Army=12
+[2026.12.23-16.47.42:203][ 23]LogTemp: Display: [NetworkMatch] ChainExpected Id=71465A734F76C7321A5A9B804C12EF61 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.47.42:203][ 23]LogTemp: Display: [NetworkMatch] ChainExpected Id=16444A724040069EE2F79CB93F787128 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.47.42:204][ 23]LogTemp: Display: [NetworkMatch] ChainExpected Id=9ED4A6F04BF46EC0A30274A28A7ED0A1 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.47.42:204][ 23]LogTemp: Display: [NetworkMatch] ChainExpected Id=44B11DD24A57D24D140C7C860C5A4424 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.47.42:204][ 23]LogTemp: Display: [NetworkMatch] ChainExpected Id=4C70255A48FBF9771EDAC493EC18DD07 Profile=Orc 2h Axe HP=13 Cost=2 Kit=0
+[2026.12.23-16.47.43:498][ 69]LogTemp: Display: [NetworkMatch] RefugeSelection Player=256 Site=5 Choices=1
+[2026.12.23-16.48.01:148][651]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=3 To=4 Sent=10 Defence=3
+[2026.12.23-16.48.01:148][651]LogTemp: Display: [NetworkMatch] ChainMarch Id=71465A734F76C7321A5A9B804C12EF61 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.48.01:148][652]LogTemp: Display: [NetworkMatch] ChainMarch Id=16444A724040069EE2F79CB93F787128 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.48.01:148][652]LogTemp: Display: [NetworkMatch] ChainMarch Id=9ED4A6F04BF46EC0A30274A28A7ED0A1 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.48.01:148][652]LogTemp: Display: [NetworkMatch] ChainMarch Id=44B11DD24A57D24D140C7C860C5A4424 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-16.48.01:148][652]LogTemp: Display: [NetworkMatch] ChainMarch Id=4C70255A48FBF9771EDAC493EC18DD07 Profile=Orc 2h Axe HP=13 Cost=2 Kit=0
+[2026.12.23-16.48.19:995][517]LogTemp: Display: [NetworkMatch] WithdrawalInvalid interior
+[2026.12.23-16.48.19:995][517]LogTemp: Display: [NetworkMatch] WithdrawalInvalid enemy
+[2026.12.23-16.48.22:487][614]LogTemp: Display: [NetworkMatch] WithdrawalRequest Attack=0 Cost=1 Cell=X=47 Y=34 HP=12
+[2026.12.23-16.48.22:488][614]LogSkaldBattle: Display: [Withdrawal] Attack=0 Cost=1 Total=1 Capacity=3 Site=5
+[2026.12.23-16.48.31:256][614]LogTemp: Display: [NetworkMatch] WithdrawalUI clicked
+[2026.12.23-16.48.33:175][655]LogSkaldBattle: Display: [Withdrawal] Attack=1 Cost=2 Total=2 Capacity=10 Site=3
+[2026.12.23-16.53.13:704][154]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Orc, AttackerCasualties=2, DefenderCasualties=2
+[2026.12.23-16.53.19:518][450]LogTemp: Display: [NetworkMatch] BattleReturned Source=3,257,12 Target=4,256,3 Active=256
+[2026.12.23-16.53.19:770][462]LogSkald: Display: [Warband] Player=257 Site=4 Sent=10 Surviving=8 Physicians=0
+[2026.12.23-16.53.22:024][597]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Direford Aftermath=Loopback Client captured the territory. Garrison   6
+[2026.12.23-16.53.22:024][598]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   2 EnemyLosses=Casualties   2
+[2026.12.23-16.53.22:274][613]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=2
+[2026.12.23-16.53.24:526][747]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=FC0B8B234B0F67B0B2786CB5A8580AE9 Site=3 HP=2 Cost=2 Kit=0
+[2026.12.23-16.53.24:526][747]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=71465A734F76C7321A5A9B804C12EF61 Site=4 HP=17 Cost=2 Kit=32
+[2026.12.23-16.53.24:526][747]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=9ED4A6F04BF46EC0A30274A28A7ED0A1 Site=4 HP=17 Cost=2 Kit=0
+[2026.12.23-16.53.24:526][747]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=44B11DD24A57D24D140C7C860C5A4424 Site=4 HP=17 Cost=2 Kit=0
+[2026.12.23-16.53.24:526][747]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=4C70255A48FBF9771EDAC493EC18DD07 Site=3 HP=13 Cost=2 Kit=0
+[2026.12.23-16.53.24:528][747]LogTemp: Display: [ArtifactStandalone] Withdrawal fixture saved
+[2026.12.23-16.53.24:528][747]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=71465A734F76C7321A5A9B804C12EF61 Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=32
+[2026.12.23-16.53.24:528][747]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=16444A724040069EE2F79CB93F787128 Site=4 Cost=2 HP=0 Max=17 First=0 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-16.53.24:528][747]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=9ED4A6F04BF46EC0A30274A28A7ED0A1 Site=4 Cost=2 HP=14 Max=17 First=5 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-16.53.24:528][748]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=44B11DD24A57D24D140C7C860C5A4424 Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-16.53.24:528][748]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=4C70255A48FBF9771EDAC493EC18DD07 Site=3 Cost=2 HP=13 Max=17 First=0 Replacement=0 Withdrew=1 Kit=0
+[2026.12.23-16.53.24:528][748]LogTemp: Display: [NetworkMatch] ChainFinal From=3 To=4 Source=4 Army=6 Turn=2 Captured=1
+[2026.12.23-16.53.24:528][748]LogTemp: Display: [NetworkMatch] WarbandChainComplete
+
+## NetworkMatch-a63t2tta/Client.log
+[2026.12.23-16.59.01:049][733]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=11 To=11 Sent=5 Defence=10
+[2026.12.23-17.05.35:500][ 83]LogTemp: Display: [NetworkMatch] BattleReturned Source=11,257,8 Target=11,257,8 Active=257
+[2026.12.23-17.05.38:669][148]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Achre Aftermath=Loopback Client retained the territory. Garrison   8
+[2026.12.23-17.05.38:669][148]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   2 EnemyLosses=Casualties   5
+[2026.12.23-17.05.38:914][159]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=7
+[2026.12.23-17.06.02:241][116]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=1 To=3 Sent=12 Defence=3
+[2026.12.23-17.12.14:451][ 24]LogTemp: Display: [NetworkMatch] BattleReturned Source=1,257,6 Target=3,257,12 Active=257
+[2026.12.23-17.12.19:843][ 96]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Skarlstorm Aftermath=Loopback Client captured the territory. Garrison   12
+[2026.12.23-17.12.19:843][ 96]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   0 EnemyLosses=Casualties   3
+[2026.12.23-17.12.20:094][111]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=2
+[2026.12.23-17.12.24:364][283]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=1 Source=6 To=3 Owner=257 Army=12 Neutral=0 Due=3
+[2026.12.23-17.12.24:861][312]LogTemp: Display: [NetworkMatch] ChainOrder From=3 To=4 Sent=10 Held=51AD4ACE449B410E9161308BADCEF8EF Army=12
+[2026.12.23-17.12.24:861][312]LogTemp: Display: [NetworkMatch] ChainExpected Id=E7FD50854B517E0F5E76EAA233ECA0F9 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.24:861][313]LogTemp: Display: [NetworkMatch] ChainExpected Id=9409CF9047531118BC594795D99A0345 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.24:861][313]LogTemp: Display: [NetworkMatch] ChainExpected Id=657F514344656C998BD790B35A9B9715 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.24:861][313]LogTemp: Display: [NetworkMatch] ChainExpected Id=F44980DF408B924CDCE46FA51AF6F194 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.24:861][313]LogTemp: Display: [NetworkMatch] ChainExpected Id=57C9569D43149ECD1C3F7B9FA657D23A Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.25:714][345]LogTemp: Display: [NetworkMatch] RefugeSelection Player=257 Site=0 Choices=0
+[2026.12.23-17.12.48:549][746]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=3 To=4 Sent=10 Defence=3
+[2026.12.23-17.12.48:549][746]LogTemp: Display: [NetworkMatch] ChainMarch Id=E7FD50854B517E0F5E76EAA233ECA0F9 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.48:549][746]LogTemp: Display: [NetworkMatch] ChainMarch Id=9409CF9047531118BC594795D99A0345 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.48:549][746]LogTemp: Display: [NetworkMatch] ChainMarch Id=657F514344656C998BD790B35A9B9715 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.48:549][746]LogTemp: Display: [NetworkMatch] ChainMarch Id=F44980DF408B924CDCE46FA51AF6F194 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.48:549][746]LogTemp: Display: [NetworkMatch] ChainMarch Id=57C9569D43149ECD1C3F7B9FA657D23A Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.13.33:943][ 29]LogTemp: Display: [NetworkMatch] WithdrawalRequest Attack=1 Cost=2 Cell=X=0 Y=7 HP=17
+[2026.12.23-17.13.33:943][ 29]LogTemp: Display: [NetworkMatch] WithdrawalUI clicked
+[2026.12.23-17.16.12:416][188]LogTemp: Display: [NetworkMatch] BattleReturned Source=3,257,4 Target=4,257,8 Active=257
+[2026.12.23-17.16.15:671][369]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Direford Aftermath=Loopback Client captured the territory. Garrison   8
+[2026.12.23-17.16.15:671][369]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Victory OwnLosses=Casualties   0 EnemyLosses=Casualties   2
+[2026.12.23-17.16.15:921][384]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=2 Phase=2
+[2026.12.23-17.16.18:445][531]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=51AD4ACE449B410E9161308BADCEF8EF Site=3 HP=11 Cost=2 Kit=0
+[2026.12.23-17.16.18:445][531]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=E7FD50854B517E0F5E76EAA233ECA0F9 Site=4 HP=17 Cost=2 Kit=32
+[2026.12.23-17.16.18:445][531]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=9409CF9047531118BC594795D99A0345 Site=4 HP=12 Cost=2 Kit=0
+[2026.12.23-17.16.18:445][531]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=657F514344656C998BD790B35A9B9715 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-17.16.18:445][532]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=F44980DF408B924CDCE46FA51AF6F194 Site=4 HP=17 Cost=2 Kit=0
+[2026.12.23-17.16.18:446][532]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=57C9569D43149ECD1C3F7B9FA657D23A Site=4 HP=17 Cost=2 Kit=0
+[2026.12.23-17.16.18:446][532]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=E7FD50854B517E0F5E76EAA233ECA0F9 Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=32
+[2026.12.23-17.16.18:446][532]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=9409CF9047531118BC594795D99A0345 Site=4 Cost=2 HP=2 Max=17 First=6 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-17.16.18:446][532]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=657F514344656C998BD790B35A9B9715 Site=3 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=1 Kit=0
+[2026.12.23-17.16.18:446][532]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=F44980DF408B924CDCE46FA51AF6F194 Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-17.16.18:446][532]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=57C9569D43149ECD1C3F7B9FA657D23A Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-17.16.18:446][532]LogTemp: Display: [NetworkMatch] ChainFinal From=3 To=4 Source=4 Army=8 Turn=2 Captured=1
+[2026.12.23-17.16.18:446][532]LogTemp: Display: [NetworkMatch] WarbandChainComplete
+
+## NetworkMatch-a63t2tta/Host.log
+[2026.12.23-16.59.01:445][460]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=11 To=11 Sent=5 Defence=10
+[2026.12.23-17.05.15:879][871]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Orc, AttackerCasualties=5, DefenderCasualties=2
+[2026.12.23-17.05.30:415][ 14]LogTemp: Display: [NetworkMatch] BattleReturned Source=11,257,10 Target=11,257,10 Active=256
+[2026.12.23-17.05.37:889][ 81]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Achre Aftermath=Loopback Client retained the territory. Garrison   8
+[2026.12.23-17.05.37:889][ 81]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   5 EnemyLosses=Casualties   2
+[2026.12.23-17.05.38:922][126]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=7
+[2026.12.23-17.06.01:915][706]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=1 To=3 Sent=12 Defence=3
+[2026.12.23-17.11.34:120][ 90]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Orc, AttackerCasualties=0, DefenderCasualties=3
+[2026.12.23-17.12.07:937][247]LogTemp: Display: [NetworkMatch] BattleReturned Source=1,257,18 Target=3,0,3 Active=256
+[2026.12.23-17.12.07:938][247]LogSkald: Display: [Warband] Player=257 Site=3 Sent=12 Surviving=12 Physicians=1
+[2026.12.23-17.12.16:838][270]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Skarlstorm Aftermath=Loopback Client captured the territory. Garrison   12
+[2026.12.23-17.12.16:838][270]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   3 EnemyLosses=Casualties   0
+[2026.12.23-17.12.16:991][276]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=2
+[2026.12.23-17.12.19:292][407]LogTemp: Display: [ArtifactStandalone] Pending warband fixture saved
+[2026.12.23-17.12.23:560][663]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=1 Source=6 To=3 Owner=257 Army=12 Neutral=0 Due=3
+[2026.12.23-17.12.24:802][737]LogTemp: Display: [NetworkMatch] ChainOrder From=3 To=4 Sent=10 Held=51AD4ACE449B410E9161308BADCEF8EF Army=12
+[2026.12.23-17.12.24:802][737]LogTemp: Display: [NetworkMatch] ChainExpected Id=E7FD50854B517E0F5E76EAA233ECA0F9 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.24:802][738]LogTemp: Display: [NetworkMatch] ChainExpected Id=9409CF9047531118BC594795D99A0345 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.24:802][738]LogTemp: Display: [NetworkMatch] ChainExpected Id=657F514344656C998BD790B35A9B9715 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.24:802][738]LogTemp: Display: [NetworkMatch] ChainExpected Id=F44980DF408B924CDCE46FA51AF6F194 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.24:802][738]LogTemp: Display: [NetworkMatch] ChainExpected Id=57C9569D43149ECD1C3F7B9FA657D23A Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.25:589][769]LogTemp: Display: [NetworkMatch] RefugeSelection Player=256 Site=6 Choices=1
+[2026.12.23-17.12.45:932][186]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=3 To=4 Sent=10 Defence=3
+[2026.12.23-17.12.45:932][186]LogTemp: Display: [NetworkMatch] ChainMarch Id=E7FD50854B517E0F5E76EAA233ECA0F9 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.45:932][186]LogTemp: Display: [NetworkMatch] ChainMarch Id=9409CF9047531118BC594795D99A0345 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.45:932][186]LogTemp: Display: [NetworkMatch] ChainMarch Id=657F514344656C998BD790B35A9B9715 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.45:932][186]LogTemp: Display: [NetworkMatch] ChainMarch Id=F44980DF408B924CDCE46FA51AF6F194 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.12.45:932][186]LogTemp: Display: [NetworkMatch] ChainMarch Id=57C9569D43149ECD1C3F7B9FA657D23A Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-17.13.34:739][ 18]LogSkaldBattle: Display: [Withdrawal] Attack=1 Cost=2 Total=2 Capacity=10 Site=3
+[2026.12.23-17.13.35:556][ 60]LogTemp: Display: [NetworkMatch] WithdrawalInvalid interior
+[2026.12.23-17.13.35:556][ 60]LogTemp: Display: [NetworkMatch] WithdrawalInvalid enemy
+[2026.12.23-17.13.38:804][240]LogTemp: Display: [NetworkMatch] WithdrawalRequest Attack=0 Cost=1 Cell=X=47 Y=35 HP=12
+[2026.12.23-17.13.38:805][240]LogSkaldBattle: Display: [Withdrawal] Attack=0 Cost=1 Total=1 Capacity=3 Site=6
+[2026.12.23-17.13.48:773][240]LogTemp: Display: [NetworkMatch] WithdrawalUI clicked
+[2026.12.23-17.16.05:997][876]LogSkaldBattle: [Battle] Battle ended. Winner=ESkaldFaction::Orc, AttackerCasualties=0, DefenderCasualties=2
+[2026.12.23-17.16.11:988][184]LogTemp: Display: [NetworkMatch] BattleReturned Source=3,257,12 Target=4,256,3 Active=256
+[2026.12.23-17.16.11:990][184]LogSkald: Display: [Warband] Player=257 Site=4 Sent=10 Surviving=10 Physicians=1
+[2026.12.23-17.16.14:756][323]LogTemp: Display: [NetworkMatch] BattleReportDisplayed Territory=Direford Aftermath=Loopback Client captured the territory. Garrison   8
+[2026.12.23-17.16.14:756][323]LogTemp: Display: [NetworkMatch] BattleReportLocal Outcome=Defeat OwnLosses=Casualties   2 EnemyLosses=Casualties   0
+[2026.12.23-17.16.15:006][337]LogTemp: Display: [NetworkMatch] RevoltBattleReturned Faction=1 Phase=2
+[2026.12.23-17.16.18:266][532]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=51AD4ACE449B410E9161308BADCEF8EF Site=3 HP=11 Cost=2 Kit=0
+[2026.12.23-17.16.18:266][532]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=E7FD50854B517E0F5E76EAA233ECA0F9 Site=4 HP=17 Cost=2 Kit=32
+[2026.12.23-17.16.18:266][532]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=9409CF9047531118BC594795D99A0345 Site=4 HP=12 Cost=2 Kit=0
+[2026.12.23-17.16.18:266][532]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=657F514344656C998BD790B35A9B9715 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-17.16.18:266][532]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=F44980DF408B924CDCE46FA51AF6F194 Site=4 HP=17 Cost=2 Kit=0
+[2026.12.23-17.16.18:266][532]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=57C9569D43149ECD1C3F7B9FA657D23A Site=4 HP=17 Cost=2 Kit=0
+[2026.12.23-17.16.18:269][532]LogTemp: Display: [ArtifactStandalone] Withdrawal fixture saved
+[2026.12.23-17.16.18:269][532]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=E7FD50854B517E0F5E76EAA233ECA0F9 Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=32
+[2026.12.23-17.16.18:269][532]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=9409CF9047531118BC594795D99A0345 Site=4 Cost=2 HP=2 Max=17 First=6 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-17.16.18:269][533]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=657F514344656C998BD790B35A9B9715 Site=3 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=1 Kit=0
+[2026.12.23-17.16.18:269][533]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=F44980DF408B924CDCE46FA51AF6F194 Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-17.16.18:269][533]LogTemp: Display: [NetworkMatch] WithdrawalWarrior Id=57C9569D43149ECD1C3F7B9FA657D23A Site=4 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=0 Kit=0
+[2026.12.23-17.16.18:269][533]LogTemp: Display: [NetworkMatch] ChainFinal From=3 To=4 Source=4 Army=8 Turn=2 Captured=1
+[2026.12.23-17.16.18:269][533]LogTemp: Display: [NetworkMatch] WarbandChainComplete
+
+## ArtifactStandalone-f1y952ug/BattleRestore.log
+[2026.12.23-16.44.10:093][159]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+[2026.12.23-16.44.10:093][159]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=6 Reports=9 Pending=1
+[2026.12.23-16.44.10:093][159]LogTemp: Display: [ArtifactStandalone] Postbattle custody restored
+
+## ArtifactStandalone-f1y952ug/BattleSave.log
+[2026.12.23-16.42.51:371][216]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+[2026.12.23-16.42.51:371][216]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=6 Reports=9 Pending=1
+[2026.12.23-16.42.51:376][216]LogTemp: Display: [ArtifactStandalone] Postbattle custody saved
+
+## ArtifactStandalone-k6l8a4o3/ReturnFleetRestore.log
+[2026.12.23-17.05.49:243][191]LogTemp: Display: [ArtifactStandalone] Returning fleet restored From=14 To=32 Points=2 Die=0 Kit=32
+[2026.12.23-17.05.49:243][191]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+[2026.12.23-17.05.49:243][191]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=1 Pending=1
+[2026.12.23-17.05.49:243][191]LogTemp: Display: [ArtifactStandalone] Postbattle custody restored
+
+## ArtifactStandalone-k6l8a4o3/ReturnFleetSave.log
+[2026.12.23-17.04.22:456][195]LogTemp: Display: [ArtifactStandalone] Returning fleet restored From=14 To=32 Points=2 Die=0 Kit=32
+[2026.12.23-17.04.22:456][195]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+[2026.12.23-17.04.22:456][195]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=1 Pending=1
+[2026.12.23-17.04.22:599][195]LogTemp: Display: [ArtifactStandalone] Postbattle custody saved
+
+## ArtifactStandalone-9kbjq9gv/BattleRestore.log
+[2026.12.23-17.08.37:552][186]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+[2026.12.23-17.08.37:552][186]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=5 Reports=5 Pending=0
+[2026.12.23-17.08.37:552][186]LogTemp: Display: [ArtifactStandalone] Postbattle custody restored
+
+## ArtifactStandalone-9kbjq9gv/BattleSave.log
+[2026.12.23-17.07.54:135][222]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+[2026.12.23-17.07.54:135][222]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=5 Reports=5 Pending=0
+[2026.12.23-17.07.54:140][223]LogTemp: Display: [ArtifactStandalone] Postbattle custody saved
+
+## ArtifactStandalone-80xtsvi4/AtlasRestart.log
+[2026.12.23-17.12.33:048][219]LogTemp: Display: [ArtifactStandalone] Quitting restored Fate Round=2 Card=30 Draws=1
+[2026.12.23-17.13.24:450][ 23]LogTemp: Display: [ArtifactStandalone] Atlas same-process fresh manual deployment verified
+
+## Final isolated withdrawal authority and AI fixture
+[2026.12.23-17.59.16:325][653]LogSkaldBattle: Display: [Withdrawal] Attack=1 Cost=3 Total=3 Capacity=12 Site=7
+[2026.12.23-17.59.16:325][653]LogSkaldBattle: Display: [Withdrawal] Attack=0 Cost=2 Total=2 Capacity=2 Site=8
+[2026.12.23-17.59.16:325][653]LogSkaldBattle: Display: [Withdrawal] Attack=1 Cost=3 Total=6 Capacity=12 Site=7
+[2026.12.23-17.59.16:330][653]LogSkaldBattle: Display: [Withdrawal] Attack=1 Cost=3 Total=3 Capacity=12 Site=7
+[2026.12.23-17.59.16:336][653]LogSkaldBattle: Display: [Withdrawal] Attack=1 Cost=3 Total=3 Capacity=12 Site=7
+[2026.12.23-17.59.16:342][659]LogSkaldBattle: Display: [Withdrawal] Attack=1 Cost=3 Total=3 Capacity=12 Site=7
+[2026.12.23-17.59.16:352][655]LogAutomationController: Display: Test Completed. Result={Success} Name={WholeFighterAndEdge} Path={Skald.Battle.Withdrawal.WholeFighterAndEdge}

@@ -1,0 +1,43 @@
+{
+  "passed": false,
+  "execution": "same-machine headless Development Editor",
+  "classification": "Test infrastructure failure",
+  "run_id": "NetworkMatch-s28dvfqs",
+  "runtime_seconds": 90.79714190028608,
+  "budgets_seconds": {
+    "startup": 90,
+    "overall": 150,
+    "idle": 120
+  },
+  "processes": [],
+  "five_battles": false,
+  "rules_only": true,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": null,
+  "capture_tactical": null,
+  "failure": "Initial UBT compile failed: two first-header violations and CompactBattleHUD Visible declaration order. Corrected on retry.",
+  "checkpoints": {
+    "LobbyReady": false,
+    "MatchIdentity": false,
+    "TerritoryIds": false,
+    "PlacementEnded": false,
+    "BattlePreparation": false,
+    "FighterSelectionSubmitted": false,
+    "BattleLoaded": false,
+    "BattleRound": false,
+    "TacticalAttackStarted": false,
+    "BattleReturned": false,
+    "DiceAgreement": false,
+    "TurnResumed": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 0,
+    "loss_pct": 0,
+    "jitter_ms": 0
+  }
+}
