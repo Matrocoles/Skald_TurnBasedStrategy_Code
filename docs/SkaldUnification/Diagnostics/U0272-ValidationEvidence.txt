@@ -1,0 +1,47 @@
+﻿U02.7.2 verified text evidence
+Incoming: 9de1c8fb7ae22fd3d0328aa80083d4951610065f
+Parent: df3da7381123fb3adc1114786ced256a693076c8
+Artwork: 3f675c999eb47bcf78f1844f9f1bb989020f80fc0ac382b9e3d8c96d7f09d870
+Fate artwork: f9e85b1bfe8a682538e72fccb4df3640159428d0569f83fb97495f86bf4ae51c
+Canonical artifact names: all 10 match in order
+Final portable suite: 13/13; Python: 23/23
+U0272-Editor-restart.log
+    Rebuild All: 1 succeeded, 0 failed, 0 skipped
+Total execution time: 24.05 seconds
+U0272-Game-finalhold.log
+Total time in Unreal Build Accelerator local executor: 63.27 seconds
+Total execution time: 65.45 seconds
+U0272-Editor-recap.log
+Reflection code generated for SkaldEditor in 23.7124969 seconds
+    Rebuild All: 1 succeeded, 0 failed, 0 skipped
+Total execution time: 103.56 seconds
+U0272-Game-recap.log
+Reflection code generated for Skald in 11.7006028 seconds
+    Rebuild All: 1 succeeded, 0 failed, 0 skipped
+Total execution time: 120.57 seconds
+[2026.12.23-20.24.55:396][  0]LogPython: [U021Blueprint] Checked 19 Blueprints in memory; no packages saved.
+[2026.12.23-20.24.55:396][  0]LogInit: Display: Success - 0 error(s), 0 warning(s)
+[2026.12.23-20.34.21:277][ 96]LogTemp: Display: [NetworkMatch] JoinMenuSubmitted
+[2026.12.23-20.34.22:611][199]LogTemp: Display: [NetworkMatch] GuestLobbyLeaveClicked
+[2026.12.23-20.34.22:875][201]LogTemp: Display: [NetworkMatch] GuestLobbyReturned
+[2026.12.23-20.34.23:840][289]LogTemp: Display: [NetworkMatch] JoinMenuSubmitted
+[2026.12.23-20.34.25:170][391]LogTemp: Display: [NetworkMatch] LobbyJoined PlayerId=259
+[2026.12.23-21.14.33:369][224]LogSkaldBattle: [Battle] Attack resolved: Orc_Archer_C_0 (Orc_Archer_C_0 | Attacker=false | Activated=true | Alive=true) -> Human_Archer_C_0 (Human_Archer_C_0 | Attacker=true | Activated=false | Alive=true) | Dice=3 Hits=0 Crits=0 Misses=3 Damage=0 RemainingHP=12
+[2026.12.23-21.14.40:228][530]LogSkaldBattle: [Battle] Attack resolved: Orc_Archer_C_0 (Orc_Archer_C_0 | Attacker=false | Activated=true | Alive=true) -> Human_Archer_C_0 (Human_Archer_C_0 | Attacker=true | Activated=false | Alive=true) | Dice=3 Hits=0 Crits=0 Misses=3 Damage=0 RemainingHP=12
+[2026.12.23-19.46.10:396][179]LogTemp: Display: [ArtifactStandalone] Fixture saved
+[2026.12.23-19.46.16:262][609]LogTemp: Display: [NetworkMatch] DispatchDismissed Count=1
+U0272-Editor-final.log
+    Rebuild All: 1 succeeded, 0 failed, 0 skipped
+Total execution time: 39.61 seconds
+U0272-Game-publish.log
+    Rebuild All: 1 succeeded, 0 failed, 0 skipped
+Total execution time: 80.16 seconds
+Final Unreal: 91 passed (61 clean, 30 succeeded with warnings, 0 failed, 0 skipped)
+[2026.12.23-22.16.01:556][578]LogSkaldBattle: [Battle] Attack resolved: Human_Archer_C_0 (Human_Archer_C_0 | Attacker=false | Activated=true | Alive=true) -> Orc_Archer_C_0 (Orc_Archer_C_0 | Attacker=true | Activated=false | Alive=true) | Dice=2 Hits=2 Crits=1 Misses=0 Damage=3 RemainingHP=8
+[2026.12.23-22.16.14:623][198]LogSkaldBattle: [Battle] Attack resolved: Human_Archer_C_0 (Human_Archer_C_0 | Attacker=false | Activated=true | Alive=true) -> Orc_Archer_C_0 (Orc_Archer_C_0 | Attacker=true | Activated=false | Alive=true) | Dice=2 Hits=1 Crits=0 Misses=1 Damage=1 RemainingHP=7
+[2026.12.23-22.10.36:751][561]LogTemp: Display: [NetworkMatch] AtlasKeyboard WASD=1 E=1
+[2026.12.23-22.10.46:408][123]LogTemp: Display: [NetworkMatch] AtlasUI NorthConfirmed TokensSelected RouteCardsVerified
+[2026.12.23-22.11.35:832][747]LogTemp: Display: [NetworkMatch] DispatchDismissed Count=1
+[2026.12.23-22.10.48:027][791]LogTemp: Display: [NetworkMatch] AtlasKeyboard WASD=1 E=1
+[2026.12.23-22.10.57:746][336]LogTemp: Display: [NetworkMatch] AtlasUI NorthConfirmed TokensSelected RouteCardsVerified
+[2026.12.23-22.11.31:164][632]LogTemp: Display: [NetworkMatch] DispatchDismissed Count=1

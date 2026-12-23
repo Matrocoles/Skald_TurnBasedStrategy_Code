@@ -26,7 +26,10 @@ void ULobbyMenuWidget::NativeConstruct()
 
     if (StartButton)
     {
-        StartButton->OnClicked.AddDynamic(this, &ULobbyMenuWidget::OnStartGame);
+        // The native start dialog owns this action; legacy Blueprint bindings
+        // can otherwise open an additional copy of the same dialog.
+        StartButton->OnClicked.Clear();
+        StartButton->OnClicked.AddUniqueDynamic(this, &ULobbyMenuWidget::OnStartGame);
     }
 
     if (LoadButton)
@@ -58,6 +61,7 @@ void ULobbyMenuWidget::NativeConstruct()
 
 void ULobbyMenuWidget::OnStartGame()
 {
+    if (!IsVisible()) return;
     if (APlayerController* PC = GetOwningPlayer())
     {
         if (StartGameWidgetClass)

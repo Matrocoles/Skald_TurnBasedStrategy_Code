@@ -1,0 +1,50 @@
+{
+  "passed": false,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Execution budget exceeded",
+  "run_id": "NetworkMatch-goedwijl",
+  "runtime_seconds": 641.698750899639,
+  "budgets_seconds": {
+    "startup": 180,
+    "overall": 600,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 13848,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 20472,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "engine_root": "D:\\UE5.5.4",
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": "1600x900",
+  "capture_tactical": null,
+  "failure": "Required processes did not reach LobbyReady.",
+  "checkpoints": {
+    "LobbyReady": false,
+    "MatchIdentity": false,
+    "TerritoryIds": false,
+    "PlacementEnded": false,
+    "CampaignTurnsComplete": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

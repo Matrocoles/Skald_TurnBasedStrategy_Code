@@ -26,6 +26,20 @@ void ALobbyPlayerController::BeginPlay()
     }
 }
 
+void ALobbyPlayerController::ReceivedPlayer()
+{
+    Super::ReceivedPlayer();
+    if (HasActorBegunPlay() && !LobbySessionWidgetInstance && !LobbyWidgetInstance)
+        InitLobbyUI();
+}
+
+void ALobbyPlayerController::OnRep_PlayerState()
+{
+    Super::OnRep_PlayerState();
+    if (HasActorBegunPlay() && !LobbySessionWidgetInstance && !LobbyWidgetInstance)
+        InitLobbyUI();
+}
+
 void ALobbyPlayerController::InitLobbyUI()
 {
     ULocalPlayer* LocalPlayer = GetLocalPlayer();
@@ -35,7 +49,7 @@ void ALobbyPlayerController::InitLobbyUI()
     }
 
     USkaldGameInstance* GI = GetGameInstance<USkaldGameInstance>();
-    const bool bInMultiplayerLobby = GI && GI->bIsMultiplayer;
+    const bool bInMultiplayerLobby = GetNetMode() != NM_Standalone || (GI && GI->bIsMultiplayer);
 
     if (bInMultiplayerLobby)
     {

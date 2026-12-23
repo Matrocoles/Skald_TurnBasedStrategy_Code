@@ -2575,17 +2575,18 @@ void UBattleHUDWidget::ProcessNextDiceResolution() {
   SetAttackRollButtonVisibility(false);
   if (DiceBoardImage) DiceBoardImage->SetVisibility(ESlateVisibility::Collapsed);
   if (DiceResolutionPanel) DiceResolutionPanel->SetVisibility(ESlateVisibility::Collapsed);
-  if (GetOwningLocalPlayer()) {
-    if (!AttackFeedback) AttackFeedback = CreateWidget<UAttackFeedback>(GetOwningPlayer());
-    if (AttackFeedback) {
-      if (!AttackFeedback->IsInViewport()) AttackFeedback->AddToViewport(47);
-      const auto *Target = ActiveDiceResolution.Defender.Get();
-      AttackFeedback->Present(ActiveDiceResolution.Result,
-          Target ? Target->GetFighterId().ToString() : FString());
-    }
-  }
+  const auto *Target = ActiveDiceResolution.Defender.Get();
+  PresentAttackRecap(ActiveDiceResolution.Result, Target ? Target->GetFighterId().ToString() : FString());
   FeedbackIndex = 0;
   AdvanceAttackFeedback();
+}
+
+void UBattleHUDWidget::PresentAttackRecap(const FDiceRollResult &Result, const FString &TargetName) {
+  if (!GetOwningLocalPlayer()) return;
+  if (!AttackFeedback) AttackFeedback = CreateWidget<UAttackFeedback>(GetOwningPlayer());
+  if (!AttackFeedback) return;
+  if (!AttackFeedback->IsInViewport()) AttackFeedback->AddToViewport(47);
+  AttackFeedback->Present(Result, TargetName);
 }
 
 void UBattleHUDWidget::AdvanceAttackFeedback() {

@@ -1,0 +1,195 @@
+{
+  "passed": true,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-m7csn0i2",
+  "runtime_seconds": 1268.483146900311,
+  "budgets_seconds": {
+    "startup": 120,
+    "overall": 1800,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 15640,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 7452,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "engine_root": "D:\\UE5.5.4",
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": true,
+  "capture_council": null,
+  "capture_tactical": "1600x900",
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "RevoltScenarioComplete": true,
+    "NeutralScenarioComplete": true,
+    "ChainOrder": true,
+    "WarbandChainComplete": true
+  },
+  "observation": {
+    "tabletop": {
+      "batches": 28,
+      "opener": 257,
+      "reverse_choices": false
+    },
+    "revolts": {
+      "checks": 3,
+      "loyal": 1,
+      "rising": 2,
+      "matching_state": true,
+      "final": "Owner=257 Grant=6 Neutral=2 Territories=10:257:6:0:0:0:0:0,11:257:18:0:0:0:0:0,12:257:1:0:0:0:0:0,13:257:6:0:0:0:0:0,14:257:5:0:0:0:0:0,15:256:6:0:0:0:0:0,17:256:6:0:0:0:0:0,18:256:16:0:0:0:0:0,19:256:6:0:0:0:0:0,1:256:6:0:0:0:0:0,20:257:6:0:0:0:0:0,21:256:6:0:0:0:0:0,22:257:6:0:0:0:0:0,23:256:6:0:0:0:0:0,24:256:16:0:0:0:0:0,25:257:1:0:0:0:0:0,26:257:1:0:0:0:0:0,27:256:5:0:0:0:0:0,28:256:1:0:0:0:0:0,29:256:1:0:0:0:0:0,2:257:6:0:0:0:0:0,30:256:1:0:0:0:0:0,31:0:5:0:0:1:3:1,32:256:1:0:0:0:0:0,33:256:1:0:0:0:0:0,34:257:18:0:0:0:0:0,35:257:1:0:0:0:0:0,36:257:6:0:0:0:0:0,37:257:13:0:0:0:0:0,38:257:6:0:0:0:0:0,39:257:6:0:0:0:0:0,3:256:6:0:0:0:0:0,40:257:16:0:0:0:0:0,41:257:6:0:0:0:0:0,42:256:1:0:0:0:0:0,43:256:18:0:0:0:0:0,4:256:3:0:0:0:0:0,5:256:3:0:0:0:0:0,6:0:3:0:0:1:3:1,7:256:3:0:0:0:0:0,8:257:6:0:0:0:0:0,9:256:6:0:0:0:0:0",
+      "matching_rolls": 85
+    },
+    "chain": {
+      "order": "From=6 To=4 Sent=6 Held=1B5708124B6E13AB2E5A45A2ECD670E7 Army=8",
+      "fighters": 3,
+      "survivors": 4,
+      "final": "From=6 To=4 Source=4 Army=4 Turn=2 Captured=1",
+      "rolls": 18
+    },
+    "withdrawal": {
+      "exits": [
+        [
+          "1",
+          "2",
+          "2",
+          "6",
+          "6"
+        ],
+        [
+          "0",
+          "1",
+          "1",
+          "3",
+          "5"
+        ]
+      ],
+      "returned": "Id=A0C76DF249947B9FD150968127210D25 Site=6 Cost=2 HP=17 Max=17 First=0 Replacement=0 Withdrew=1 Kit=32",
+      "reports": 3,
+      "dead": 0,
+      "occupying": 4,
+      "refuge": 5,
+      "captured": true
+    },
+    "continuity": {
+      "rolls": [
+        39,
+        28
+      ],
+      "capital": {
+        "Site": 31,
+        "Before": 10,
+        "Sent": 5,
+        "AttackLeft": 5,
+        "DefenceLeft": 0,
+        "Owner": 0,
+        "Army": 5
+      },
+      "conquest": {
+        "Active": 257,
+        "Turn": 2,
+        "From": 34,
+        "Source": 6,
+        "To": 6,
+        "Owner": 257,
+        "Army": 8,
+        "Neutral": 0,
+        "Due": 3
+      }
+    },
+    "warband": {
+      "fighters": 6,
+      "points": 8,
+      "recovery": 2,
+      "rerolls": 1
+    },
+    "battle_fates": {
+      "battle_cards": [
+        [
+          "16",
+          "0"
+        ],
+        [
+          "16",
+          "0"
+        ],
+        [
+          "16",
+          "0"
+        ]
+      ],
+      "returns": [
+        [
+          "2",
+          "16",
+          "1"
+        ],
+        [
+          "2",
+          "16",
+          "1"
+        ],
+        [
+          "2",
+          "16",
+          "1"
+        ]
+      ]
+    },
+    "carrier": {
+      "carrier": [
+        6,
+        7,
+        32
+      ],
+      "capture": [
+        6,
+        257,
+        32
+      ]
+    },
+    "tactical_captures": [
+      "Client-Tactical-Inspection.png",
+      "Client-Tactical-WarbandsOrders.png",
+      "Client-Tactical-WarbandsRecovery.png",
+      "Client-Tactical-WarbandsReport.png",
+      "Client-Tactical-WithdrawalBriefing.png",
+      "Client-Tactical-WithdrawalEdge.png",
+      "Client-Tactical-WithdrawalResults.png",
+      "Host-Tactical-Inspection.png",
+      "Host-Tactical-Planning.png",
+      "Host-Tactical-WithdrawalBriefing.png",
+      "Host-Tactical-WithdrawalEdge.png",
+      "Host-Tactical-WithdrawalResults.png"
+    ],
+    "dice_captures": [
+      "Host-Dice-Initiative.png",
+      "Host-Dice-Attack.png",
+      "Client-Dice-Initiative.png",
+      "Client-Dice-Attack.png"
+    ]
+  },
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

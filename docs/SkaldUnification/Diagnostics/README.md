@@ -76,3 +76,7 @@ See [U02.7 validation](../U02-7-Validation.md). U027-prefixed JSON reports retai
 ## U02.7.1 evidence
 
 See [U02.7.1 validation](../U02-7-1-Validation.md). U0271-prefixed JSON and the targeted WithdrawalEvidence text retain builds, natural defeat and both completed conquest scenarios, identity/casualty/route evidence, isolated authority tests, wounded and returning-fleet restoration and fresh-match cleanup. Failed attempts remain included. The local Saved/Diagnostics directory retains raw logs and PNGs.
+
+## U02.7.2 evidence
+
+See [U02.7.2 validation](../U02-7-2-Validation.md). U0272-prefixed JSON reports retain automation, initial failed menu and fixture attempts, the completed illustrated campaign, natural battle/withdrawal chain, guest departure and remote recap smoke results. Full logs, screenshots, artwork and saves remain local under their respective project directories.

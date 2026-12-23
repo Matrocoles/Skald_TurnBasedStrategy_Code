@@ -470,6 +470,12 @@ def main():
     parser.add_argument("--five-battles", action="store_true",
                         help="Stop at five certified tactical battles instead of requiring terminal victory.")
     parser.add_argument("--build", action="store_true")
+    parser.add_argument("--menu-flow", action="store_true",
+                        help="Host and join using the actual main menu and lobby widgets.")
+    parser.add_argument("--menu-departure", action="store_true",
+                        help="Leave the guest lobby through its button, then rejoin the same host.")
+    parser.add_argument("--dice-resolution", choices=("1600x900", "2560x1080"), default="1600x900",
+                        help="Rendered size for a dice-only capture scenario.")
     parser.add_argument("--rules-only", action="store_true",
                         help="Run the isolated Skald automation fixtures without launching a network match.")
     parser.add_argument("--retreat-only", action="store_true",
@@ -516,6 +522,8 @@ def main():
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
     args = parser.parse_args()
+    if args.menu_departure and not args.menu_flow:
+        parser.error("--menu-departure requires --menu-flow")
     if args.withdrawal and not args.warband_chain:
         parser.error("--withdrawal requires --warband-chain")
     if args.warband_chain and not (args.tabletop and args.natural_revolts and args.tactical_artifacts) or args.warband_chain and args.maritime:
@@ -554,8 +562,8 @@ def main():
         parser.error("--tabletop requires a network editor scenario")
     if args.capture_overview and (not args.placement_only or args.rules_only or args.package_exe):
         parser.error("--capture-overview requires --placement-only.")
-    if args.capture_dice and (not args.observe_sync or args.capture_overview or args.rules_only or args.package_exe):
-        parser.error("--capture-dice requires --observe-sync.")
+    if args.capture_dice and (not (args.observe_sync or args.natural_revolts) or args.capture_overview or args.rules_only or args.package_exe):
+        parser.error("--capture-dice requires --observe-sync or --natural-revolts.")
     args.complete |= args.five_battles
     args.timeout = args.timeout if args.timeout is not None else (2400 if args.complete or args.natural_revolts else 150)
     if min(args.timeout, args.startup_timeout, args.idle_timeout, args.package_cycles) <= 0:
@@ -664,7 +672,7 @@ def main():
         def launch(role, url):
             log = report_dir / f"{role}.log"
             rendered = args.capture_overview or args.capture_dice or args.capture_council or args.capture_tactical
-            width, height = (args.capture_tactical or args.capture_council or "1600x900").split("x")
+            width, height = (args.capture_tactical or args.capture_council or args.dice_resolution).split("x")
             rendering = (["-dx12", "-RenderOffscreen", "-windowed", f"-ResX={width}", f"-ResY={height}"]
                          if rendered else ["-NullRHI"])
             if args.capture_council:
@@ -675,9 +683,15 @@ def main():
             if args.capture_overview:
                 rendering.append(f"-SkaldOverviewCapture={report_dir / (role + '-Overview.png')}")
             if args.capture_dice:
+                if "-ForceRes" not in rendering:
+                    rendering.append("-ForceRes")
                 rendering.append(f"-SkaldDiceCapture={report_dir / (role + '-Dice')}")
+                if not args.revolts:
+                    rendering.append("-ExecCmds=ShowFlag.AmbientCubemap 0")
             process = subprocess.Popen(
                 [str(editor), str(project), url, "-game", *rendering, *([] if args.sound else ["-nosound"]),
+                 *([f"-SkaldMenuAddress=127.0.0.1:{port}"] if args.menu_flow else []),
+                 *(["-SkaldMenuDeparture"] if args.menu_departure else []),
                  # Keep existing fixed-budget round-two fixtures deterministic.
                  f"-SkaldTestFate={int(os.environ.get('SKALD_TEST_FATE', '30'))}",
                  *([f"-SkaldTestNextFate={4 if int(os.environ.get('SKALD_TEST_FATE', '30')) == 30 else 30}"] if args.campaign_turns and int(os.environ.get('SKALD_TEST_FATE', '30')) else []),
@@ -712,11 +726,15 @@ def main():
             processes.append(process)
             return log
 
-        host_log = launch("Host", "/Game/Blueprints/Maps/Skald_Lobby?listen")
+        lobby_map = "/Game/Blueprints/Maps/Skald_Lobby"
+        host_log = launch("Host", lobby_map if args.menu_flow else lobby_map + "?listen")
         wait_for(processes, time.monotonic() + args.startup_timeout, "Listen server startup timed out.",
                  lambda: find_marker(host_log, rf"GameNetDriver.*listening on port {port}\b"))
         startup = False
-        client_log = launch("Client", f"127.0.0.1:{port}")
+        if args.menu_flow:
+            wait_for(processes, time.monotonic() + args.startup_timeout, "Host menu configuration timed out.",
+                     lambda: find_marker(host_log, r"\[NetworkMatch\] MenuConfigured"))
+        client_log = launch("Client", lobby_map if args.menu_flow else f"127.0.0.1:{port}")
         deadline = time.monotonic() + args.timeout
         natural_markers = {path: MatchMarkers(path) for path in (host_log, client_log)} if args.natural_revolts else {}
 
@@ -1038,6 +1056,11 @@ def main():
             observation["campaign_turns"] = {"turn_order": expected_turns, "rounds_completed": 2, "legal_fortifications_per_seat": 4 if args.engineering else 3, "locked_arrival_rejected": True, "fourth_action_rejected": True, "out_of_turn_rejected": True, "invalid_amount_rejected": True, "disconnected_route_probes": disconnected_probes, "grants": grants, "final_armies": armies, "final_state": finals[0]}
             observation["fate"] = {"round_one": 0, "round_two": next(iter(fate_cards))}
             print("Verified both campaign rounds, fortification limits and final public state.", flush=True)
+        if args.menu_departure:
+            for marker in ("GuestLobbyLeaveClicked", "GuestLobbyReturned"):
+                if not find_marker(client_log, rf"\[NetworkMatch\] {marker}"):
+                    raise RuntimeError(f"Guest lobby departure did not demonstrate {marker}")
+            observation["guest_lobby_departure"] = "Guest left, returned locally and rejoined surviving host"
         if args.capture_dice:
             captures = [report_dir / f"{role}-Dice-{kind}.png" for role in ("Host", "Client") for kind in ("Initiative", "Attack")]
             missing = [path.name for path in captures if not path.is_file()]

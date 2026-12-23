@@ -2715,12 +2715,30 @@ void ASkaldPlayerController::PlayerTick(float DeltaTime) {
       bBattleHUDReadyToShow || bBattleHUDVisible ||
       (FighterSelectionWidget && FighterSelectionWidget->IsInViewport()) ||
       (BattleHudWidget && BattleHudWidget->IsInViewport());
-  const ASkald_PlayerCharacter* CameraPawn =
+  ASkald_PlayerCharacter* CameraPawn =
       Cast<ASkald_PlayerCharacter>(GetPawn());
+  if (!CameraPawn) CameraPawn = Cast<ASkald_PlayerCharacter>(GetViewTarget());
   if (bTickBattleContext &&
       (!CameraPawn || !CameraPawn->IsBattleCameraActive() ||
        IsMoveInputIgnored() || IsLookInputIgnored())) {
     ApplyBattleInteractionInputState(TEXT("PlayerTickBattleCameraKeepAlive"));
+  }
+  if (!bTickBattleContext) {
+    bInitialBattleCameraFocused = false;
+  } else if (!bInitialBattleCameraFocused && bBattleHUDVisible && CameraPawn &&
+             CameraPawn->IsBattleCameraActive()) {
+    // A waiting remote commander may not receive a local activation callback
+    // until the opponent has acted. Establish an initial tactical view once.
+    AFighterPawn* Focus = nullptr;
+    for (TActorIterator<AFighterPawn> It(GetWorld()); It; ++It) {
+      if (!It->IsAlive() || !It->BattleSlot) continue;
+      if (!Focus) Focus = *It;
+      if (It->IsCurrentlyActive()) { Focus = *It; break; }
+    }
+    if (Focus) {
+      CameraPawn->FocusCameraOnActor(Focus);
+      bInitialBattleCameraFocused = true;
+    }
   }
 
   UpdateCursorFX();
@@ -3634,6 +3652,7 @@ void ASkaldPlayerController::HandleActiveFighterChanged(
     if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
       if (bIsBattleMap && bHasValidNewFighter && bActiveFighterChanged) {
         CameraPawn->FocusCameraOnActor(NewFighter);
+        bInitialBattleCameraFocused = CameraPawn->IsBattleCameraActive();
       } else if (bHadActiveFighter && bActiveFighterChanged) {
         CameraPawn->ClearCameraFocus();
       }
@@ -3887,6 +3906,7 @@ void ASkaldPlayerController::HandleLockedInEntrySelected(AFighterPawn *Fighter) 
     if (Fighter->IsAlive()) {
       if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
         CameraPawn->FocusCameraOnActor(Fighter);
+        bInitialBattleCameraFocused = CameraPawn->IsBattleCameraActive();
       }
     }
   }
@@ -3922,6 +3942,7 @@ void ASkaldPlayerController::HandleEnemyLockedInEntrySelected(
     if (Fighter->IsAlive()) {
       if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
         CameraPawn->FocusCameraOnActor(Fighter);
+        bInitialBattleCameraFocused = CameraPawn->IsBattleCameraActive();
       }
     }
   }
@@ -5905,6 +5926,18 @@ void ASkaldPlayerController::ClientCouncilRoll_Implementation(const FString& Hea
   if (IsLocalController() && MainHUD) MainHUD->QueueCouncilRoll(Heading,Detail,RollPairs,Discovery);
 }
 
+void ASkaldPlayerController::ClientAttackRecap_Implementation(const FString& BattleToken,
+    const FString& TargetName, const FDiceRollResult& Result) {
+  const auto* Game = GetGameInstance<USkaldGameInstance>();
+  if (!IsLocalController() || HasAuthority() || !Game || !Game->bIsInBattleMap ||
+      BattleToken.IsEmpty() || Game->GetTravelSessionToken() != BattleToken || !BattleHUD) return;
+  // The remote recap is entirely passive. The authoritative battle manager
+  // retains its existing attack completion and per-die gameplay callbacks.
+  BattleHUD->PresentAttackRecap(Result, TargetName);
+  UE_LOG(LogSkald, Verbose, TEXT("[AttackRecap] Battle=%s Target=%s Dice=%d Hits=%d Critical=%d Damage=%d"),
+      *BattleToken, *TargetName, Result.DiceOutcomes.Num(), Result.HitCount, Result.CriticalHitCount, Result.TotalDamage);
+}
+
 void ASkaldPlayerController::ClientEngineeringMessage_Implementation(const FString &Message) {
   if (IsLocalController() && MainHUD) MainHUD->ShowStatusMessage(FText::FromString(Message), 4.f);
 }
@@ -6771,12 +6804,14 @@ void ASkaldPlayerController::UpdateBattleCameraMode() {
 
   if (!bBattleCameraContext) {
     CameraPawn->ClearCameraFocus();
+    bInitialBattleCameraFocused = false;
     return;
   }
 
   // A routine HUD refresh must not undo free pan or enemy inspection.
   if (bEnteringBattle && LockedActiveFighter && LockedActiveFighter->IsAlive()) {
     CameraPawn->FocusCameraOnActor(LockedActiveFighter.Get());
+    bInitialBattleCameraFocused = true;
   }
 }
 

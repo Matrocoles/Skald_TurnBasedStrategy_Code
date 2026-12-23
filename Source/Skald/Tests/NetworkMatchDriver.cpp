@@ -60,7 +60,9 @@
 #include "GameFramework/SpringArmComponent.h"
 #include "GameFramework/PlayerInput.h"
 #include "LobbyMenuWidget.h"
+#include "LobbySessionWidget.h"
 #include "StartGameWidget.h"
+#include "UI/TitleScreenWidget.h"
 #include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
 #include "Components/SpinBox.h"
@@ -94,10 +96,18 @@ struct FNetworkMatchDriver
     bool bArtifactCouncilReady = false;
     bool bWarbandEndTurnValidated = false, bWarbandEndPhaseSent = false, bWarbandEndTurnSent = false;
     TStrongObjectPtr<USkaldSaveGame> ArtifactExpectedSave;
+    int32 ArtifactFixtureTurn = 0;
     int32 WorksStep = 0;
     int32 WorksFrom = 0, WorksTo = 0, WorksOther = 0;
     int32 WorksStart = 0, WorksEnd = 0, WorksResources = 0;
     FString CouncilCapturePrefix;
+    int32 DispatchDismissals = 0;
+    FString MenuAddress;
+    int32 MenuStep = 0;
+    int32 MenuConfigStep = 0;
+    bool bMenuDeparture = false;
+    bool bLeftMenuLobby = false;
+    bool bReturnedMenuLobby = false;
     int32 CouncilCaptureStep = 0, BaggageCaptureStep = 0, VoyageCaptureStep = 0;
     TSet<FString> CouncilShots;
     bool bRevoltScenario = false;
@@ -187,6 +197,8 @@ struct FNetworkMatchDriver
     int32 LastChoice = 0;
     double NextRevoltInput = 0.0;
     int32 LastBatchReserve = INDEX_NONE;
+    double LastBatchRequestAt = 0.0;
+    int32 BatchAttempts = 0;
     int32 LastGrant = INDEX_NONE;
     int32 LastGrantTurn = INDEX_NONE;
     double NextGrantAttempt = 0;
@@ -260,6 +272,29 @@ struct FNetworkMatchDriver
             {
                 continue;
             }
+            if (auto* Player = Cast<ASkaldPlayerController>(PC)) {
+                if (auto* HUD = Player->GetHUDWidget(); HUD && HUD->DispatchBlocks()) {
+                    // Discovery cards are deliberately persistent. Wait for the actual
+                    // Close control, then dismiss through its normal widget delegate.
+                    TArray<UWidget*> Widgets;
+                    HUD->WidgetTree->GetAllWidgets(Widgets);
+                    for (UWidget* Widget : Widgets) {
+                        auto* Button = Cast<USkaldCouncilButton>(Widget);
+                        if (!Button || Button->Command != -201 || !Button->GetIsEnabled()) continue;
+                        bool bVisible = true;
+                        for (UWidget* Parent = Button; Parent; Parent = Parent->GetParent()) {
+                            if (!Parent->IsVisible()) { bVisible = false; break; }
+                        }
+                        if (!bVisible) continue;
+                        if (!CouncilCapturePrefix.IsEmpty() && !CouncilScreenshot(*FString::Printf(TEXT("Dispatch-%d"), DispatchDismissals))) return true;
+                        Button->OnClicked.Broadcast();
+                        ++DispatchDismissals;
+                        UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] DispatchDismissed Count=%d"), DispatchDismissals);
+                        break;
+                    }
+                    return true;
+                }
+            }
             if (!ArtifactStandaloneMode.IsEmpty()) {
                 if (ArtifactStandaloneMode == TEXT("AtlasRestart")) TickAtlasRestart(*World,*PC);
                 else TickArtifactStandalone(*World, *PC);
@@ -314,10 +349,9 @@ struct FNetworkMatchDriver
                     }
                     const bool bLive = CastChecked<UPhysicalDiceView>(View)->IsLivePresentation();
                     const auto* Game = World->GetGameInstance<USkaldGameInstance>();
-                    const FString Kind = HeadingText.StartsWith(TEXT("TURN ORDER")) ? TEXT("Strategic") :
+                    const FString Kind = !Game || !Game->bIsInBattleMap ? TEXT("Strategic") :
                         HeadingText.StartsWith(TEXT("INITIATIVE")) || HeadingText.StartsWith(TEXT("TIE"))
-                        ? (Game && Game->bIsInBattleMap ? TEXT("Initiative") : TEXT("Strategic"))
-                        : TEXT("Attack");
+                        ? TEXT("Initiative") : TEXT("Attack");
                     const double Now = FPlatformTime::Seconds();
                     const double& FirstSeen = DiceCaptureObservedAt.FindOrAdd(Kind, Now);
                     if (bLive && Kind != TEXT("Initiative") && Now - FirstSeen < .5) continue;
@@ -336,6 +370,10 @@ struct FNetworkMatchDriver
             {
                 auto CaptureVisible = [&](UClass* Class, const FString& Kind) {
                     if (RequestedDiceCaptures.Contains(Kind) || FScreenshotRequest::IsScreenshotRequested()) return;
+                    if (Class == UAttackFeedback::StaticClass()) {
+                        const auto* BattlePC = Cast<ASkaldPlayerController>(PC);
+                        if (BattlePC && BattlePC->IsRollOnScreen()) return;
+                    }
                     TArray<UUserWidget*> Widgets;
                     UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PC, Widgets, Class, true);
                     for (UUserWidget* Widget : Widgets) {
@@ -347,6 +385,28 @@ struct FNetworkMatchDriver
                 };
                 CaptureVisible(UPrepareForBattleWidget::StaticClass(), TEXT("Preparation"));
                 CaptureVisible(UAttackFeedback::StaticClass(), TEXT("Feedback"));
+                if (!FScreenshotRequest::IsScreenshotRequested()) {
+                    const auto* BattlePC = Cast<ASkaldPlayerController>(PC);
+                    if (BattlePC && !BattlePC->IsRollOnScreen()) {
+                        TArray<UUserWidget*> Feedback;
+                        UWidgetBlueprintLibrary::GetAllWidgetsOfClass(PC, Feedback, UAttackFeedback::StaticClass(), true);
+                        for (auto* View : Feedback) {
+                            if (!View || !View->IsVisible() || !View->WidgetTree) continue;
+                            TArray<UWidget*> Widgets;
+                            View->WidgetTree->GetAllWidgets(Widgets);
+                            for (auto* Widget : Widgets) if (auto* Label = Cast<UTextBlock>(Widget)) {
+                                const FString Caption = Label->GetText().ToString();
+                                const FString Kind = Caption.StartsWith(TEXT("CRITICAL HIT")) ? TEXT("Critical") :
+                                    Caption.StartsWith(TEXT("HIT")) ? TEXT("Hit") : Caption == TEXT("MISS") ? TEXT("Miss") : TEXT("");
+                                if (Kind.IsEmpty() || RequestedDiceCaptures.Contains(Kind)) continue;
+                                RequestedDiceCaptures.Add(Kind);
+                                FScreenshotRequest::RequestScreenshot(DiceCapturePrefix + TEXT("-") + Kind + TEXT(".png"), true, false);
+                                break;
+                            }
+                            if (FScreenshotRequest::IsScreenshotRequested()) break;
+                        }
+                    }
+                }
             }
             if ((bComplete || (bHost && !DisconnectAt.IsEmpty())) &&
                 UGameplayStatics::GetCurrentLevelName(World, true) == TEXT("EndScreen"))
@@ -403,12 +463,120 @@ struct FNetworkMatchDriver
         {
             return;
         }
+        if (!MenuAddress.IsEmpty() && PC.GetNetMode() == NM_Standalone) {
+            if (bLeftMenuLobby && !bReturnedMenuLobby) {
+                bReturnedMenuLobby = true;
+                MenuStep = 0;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] GuestLobbyReturned"));
+            }
+            TArray<UUserWidget*> Widgets;
+            UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC, Widgets, UTitleScreenWidget::StaticClass(), true);
+            for (auto* Widget : Widgets) if (Widget->IsInViewport()) {
+                CastChecked<UTitleScreenWidget>(Widget)->NativeOnKeyDown(FGeometry(), FKeyEvent());
+                return;
+            }
+            if (MenuStep == 0) {
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC, Widgets, ULobbyMenuWidget::StaticClass(), true);
+                for (auto* Widget : Widgets) if (auto* Menu = Cast<ULobbyMenuWidget>(Widget); Menu && Menu->StartButton && Menu->IsVisible()) {
+                    Menu->StartButton->OnClicked.Broadcast(); ++MenuStep; return;
+                }
+            }
+            UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC, Widgets, UStartGameWidget::StaticClass(), true);
+            for (auto* Widget : Widgets) if (auto* Menu = Cast<UStartGameWidget>(Widget); Menu && Menu->IsInViewport()) {
+                if (MenuStep == 1 && Menu->MultiplayerButton) {
+                    Menu->MultiplayerButton->OnClicked.Broadcast(); ++MenuStep; return;
+                }
+                if (MenuStep == 2 && !CouncilCapturePrefix.IsEmpty() && !CouncilScreenshot(TEXT("NetworkMenu"))) return;
+                if (MenuStep == 2 && !bHost && Menu->JoinAddressBox && Menu->JoinButton) {
+                    Menu->JoinAddressBox->SetText(FText::FromString(TEXT("invalid?host")));
+                    Menu->JoinButton->OnClicked.Broadcast(); ++MenuStep; return;
+                }
+                if (MenuStep == 3 && !bHost && Menu->JoinAddressBox && Menu->JoinButton) {
+                    if (!Menu->NetworkHint.IsValid() || !Menu->NetworkHint->GetText().ToString().Contains(TEXT("IPv4"))) return;
+                    if (!CouncilCapturePrefix.IsEmpty() && !CouncilScreenshot(TEXT("InvalidAddress"))) return;
+                    ++MenuStep;
+                    Menu->JoinAddressBox->SetText(FText::FromString(MenuAddress));
+                    Menu->JoinButton->OnClicked.Broadcast();
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] JoinMenuSubmitted"));
+                    return;
+                }
+                if (MenuStep == 2 && bHost && Menu->HostButton) {
+                    ++MenuStep; Menu->HostButton->OnClicked.Broadcast(); return;
+                }
+            }
+            return;
+        }
         const FLobbyPlayerSlot* Slot = State->GetSlot(State->FindSlotIndexForPlayer(Player->GetPlayerId()));
         if (!Slot)
         {
             return;
         }
         const ESkaldFaction Faction = bHost ? ESkaldFaction::Human : ESkaldFaction::Orc;
+        if (!MenuAddress.IsEmpty()) {
+            TArray<UUserWidget*> Views;
+            UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC, Views, ULobbySessionWidget::StaticClass(), true);
+            if (Views.IsEmpty() || !Views[0]->WidgetTree) return;
+            if (!CouncilCapturePrefix.IsEmpty() && !CouncilScreenshot(TEXT("LobbyArrival"))) return;
+            TArray<UWidget*> Widgets;
+            Views[0]->WidgetTree->GetAllWidgets(Widgets);
+            TArray<USpinBox*> Counts;
+            UComboBoxString* Factions = nullptr;
+            UEditableTextBox* Name = nullptr;
+            UButton* Ready = nullptr;
+            UButton* Launch = nullptr;
+            UButton* Leave = nullptr;
+            for (auto* Widget : Widgets) {
+                if (auto* Count = Cast<USpinBox>(Widget)) Counts.Add(Count);
+                if (!Widget->IsVisible() || !Widget->GetIsEnabled()) continue;
+                if (auto* Combo = Cast<UComboBoxString>(Widget)) Factions = Combo;
+                if (auto* Edit = Cast<UEditableTextBox>(Widget)) Name = Edit;
+                if (auto* Button = Cast<UButton>(Widget)) if (auto* Caption = Cast<UTextBlock>(Button->GetContent())) {
+                    if (Caption->GetText().ToString() == TEXT("Lock In")) Ready = Button;
+                    if (Caption->GetText().ToString().Contains(TEXT("Launch"))) Launch = Button;
+                    if (Caption->GetText().ToString() == TEXT("Leave lobby")) Leave = Button;
+                }
+            }
+            if (!bHost && bMenuDeparture && !bLeftMenuLobby && Leave) {
+                bLeftMenuLobby = true;
+                Leave->OnClicked.Broadcast();
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] GuestLobbyLeaveClicked"));
+                return;
+            }
+            if (bHost && MenuConfigStep < 5) {
+                if (Counts.Num() != 2) return;
+                auto Change = [](USpinBox* Box, float Value) { Box->OnValueCommitted.Broadcast(Value,ETextCommit::OnEnter); };
+                if (MenuConfigStep == 0 && State->TotalSlots == 2) { Change(Counts[0],4); ++MenuConfigStep; }
+                else if (MenuConfigStep == 1 && State->TotalSlots == 4) { Change(Counts[1],2); ++MenuConfigStep; }
+                else if (MenuConfigStep == 2 && State->ReservedAISlots == 2) {
+                    if (!CouncilCapturePrefix.IsEmpty() && !CouncilScreenshot(TEXT("LobbyAI"))) return;
+                    Change(Counts[1],0); ++MenuConfigStep;
+                } else if (MenuConfigStep == 3 && State->ReservedAISlots == 0) { Change(Counts[0],2); ++MenuConfigStep; }
+                else if (MenuConfigStep == 4 && State->TotalSlots == 2) {
+                    ++MenuConfigStep; UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] MenuConfigured"));
+                }
+                return;
+            }
+            if (!bConfiguredLobby && Factions && Name) {
+                Name->SetText(FText::FromString(bHost ? TEXT("Loopback Host") : TEXT("Loopback Client")));
+                Name->OnTextCommitted.Broadcast(Name->GetText(), ETextCommit::OnEnter);
+                Factions->SetSelectedOption(StaticEnum<ESkaldFaction>()->GetNameStringByValue(int64(Faction)));
+                bConfiguredLobby = true;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] LobbyJoined PlayerId=%d"), Player->GetPlayerId());
+                return;
+            }
+            if (Slot->Faction == Faction && !Slot->bIsReady && Ready) {
+                if (!CouncilCapturePrefix.IsEmpty() && !CouncilScreenshot(TEXT("LobbySelection"))) return;
+                Ready->OnClicked.Broadcast(); return;
+            }
+            if (State->AreAllSlotsReady() && !bLaunchRequested) {
+                if (!CouncilCapturePrefix.IsEmpty() && !CouncilScreenshot(TEXT("LobbyReady"))) return;
+                if (bHost && !Launch) return;
+                bLaunchRequested = true;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] LobbyReady"));
+                if (bHost) Launch->OnClicked.Broadcast();
+            }
+            return;
+        }
         if (!bConfiguredLobby)
         {
             PC.RequestDisplayNameUpdate(bHost ? TEXT("Loopback Host") : TEXT("Loopback Client"));
@@ -1302,8 +1470,14 @@ struct FNetworkMatchDriver
         for (UWidget* Widget : Widgets)
         {
             auto* Button = Cast<USkaldCouncilButton>(Widget);
-            auto* Text = Button ? Cast<UTextBlock>(Button->GetContent()) : nullptr;
-            if (!Text || !Button->GetIsEnabled() || !Text->GetText().ToString().StartsWith(Prefix)) continue;
+            if (!Button || !Button->GetIsEnabled()) continue;
+            auto* Text = Cast<UTextBlock>(Button->GetContent());
+            if (!Text) if (auto* Row = Cast<UHorizontalBox>(Button->GetContent())) {
+                for (auto* Child : Row->GetAllChildren()) {
+                    if (auto* Caption = Cast<UTextBlock>(Child)) { Text = Caption; break; }
+                }
+            }
+            if (!Text || !Text->GetText().ToString().StartsWith(Prefix)) continue;
             bool Visible = true;
             for (UWidget* Parent = Button; Parent; Parent = Parent->GetParent()) {
                 if (!Parent->IsVisible()) { Visible = false; break; }
@@ -1367,9 +1541,14 @@ struct FNetworkMatchDriver
             }
             TArray<UUserWidget*> Widgets;
             if (RestartMenuStep == 0) {
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&Local, Widgets, UTitleScreenWidget::StaticClass(), true);
+                for (auto* Widget : Widgets) if (Widget->IsInViewport()) {
+                    CastChecked<UTitleScreenWidget>(Widget)->NativeOnKeyDown(FGeometry(), FKeyEvent());
+                    return;
+                }
                 UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&Local,Widgets,ULobbyMenuWidget::StaticClass(),true);
                 for (auto* Widget : Widgets) if (auto* Menu = Cast<ULobbyMenuWidget>(Widget))
-                    if (Menu->IsInViewport() && Menu->StartButton && Menu->StartButton->IsVisible()) { Menu->StartButton->OnClicked.Broadcast(); ++RestartMenuStep; break; }
+                    if (Menu->IsInViewport() && Menu->IsVisible() && Menu->StartButton && Menu->StartButton->IsVisible()) { Menu->StartButton->OnClicked.Broadcast(); ++RestartMenuStep; break; }
                 return;
             }
             UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&Local,Widgets,UStartGameWidget::StaticClass(),true);
@@ -1493,6 +1672,7 @@ struct FNetworkMatchDriver
             const int32 Owner = Save->GameFlow.TurnOrder[Save->GameFlow.ActiveTurnIndex].PlayerId;
             auto* Seat = Save->Players.FindByPredicate([Owner](const FPlayerSaveStruct& P) { return P.PlayerID == Owner; });
             if (!Seat) return;
+            ArtifactFixtureTurn = Seat->Campaign.Turn;
             if (bReturnFleetSave) {
                 // A controlled saved return-state fixture. This exercises cold
                 // restoration, independently of the live ocean battle outcome.
@@ -1831,7 +2011,7 @@ struct FNetworkMatchDriver
             auto* Capital = Map->GetTerritoryById(ArtifactTo);
             if (!Capital || Capital->OwningPlayer != Seat || (!bRestore && !bOffering && (!Field || Field->OwningPlayer != Seat))) continue;
             if (bRestore) {
-                if (Turns->GetCurrentPhase() != ETurnPhase::EndActions || Seat->Campaign.Turn != 3 ||
+                if (Turns->GetCurrentPhase() != ETurnPhase::EndActions || Seat->Campaign.Turn != ArtifactFixtureTurn ||
                     Seat->Campaign.EndActions.Num() != 1 || Capital->ArmyUnits != ArtifactBeforeTo ||
                     !(Capital->Relics.Held & ArtifactMask) ||
                     !(SkaldRelics::Locked(Seat->Campaign.EndActions) & ArtifactMask)) return;
@@ -1862,7 +2042,7 @@ struct FNetworkMatchDriver
                 } else if (ArtifactStandaloneStep == 1 && CouncilScreenshot(TEXT("OfferingSelected")) && ClickCouncil(*HUD, TEXT("Surrender selected"))) ++ArtifactStandaloneStep;
                 return;
             }
-            if (Turns->GetCurrentPhase() != ETurnPhase::EndActions || Seat->Campaign.Turn != 3) return;
+            if (Turns->GetCurrentPhase() != ETurnPhase::EndActions || Seat->Campaign.Turn != ArtifactFixtureTurn) return;
             if (ArtifactStandaloneStep == 0) {
                 // Confirm the restored HUD can inspect this specific holding before moving.
                 if (!bArtifactCouncilReady) {
@@ -2057,7 +2237,9 @@ struct FNetworkMatchDriver
             }
             break;
         case 6:
-            if (Now >= AtlasUIAt && !Map.GetLocalSelection()) {
+            // A visual-only foreign inspection need not change the replicated
+            // map's selection pointer. Verify the next visible card in case 7.
+            if (Now >= AtlasUIAt) {
                 Pawn->SetActorLocation(AtlasCameraLocation);
                 if (ClickToken(Bridge)) { AtlasUIAt=Now+1.; ++AtlasUIStep; }
             }
@@ -2345,7 +2527,6 @@ struct FNetworkMatchDriver
                     for (auto& Participant : Save->GameFlow.TurnOrder) Participant.bIsAI = Participant.PlayerId != HumanId;
                     for (auto& Seat : Save->Players) {
                         Seat.Campaign.EndActions.Reset();
-                        Seat.Campaign.Turn = 3;
                     }
                     FText Error;
                     if (!USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save, Error) ||
@@ -3353,7 +3534,10 @@ struct FNetworkMatchDriver
             if (Player->Campaign.Version == 1 && !bFinishedPlacement)
             {
                 if (!Player->bTabletopSetup || Turns->GetCurrentPhase() != ETurnPhase::ArmyPlacement ||
-                    Player->DeployableUnits <= 0 || Player->DeployableUnits == LastBatchReserve) return;
+                    Player->DeployableUnits <= 0) return;
+                const double Now = FPlatformTime::Seconds();
+                if (Player->DeployableUnits == LastBatchReserve &&
+                    (Now - LastBatchRequestAt < 2.0 || BatchAttempts >= 3)) return;
                 TArray<int32> Ids;
                 ATerritory* Rally = nullptr;
                 int32 Owned = 0;
@@ -3398,7 +3582,11 @@ struct FNetworkMatchDriver
                     return;
                 }
                 DeploymentTerritoryId = Rally->TerritoryID;
+                if (LastBatchReserve != Player->DeployableUnits) BatchAttempts = 0;
+                else UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] PlacementRetry Reserve=%d Attempt=%d"), LastBatchReserve, BatchAttempts+1);
                 LastBatchReserve = Player->DeployableUnits;
+                LastBatchRequestAt = Now;
+                ++BatchAttempts;
                 const int32 BatchAmount = SkaldTotalWar::BatchLimit(LastBatchReserve);
                 ExpectedGarrison = Rally->ArmyUnits + BatchAmount;
                 // Leave the first manual order intact, then opt into all remaining alternating batches.
@@ -3827,6 +4015,8 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     }
     TSharedRef<FNetworkMatchDriver> Driver = MakeShared<FNetworkMatchDriver>();
     Driver->bHost = Role == TEXT("Host");
+    FParse::Value(FCommandLine::Get(), TEXT("SkaldMenuAddress="), Driver->MenuAddress);
+    Driver->bMenuDeparture = FParse::Param(FCommandLine::Get(), TEXT("SkaldMenuDeparture"));
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));
     Driver->bEngineeringRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldEngineeringRun"));
     Driver->bTacticalArtifacts = FParse::Param(FCommandLine::Get(), TEXT("SkaldTacticalArtifacts"));

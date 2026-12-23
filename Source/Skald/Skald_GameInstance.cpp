@@ -1437,7 +1437,9 @@ void USkaldGameInstance::EndMultiplayerSession(bool bHostInitiated,
       UGameplayStatics::GetCurrentLevelName(World, /*bRemovePrefix=*/true);
   const bool bAlreadyInLobby = CurrentLevelName.Equals(TEXT("Skald_Lobby"));
 
-  if (!bAlreadyInLobby) {
+  // Explicitly leaving a network lobby must actually disconnect and load the
+  // local menu, even though the network map has the same asset name.
+  if (!bAlreadyInLobby || (ReasonString == TEXT("LeaveLobby") && NetMode != NM_Standalone)) {
     const FName LobbyMap(TEXT("/Game/Blueprints/Maps/Skald_Lobby"));
     UGameplayStatics::OpenLevel(World, LobbyMap);
   }

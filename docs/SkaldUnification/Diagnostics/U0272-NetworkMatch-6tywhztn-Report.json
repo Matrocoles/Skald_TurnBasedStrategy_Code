@@ -1,0 +1,126 @@
+{
+  "passed": true,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Passed",
+  "run_id": "NetworkMatch-6tywhztn",
+  "runtime_seconds": 105.15712350001559,
+  "budgets_seconds": {
+    "startup": 120,
+    "overall": 240,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 10584,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 12472,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    }
+  ],
+  "engine_root": "D:\\UE5.5.4",
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": false,
+  "capture_council": "2560x1080",
+  "capture_tactical": null,
+  "failure": null,
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "CampaignTurnsComplete": true
+  },
+  "observation": {
+    "tabletop": {
+      "batches": 28,
+      "opener": 258,
+      "reverse_choices": true
+    },
+    "artifacts": [
+      "257:1:2:2:1:0",
+      "258:8:1:2:1:0"
+    ],
+    "council_captures": [
+      "Host-Council-Reliquary.png",
+      "Host-Council-SearchMiss.png",
+      "Host-Council-ReliquaryFound.png",
+      "Host-Council-FateReveal.png",
+      "Host-Council-FateChronicle.png",
+      "Host-Council-FateEarlier.png",
+      "Host-Council-FateLater.png",
+      "Client-Council-Reliquary.png",
+      "Client-Council-SearchMiss.png",
+      "Client-Council-ReliquaryFound.png",
+      "Client-Council-FateReveal.png",
+      "Client-Council-FateChronicle.png",
+      "Client-Council-FateEarlier.png",
+      "Client-Council-FateLater.png"
+    ],
+    "campaign_turns": {
+      "turn_order": [
+        [
+          258,
+          1
+        ],
+        [
+          257,
+          1
+        ],
+        [
+          258,
+          2
+        ],
+        [
+          257,
+          2
+        ],
+        [
+          258,
+          3
+        ]
+      ],
+      "rounds_completed": 2,
+      "legal_fortifications_per_seat": 3,
+      "locked_arrival_rejected": true,
+      "fourth_action_rejected": true,
+      "out_of_turn_rejected": true,
+      "invalid_amount_rejected": true,
+      "disconnected_route_probes": 2,
+      "grants": {
+        "257": [
+          7,
+          7
+        ],
+        "258": [
+          7,
+          7
+        ]
+      },
+      "final_armies": {
+        "257": 134,
+        "258": 134
+      },
+      "final_state": "Active=258 Turn=5 Order=258,257 Players=257:0:0:0:1,258:0:9:0:2 Territories=10:258:1:0:0:0,11:257:16:1:0:0,12:257:6:0:0:0,13:257:6:0:0:0,14:257:6:0:0:0,15:258:1:0:0:0,17:257:6:0:0:0,18:258:22:1:0:0,19:258:6:0:0:0,1:257:5:0:0:0,20:257:6:0:0:0,21:258:6:0:0:0,22:257:6:0:0:0,23:257:6:0:0:0,24:258:18:1:0:0,25:258:1:0:0:0,26:257:5:0:0:0,27:258:1:0:0:0,28:257:1:0:0:0,29:257:1:0:0:0,2:258:6:0:0:0,30:258:6:0:0:0,31:257:18:1:0:0,32:257:1:0:0:0,33:258:1:0:0:0,34:258:1:0:0:0,35:258:6:0:0:0,36:258:6:0:0:0,37:258:6:0:0:0,38:258:6:0:0:0,39:257:1:0:0:0,3:257:7:0:0:0,40:258:16:1:0:0,41:257:1:0:0:0,42:258:6:0:0:0,43:257:18:1:0:0,4:257:6:0:0:0,5:258:7:0:0:0,6:258:5:0:0:0,7:257:6:0:0:0,8:258:6:0:0:0,9:257:6:0:0:0"
+    },
+    "fate": {
+      "round_one": 0,
+      "round_two": 30
+    }
+  },
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

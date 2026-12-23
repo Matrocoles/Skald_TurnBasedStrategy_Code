@@ -878,6 +878,9 @@ public:
   UFUNCTION(Client,Reliable)
   void ClientCouncilRoll(const FString& Heading,const FString& Detail,const TArray<int32>& RollPairs,int32 Discovery);
 
+  UFUNCTION(Client, Reliable)
+  void ClientAttackRecap(const FString& BattleToken, const FString& TargetName, const FDiceRollResult& Result);
+
   UFUNCTION(Server, Reliable)
   void ServerResolveRevolt(int32 Site, int32 Turn, ESkaldFaction Choice);
   UFUNCTION(Server, Reliable)
@@ -1449,6 +1452,7 @@ private:
 
   UPROPERTY()
   TObjectPtr<AFighterPawn> LockedActiveFighter;
+  bool bInitialBattleCameraFocused = false;
 
   /** Cached state when targeting Veil Step destinations. */
   TOptional<ESkaldAbilitySlot> PendingVeilStepSlot;

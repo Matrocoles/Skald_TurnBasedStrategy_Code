@@ -1,0 +1,13 @@
+{
+  "fixture": "NetworkMatch-m7csn0i2",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "AtlasRestart",
+      "pid": 16584,
+      "exit_code": 1,
+      "passed": false
+    }
+  ],
+  "failure": "AtlasRestart exceeded its execution budget"
+}

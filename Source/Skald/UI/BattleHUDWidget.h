@@ -609,6 +609,7 @@ public:
   void QueueDiceResolution(AFighterPawn *Attacker, AFighterPawn *Defender,
                            const FDiceRollResult &Result,
                            bool bManualReveal = false);
+  void PresentAttackRecap(const FDiceRollResult &Result, const FString &TargetName);
 
   /** Override the default layout values at runtime. */
   UFUNCTION(BlueprintCallable, Category = "Skald|Battle|Dice")

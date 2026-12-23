@@ -1,0 +1,52 @@
+{
+  "fixture": "NetworkMatch-m7csn0i2",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "BattleSave",
+      "pid": 18208,
+      "exit_code": 0,
+      "passed": true,
+      "warbands": [
+        {
+          "fighters": 0,
+          "reports": 0,
+          "pending": 0
+        },
+        {
+          "fighters": 4,
+          "reports": 3,
+          "pending": 0
+        }
+      ],
+      "fate": {
+        "round": 2,
+        "card": 16,
+        "draws": 1
+      }
+    },
+    {
+      "mode": "BattleRestore",
+      "pid": 12108,
+      "exit_code": 0,
+      "passed": true,
+      "warbands": [
+        {
+          "fighters": 0,
+          "reports": 0,
+          "pending": 0
+        },
+        {
+          "fighters": 4,
+          "reports": 3,
+          "pending": 0
+        }
+      ],
+      "fate": {
+        "round": 2,
+        "card": 16,
+        "draws": 1
+      }
+    }
+  ]
+}

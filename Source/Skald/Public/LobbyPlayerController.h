@@ -16,6 +16,8 @@ class SKALD_API ALobbyPlayerController : public APlayerController
 public:
     ALobbyPlayerController();
     virtual void BeginPlay() override;
+    virtual void ReceivedPlayer() override;
+    virtual void OnRep_PlayerState() override;
 
     /** Called by UI to request a lobby player count change. */
     UFUNCTION(BlueprintCallable, Category = "Lobby")

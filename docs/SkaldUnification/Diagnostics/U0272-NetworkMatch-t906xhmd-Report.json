@@ -1,0 +1,60 @@
+{
+  "passed": false,
+  "execution": "same-machine DirectX 12 offscreen Development Editor",
+  "classification": "Test infrastructure failure",
+  "run_id": "NetworkMatch-t906xhmd",
+  "runtime_seconds": 142.08978570019826,
+  "budgets_seconds": {
+    "startup": 120,
+    "overall": 480,
+    "idle": 120
+  },
+  "processes": [
+    {
+      "role": "Client",
+      "pid": 12696,
+      "exit_code": 1,
+      "stopped_by_runner": true
+    },
+    {
+      "role": "Host",
+      "pid": 18892,
+      "exit_code": 3,
+      "stopped_by_runner": false
+    }
+  ],
+  "engine_root": "D:\\UE5.5.4",
+  "five_battles": false,
+  "rules_only": false,
+  "retreat_only": false,
+  "complete": false,
+  "disconnect": null,
+  "capture_overview": false,
+  "capture_dice": true,
+  "capture_council": null,
+  "capture_tactical": null,
+  "failure": "Required processes did not reach BattleRound. An Unreal process exited.",
+  "checkpoints": {
+    "LobbyReady": true,
+    "MatchIdentity": true,
+    "TerritoryIds": true,
+    "PlacementEnded": true,
+    "BattlePreparation": true,
+    "FighterSelectionSubmitted": true,
+    "BattleLoaded": true,
+    "BattleRound": false,
+    "TacticalAttackStarted": false,
+    "BattleReturned": false,
+    "DiceAgreement": false,
+    "TurnResumed": false,
+    "BattleReportDisplayed": false,
+    "BattleReportClosed": false,
+    "PublicStateAgreement": false
+  },
+  "observation": {},
+  "emulation": {
+    "lag_ms": 35,
+    "loss_pct": 1,
+    "jitter_ms": 5
+  }
+}

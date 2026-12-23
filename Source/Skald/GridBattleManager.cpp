@@ -1173,6 +1173,27 @@ void UGridBattleManager::ReportAttackResolution(AFighterPawn* Attacker, AFighter
                 this, &UGridBattleManager::NotifyAttackPresentationComplete);
         }
     }
+    // The authority's local delegate is not replicated. Send the completed
+    // interpretation to remote battle participants as a passive recap only.
+    if (UWorld* World = GetWorld(); World && World->GetNetMode() != NM_Client)
+    {
+        const auto* Game = World->GetGameInstance<USkaldGameInstance>();
+        const auto* State = World->GetGameState<ASkaldGameState>();
+        if (Game && State && Game->bIsInBattleMap && !Game->GetTravelSessionToken().IsEmpty())
+        {
+            const auto& Payload = State->GetActiveBattlePayload();
+            for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+            {
+                auto* PC = Cast<ASkaldPlayerController>(*It);
+                const auto* Seat = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
+                if (!Seat || PC->IsLocalController() || Seat->bIsAI) continue;
+                const int32 Id = Seat->GetStablePlayerId();
+                if (Id != Payload.AttackerPlayerID && Id != Payload.DefenderPlayerID) continue;
+                PC->ClientAttackRecap(Game->GetTravelSessionToken(),
+                    IsValid(Defender) ? Defender->GetFighterId().ToString() : FString(), Result);
+            }
+        }
+    }
     OnAttackResolved.Broadcast(Attacker, Defender, Result);
 }
 

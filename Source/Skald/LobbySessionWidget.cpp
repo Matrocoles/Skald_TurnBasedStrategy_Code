@@ -79,7 +79,9 @@ void ULobbySessionWidget::NativeConstruct()
 void ULobbySessionWidget::NativeTick(const FGeometry& Geometry, float Seconds)
 {
     Super::NativeTick(Geometry, Seconds);
-    if (!CachedGameState && GetWorld() && GetWorld()->GetGameState<ALobbyGameState>())
+    if (!CachedController) CachedController = GetOwningPlayer<ALobbyPlayerController>();
+    if ((!CachedGameState && GetWorld() && GetWorld()->GetGameState<ALobbyGameState>()) ||
+        ResolveLocalSlotIndex() != LastLocalSlotIndex)
         RefreshFromState();
 }
 
@@ -163,6 +165,7 @@ void ULobbySessionWidget::BuildLayout()
 
             UEditableTextBox* NameEdit = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
             NameEdit->SetHintText(NSLOCTEXT("Lobby", "NameHint", "Display Name"));
+            NameEdit->SetForegroundColor(FLinearColor(.07f,.045f,.03f));
             SlotBox->AddChildToVerticalBox(NameEdit)->SetPadding(FMargin(0,4));
 
             UComboBoxString* FactionCombo = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass());
@@ -261,6 +264,8 @@ void ULobbySessionWidget::BuildLayout()
         PlayerCountSpinBox->SetDelta(1.f);
         PlayerCountSpinBox->SetMinDesiredWidth(80.f);
         PlayerCountSpinBox->SetMaxFractionalDigits(0);
+        PlayerCountSpinBox->SetMinFractionalDigits(0);
+        PlayerCountSpinBox->SetForegroundColor(FSlateColor(FLinearColor(.07f,.045f,.03f)));
         HostControls->AddChildToHorizontalBox(PlayerCountSpinBox);
 
         AddLabel(HostControls, NSLOCTEXT("Lobby", "AICount", "AI:"));
@@ -271,6 +276,8 @@ void ULobbySessionWidget::BuildLayout()
         AICountSpinBox->SetDelta(1.f);
         AICountSpinBox->SetMinDesiredWidth(80.f);
         AICountSpinBox->SetMaxFractionalDigits(0);
+        AICountSpinBox->SetMinFractionalDigits(0);
+        AICountSpinBox->SetForegroundColor(FSlateColor(FLinearColor(.07f,.045f,.03f)));
         HostControls->AddChildToHorizontalBox(AICountSpinBox);
 
         LaunchButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
@@ -538,6 +545,7 @@ void ULobbySessionWidget::RefreshFromState()
     }
 
     const int32 LocalSlotIndex = ResolveLocalSlotIndex();
+    LastLocalSlotIndex = LocalSlotIndex;
 
     bIsUpdatingFromState = true;
 

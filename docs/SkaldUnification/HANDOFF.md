@@ -2,6 +2,14 @@
 
 Updated 23 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.7.2 Presentation and Player Experience
+
+Integrated `9de1c8fb7ae22fd3d0328aa80083d4951610065f` over exact parent `df3da7381123fb3adc1114786ced256a693076c8` into `codex/skald-u0272-presentation-integrated`. See [U02-7-2-Validation.md](U02-7-2-Validation.md) for build, regression, rendered and remaining certification details. Installed the verified local SkaldRelics.png artwork (`3f675c999eb47bcf78f1844f9f1bb989020f80fc0ac382b9e3d8c96d7f09d870`); all ten catalogue positions match the supplied sheet and canonical data. Artwork and screenshots are local. Existing Fate art, local assets, configuration, saves and stash preserved.
+
+The integration adds native campaign dice and persistent illustrated discovery cards, centered battle recaps, an illustrated Fate thumbnail, map click/inspection controls and a redesigned lobby. Local fixes address overlapping duplicate start dialogs, late guest UI initialization, name and seat field contrast, leaving a same-map network lobby, remote attack recaps with active battle-token protection and initial spectator camera framing. The test driver now traverses real host/join and lobby controls, dismisses discovery cards normally, handles nested illustrated Fate button content, preserves valid save turn/Fate state and retries a rejected placement within a bounded budget.
+
+The 91-case Unreal suite, 13 portable C++ suites, 23 Python tests and 19-Blueprint in-memory check passed during integration. Both UE 5.5.4 Development targets compiled. Reversed ultrawide illustrated campaign certification passed with two completed rounds, while a normal 1600x900 natural chain completed three battles, all 85 matching physical dice outcomes, withdrawal and artifact carrier custody. A later ultrawide smoke passed every checkpoint, with guest departure and rejoin plus matching passive recap visuals. The offscreen ambient-cubemap shader assertion is documented with a test-only show-flag workaround. Full scenario-specific results and remaining manual/rendered checks are in the validation report. Continue the remaining presentation checks before moving to new tabletop mechanics.
+
 ## Latest U02.7.1 Retreat, Defeat and Survival
 
 Integrated the verified withdrawal checkpoint `e10f7ab7c540fc01ed07e1fe4ec850c4e7ed3f67` over exact parent `6c7542f3fe4fd0f7d537734afe9e574c7ec467f1` into `codex/skald-u0271-withdrawal-integrated`. See [U02-7-1-Validation.md](U02-7-1-Validation.md) for results, complete local corrections and outstanding discrepancies. Original local developer assets, illustrated Fate artwork, saves and stash were retained.

@@ -23,7 +23,7 @@ TSharedRef<SWidget> UAttackFeedback::RebuildWidget() {
     Fit->SetStretch(EStretch::ScaleToFit);
     Fit->SetStretchDirection(EStretchDirection::DownOnly);
     auto *Bounds = Root->AddChildToCanvas(Fit);
-    Bounds->SetAnchors(FAnchors(.13f,.27f,.87f,.55f));
+    Bounds->SetAnchors(FAnchors(.13f,.30f,.87f,.70f));
     Bounds->SetOffsets(FMargin(0));
     Frame = WidgetTree->ConstructWidget<UBorder>();
     auto *Cell = CastChecked<UScaleBoxSlot>(Fit->AddChild(Frame.Get()));
@@ -76,7 +76,7 @@ void UAttackFeedback::Present(const FDiceRollResult &Result, const FString &Targ
   bCritical = Crits > 0;
   const bool bLanded = bCritical || Hits > 0 || Result.TotalDamage > 0;
   const TCHAR *Verdict = bCritical ? TEXT("CRITICAL HIT") : bLanded ? TEXT("HIT") : TEXT("MISS");
-  const FString Title = bLanded ? FString::Printf(TEXT("%s     %d damage"),Verdict,Result.TotalDamage)
+  const FString Title = bLanded ? FString::Printf(TEXT("%s\n%d damage"),Verdict,Result.TotalDamage)
                                 : FString(Verdict);
   Headline->SetText(FText::FromString(Title));
   Headline->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", bCritical ? 39 : 33));
@@ -98,9 +98,15 @@ void UAttackFeedback::Present(const FDiceRollResult &Result, const FString &Targ
 void UAttackFeedback::NativeTick(const FGeometry &Geometry, float Seconds) {
   Super::NativeTick(Geometry, Seconds);
   // Let the configured face hold finish without delaying game logic.
-  if (Age == 0.f && Frame.IsValid()) {
+  if (Frame.IsValid()) {
     const auto* PC = GetOwningPlayer<ASkaldPlayerController>();
-    if (PC && PC->IsRollOnScreen()) return;
+    if (PC && PC->IsRollOnScreen()) {
+      Frame->SetRenderOpacity(0.f);
+      // A new roll may start before the preceding recap has faded. Discard
+      // that recap while leaving an as-yet-unshown result waiting for its hold.
+      if (Age > 0.f) SetVisibility(ESlateVisibility::Collapsed);
+      return;
+    }
   }
   Age += Seconds;
   if (Age >= Duration || !Frame.IsValid()) {
