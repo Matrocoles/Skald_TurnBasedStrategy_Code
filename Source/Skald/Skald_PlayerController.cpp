@@ -33,6 +33,9 @@
 #include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "BattleOpening.h"
 #include "Skald.h"
 #include "SkaldTypes.h"
 #include "Skald_GameInstance.h"
@@ -2014,6 +2017,7 @@ void ASkaldPlayerController::BeginPlay() {
 }
 
 void ASkaldPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason) {
+  ResetBattleOpening();
   if (RevoltChoice) {
     RevoltChoice->RemoveFromParent();
     RevoltChoice = nullptr;
@@ -2719,26 +2723,14 @@ void ASkaldPlayerController::PlayerTick(float DeltaTime) {
       Cast<ASkald_PlayerCharacter>(GetPawn());
   if (!CameraPawn) CameraPawn = Cast<ASkald_PlayerCharacter>(GetViewTarget());
   if (bTickBattleContext &&
-      (!CameraPawn || !CameraPawn->IsBattleCameraActive() ||
+      ((!CameraPawn && !OpeningCamera.IsValid()) || (CameraPawn && !CameraPawn->IsBattleCameraActive()) ||
        IsMoveInputIgnored() || IsLookInputIgnored())) {
     ApplyBattleInteractionInputState(TEXT("PlayerTickBattleCameraKeepAlive"));
   }
   if (!bTickBattleContext) {
-    bInitialBattleCameraFocused = false;
-  } else if (!bInitialBattleCameraFocused && bBattleHUDVisible && CameraPawn &&
-             CameraPawn->IsBattleCameraActive()) {
-    // A waiting remote commander may not receive a local activation callback
-    // until the opponent has acted. Establish an initial tactical view once.
-    AFighterPawn* Focus = nullptr;
-    for (TActorIterator<AFighterPawn> It(GetWorld()); It; ++It) {
-      if (!It->IsAlive() || !It->BattleSlot) continue;
-      if (!Focus) Focus = *It;
-      if (It->IsCurrentlyActive()) { Focus = *It; break; }
-    }
-    if (Focus) {
-      CameraPawn->FocusCameraOnActor(Focus);
-      bInitialBattleCameraFocused = true;
-    }
+    ResetBattleOpening();
+  } else if (bBattleHUDVisible || (BattleHudWidget && BattleHudWidget->IsInViewport())) {
+    TickBattleOpening(DeltaTime);
   }
 
   UpdateCursorFX();
@@ -3501,6 +3493,7 @@ void ASkaldPlayerController::InitializeBattleHUD() {
 }
 
 void ASkaldPlayerController::ShowOverworldHUD() {
+  ResetBattleOpening();
   const bool bBattleResultVisible =
       BattleResultWidget && BattleResultWidget->IsInViewport() &&
       BattleResultWidget->GetVisibility() != ESlateVisibility::Collapsed &&
@@ -3652,7 +3645,6 @@ void ASkaldPlayerController::HandleActiveFighterChanged(
     if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
       if (bIsBattleMap && bHasValidNewFighter && bActiveFighterChanged) {
         CameraPawn->FocusCameraOnActor(NewFighter);
-        bInitialBattleCameraFocused = CameraPawn->IsBattleCameraActive();
       } else if (bHadActiveFighter && bActiveFighterChanged) {
         CameraPawn->ClearCameraFocus();
       }
@@ -3906,7 +3898,6 @@ void ASkaldPlayerController::HandleLockedInEntrySelected(AFighterPawn *Fighter) 
     if (Fighter->IsAlive()) {
       if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
         CameraPawn->FocusCameraOnActor(Fighter);
-        bInitialBattleCameraFocused = CameraPawn->IsBattleCameraActive();
       }
     }
   }
@@ -3942,7 +3933,6 @@ void ASkaldPlayerController::HandleEnemyLockedInEntrySelected(
     if (Fighter->IsAlive()) {
       if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
         CameraPawn->FocusCameraOnActor(Fighter);
-        bInitialBattleCameraFocused = CameraPawn->IsBattleCameraActive();
       }
     }
   }
@@ -6746,6 +6736,130 @@ void ASkaldPlayerController::HandleFactionLockedIn() {
   }
 }
 
+void ASkaldPlayerController::ReleaseOpeningCamera() {
+  if (auto* Temporary = OpeningCamera.Get()) {
+    if (GetViewTarget() == Temporary) {
+      AActor* Restore = GetPawn();
+      if (!Restore) Restore = PreviousOpeningView.Get();
+      SetViewTarget(Restore ? Restore : this);
+    }
+    Temporary->Destroy();
+  }
+  OpeningCamera.Reset();
+  PreviousOpeningView.Reset();
+}
+
+void ASkaldPlayerController::ResetBattleOpening() {
+  ReleaseOpeningCamera();
+  OpeningPawn.Reset();
+  OpeningSession.Reset();
+  bOpeningRequested = bOpeningVerified = bOpeningProvisional = false;
+  OpeningProbe = 0.f;
+  OpeningStable = 0.f;
+  OpeningAttempts = 0;
+  OpeningAge = 0.f;
+}
+
+void ASkaldPlayerController::TickBattleOpening(float Seconds) {
+  if (!PlayerCameraManager || !GetWorld()) return;
+  const FString Token = CachedGameInstance ? CachedGameInstance->GetTravelSessionToken() : FString();
+  auto* Rig = Cast<ASkald_PlayerCharacter>(GetPawn());
+  if (!Rig) Rig = Cast<ASkald_PlayerCharacter>(GetViewTarget());
+  if (OpeningSession != Token || OpeningPawn.Get() != Rig || OpeningPawn.IsStale()) {
+    ResetBattleOpening();
+    OpeningSession = Token;
+    OpeningPawn = Rig;
+  }
+  const bool Manual = Rig && Rig->HasManualBattleView();
+  if (Rig && (bOpeningVerified || Manual)) return;
+  if (Rig && Rig->IsBattleCameraActive() && GetViewTarget() != Rig) SetViewTarget(Rig);
+  if (!Rig && OpeningCamera.IsValid() && GetViewTarget() != OpeningCamera.Get())
+    SetViewTarget(OpeningCamera.Get());
+  if (bOpeningVerified) return;
+
+  OpeningAge += Seconds;
+  int32 W = 0, H = 0;
+  GetViewportSize(W,H);
+  const bool Ready = W > 0 && H > 0 && (!Rig || Rig->IsBattleCameraActive());
+  FVector2D Screen = FVector2D::ZeroVector;
+  const FRotator POV = PlayerCameraManager->GetCameraRotation();
+  const bool Visible = bOpeningRequested && !bOpeningProvisional &&
+      ProjectWorldLocationToScreen(OpeningPivot, Screen) &&
+      SkaldOpening::Visible(Screen.X, Screen.Y, W, H, -POV.Vector().Z);
+  OpeningStable = Visible ? OpeningStable + Seconds : 0.f;
+  const auto Next = SkaldOpening::Decide(Ready, Manual, bOpeningVerified, bOpeningRequested, Visible, OpeningAge);
+  if (Next == SkaldOpening::Action::Verify) {
+    // Require a settled view rather than a single frame passing through the board.
+    if (OpeningStable < .35f) return;
+    bOpeningVerified = true;
+    UE_LOG(LogSkald, Log, TEXT("[BattleOpening] verified session=%s pawn=%s view=%s pivot=%s camera=%s rot=%s screen=%s"),
+        *Token, *GetNameSafe(Rig), *GetNameSafe(GetViewTarget()), *OpeningPivot.ToString(),
+        *PlayerCameraManager->GetCameraLocation().ToString(), *POV.ToString(), *Screen.ToString());
+    return;
+  }
+  if (Next != SkaldOpening::Action::Frame) return;
+  if (OpeningAge < OpeningProbe) return;
+  OpeningProbe = OpeningAge + .12f;
+  if (OpeningAttempts >= 3) {
+    if (OpeningAttempts == 3) {
+      ++OpeningAttempts;
+      UE_LOG(LogSkald, Warning, TEXT("[BattleOpening] unresolved session=%s pawn=%s view=%s pivot=%s camera=%s rot=%s"),
+          *Token, *GetNameSafe(Rig), *GetNameSafe(GetViewTarget()), *OpeningPivot.ToString(),
+          *PlayerCameraManager->GetCameraLocation().ToString(), *POV.ToString());
+    }
+    return;
+  }
+  auto* Grid = FindGridOverlay();
+  const bool HasGrid = Grid && Skald::GridOverlay::IsComponentFromVisibleLevel(Grid) &&
+      Grid->GetWidth() > 0 && Grid->GetLength() > 0 && Grid->GetCellSize() > 0;
+  FBox Bounds(ForceInit);
+  int32 Count = 0;
+  AActor* Lock = Rig ? Rig->GetCurrentBattleCameraLockTarget() : nullptr;
+  bool Locked = false;
+  for (TActorIterator<AFighterPawn> It(GetWorld()); It; ++It) {
+    const FVector Pos = It->GetActorLocation();
+    if (It->IsActorBeingDestroyed() || It->IsHidden() || Pos.ContainsNaN()) continue;
+    // Streamed clients may receive the fighter transforms before grid initialization.
+    if (HasGrid) {
+      if (!Grid->IsCellInBounds(Grid->WorldToGrid(Pos))) continue;
+    } else if (!It->BattleSlot || !It->IsAlive() || Pos.IsNearlyZero()) continue;
+    if (*It == Lock) { Locked = true; OpeningPivot = Pos; }
+    Bounds += Pos;
+    ++Count;
+  }
+  // A grid can stream before the replicated units. Provide a provisional view,
+  // but wait for deployment before certifying it.
+  if (!Count && (!HasGrid || bOpeningRequested)) return;
+  if (!Locked) OpeningPivot = Count ? Bounds.GetCenter() :
+      Grid->GridToWorld(FIntPoint(Grid->GetWidth()/2, Grid->GetLength()/2));
+  if (OpeningPivot.ContainsNaN()) return;
+  const float Distance = Locked ? 850.f : Count ?
+      FMath::Clamp(float(Bounds.GetExtent().Size()) * 2.8f + 650.f, 1100.f, 3200.f) : 2200.f;
+  if (Rig) {
+    Rig->FrameBattleOpening(OpeningPivot, Distance);
+  } else {
+    // A listen client can receive the tactical HUD before possession.
+    if (!OpeningCamera.IsValid()) {
+      FActorSpawnParameters Params;
+      Params.ObjectFlags |= RF_Transient;
+      Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+      OpeningCamera = GetWorld()->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), FTransform::Identity, Params);
+      if (!OpeningCamera.IsValid()) return;
+      PreviousOpeningView = GetViewTarget();
+      OpeningCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+    }
+    const FRotator Tilt(-65.f,0.f,0.f);
+    OpeningCamera->SetActorLocationAndRotation(OpeningPivot - Tilt.Vector()*Distance, Tilt);
+    SetViewTarget(OpeningCamera.Get());
+  }
+  OpeningAge = OpeningProbe = OpeningStable = 0.f;
+  bOpeningRequested = true;
+  bOpeningProvisional = Count == 0;
+  ++OpeningAttempts;
+  UE_LOG(LogSkald, Log, TEXT("[BattleOpening] request=%d session=%s pawn=%s view=%s fighters=%d pivot=%s"),
+      OpeningAttempts, *Token, *GetNameSafe(Rig), *GetNameSafe(GetViewTarget()), Count, *OpeningPivot.ToString());
+}
+
 void ASkaldPlayerController::UpdateBattleCameraMode() {
   if (!IsLocalController()) {
     return;
@@ -6804,14 +6918,13 @@ void ASkaldPlayerController::UpdateBattleCameraMode() {
 
   if (!bBattleCameraContext) {
     CameraPawn->ClearCameraFocus();
-    bInitialBattleCameraFocused = false;
+    ResetBattleOpening();
     return;
   }
 
   // A routine HUD refresh must not undo free pan or enemy inspection.
   if (bEnteringBattle && LockedActiveFighter && LockedActiveFighter->IsAlive()) {
     CameraPawn->FocusCameraOnActor(LockedActiveFighter.Get());
-    bInitialBattleCameraFocused = true;
   }
 }
 

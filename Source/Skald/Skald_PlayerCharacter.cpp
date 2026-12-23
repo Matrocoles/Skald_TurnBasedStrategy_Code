@@ -253,6 +253,7 @@ void ASkald_PlayerCharacter::OrbitBattleCamera(const FVector2D& MouseDelta)
         }
 
         if (bCameraTransitionActive) ClearBattleCameraLock();
+        bManualOpeningView = true;
         bHasManuallyRotatedWhileLocked = true;
         DesiredBattleRotation.Yaw = FRotator::NormalizeAxis(
                 DesiredBattleRotation.Yaw + (MouseDelta.X * BattleMouseYawSpeed * SkaldCameraFactor(&USkaldGameUserSettings::CameraOrbit)));
@@ -343,6 +344,11 @@ void ASkald_PlayerCharacter::InitializeOverviewCamera()
 void ASkald_PlayerCharacter::Tick(float DeltaTime)
 {
         Super::Tick(DeltaTime);
+        if (bRestoreOpeningLag && CameraBoom && bBattleCameraActive)
+        {
+                CameraBoom->bEnableCameraLag = true;
+                bRestoreOpeningLag = false;
+        }
 
         if (bBattleCameraActive)
         {
@@ -395,6 +401,7 @@ void ASkald_PlayerCharacter::MoveForward(float Value)
                         ClearBattleCameraLock();
                 }
 
+                if (!FMath::IsNearlyZero(Value)) bManualOpeningView = true;
                 BattleMoveInput.X = Value;
                 return;
         }
@@ -411,6 +418,7 @@ void ASkald_PlayerCharacter::MoveRight(float Value)
                         ClearBattleCameraLock();
                 }
 
+                if (!FMath::IsNearlyZero(Value)) bManualOpeningView = true;
                 BattleMoveInput.Y = Value;
                 return;
         }
@@ -521,6 +529,7 @@ void ASkald_PlayerCharacter::BattleRotateCamera(float Value)
         }
 
         if (bCameraTransitionActive) ClearBattleCameraLock();
+        bManualOpeningView = true;
         bHasManuallyRotatedWhileLocked = true;
         const float YawDelta = Value * BattleKeyboardYawSpeed * DeltaTime;
         DesiredBattleRotation.Yaw = FRotator::NormalizeAxis(DesiredBattleRotation.Yaw + YawDelta);
@@ -598,6 +607,7 @@ void ASkald_PlayerCharacter::AdjustZoom(float Value)
 	if (bBattleCameraActive)
 {
 		if (bCameraTransitionActive) ClearBattleCameraLock();
+                bManualOpeningView = true;
                 bManualBattleZoom = true;
                 const float TargetZoom = DesiredBattleZoom - (Value * BattleZoomStep * SkaldCameraFactor(&USkaldGameUserSettings::CameraZoom));
 		DesiredBattleZoom = FMath::Clamp(TargetZoom, MinBattleZoom, MaxBattleZoom);
@@ -854,6 +864,8 @@ void ASkald_PlayerCharacter::SetBattleCameraActive(bool bActive)
         }
         bTrackingOverviewPointer = false;
         OverviewPanInput = FVector2D::ZeroVector;
+        bManualOpeningView = false;
+        bRestoreOpeningLag = false;
 
         if (!CameraBoom)
         {
@@ -937,6 +949,26 @@ void ASkald_PlayerCharacter::SetBattleCameraActive(bool bActive)
 
                 bBattleCameraActive = false;
         }
+}
+
+void ASkald_PlayerCharacter::FrameBattleOpening(const FVector& Pivot, float Distance)
+{
+        if (!bBattleCameraActive || !CameraBoom || !FollowCamera || bManualOpeningView) return;
+        // Do not interpolate from the distant campaign table into the streamed battlefield.
+        // Keep a real activation lock intact so normal tracking resumes on the next tick.
+        bCameraTransitionActive = false;
+        FocusLift = 0.f;
+        BattleCameraVelocity = FVector::ZeroVector;
+        DesiredBattleRotation = FRotator(FMath::Clamp(DefaultBattlePitch, MinBattlePitch, MaxBattlePitch),
+                                          CurrentBattleRotation.Yaw, 0.f);
+        CurrentBattleRotation = DesiredBattleRotation;
+        DesiredBattleZoom = FMath::Clamp(Distance, MinBattleZoom, MaxBattleZoom);
+        bRestoreOpeningLag |= CameraBoom->bEnableCameraLag;
+        CameraBoom->bEnableCameraLag = false;
+        CameraBoom->TargetArmLength = DesiredBattleZoom;
+        CameraBoom->SetWorldRotation(CurrentBattleRotation);
+        FollowCamera->Activate();
+        SetActorLocation(Pivot, false, nullptr, ETeleportType::TeleportPhysics);
 }
 
 void ASkald_PlayerCharacter::FocusCameraOnActor(AActor* FocusActor)

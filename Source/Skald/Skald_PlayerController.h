@@ -1452,7 +1452,21 @@ private:
 
   UPROPERTY()
   TObjectPtr<AFighterPawn> LockedActiveFighter;
-  bool bInitialBattleCameraFocused = false;
+  void TickBattleOpening(float Seconds);
+  void ReleaseOpeningCamera();
+  void ResetBattleOpening();
+  TWeakObjectPtr<class ACameraActor> OpeningCamera;
+  TWeakObjectPtr<AActor> PreviousOpeningView;
+  TWeakObjectPtr<class ASkald_PlayerCharacter> OpeningPawn;
+  FVector OpeningPivot = FVector::ZeroVector;
+  FString OpeningSession;
+  float OpeningAge = 0.f;
+  float OpeningProbe = 0.f;
+  float OpeningStable = 0.f;
+  int32 OpeningAttempts = 0;
+  bool bOpeningRequested = false;
+  bool bOpeningProvisional = false;
+  bool bOpeningVerified = false;
 
   /** Cached state when targeting Veil Step destinations. */
   TOptional<ESkaldAbilitySlot> PendingVeilStepSlot;

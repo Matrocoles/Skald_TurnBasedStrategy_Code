@@ -27,6 +27,8 @@ public:
 
         /** Enable or disable the tactical battle camera behaviour. */
         void SetBattleCameraActive(bool bActive);
+        void FrameBattleOpening(const FVector& Pivot, float Distance);
+        bool HasManualBattleView() const { return bManualOpeningView; }
         void CenterHolding(ATerritory* Site) { FocusOverviewCameraOnTerritory(Site); }
 
         void OrbitBattleCamera(const FVector2D& Delta);
@@ -477,6 +479,8 @@ private:
         FRotator CameraTransitionStartRotation = FRotator::ZeroRotator;
         FRotator CameraTransitionTargetRotation = FRotator::ZeroRotator;
         float FocusLift = 0.f;
+        bool bManualOpeningView = false;
+        bool bRestoreOpeningLag = false;
         bool bManualBattleZoom = false;
         float CameraTransitionStartZoom = 0.f;
         float CameraTransitionTargetZoom = 0.f;
