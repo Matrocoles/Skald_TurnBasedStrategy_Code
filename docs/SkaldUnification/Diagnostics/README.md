@@ -68,3 +68,7 @@ See [U02.4.1 validation](../U02-4-1-Validation.md). U0241-prefixed reports recor
 ## U02.5 evidence
 
 See [U02.5 validation](../U02-5-Validation.md). U025-prefixed text and JSON preserve compilation, 85-test outcomes, Auto Deploy, manual campaign, Engineering, artifacts, natural combat, ordinary sea conquest, final UI capture dimensions and the separate-process fleet and post-conquest save/relaunch results. Failed fixture, transient verification and save-validation attempts are retained alongside their corrections. Raw logs, executable files, device metadata, screenshots and saves stay local.
+
+## U02.7 evidence
+
+See [U02.7 validation](../U02-7-Validation.md). U027-prefixed JSON reports retain actual automation, network and standalone results. U027-WarbandEvidence.txt records the targeted identity and recovery checkpoints, including the stopped prelocked-driver attempt. Full raw logs, isolated saves and rendered PNGs remain local.

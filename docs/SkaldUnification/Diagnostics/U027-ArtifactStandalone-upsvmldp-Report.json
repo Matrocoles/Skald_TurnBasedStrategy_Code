@@ -1,0 +1,13 @@
+{
+  "fixture": "NetworkMatch-d65og01o",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "WarbandEndTurn",
+      "pid": 15140,
+      "exit_code": 1,
+      "passed": false
+    }
+  ],
+  "failure": "WarbandEndTurn exceeded its execution budget"
+}

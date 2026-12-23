@@ -14,12 +14,16 @@ def main():
     parser.add_argument("--fixture", required=True, help="NetworkMatch report directory name")
     parser.add_argument("--resolution", choices=("1600x900", "2560x1080"), required=True)
     parser.add_argument("--timeout", type=int, default=180)
+    parser.add_argument("--warband-end-turn", action="store_true", help="Restore a recovered roster and finish its turn through ordinary campaign commands.")
+    parser.add_argument("--pending-warband", action="store_true", help="Load the isolated pending recovery snapshot from a warband chain.")
     parser.add_argument("--postbattle", action="store_true", help="Save and restore a completed artifact battle snapshot")
     parser.add_argument("--maritime", action="store_true", help="Depart using a controlled postbattle port, save at sea and relaunch")
     parser.add_argument("--atlas", action="store_true", help="Verify printed layout during save restoration")
     parser.add_argument("--atlas-restart", action="store_true", help="Start, quit during automatic placement, and start a fresh match in one process")
     parser.add_argument("--fate-restart", action="store_true", help="Restore a postbattle Fate fixture, quit and start a fresh match in one process")
     args = parser.parse_args()
+    if args.pending_warband and not args.postbattle:
+        parser.error("--pending-warband requires --postbattle")
     if args.maritime and args.postbattle:
         parser.error("Choose one standalone scenario")
     if not args.fixture.startswith("NetworkMatch-") or not args.fixture.replace("-", "").replace("_", "").isalnum():
@@ -27,7 +31,7 @@ def main():
     project = Path(__file__).resolve().parents[1]
     directory = Path(tempfile.mkdtemp(prefix="ArtifactStandalone-", dir=project / "Saved/Diagnostics"))
     print(f"Logs and report: {directory}", flush=True)
-    slot = f"Automation_Artifact_{args.fixture}"
+    slot = f"Automation_Artifact_{args.fixture}" + ("_Pending" if args.pending_warband else "")
     width, height = map(int, args.resolution.split("x"))
     editor = args.engine_root / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"
     report = {"fixture": args.fixture, "resolution": args.resolution, "stages": []}
@@ -41,6 +45,8 @@ def main():
         if args.maritime:
             scenarios = (("FleetSave", "At-sea fleet saved", ()), ("FleetRestore", "At-sea fleet restored", ()),
                          ("FleetAdvance", "Post-attrition fleet saved", ()), ("FleetArrivalRestore", "Post-attrition fleet restored", ()))
+        if args.warband_end_turn:
+            scenarios = (("WarbandEndTurn", "End turn released warband without crediting army points", ()),)
         if args.atlas_restart or args.fate_restart:
             scenarios = (("AtlasRestart", "Atlas same-process fresh manual deployment verified", ()),)
         for mode, marker, shots in scenarios:
@@ -65,6 +71,11 @@ def main():
             log_text = log.read_text(encoding="utf-8", errors="replace")
             if stage["exit_code"] != 0 or f"[ArtifactStandalone] {marker}" not in log_text:
                 raise RuntimeError(f"{mode} did not complete successfully")
+            warband = re.findall(r"\[ArtifactStandalone\] Warband restored Fighters=(\d+) Reports=(\d+) Pending=(\d+)", log_text)
+            if warband:
+                stage["warbands"] = [dict(zip(("fighters", "reports", "pending"), map(int, row))) for row in warband]
+            if args.pending_warband and not any(int(row[2]) and int(row[0]) for row in warband):
+                raise RuntimeError("Pending recovery was not restored")
             fate = re.findall(r"\[ArtifactStandalone\] (?:Fate restored|Quitting restored Fate) Round=(\d+) Card=(\d+) Draws=(\d+)", log_text)
             if fate:
                 round_number, card, draws = map(int, fate[-1])

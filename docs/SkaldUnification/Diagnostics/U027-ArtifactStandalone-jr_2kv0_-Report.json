@@ -1,0 +1,28 @@
+{
+  "fixture": "NetworkMatch-zxqrnaxl",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "BattleSave",
+      "pid": 12968,
+      "exit_code": 0,
+      "passed": true,
+      "fate": {
+        "round": 2,
+        "card": 16,
+        "draws": 1
+      }
+    },
+    {
+      "mode": "BattleRestore",
+      "pid": 15864,
+      "exit_code": 0,
+      "passed": true,
+      "fate": {
+        "round": 2,
+        "card": 16,
+        "draws": 1
+      }
+    }
+  ]
+}

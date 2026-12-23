@@ -313,17 +313,17 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   FateToggle=Seal;
   FateToggle->SetVisibility(Hidden);
   auto* CardFrame=Panel(364,FateRows);
-  auto* Banner=WidgetTree->ConstructWidget<USkaldCouncilButton>();
-  Banner->Host=this;
-  Banner->Command=-110;
-  Banner->OnClicked.AddDynamic(Banner,&USkaldCouncilButton::ChooseOrder);
-  Banner->SetBackgroundColor(FLinearColor(.14f,.066f,.026f));
+  auto* CompanyButton=WidgetTree->ConstructWidget<USkaldCouncilButton>();
+  CompanyButton->Host=this;
+  CompanyButton->Command=-110;
+  CompanyButton->OnClicked.AddDynamic(CompanyButton,&USkaldCouncilButton::ChooseOrder);
+  CompanyButton->SetBackgroundColor(FLinearColor(.14f,.066f,.026f));
   auto* Muster=WidgetTree->ConstructWidget<UTextBlock>();
   Style(Muster,16,Gold,230);
   Muster->SetText(FText::FromString(TEXT("Warbands")));
-  CastChecked<UButtonSlot>(Banner->AddChild(Muster))->SetPadding(FMargin(14,9));
-  Dock(WidgetTree,OverviewLayer,Banner,.75f,1,.58f,.76f,HAlign_Right,VAlign_Bottom);
-  CompanyToggle=Banner;
+  CastChecked<UButtonSlot>(CompanyButton->AddChild(Muster))->SetPadding(FMargin(14,9));
+  Dock(WidgetTree,OverviewLayer,CompanyButton,.75f,1,.36f,.54f,HAlign_Right,VAlign_Bottom);
+  CompanyToggle=CompanyButton;
   CompanyToggle->SetVisibility(Hidden);
   CompanyLayer=WidgetTree->ConstructWidget<UCanvasPanel>();
   auto* Surface=OverviewLayer->AddChildToCanvas(CompanyLayer);
@@ -1384,7 +1384,7 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
   if (!CompanyLayer || !CompanyToggle) return;
   if (!Side || !Side->Campaign.RecoveryId.IsValid() || CurrentPhase!=ETurnPhase::Attack ||
       CurrentPlayerID!=Side->GetStablePlayerId() || PC->HasCompanyReportOverlay() ||
-      HasTroopDialog() || (CouncilLayer && CouncilLayer->IsVisible()) ||
+      HasTroopDialog(false) ||
       (GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()))) {
     CompanyLayer->SetVisibility(Hidden);
     CompanyToggle->SetVisibility(Hidden);
@@ -1414,6 +1414,10 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
   if (List.IsEmpty()) { bCompanyOpen=false; return; }
   CompanyPage=(CompanyPage+List.Num())%List.Num();
   const auto& Row=List[CompanyPage];
+  const auto* Site=OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(Row.Site) : nullptr;
+  // On battle return the roster may replicate before its map actor. Wait for
+  // the holding so the cached report uses the actual name and artifact custody.
+  if (!Site) { bCompanyDirty=true; return; }
   if (!bCompanyDirty && ShownMember==Row.Identity && bShownHold==Row.bHold && bShownDecision==Book.bPhysicians) {
     if (CompanyHealth && CompanyTime<1.f) {
       CompanyTime=FMath::Min(1.f,CompanyTime+Seconds*2.f);
@@ -1443,7 +1447,6 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
   };
   Line(Book.bPhysicians ? TEXT("THE FIELD PHYSICIANS") :
        bCompanyReport ? TEXT("WARBAND RECOVERY") : TEXT("MARCHING ORDERS"),21,Gold);
-  const auto* Site=OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(Row.Site) : nullptr;
   int32 Living=0,Fallen=0,Ready=0;
   for (const auto& Member : List) {
     if (!bCompanyReport && Member.Site!=Row.Site) continue;
@@ -1502,11 +1505,11 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
   }
   if (List.Num()>1) {
     Order(-111,TEXT("Previous fighter"));
-    Order(-112,FString::Printf(TEXT("Next fighter    /    %d of %d"),CompanyPage+1,List.Num()));
+    Order(-112,FString::Printf(TEXT("Next fighter (%d/%d)"),CompanyPage+1,List.Num()));
   }
   if (Book.bPhysicians) {
     Line(TEXT("Reroll one die or keep all rolls. The new result is final."),14,Ivory);
-    if (Row.FirstRoll) Order(-114,TEXT("Reroll this fighter's D10"));
+    if (Row.FirstRoll) Order(-114,TEXT("Reroll selected D10"));
     Order(-115,TEXT("Keep all rolls"));
   } else {
     if (!Book.Warband.IsEmpty()) Order(-113,bCompanyReport ? TEXT("Marching orders") : TEXT("Last battle"));

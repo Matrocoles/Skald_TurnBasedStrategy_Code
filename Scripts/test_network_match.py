@@ -109,6 +109,42 @@ def verify_warband(host, client):
     return dict(fighters=len(ids), points=points, recovery=dice, rerolls=replacements)
 
 
+
+def verify_chain(host, client):
+    """Verify the committed roster and physical results of the third battle."""
+    def trace(raw):
+        def rows(label):
+            return re.findall(r"\[NetworkMatch\] " + label + r" ([^\r\n]+)", raw)
+        order, final = rows("ChainOrder"), rows("ChainFinal")
+        expected, marched = sorted(rows("ChainExpected")), sorted(rows("ChainMarch"))
+        survivors = sorted(rows("ChainSurvivor"))
+        starts = rows("NaturalStart")
+        if len(order) != 1 or len(final) != 1 or len(starts) != 3 or not expected or expected != marched:
+            raise RuntimeError("Chained roster selection and spawned payload did not agree")
+        def fields(line):
+            return dict(re.findall(r"(\w+)=(\S+)", line))
+        request, result, battle = map(fields, (order[0], final[0], starts[-1]))
+        prior = fields(starts[-2])
+        if request["From"] != prior["To"] or request["From"] != battle["From"] or request["To"] != battle["To"] or request["Sent"] != battle["Sent"]:
+            raise RuntimeError("Second conquest did not use the captured territory and recorded commitment")
+        if sum(int(fields(row)["Cost"]) for row in expected) != int(request["Sent"]):
+            raise RuntimeError("Chained roster cost disagrees with committed troops")
+        ids = {fields(row)["Id"] for row in survivors}
+        sent = {fields(row)["Id"] for row in expected}
+        if len(ids) != len(survivors) or request["Held"] in sent or request["Held"] not in ids:
+            raise RuntimeError("Held fighter or unique identities were lost")
+        at_target = [fields(row) for row in survivors if fields(row)["Site"] == result["To"]]
+        if not at_target or any(row["Id"] not in sent for row in at_target) or sum(int(row["Cost"]) for row in at_target) != int(result["Army"]):
+            raise RuntimeError("Unexpected survivor identity or casualty accounting")
+        rolls = dict(re.findall(r"\[NetworkMatch\] Dice RollId=(\S+) Values=([1-6](?:,[1-6])*)", raw.split("[NetworkMatch] NaturalStart ")[-1]))
+        if not rolls or not rows("ChainPublicState"):
+            raise RuntimeError("Missing third battle dice or public state")
+        return order, expected, survivors, final, rolls, rows("ChainPublicState")
+    a,b=trace(host),trace(client)
+    if a!=b:
+        raise RuntimeError("Chained battle state disagreed between peers")
+    return {"order":a[0][0],"fighters":len(a[1]),"survivors":len(a[2]),"final":a[3][0],"rolls":len(a[4])}
+
 def verify_continuity(host, client):
     """Require two played battles and a settled capture. A fair loss isn't conquest evidence."""
     def require(condition, reason):
@@ -424,6 +460,7 @@ def main():
                         help="Place one opening batch manually, then automate remaining batches and reinforcements.")
     parser.add_argument("--campaign-turns", action="store_true", help="Validate two tabletop campaign rounds and fortification through real RPCs.")
     parser.add_argument("--revolts", action="store_true", help="Controlled tabletop revolt and neutral scenario with ordinary server commands.")
+    parser.add_argument("--warband-chain", action="store_true", help="Continue a natural neutral conquest into a second legal attack with its surviving warband.")
     parser.add_argument("--natural-revolts", action="store_true",
                         help="Play a capital rising and populated neutral conquest to completion with --tabletop.")
     parser.add_argument("--artifacts", action="store_true",
@@ -440,6 +477,8 @@ def main():
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
     args = parser.parse_args()
+    if args.warband_chain and not (args.tabletop and args.natural_revolts and args.tactical_artifacts) or args.warband_chain and args.maritime:
+        parser.error("--warband-chain requires --tabletop --natural-revolts --tactical-artifacts on land")
     if args.atlas and not args.tabletop:
         parser.error("--atlas requires --tabletop")
     if args.maritime and not args.natural_revolts:
@@ -513,6 +552,8 @@ def main():
         stages.append("RevoltScenarioComplete")
         if args.natural_revolts:
             stages.append("NeutralScenarioComplete")
+            if args.warband_chain:
+                stages.extend(("ChainOrder", "WarbandChainComplete"))
     if not args.placement_only:
         stages.append("BattlePreparation")
         if args.disconnect != "preparation":
@@ -610,6 +651,7 @@ def main():
                  *([f"-SkaldArtifactFixtureSlot=Automation_Artifact_{report_dir.name}"]
                    if role == "Host" and ((args.artifacts and args.capture_council) or
                                           (args.tactical_artifacts and args.natural_revolts)) else []),
+                 *(["-SkaldWarbandChain"] if args.warband_chain else []),
                  *(["-SkaldTacticalArtifacts"] if args.tactical_artifacts else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
                  *(["-SkaldMaritimeRun"] if args.maritime else []),
@@ -727,6 +769,8 @@ def main():
             checkpoints[checkpoint] = True
             if args.natural_revolts and checkpoint == "RevoltScenarioComplete":
                 (report_dir / "OpenNeutralAttack").touch(exist_ok=False)
+            if args.warband_chain and checkpoint == "ChainOrder":
+                (report_dir / "OpenNeutralAttackChain").touch(exist_ok=False)
             print(f"Passed {checkpoint}", flush=True)
         if args.tabletop or find_marker(host_log, r"SKALD_OPEN deal "):
             if __package__:
@@ -809,8 +853,12 @@ def main():
                 raise RuntimeError("No common authoritative tactical dice outcome")
             observation["revolts"] = {"checks":3,"loyal":1,"rising":2,"matching_state":True,"final":final[0],"matching_rolls":len(rolls[0]&rolls[1])}
             if args.natural_revolts:
-                observation["continuity"] = verify_continuity(*texts)
-                observation["warband"] = verify_warband(*texts)
+                initial = texts
+                if args.warband_chain:
+                    initial = ["[NetworkMatch] NaturalStart ".join(raw.split("[NetworkMatch] NaturalStart ")[:3]) for raw in texts]
+                    observation["chain"] = verify_chain(*texts)
+                observation["continuity"] = verify_continuity(*initial)
+                observation["warband"] = verify_warband(*initial)
                 battle_fates = [re.findall(r"\[NetworkMatch\] BattleFate Card=(\d+) Suppressed=(\d+)", raw) for raw in texts]
                 return_fates = [re.findall(r"\[NetworkMatch\] ReturnedFate Round=(\d+) Card=(\d+) Draws=(\d+)", raw) for raw in texts]
                 if not battle_fates[0] or battle_fates[0] != battle_fates[1] or not return_fates[0] or return_fates[0] != return_fates[1]:
@@ -828,7 +876,7 @@ def main():
                         raise RuntimeError("Missing agreed ordinary sea return, stationary ferry or Harbour selection")
                     observation["maritime"] = dict(route=seed[0], ferry_stationary=True)
                 if args.tactical_artifacts:
-                    observation["carrier"] = verify_tactical_artifacts(texts, observation["continuity"]["conquest"])
+                    observation["carrier"] = verify_tactical_artifacts(initial, observation["continuity"]["conquest"])
                     if not any("[ArtifactStandalone] Postbattle fixture saved" in log for log in texts):
                         raise RuntimeError("Missing validated postbattle fixture")
                 if args.capture_tactical:

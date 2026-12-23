@@ -1,0 +1,266 @@
+## NetworkMatch-zxqrnaxl Host
+[2026.12.23-00.59.29:986][529]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=24 To=24 Sent=5 Defence=10
+[2026.12.23-01.05.22:755][230]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=3 To=1 Sent=10 Defence=3
+[2026.12.23-01.10.15:717][727]LogSkald: Display: [Warband] Player=257 Site=1 Sent=10 Surviving=10 Physicians=1
+[2026.12.23-01.10.21:877][ 92]LogTemp: Display: [NetworkMatch] Warrior Id=ABF6EBE74F90FD661167858D1A595216 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-01.10.21:877][ 92]LogTemp: Display: [NetworkMatch] Warrior Id=02F6EBA745DDA0FD141775A51FD303AB Site=1 Cost=2 Max=17 HP=5 Hurt=1 D10=1 Reroll=6 After=15 Kit=0
+[2026.12.23-01.10.21:877][ 92]LogTemp: Display: [NetworkMatch] Warrior Id=561D017A4E4B068AEC43FEAC76295ECD Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-01.10.21:877][ 92]LogTemp: Display: [NetworkMatch] Warrior Id=090C6E394500C2107AF2EB90F6683E24 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-01.10.21:877][ 92]LogTemp: Display: [NetworkMatch] Warrior Id=C13561EB4C140FA9146C64A23181839A Site=1 Cost=2 Max=17 HP=5 Hurt=1 D10=9 Reroll=0 After=17 Kit=0
+[2026.12.23-01.10.21:878][ 92]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=3 Source=1 To=1 Owner=257 Army=10 Neutral=0 Due=3
+## NetworkMatch-zxqrnaxl Client
+[2026.12.23-00.59.34:971][945]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=24 To=24 Sent=5 Defence=10
+[2026.12.23-01.05.22:707][798]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=3 To=1 Sent=10 Defence=3
+[2026.12.23-01.10.22:100][619]LogTemp: Display: [NetworkMatch] Warrior Id=ABF6EBE74F90FD661167858D1A595216 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-01.10.22:100][619]LogTemp: Display: [NetworkMatch] Warrior Id=02F6EBA745DDA0FD141775A51FD303AB Site=1 Cost=2 Max=17 HP=5 Hurt=1 D10=1 Reroll=6 After=15 Kit=0
+[2026.12.23-01.10.22:100][620]LogTemp: Display: [NetworkMatch] Warrior Id=561D017A4E4B068AEC43FEAC76295ECD Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-01.10.22:100][620]LogTemp: Display: [NetworkMatch] Warrior Id=090C6E394500C2107AF2EB90F6683E24 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-01.10.22:100][620]LogTemp: Display: [NetworkMatch] Warrior Id=C13561EB4C140FA9146C64A23181839A Site=1 Cost=2 Max=17 HP=5 Hurt=1 D10=9 Reroll=0 After=17 Kit=0
+[2026.12.23-01.10.22:100][620]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=3 Source=1 To=1 Owner=257 Army=10 Neutral=0 Due=3
+## NetworkMatch-sata07a9 Host
+[2026.12.23-01.47.52:843][367]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=11 To=11 Sent=5 Defence=10
+[2026.12.23-01.57.08:687][521]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=2 To=1 Sent=17 Defence=3
+[2026.12.23-02.04.01:969][113]LogSkald: Display: [Warband] Player=257 Site=1 Sent=17 Surviving=17 Physicians=1
+[2026.12.23-02.04.08:298][482]LogTemp: Display: [NetworkMatch] Warrior Id=9EF8F6C940639FB440E5F18859829B34 Site=1 Cost=2 Max=17 HP=9 Hurt=1 D10=10 Reroll=9 After=17 Kit=0
+[2026.12.23-02.04.08:298][482]LogTemp: Display: [NetworkMatch] Warrior Id=2D0010C54FB31409C1C8409C8C5B2A16 Site=1 Cost=2 Max=17 HP=9 Hurt=1 D10=4 Reroll=0 After=15 Kit=0
+[2026.12.23-02.04.08:298][482]LogTemp: Display: [NetworkMatch] Warrior Id=053B94734BA8206BC229A6BB670EFAC6 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.08:298][482]LogTemp: Display: [NetworkMatch] Warrior Id=EB563E9544B64295516B9C9A719DF542 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.08:298][483]LogTemp: Display: [NetworkMatch] Warrior Id=A230FBB1403F1EEF99EB02931D93DD20 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.08:298][483]LogTemp: Display: [NetworkMatch] Warrior Id=F6151F564B3E23B763F67099B4E092CD Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.08:298][483]LogTemp: Display: [NetworkMatch] Warrior Id=91805EF6462E112E8BE2D29E56A3430C Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.08:298][483]LogTemp: Display: [NetworkMatch] Warrior Id=8124FF034BEB9DB06CA3F786337E3148 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.08:298][483]LogTemp: Display: [NetworkMatch] Warrior Id=6542867D48420342B791FA8B3FB732FD Site=1 Cost=1 Max=11 HP=11 Hurt=0 D10=0 Reroll=0 After=11 Kit=0
+[2026.12.23-02.04.08:298][483]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=2 Source=1 To=1 Owner=257 Army=17 Neutral=0 Due=3
+[2026.12.23-02.04.09:769][571]LogTemp: Display: [NetworkMatch] ChainOrder From=1 To=3 Sent=15 Held=9EF8F6C940639FB440E5F18859829B34 Army=17
+[2026.12.23-02.04.09:769][571]LogTemp: Display: [NetworkMatch] ChainExpected Id=6542867D48420342B791FA8B3FB732FD Profile=Orc Archer HP=11 Cost=1 Kit=0
+[2026.12.23-02.04.09:769][571]LogTemp: Display: [NetworkMatch] ChainExpected Id=8124FF034BEB9DB06CA3F786337E3148 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:769][571]LogTemp: Display: [NetworkMatch] ChainExpected Id=91805EF6462E112E8BE2D29E56A3430C Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:769][571]LogTemp: Display: [NetworkMatch] ChainExpected Id=F6151F564B3E23B763F67099B4E092CD Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:769][572]LogTemp: Display: [NetworkMatch] ChainExpected Id=A230FBB1403F1EEF99EB02931D93DD20 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:769][572]LogTemp: Display: [NetworkMatch] ChainExpected Id=EB563E9544B64295516B9C9A719DF542 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:769][572]LogTemp: Display: [NetworkMatch] ChainExpected Id=053B94734BA8206BC229A6BB670EFAC6 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:769][572]LogTemp: Display: [NetworkMatch] ChainExpected Id=2D0010C54FB31409C1C8409C8C5B2A16 Profile=Orc 2h Axe HP=15 Cost=2 Kit=0
+[2026.12.23-02.04.31:990][ 94]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=1 To=3 Sent=15 Defence=1
+[2026.12.23-02.04.31:990][ 95]LogTemp: Display: [NetworkMatch] ChainMarch Id=6542867D48420342B791FA8B3FB732FD Profile=Orc Archer HP=11 Cost=1 Kit=0
+[2026.12.23-02.04.31:990][ 95]LogTemp: Display: [NetworkMatch] ChainMarch Id=8124FF034BEB9DB06CA3F786337E3148 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.31:990][ 95]LogTemp: Display: [NetworkMatch] ChainMarch Id=91805EF6462E112E8BE2D29E56A3430C Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.31:990][ 95]LogTemp: Display: [NetworkMatch] ChainMarch Id=F6151F564B3E23B763F67099B4E092CD Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.31:990][ 95]LogTemp: Display: [NetworkMatch] ChainMarch Id=A230FBB1403F1EEF99EB02931D93DD20 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.31:990][ 95]LogTemp: Display: [NetworkMatch] ChainMarch Id=EB563E9544B64295516B9C9A719DF542 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.31:990][ 95]LogTemp: Display: [NetworkMatch] ChainMarch Id=053B94734BA8206BC229A6BB670EFAC6 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.31:990][ 95]LogTemp: Display: [NetworkMatch] ChainMarch Id=2D0010C54FB31409C1C8409C8C5B2A16 Profile=Orc 2h Axe HP=15 Cost=2 Kit=0
+## NetworkMatch-sata07a9 Client
+[2026.12.23-01.47.53:336][986]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=11 To=11 Sent=5 Defence=10
+[2026.12.23-01.57.13:273][866]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=2 To=1 Sent=17 Defence=3
+[2026.12.23-02.04.09:449][409]LogTemp: Display: [NetworkMatch] Warrior Id=9EF8F6C940639FB440E5F18859829B34 Site=1 Cost=2 Max=17 HP=9 Hurt=1 D10=10 Reroll=9 After=17 Kit=0
+[2026.12.23-02.04.09:449][409]LogTemp: Display: [NetworkMatch] Warrior Id=2D0010C54FB31409C1C8409C8C5B2A16 Site=1 Cost=2 Max=17 HP=9 Hurt=1 D10=4 Reroll=0 After=15 Kit=0
+[2026.12.23-02.04.09:449][409]LogTemp: Display: [NetworkMatch] Warrior Id=053B94734BA8206BC229A6BB670EFAC6 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.09:449][410]LogTemp: Display: [NetworkMatch] Warrior Id=EB563E9544B64295516B9C9A719DF542 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.09:449][410]LogTemp: Display: [NetworkMatch] Warrior Id=A230FBB1403F1EEF99EB02931D93DD20 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.09:449][410]LogTemp: Display: [NetworkMatch] Warrior Id=F6151F564B3E23B763F67099B4E092CD Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.09:449][410]LogTemp: Display: [NetworkMatch] Warrior Id=91805EF6462E112E8BE2D29E56A3430C Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.09:449][410]LogTemp: Display: [NetworkMatch] Warrior Id=8124FF034BEB9DB06CA3F786337E3148 Site=1 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.04.09:449][410]LogTemp: Display: [NetworkMatch] Warrior Id=6542867D48420342B791FA8B3FB732FD Site=1 Cost=1 Max=11 HP=11 Hurt=0 D10=0 Reroll=0 After=11 Kit=0
+[2026.12.23-02.04.09:449][410]LogTemp: Display: [NetworkMatch] NeutralFinal Active=257 Turn=2 From=2 Source=1 To=1 Owner=257 Army=17 Neutral=0 Due=3
+[2026.12.23-02.04.09:954][437]LogTemp: Display: [NetworkMatch] ChainOrder From=1 To=3 Sent=15 Held=9EF8F6C940639FB440E5F18859829B34 Army=17
+[2026.12.23-02.04.09:954][438]LogTemp: Display: [NetworkMatch] ChainExpected Id=6542867D48420342B791FA8B3FB732FD Profile=Orc Archer HP=11 Cost=1 Kit=0
+[2026.12.23-02.04.09:954][438]LogTemp: Display: [NetworkMatch] ChainExpected Id=8124FF034BEB9DB06CA3F786337E3148 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:954][438]LogTemp: Display: [NetworkMatch] ChainExpected Id=91805EF6462E112E8BE2D29E56A3430C Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:954][438]LogTemp: Display: [NetworkMatch] ChainExpected Id=F6151F564B3E23B763F67099B4E092CD Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:954][438]LogTemp: Display: [NetworkMatch] ChainExpected Id=A230FBB1403F1EEF99EB02931D93DD20 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:954][438]LogTemp: Display: [NetworkMatch] ChainExpected Id=EB563E9544B64295516B9C9A719DF542 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:954][438]LogTemp: Display: [NetworkMatch] ChainExpected Id=053B94734BA8206BC229A6BB670EFAC6 Profile=Orc 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.04.09:954][438]LogTemp: Display: [NetworkMatch] ChainExpected Id=2D0010C54FB31409C1C8409C8C5B2A16 Profile=Orc 2h Axe HP=15 Cost=2 Kit=0
+## ArtifactStandalone-jr_2kv0_ BattleSave
+[2026.12.23-01.50.41:894][210]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+[2026.12.23-01.50.41:894][210]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=5 Reports=5 Pending=0
+## ArtifactStandalone-jr_2kv0_ BattleRestore
+[2026.12.23-01.52.02:018][208]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+[2026.12.23-01.52.02:018][208]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=5 Reports=5 Pending=0
+
+## NetworkMatch-d65og01o Host
+[2026.12.23-02.21.43:493][221]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=24 To=24 Sent=5 Defence=10
+[2026.12.23-02.29.48:466][797]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=33 To=7 Sent=17 Defence=3
+[2026.12.23-02.35.24:476][717]LogSkald: Display: [Warband] Player=256 Site=7 Sent=17 Surviving=17 Physicians=1
+[2026.12.23-02.35.30:493][ 64]LogTemp: Display: [ArtifactStandalone] Pending warband fixture saved
+[2026.12.23-02.35.31:848][114]LogTemp: Display: [NetworkMatch] Warrior Id=520F6B994EA384397E28DD961999E6B1 Site=7 Cost=2 Max=17 HP=15 Hurt=1 D10=1 Reroll=5 After=17 Kit=0
+[2026.12.23-02.35.31:848][114]LogTemp: Display: [NetworkMatch] Warrior Id=7C68CA3A4EF62753ADE1CD987617AD24 Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.31:848][114]LogTemp: Display: [NetworkMatch] Warrior Id=354254C742AF6626549895B87FB9DE2D Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.31:848][114]LogTemp: Display: [NetworkMatch] Warrior Id=69A8787544750B8C21C8009E5BF46576 Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.31:849][114]LogTemp: Display: [NetworkMatch] Warrior Id=40A5403743E06AA3C6E0A4938B966849 Site=7 Cost=2 Max=17 HP=11 Hurt=1 D10=10 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.31:849][114]LogTemp: Display: [NetworkMatch] Warrior Id=F208C4904FB70C5C92B31FA7E4497F21 Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.31:849][114]LogTemp: Display: [NetworkMatch] Warrior Id=B92BDE6048A7DB6EB2C8DA814BC39C83 Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.31:849][114]LogTemp: Display: [NetworkMatch] Warrior Id=8A1BF25342C59707298B8A9AFE5A52DB Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.31:849][114]LogTemp: Display: [NetworkMatch] Warrior Id=88228DB843276E7019E2438E2A30D28A Site=7 Cost=1 Max=12 HP=12 Hurt=0 D10=0 Reroll=0 After=12 Kit=0
+[2026.12.23-02.35.31:849][114]LogTemp: Display: [NetworkMatch] NeutralFinal Active=256 Turn=2 From=33 Source=1 To=7 Owner=256 Army=17 Neutral=0 Due=3
+[2026.12.23-02.35.32:342][143]LogTemp: Display: [NetworkMatch] ChainOrder From=7 To=3 Sent=15 Held=520F6B994EA384397E28DD961999E6B1 Army=17
+[2026.12.23-02.35.32:342][143]LogTemp: Display: [NetworkMatch] ChainExpected Id=88228DB843276E7019E2438E2A30D28A Profile=Human Archer HP=12 Cost=1 Kit=0
+[2026.12.23-02.35.32:342][143]LogTemp: Display: [NetworkMatch] ChainExpected Id=8A1BF25342C59707298B8A9AFE5A52DB Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:342][143]LogTemp: Display: [NetworkMatch] ChainExpected Id=B92BDE6048A7DB6EB2C8DA814BC39C83 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:342][143]LogTemp: Display: [NetworkMatch] ChainExpected Id=F208C4904FB70C5C92B31FA7E4497F21 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:342][144]LogTemp: Display: [NetworkMatch] ChainExpected Id=40A5403743E06AA3C6E0A4938B966849 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:342][144]LogTemp: Display: [NetworkMatch] ChainExpected Id=69A8787544750B8C21C8009E5BF46576 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:342][144]LogTemp: Display: [NetworkMatch] ChainExpected Id=354254C742AF6626549895B87FB9DE2D Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:342][144]LogTemp: Display: [NetworkMatch] ChainExpected Id=7C68CA3A4EF62753ADE1CD987617AD24 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.52:886][807]LogTemp: Display: [NetworkMatch] FighterSelectionSubmitted LockedWarband
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=7 To=3 Sent=15 Defence=1
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] ChainMarch Id=88228DB843276E7019E2438E2A30D28A Profile=Human Archer HP=12 Cost=1 Kit=0
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] ChainMarch Id=8A1BF25342C59707298B8A9AFE5A52DB Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] ChainMarch Id=B92BDE6048A7DB6EB2C8DA814BC39C83 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] ChainMarch Id=F208C4904FB70C5C92B31FA7E4497F21 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] ChainMarch Id=40A5403743E06AA3C6E0A4938B966849 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] ChainMarch Id=69A8787544750B8C21C8009E5BF46576 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] ChainMarch Id=354254C742AF6626549895B87FB9DE2D Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.52:886][808]LogTemp: Display: [NetworkMatch] ChainMarch Id=7C68CA3A4EF62753ADE1CD987617AD24 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.34:967][169]LogSkald: Display: [Warband] Player=256 Site=3 Sent=15 Surviving=15 Physicians=1
+[2026.12.23-02.43.42:611][457]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=520F6B994EA384397E28DD961999E6B1 Site=7 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.42:611][457]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=88228DB843276E7019E2438E2A30D28A Site=3 HP=12 Cost=1 Kit=32
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=8A1BF25342C59707298B8A9AFE5A52DB Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=B92BDE6048A7DB6EB2C8DA814BC39C83 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=F208C4904FB70C5C92B31FA7E4497F21 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=40A5403743E06AA3C6E0A4938B966849 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=69A8787544750B8C21C8009E5BF46576 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=354254C742AF6626549895B87FB9DE2D Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=7C68CA3A4EF62753ADE1CD987617AD24 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] ChainFinal From=7 To=3 Source=2 Army=15 Turn=2
+[2026.12.23-02.43.42:611][458]LogTemp: Display: [NetworkMatch] WarbandChainComplete
+
+## NetworkMatch-d65og01o Client
+[2026.12.23-02.21.43:789][902]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=24 To=24 Sent=5 Defence=10
+[2026.12.23-02.29.48:999][ 18]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=33 To=7 Sent=17 Defence=3
+[2026.12.23-02.35.30:861][280]LogTemp: Display: [NetworkMatch] Warrior Id=520F6B994EA384397E28DD961999E6B1 Site=7 Cost=2 Max=17 HP=15 Hurt=1 D10=1 Reroll=5 After=17 Kit=0
+[2026.12.23-02.35.30:861][280]LogTemp: Display: [NetworkMatch] Warrior Id=7C68CA3A4EF62753ADE1CD987617AD24 Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.30:861][280]LogTemp: Display: [NetworkMatch] Warrior Id=354254C742AF6626549895B87FB9DE2D Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.30:861][280]LogTemp: Display: [NetworkMatch] Warrior Id=69A8787544750B8C21C8009E5BF46576 Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.30:861][281]LogTemp: Display: [NetworkMatch] Warrior Id=40A5403743E06AA3C6E0A4938B966849 Site=7 Cost=2 Max=17 HP=11 Hurt=1 D10=10 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.30:861][281]LogTemp: Display: [NetworkMatch] Warrior Id=F208C4904FB70C5C92B31FA7E4497F21 Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.30:861][281]LogTemp: Display: [NetworkMatch] Warrior Id=B92BDE6048A7DB6EB2C8DA814BC39C83 Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.30:861][281]LogTemp: Display: [NetworkMatch] Warrior Id=8A1BF25342C59707298B8A9AFE5A52DB Site=7 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-02.35.30:861][281]LogTemp: Display: [NetworkMatch] Warrior Id=88228DB843276E7019E2438E2A30D28A Site=7 Cost=1 Max=12 HP=12 Hurt=0 D10=0 Reroll=0 After=12 Kit=0
+[2026.12.23-02.35.30:861][281]LogTemp: Display: [NetworkMatch] NeutralFinal Active=256 Turn=2 From=33 Source=1 To=7 Owner=256 Army=17 Neutral=0 Due=3
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainOrder From=7 To=3 Sent=15 Held=520F6B994EA384397E28DD961999E6B1 Army=17
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainExpected Id=88228DB843276E7019E2438E2A30D28A Profile=Human Archer HP=12 Cost=1 Kit=0
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainExpected Id=8A1BF25342C59707298B8A9AFE5A52DB Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainExpected Id=B92BDE6048A7DB6EB2C8DA814BC39C83 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainExpected Id=F208C4904FB70C5C92B31FA7E4497F21 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainExpected Id=40A5403743E06AA3C6E0A4938B966849 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainExpected Id=69A8787544750B8C21C8009E5BF46576 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainExpected Id=354254C742AF6626549895B87FB9DE2D Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.32:113][356]LogTemp: Display: [NetworkMatch] ChainExpected Id=7C68CA3A4EF62753ADE1CD987617AD24 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.54:259][  7]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=7 To=3 Sent=15 Defence=1
+[2026.12.23-02.35.54:260][  7]LogTemp: Display: [NetworkMatch] ChainMarch Id=88228DB843276E7019E2438E2A30D28A Profile=Human Archer HP=12 Cost=1 Kit=0
+[2026.12.23-02.35.54:260][  7]LogTemp: Display: [NetworkMatch] ChainMarch Id=8A1BF25342C59707298B8A9AFE5A52DB Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.54:260][  7]LogTemp: Display: [NetworkMatch] ChainMarch Id=B92BDE6048A7DB6EB2C8DA814BC39C83 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.54:260][  7]LogTemp: Display: [NetworkMatch] ChainMarch Id=F208C4904FB70C5C92B31FA7E4497F21 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.54:260][  8]LogTemp: Display: [NetworkMatch] ChainMarch Id=40A5403743E06AA3C6E0A4938B966849 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.54:260][  8]LogTemp: Display: [NetworkMatch] ChainMarch Id=69A8787544750B8C21C8009E5BF46576 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.54:260][  8]LogTemp: Display: [NetworkMatch] ChainMarch Id=354254C742AF6626549895B87FB9DE2D Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.35.54:260][  8]LogTemp: Display: [NetworkMatch] ChainMarch Id=7C68CA3A4EF62753ADE1CD987617AD24 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][464]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=520F6B994EA384397E28DD961999E6B1 Site=7 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][464]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=88228DB843276E7019E2438E2A30D28A Site=3 HP=12 Cost=1 Kit=32
+[2026.12.23-02.43.44:347][464]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=8A1BF25342C59707298B8A9AFE5A52DB Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][464]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=B92BDE6048A7DB6EB2C8DA814BC39C83 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][465]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=F208C4904FB70C5C92B31FA7E4497F21 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][465]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=40A5403743E06AA3C6E0A4938B966849 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][465]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=69A8787544750B8C21C8009E5BF46576 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][465]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=354254C742AF6626549895B87FB9DE2D Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][465]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=7C68CA3A4EF62753ADE1CD987617AD24 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-02.43.44:347][465]LogTemp: Display: [NetworkMatch] ChainFinal From=7 To=3 Source=2 Army=15 Turn=2
+[2026.12.23-02.43.44:347][465]LogTemp: Display: [NetworkMatch] WarbandChainComplete
+
+## NetworkMatch-isu_0una Host
+[2026.12.23-03.36.54:821][823]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=11 To=11 Sent=5 Defence=10
+[2026.12.23-03.43.31:539][340]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=7 To=3 Sent=17 Defence=3
+[2026.12.23-03.53.43:738][338]LogSkald: Display: [Warband] Player=256 Site=3 Sent=17 Surviving=17 Physicians=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=58A983F14F1B8B2DD25889BA47788CA5 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=C524016348923967953B27A1F635EA61 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=B2C030A443311185933C1AB85DD740BD Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=6290FF3F4BA6CE4127E64EB27470399A Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=01AEE2D847D8FDC45F2E509AEFD964A7 Site=3 Cost=2 Max=17 HP=11 Hurt=1 D10=4 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=B87A641043DCC5665889EFB9E2B1CE31 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=82671F2146703B069F2431ADAC935248 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=7A72908D497C392EEAE550A0A894B0E7 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] Warrior Id=1BE2ADCC46066C9C09096DA77B1A7F67 Site=3 Cost=1 Max=12 HP=9 Hurt=1 D10=6 Reroll=0 After=12 Kit=0
+[2026.12.23-03.53.52:508][689]LogTemp: Display: [NetworkMatch] NeutralFinal Active=256 Turn=2 From=7 Source=1 To=3 Owner=256 Army=17 Neutral=0 Due=3
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainOrder From=3 To=1 Sent=15 Held=58A983F14F1B8B2DD25889BA47788CA5 Army=17
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainExpected Id=1BE2ADCC46066C9C09096DA77B1A7F67 Profile=Human Archer HP=12 Cost=1 Kit=0
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainExpected Id=7A72908D497C392EEAE550A0A894B0E7 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainExpected Id=82671F2146703B069F2431ADAC935248 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainExpected Id=B87A641043DCC5665889EFB9E2B1CE31 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainExpected Id=01AEE2D847D8FDC45F2E509AEFD964A7 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainExpected Id=6290FF3F4BA6CE4127E64EB27470399A Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainExpected Id=B2C030A443311185933C1AB85DD740BD Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.53:004][718]LogTemp: Display: [NetworkMatch] ChainExpected Id=C524016348923967953B27A1F635EA61 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.03:658][931]LogTemp: Display: [NetworkMatch] FighterSelectionSubmitted LockedWarband
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=3 To=1 Sent=15 Defence=1
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] ChainMarch Id=1BE2ADCC46066C9C09096DA77B1A7F67 Profile=Human Archer HP=12 Cost=1 Kit=0
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] ChainMarch Id=7A72908D497C392EEAE550A0A894B0E7 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] ChainMarch Id=82671F2146703B069F2431ADAC935248 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] ChainMarch Id=B87A641043DCC5665889EFB9E2B1CE31 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] ChainMarch Id=01AEE2D847D8FDC45F2E509AEFD964A7 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] ChainMarch Id=6290FF3F4BA6CE4127E64EB27470399A Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] ChainMarch Id=B2C030A443311185933C1AB85DD740BD Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.03:658][932]LogTemp: Display: [NetworkMatch] ChainMarch Id=C524016348923967953B27A1F635EA61 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.58.57:237][645]LogSkald: Display: [Warband] Player=256 Site=1 Sent=15 Surviving=15 Physicians=0
+[2026.12.23-03.59.02:742][975]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=58A983F14F1B8B2DD25889BA47788CA5 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.02:742][975]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=1BE2ADCC46066C9C09096DA77B1A7F67 Site=1 HP=12 Cost=1 Kit=32
+[2026.12.23-03.59.02:742][975]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=7A72908D497C392EEAE550A0A894B0E7 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.02:742][975]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=82671F2146703B069F2431ADAC935248 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.02:742][975]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=B87A641043DCC5665889EFB9E2B1CE31 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.02:742][975]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=01AEE2D847D8FDC45F2E509AEFD964A7 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.02:742][976]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=6290FF3F4BA6CE4127E64EB27470399A Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.02:742][976]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=B2C030A443311185933C1AB85DD740BD Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.02:742][976]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=C524016348923967953B27A1F635EA61 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.02:742][976]LogTemp: Display: [NetworkMatch] ChainFinal From=3 To=1 Source=2 Army=15 Turn=2
+[2026.12.23-03.59.02:742][976]LogTemp: Display: [NetworkMatch] WarbandChainComplete
+
+## NetworkMatch-isu_0una Client
+[2026.12.23-03.36.55:351][577]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=11 To=11 Sent=5 Defence=10
+[2026.12.23-03.44.12:029][174]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=7 To=3 Sent=17 Defence=3
+[2026.12.23-03.53.52:611][905]LogTemp: Display: [NetworkMatch] Warrior Id=58A983F14F1B8B2DD25889BA47788CA5 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:611][905]LogTemp: Display: [NetworkMatch] Warrior Id=C524016348923967953B27A1F635EA61 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:611][905]LogTemp: Display: [NetworkMatch] Warrior Id=B2C030A443311185933C1AB85DD740BD Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:611][905]LogTemp: Display: [NetworkMatch] Warrior Id=6290FF3F4BA6CE4127E64EB27470399A Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:611][906]LogTemp: Display: [NetworkMatch] Warrior Id=01AEE2D847D8FDC45F2E509AEFD964A7 Site=3 Cost=2 Max=17 HP=11 Hurt=1 D10=4 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:611][906]LogTemp: Display: [NetworkMatch] Warrior Id=B87A641043DCC5665889EFB9E2B1CE31 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:612][906]LogTemp: Display: [NetworkMatch] Warrior Id=82671F2146703B069F2431ADAC935248 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:612][906]LogTemp: Display: [NetworkMatch] Warrior Id=7A72908D497C392EEAE550A0A894B0E7 Site=3 Cost=2 Max=17 HP=17 Hurt=0 D10=0 Reroll=0 After=17 Kit=0
+[2026.12.23-03.53.52:612][906]LogTemp: Display: [NetworkMatch] Warrior Id=1BE2ADCC46066C9C09096DA77B1A7F67 Site=3 Cost=1 Max=12 HP=9 Hurt=1 D10=6 Reroll=0 After=12 Kit=0
+[2026.12.23-03.53.52:612][906]LogTemp: Display: [NetworkMatch] NeutralFinal Active=256 Turn=2 From=7 Source=1 To=3 Owner=256 Army=17 Neutral=0 Due=3
+[2026.12.23-03.53.52:861][920]LogTemp: Display: [NetworkMatch] ChainOrder From=3 To=1 Sent=15 Held=58A983F14F1B8B2DD25889BA47788CA5 Army=17
+[2026.12.23-03.53.52:861][920]LogTemp: Display: [NetworkMatch] ChainExpected Id=1BE2ADCC46066C9C09096DA77B1A7F67 Profile=Human Archer HP=12 Cost=1 Kit=0
+[2026.12.23-03.53.52:861][920]LogTemp: Display: [NetworkMatch] ChainExpected Id=7A72908D497C392EEAE550A0A894B0E7 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.52:861][921]LogTemp: Display: [NetworkMatch] ChainExpected Id=82671F2146703B069F2431ADAC935248 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.52:861][921]LogTemp: Display: [NetworkMatch] ChainExpected Id=B87A641043DCC5665889EFB9E2B1CE31 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.52:861][921]LogTemp: Display: [NetworkMatch] ChainExpected Id=01AEE2D847D8FDC45F2E509AEFD964A7 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.52:861][921]LogTemp: Display: [NetworkMatch] ChainExpected Id=6290FF3F4BA6CE4127E64EB27470399A Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.52:861][921]LogTemp: Display: [NetworkMatch] ChainExpected Id=B2C030A443311185933C1AB85DD740BD Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.53.52:861][921]LogTemp: Display: [NetworkMatch] ChainExpected Id=C524016348923967953B27A1F635EA61 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=3 To=1 Sent=15 Defence=1
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] ChainMarch Id=1BE2ADCC46066C9C09096DA77B1A7F67 Profile=Human Archer HP=12 Cost=1 Kit=0
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] ChainMarch Id=7A72908D497C392EEAE550A0A894B0E7 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] ChainMarch Id=82671F2146703B069F2431ADAC935248 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] ChainMarch Id=B87A641043DCC5665889EFB9E2B1CE31 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] ChainMarch Id=01AEE2D847D8FDC45F2E509AEFD964A7 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] ChainMarch Id=6290FF3F4BA6CE4127E64EB27470399A Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] ChainMarch Id=B2C030A443311185933C1AB85DD740BD Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.54.05:324][140]LogTemp: Display: [NetworkMatch] ChainMarch Id=C524016348923967953B27A1F635EA61 Profile=Human 2h Axe HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][960]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=58A983F14F1B8B2DD25889BA47788CA5 Site=3 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][960]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=1BE2ADCC46066C9C09096DA77B1A7F67 Site=1 HP=12 Cost=1 Kit=32
+[2026.12.23-03.59.03:318][960]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=7A72908D497C392EEAE550A0A894B0E7 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][960]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=82671F2146703B069F2431ADAC935248 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][960]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=B87A641043DCC5665889EFB9E2B1CE31 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][961]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=01AEE2D847D8FDC45F2E509AEFD964A7 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][961]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=6290FF3F4BA6CE4127E64EB27470399A Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][961]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=B2C030A443311185933C1AB85DD740BD Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][961]LogTemp: Display: [NetworkMatch] ChainSurvivor Id=C524016348923967953B27A1F635EA61 Site=1 HP=17 Cost=2 Kit=0
+[2026.12.23-03.59.03:318][961]LogTemp: Display: [NetworkMatch] ChainFinal From=3 To=1 Source=2 Army=15 Turn=2
+[2026.12.23-03.59.03:318][961]LogTemp: Display: [NetworkMatch] WarbandChainComplete
+
+## ArtifactStandalone-fe_t0zrz BattleSave
+[2026.12.23-02.42.10:531][158]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=9 Reports=9 Pending=1
+[2026.12.23-02.42.10:531][158]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0
+
+## ArtifactStandalone-fe_t0zrz BattleRestore
+[2026.12.23-02.42.44:130][152]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=9 Reports=9 Pending=1
+[2026.12.23-02.42.44:130][152]LogTemp: Display: [ArtifactStandalone] Warband restored Fighters=0 Reports=0 Pending=0

@@ -1,0 +1,17 @@
+{
+  "fixture": "NetworkMatch-zxqrnaxl",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "AtlasRestart",
+      "pid": 3876,
+      "exit_code": 0,
+      "passed": true,
+      "fate": {
+        "round": 2,
+        "card": 16,
+        "draws": 1
+      }
+    }
+  ]
+}

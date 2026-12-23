@@ -2195,10 +2195,11 @@ void USkaldMainHUDWidget::PickRetreatDestination(int32 TerritoryID) {
   OnRetreatDestinationChosen.Broadcast(TerritoryID);
 }
 
-bool USkaldMainHUDWidget::HasTroopDialog() const {
+bool USkaldMainHUDWidget::HasTroopDialog(bool bIncludeWarbands) const {
   return (IsValid(ActiveConfirmWidget) && ActiveConfirmWidget->IsInViewport()) ||
          (IsValid(ActiveDeployWidget) && ActiveDeployWidget->IsInViewport()) ||
-         (IsValid(CouncilLayer) && CouncilLayer->IsVisible());
+         (IsValid(CouncilLayer) && CouncilLayer->IsVisible()) ||
+         (bIncludeWarbands && IsValid(CompanyLayer) && CompanyLayer->IsVisible());
 }
 
 void USkaldMainHUDWidget::OnTerritoryClickedUI(ATerritory *Territory) {

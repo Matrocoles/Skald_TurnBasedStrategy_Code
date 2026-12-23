@@ -595,7 +595,7 @@ public:
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skald|Widgets")
   TSubclassOf<UDeployWidget> DeployWidgetClass;
 
-  bool HasTroopDialog() const;
+  bool HasTroopDialog(bool bIncludeWarbands = true) const;
 
 protected:
   /** Ensure the broadcast text widget is positioned and styled for readability. */

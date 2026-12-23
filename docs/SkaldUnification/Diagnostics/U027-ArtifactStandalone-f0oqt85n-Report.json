@@ -1,0 +1,17 @@
+{
+  "fixture": "NetworkMatch-d65og01o",
+  "resolution": "1600x900",
+  "stages": [
+    {
+      "mode": "AtlasRestart",
+      "pid": 5660,
+      "exit_code": 0,
+      "passed": true,
+      "fate": {
+        "round": 2,
+        "card": 16,
+        "draws": 1
+      }
+    }
+  ]
+}

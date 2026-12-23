@@ -51,6 +51,12 @@ bool FSkaldCompanyTest::RunTest(const FString&) {
     }
     if (Copy.Warband.Num()!=2 || Copy.LastBattle.Num()!=3) return false;
     TestTrue(TEXT("Pending decision survives"),Copy.bPhysicians && Copy.RecoveryId==Side.RecoveryId);
+    FSkaldCampaignSeat Declined=Copy;
+    TestTrue(TEXT("Decline the optional replacement"),Declined.CompleteRecovery(FGuid(),0));
+    TestEqual(TEXT("Keep original D10"),Declined.Warband[0].HP,13);
+    TestEqual(TEXT("Keep second original D10"),Declined.Warband[1].HP,10);
+    TestFalse(TEXT("Decline consumes optional replacement"),Declined.CompleteRecovery(A.Identity,10));
+    TestEqual(TEXT("No resurrection after decline"),Declined.Warband.Num(),2);
     TestFalse(TEXT("Dead ineligible"),Copy.CompleteRecovery(Dead.Identity,10));
     TestTrue(TEXT("Accept lower replacement"),Copy.CompleteRecovery(A.Identity,1));
     TestEqual(TEXT("Replacement from original HP"),Copy.Warband[0].HP,8);
