@@ -398,6 +398,9 @@ public:
   /** Return true if this fighter is currently engaged with an enemy. */
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Fighter|Combat")
   bool IsEngaged() const { return bIsEngaged; }
+  bool CanBreakAway() const { return !IsEngaged() && !HasAdjacentEnemyAtAnchor(CurrentCell); }
+  bool AtBattleEdge() const;
+
 
   /** Notify the fighter that a passive buff became active. */
   void NotifyPassiveBuffApplied(const FSkaldAbilityDefinition &Definition);

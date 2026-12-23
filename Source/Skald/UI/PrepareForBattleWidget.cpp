@@ -1,4 +1,5 @@
 #include "UI/PrepareForBattleWidget.h"
+#include "Skald_PlayerController.h"
 #include "Components/Button.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
@@ -81,6 +82,9 @@ void UPrepareForBattleWidget::SetupBattleDetails(
 }
 
 void UPrepareForBattleWidget::HandlePrepareButtonClicked() {
+  if (RoutesShown.IsValidIndex(RouteIndex))
+    if (auto* OwnerPC=Cast<ASkaldPlayerController>(GetOwningPlayer()))
+      OwnerPC->ServerChooseRefuge(DefendedSite,RoutesShown[RouteIndex].Site);
   OnPrepareButtonClicked.Broadcast();
 }
 
@@ -210,7 +214,30 @@ void UPrepareForBattleWidget::SetBriefing(bool bAttack, bool bDefend,
       bAttack ? TEXT("Confirm when your army is ready to attack.") : TEXT("Waiting for the commanders to prepare.")));
 }
 
+void UPrepareForBattleWidget::SetRoutes(int32 Site,const TArray<FSkaldExitRoute>& Routes) {
+  if (!RouteButton) return;
+  const int32 Previous = DefendedSite==Site && RoutesShown.IsValidIndex(RouteIndex)
+    ? RoutesShown[RouteIndex].Site : 0;
+  DefendedSite=Site;
+  RoutesShown=Routes;
+  RouteButton->SetVisibility(Routes.IsEmpty()?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
+  RouteButton->SetIsEnabled(true);
+  RouteIndex=FMath::Max(0,Routes.IndexOfByPredicate([Previous](const FSkaldExitRoute& R){
+    return R.Site==Previous;
+  })) - 1;
+  CycleRoute();
+}
+
+void UPrepareForBattleWidget::CycleRoute() {
+  if (RoutesShown.IsEmpty()) return;
+  RouteIndex=(RouteIndex+1)%RoutesShown.Num();
+  const auto& Route=RoutesShown[RouteIndex];
+  RouteLabel->SetText(FText::FromString(FString::Printf(TEXT("Battle exit   /   %s   /   %d pts%s"),
+    *Route.Name,Route.Capacity,RoutesShown.Num()>1?TEXT("     Change >"):TEXT(""))));
+}
+
 void UPrepareForBattleWidget::MarkReady() {
+  if (RouteButton) RouteButton->SetIsEnabled(false);
   if (Instructions.IsValid()) Instructions->SetText(
       NSLOCTEXT("SkaldBrief","Ready","You are ready. Waiting for battle to begin."));
 }
@@ -289,6 +316,14 @@ void UPrepareForBattleWidget::BuildBriefing() {
   Instructions = Line(Body,TEXT(""),16,Ivory);
   RetreatStatusText = Line(Body,TEXT(""),16,Gold);
   RetreatStatusText->SetVisibility(ESlateVisibility::Collapsed);
+  RouteButton=WidgetTree->ConstructWidget<UButton>();
+  RouteButton->SetBackgroundColor(FLinearColor(.12f,.08f,.035f));
+  RouteButton->OnClicked.AddDynamic(this,&UPrepareForBattleWidget::CycleRoute);
+  Body->AddChildToVerticalBox(RouteButton)->SetPadding(FMargin(14,6));
+  auto* RouteBody=WidgetTree->ConstructWidget<UVerticalBox>();
+  RouteButton->SetContent(RouteBody);
+  RouteLabel=Line(RouteBody,TEXT(""),16,Gold);
+  RouteButton->SetVisibility(ESlateVisibility::Collapsed);
   auto *Actions = WidgetTree->ConstructWidget<UHorizontalBox>();
   Body->AddChildToVerticalBox(Actions)->SetHorizontalAlignment(HAlign_Center);
   auto Action = [&](UButton *&Button, const TCHAR *Caption, FLinearColor Tint) {

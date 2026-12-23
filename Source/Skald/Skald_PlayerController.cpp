@@ -4640,7 +4640,7 @@ void ASkaldPlayerController::ServerHandleAttack_Implementation(int32 FromID,
       }
       if (Book.HasCompany(FromID)) {
         std::vector<int> Indices;
-        const int32 Paid=SkaldMarch::Select(Book.Warband,FromID,ArmySent,Source->bIsCapital ? 10 : 1,Indices);
+        const int32 Paid=SkaldMarch::Select(Book.Warband,FromID,ArmySent,SkaldMarch::ReserveFor(Book.Warband,Source->TerritoryID,Source->ArmyUnits,Source->bIsCapital ? 10 : 1),Indices);
         if (Paid!=ArmySent || Paid<=0) {
           NotifyActionError(TEXT("Select whole survivors in Warbands. Leave 10 points in a capital or 1 elsewhere."));
           return;
@@ -4873,6 +4873,11 @@ void ASkaldPlayerController::ServerSubmitManualAttackRoll_Implementation(AFighte
         // Feed the player's manual roll to the battle manager.
         BM->ApplyManualRollFromPlayer(this, Attacker, RollValue);
     }
+}
+
+void ASkaldPlayerController::ServerChooseRefuge_Implementation(int32 Site,int32 Destination) {
+  if (EnsureTurnManager(TEXT("ServerChooseRefuge")))
+    TurnManager->ChooseRefuge(ResolveStablePlayerId(GetPlayerState<ASkaldPlayerState>()),Site,Destination);
 }
 
 void ASkaldPlayerController::ServerSetReadyForBattle_Implementation(bool bReady) {
@@ -8106,6 +8111,10 @@ void ASkaldPlayerController::ServerExecuteTacticalCommand_Implementation(
   }
 
   switch (Command) {
+  case EBattleCommandMode::Withdraw:
+    if (Battle->TryWithdraw(Fighter)) ClientSetTacticalActiveFighter(nullptr);
+    else ClientEngineeringMessage(TEXT("Cannot withdraw. Check the route, remaining capacity and engagement."));
+    break;
   case EBattleCommandMode::Move:
     Fighter->MoveToCell(Cell);
     break;
@@ -10594,6 +10603,9 @@ void ASkaldPlayerController::ClientPresentBattleReport_Implementation(
         NSLOCTEXT("Report", "Held", "{0} retained the territory. Garrison   {1}"),
         bCaptured ? A : D, FText::AsNumber(Garrison));
   }
+  if (WinnerId==INDEX_NONE && !Garrison) Data.Disposition=FText::FromString(TEXT("Unoccupied neutral territory"));
+  if (!Report.Settlement.IsEmpty())
+    Data.Disposition=FText::FromString(Data.Disposition.ToString()+Report.Settlement);
   CachedBattleResultDisplayData = Data;
   PresentCachedReport();
 }

@@ -651,6 +651,10 @@ private:
   double KitNoticeUntil = 0;
   void SyncKit(AFighterPawn* Inspected);
   void SendKit(int32 Command);
+  UPROPERTY()
+  TObjectPtr<UButton> WithdrawCommand;
+  UFUNCTION()
+  void WithdrawActive();
   UFUNCTION()
   void NextKit();
   UFUNCTION()

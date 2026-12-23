@@ -1213,6 +1213,8 @@ void USkaldMainHUDWidget::ShowPrepareForBattleDialog(
     return Faction == ESkaldFaction::None ? FText::GetEmpty() :
         StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(Faction));
   };
+  ActivePrepareForBattleWidget->SetRoutes(PromptData.DefendingTerritoryID,
+      bLocalIsDefender ? PromptData.Exits : TArray<FSkaldExitRoute>{});
   ActivePrepareForBattleWidget->SetBriefing(bLocalIsAttacker, bLocalIsDefender,
       FactionCaption(PromptData.AttackerFaction), FactionCaption(PromptData.DefenderFaction));
   ActivePrepareForBattleWidget->SetupBattleDetails(

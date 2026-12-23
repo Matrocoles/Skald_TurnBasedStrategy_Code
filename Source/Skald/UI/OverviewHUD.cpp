@@ -1484,7 +1484,10 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
   Track->SetHeightOverride(15);
   Track->SetContent(CompanyHealth);
   CompanyRows->AddChildToVerticalBox(Track)->SetPadding(FMargin(35,6));
-  Line(Row.HP ? FString::Printf(TEXT("%d / %d HP"),End,Row.Maximum) : FString(TEXT("FALLEN")),18,Row.HP ? Ivory : Loss);
+  const TCHAR* HealthLabel=Row.bAtSea ? TEXT("RETURN VOYAGE") : Row.bWithdrew ? TEXT("WITHDREW") :
+      End>Row.HP ? TEXT("RECOVERED") : End<Row.Maximum ? TEXT("WOUNDED") : TEXT("READY");
+  Line(Row.HP ? FString::Printf(TEXT("%s    %d / %d HP"),HealthLabel,End,Row.Maximum) :
+      FString(TEXT("FALLEN")),18,Row.HP ? Ivory : Loss);
   if (Row.Kit) Line(SkaldRelics::TitleFor(Row.Kit),14,Gold);
   if (bCompanyReport && Site && Site->OwningPlayer==Side) {
     int32 Unassigned=Site->Relics.Held;

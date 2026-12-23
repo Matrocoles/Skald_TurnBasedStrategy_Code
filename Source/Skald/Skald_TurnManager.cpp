@@ -1,4 +1,6 @@
 #include "Skald_TurnManager.h"
+#include "ArtifactCatalogue.h"
+#include "CampaignWithdrawal.h"
 #include "CampaignWarband.h"
 #include "Maritime.h"
 #include "TacticalArtifacts.h"
@@ -2397,6 +2399,15 @@ void ATurnManager::CacheBattleParticipants(const FS_BattlePayload &Battle)
              Battle.bDefenderIsAI, bDefenderResolvedByStableId && Defender != nullptr, DefenderBudget);
 }
 
+void ATurnManager::ChooseRefuge(int32 Side, int32 Site, int32 Destination) {
+  auto& Pending=PendingBattlePreparation;
+  if (!HasAuthority() || Side<0 || Pending.DefenderPlayerID!=Side ||
+      Pending.TargetTerritoryID!=Site || PendingBattleReadyState.bDefenderReady ||
+      ActiveRetreatContext.IsActive()) return;
+  for (const auto& Route : Pending.Exits)
+    if (Route.Site==Destination) { Pending.Refuge=Route; return; }
+}
+
 void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
                                    const TCHAR *Context) {
   if (USkaldGameInstance* GI = GetGameInstance<USkaldGameInstance>()) { const FSkaldTravelState& TS = GI->GetTravelState(); const bool bComplete = TS.ExpectedControllers > 0 && TS.AttackerPlayerId > 0 && TS.DefenderPlayerId > 0 && TS.CachedTerritories.Num() > 0; UE_LOG(LogSkald, Log, TEXT("[TravelState] Validity=%s Expected=%d Attacker=%d Defender=%d CachedTerritories=%d"), bComplete ? TEXT("Complete") : (TS.bValid ? TEXT("Partial") : TEXT("Invalid")), TS.ExpectedControllers, TS.AttackerPlayerId, TS.DefenderPlayerId, TS.CachedTerritories.Num()); if (TS.bValid && !bComplete) { UE_LOG(LogSkald, Warning, TEXT("[TravelState][WARN] Consumed non-complete state")); } }
@@ -2410,6 +2421,10 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
   // Client-provided profile/HP/custody must never become campaign state.
   FS_BattlePayload NormalizedBattle = Battle;
   NormalizedBattle.Marching.Reset();
+  NormalizedBattle.Exits.Reset();
+  NormalizedBattle.Refuge = FSkaldExitRoute{};
+  NormalizedBattle.Settlement.Reset();
+
   if (auto* ActivePC = GetActiveController()) {
     if (auto* PublicSide = ActivePC->GetPlayerState<ASkaldPlayerState>()) {
       const auto& CampaignBook=PublicSide->Campaign;
@@ -2420,7 +2435,7 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
         std::vector<int> Picks;
         if (!Origin || Origin->OwningPlayer!=PublicSide || CampaignBook.bPhysicians ||
             !SkaldMarch::Select(CampaignBook.Warband,Battle.FromTerritoryID,Battle.ArmyCountSent,
-                              Origin->bIsCapital ? 10 : 1,Picks)) {
+                              SkaldMarch::ReserveFor(CampaignBook.Warband,Origin->TerritoryID,Origin->ArmyUnits,Origin->bIsCapital ? 10 : 1),Picks)) {
           if (auto* Instance=GetGameInstance<USkaldGameInstance>()) Instance->bTurnStateFrozenForTravel=false;
           ActivePC->ClientEngineeringMessage(TEXT("Choose whole fighters for this march."));
           return;
@@ -2642,6 +2657,24 @@ void ATurnManager::BeginReadyPhase(const FS_BattlePayload &Battle,
         if (Row.Site==NormalizedBattle.FromTerritoryID &&
             !NormalizedBattle.Marching.ContainsByPredicate([&](const FSkaldWarrior& M){return M.Identity==Row.Identity;}))
           NormalizedBattle.AttackingArtifacts &= ~Row.Kit;
+    }
+    if (BattleSite && BattleSite->bAtlasRules && DefenderState &&
+        !NormalizedBattle.bNeutralDefence && (!BattleSite->bIsCapital || NormalizedBattle.bRevolt)) {
+      for (ATerritory* Exit : BattleSite->AdjacentTerritories) {
+        if (!IsValid(Exit) || Exit == BattleSite || Exit->OwningPlayer != DefenderState ||
+            !SkaldSea::CanSail(BattleSite,Exit,1)) continue;
+        FSkaldExitRoute Route;
+        Route.Site = Exit->TerritoryID;
+        Route.Name = Exit->TerritoryName;
+        Route.Capacity = NormalizedBattle.DefenderArmyCount;
+        if (SkaldSea::Between(BattleSite,Exit)==SkaldSea::Route::Passage)
+          Route.Capacity = int32(FMath::Min<int64>(Route.Capacity,20LL*SkaldSea::Boats(BattleSite)));
+        NormalizedBattle.Exits.Add(Route);
+      }
+      NormalizedBattle.Exits.Sort([](const FSkaldExitRoute& A,const FSkaldExitRoute& B) {
+        return A.Capacity==B.Capacity ? A.Site<B.Site : A.Capacity>B.Capacity;
+      });
+      if (NormalizedBattle.Exits.Num()) NormalizedBattle.Refuge=NormalizedBattle.Exits[0];
     }
     NormalizedBattle.DefendingArtifacts = BattleSite ? BattleSite->Relics.Held : 0;
   }
@@ -3633,6 +3666,7 @@ void ATurnManager::BroadcastPrepareForBattlePrompt(
       };
 
   FPrepareForBattlePromptData PromptData;
+  PromptData.Exits=Battle.Exits;
   PromptData.AttackerPlayerID = Battle.AttackerPlayerID;
   PromptData.DefenderPlayerID = Battle.DefenderPlayerID;
   PromptData.AttackingTerritoryID = Battle.FromTerritoryID;
@@ -4349,19 +4383,70 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   DefenderCommitted = FMath::Clamp(DefenderCommitted, 0, FMath::Min(DefenderBudget, InitialTargetArmy));
   const int32 DefenderUnspent = FMath::Max(0, DefenderBudget - DefenderCommitted);
 
-  if (!Battle.bRevolt && !Battle.bOceanLanding) Source->ArmyUnits = FMath::Max(0, InitialSourceArmy - AttackerCommitted);
+  const auto& Exited = Resolution.Withdrawals;
+  ATerritory* Refuge = Exited.Defence ? WorldMap->GetTerritoryById(Battle.Refuge.Site) : nullptr;
+  // Validate every destination before changing the first army or cargo entry.
+  if (Exited.Defence && (!Refuge || !DefenderPS || Refuge->OwningPlayer!=DefenderPS ||
+      Refuge==Target || Exited.Defence>Battle.Refuge.Capacity ||
+      Refuge->ArmyUnits>MAX_int32-Exited.Defence)) {
+    DeferResolution(TEXT("Waiting for withdrawal destination"));
+    return;
+  }
+  if (Exited.Attack && (!AttackerPS || Battle.bRevolt ||
+      (!Battle.bOceanLanding && Source->OwningPlayer!=AttackerPS) ||
+      (Battle.bOceanLanding && !SkaldSea::CanReturn(AttackerPS->Campaign.Fleet.Cargo.Read(),Exited.Attack)))) {
+    DeferResolution(TEXT("Waiting for returning army"));
+    return;
+  }
+  if ((Exited.Attack || Exited.Defence) &&
+      (SkaldExit::Losses(AttackerCommitted,Resolution.AttackerSurvivorArmyCost,Exited.Attack)<0 ||
+       SkaldExit::Losses(DefenderCommitted,Resolution.DefenderSurvivorArmyCost,Exited.Defence)<0 ||
+       (Exited.AttackKit & Exited.DefenceKit))) {
+    DeferResolution(TEXT("Inconsistent withdrawal totals"));
+    return;
+  }
+  FString Settlement;
+  if (!Battle.bRevolt && !Battle.bOceanLanding) Source->ArmyUnits = FMath::Max(0, InitialSourceArmy - AttackerCommitted + Exited.Attack);
   // The current grid ends in occupation, a hold or mutual loss. The victor
   // occupies Target and collects all drops. Never grant an item twice.
   if (Battle.bOceanLanding && AttackerPS) {
     // The origin can change owner en route. Never draw equipment or troops
     // from it a second time when reconciling an ocean assault.
-    SkaldSea::Unload(AttackerPS, Target);
+    if (Exited.Attack) {
+      auto& Fleet=AttackerPS->Campaign.Fleet;
+      auto Remainder=Fleet.Cargo.Read();
+      const auto Kept=SkaldSea::ReturnCargo(Remainder,Exited.Attack);
+      auto Stock=Target->Equipment.Read();
+      for (int I=0; I<SkaldWorks::FixedTrebuchet; ++I)
+        Stock.Qty[I]+=FMath::Min(Remainder.Qty[I],MAX_int32-Stock.Qty[I]);
+      Target->Equipment.Write(Stock);
+      Target->Relics.Held |= Fleet.Cargo.Artifacts;
+      Fleet.Cargo.Write(Kept);
+      Fleet.Cargo.Artifacts=Exited.AttackKit;
+      Fleet.Points=Exited.Attack;
+      Swap(Fleet.From,Fleet.To);
+      Fleet.Die=0;
+      AttackerPS->ForceNetUpdate();
+    } else SkaldSea::Unload(AttackerPS, Target);
   } else if (!Battle.bRevolt && Source != Target && AttackerCommitted > 0) {
     const int32 Expedition = SkaldKit::Recover(Source->Relics.Held, Battle.AttackingArtifacts & ~GI->ArtifactsLeftAtOrigin);
     Source->Relics.Held &= ~Expedition;
     Target->Relics.Held |= Expedition;
     Source->ForceNetUpdate();
     Target->ForceNetUpdate();
+  }
+  Target->Relics.Held &= ~(Exited.AttackKit | Exited.DefenceKit);
+  if (Exited.Attack) {
+    if (!Battle.bOceanLanding) Source->Relics.Held |= Exited.AttackKit;
+    Settlement += FString::Printf(TEXT("\nAttackers   /   %d pts %s %s"),Exited.Attack,
+      Battle.bOceanLanding ? TEXT("sailing back to") : TEXT("returned to"),*Source->TerritoryName);
+  }
+  if (Refuge) {
+    Refuge->ArmyUnits+=Exited.Defence;
+    Refuge->Relics.Held|=Exited.DefenceKit;
+    Refuge->RefreshAppearance();
+    Refuge->ForceNetUpdate();
+    Settlement+=FString::Printf(TEXT("\nDefenders   /   %d pts healed at %s"),Exited.Defence,*Refuge->TerritoryName);
   }
   const bool MutualLoss = Resolution.AttackerSurvivorArmyCost <= 0 && Resolution.DefenderSurvivorArmyCost <= 0;
   if (Battle.bRevolt) {
@@ -4418,8 +4503,11 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
     int32 BestGain=0;
     int32 Living=0;
     for (auto& Row : Book.LastBattle) {
-      Row.Site=Target->TerritoryID;
-      Row.Kit &= Target->Relics.Held;
+      Row.Site=Row.bWithdrew ? Source->TerritoryID : Target->TerritoryID;
+      Row.Kit &= Row.bWithdrew ? Exited.AttackKit : Target->Relics.Held;
+      Row.bAtSea=Row.bWithdrew && Battle.bOceanLanding;
+      if (Row.bWithdrew && Battle.IsCapitalAttack && Target->OwningPlayer!=AttackerPS)
+        Row.bStationed=Row.bHold=true;
       if (Row.HP<=0) continue;
       Living+=Row.Cost;
       if (SkaldMarch::Eligible(Row.HP,Row.Maximum,Row.bHurt)) {
@@ -4432,9 +4520,9 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
         if (Gain>BestGain) { BestGain=Gain; Candidate=Row.Identity; }
         Book.bPhysicians=Book.Fate()==16;
       }
-      if (Target->OwningPlayer==AttackerPS) Book.Warband.Add(Row);
+      if (!Row.bAtSea && (Row.bWithdrew || Target->OwningPlayer==AttackerPS)) Book.Warband.Add(Row);
     }
-    ensureMsgf(Living==Resolution.AttackerSurvivorArmyCost,TEXT("Attacking company and grid survivors disagree"));
+    ensureMsgf(Living==Resolution.AttackerSurvivorArmyCost+Exited.Attack,TEXT("Attacking company and grid survivors disagree"));
     if (!Book.bPhysicians || AttackerPS->bIsAI) {
       if (Book.bPhysicians && Candidate.IsValid()) Book.CompleteRecovery(Candidate,FMath::RandRange(1,10));
       else Book.CompleteRecovery(FGuid(),0);
@@ -4458,9 +4546,9 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
 #endif
 
   Resolution.AttackerCasualties =
-      FMath::Max(0, AttackerCommitted - Resolution.AttackerSurvivorArmyCost);
+      FMath::Max(0, AttackerCommitted - Resolution.AttackerSurvivorArmyCost - Exited.Attack);
   Resolution.DefenderCasualties =
-      FMath::Max(0, DefenderCommitted - Resolution.DefenderSurvivorArmyCost);
+      FMath::Max(0, DefenderCommitted - Resolution.DefenderSurvivorArmyCost - Exited.Defence);
 
   Source->RefreshAppearance();
   Target->RefreshAppearance();
@@ -4534,6 +4622,15 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   Report.AttackerDisplayName = Battle.AttackerDisplayName;
   Report.DefenderDisplayName = Battle.DefenderDisplayName;
   Report.DefenderTerritoryName = Target->TerritoryName;
+  const int32 Spoils=Target->Relics.Held &
+      (Target->OwningPlayer==AttackerPS && !Battle.bRevolt ? Battle.DefendingArtifacts : Battle.AttackingArtifacts);
+  if (Spoils && Target->ArmyUnits>0) {
+    TArray<FString> Prizes;
+    for (int32 I=0; I<10; ++I) if (Spoils & SkaldRelics::Bit(I))
+      Prizes.Add(SkaldRelics::TitleFor(SkaldRelics::Bit(I)));
+    Settlement+=FString(TEXT("\nCaptured   /   "))+FString::Join(Prizes,TEXT(", "));
+  }
+  Report.Settlement=Settlement;
   Report.ArmyCountSent = AttackerCommitted;
   Report.DefenderArmyCount = DefenderCommitted;
   const bool bCaptured = Resolution.AttackerSurvivorArmyCost > 0 &&
@@ -4725,6 +4822,7 @@ bool ATurnManager::CapturePendingBattleResolution(
   FGridBattleResolution Resolution;
   Resolution.bValid = true;
   Resolution.CompanyReport = GameInstance->GridBattleManager->CompanyReport;
+  Resolution.Withdrawals = GameInstance->GridBattleManager->Withdrawals;
   Resolution.AttackerSurvivorArmyCost =
       GameInstance->GridBattleManager->GetAttackerSurvivorCost();
   Resolution.DefenderSurvivorArmyCost =
@@ -4735,10 +4833,10 @@ bool ATurnManager::CapturePendingBattleResolution(
       GameInstance->GridBattleManager->GetDefenderInitialArmyCost();
   Resolution.AttackerCasualties =
       Resolution.AttackerCommittedArmyCost -
-      Resolution.AttackerSurvivorArmyCost;
+      Resolution.AttackerSurvivorArmyCost - Resolution.Withdrawals.Attack;
   Resolution.DefenderCasualties =
       Resolution.DefenderCommittedArmyCost -
-      Resolution.DefenderSurvivorArmyCost;
+      Resolution.DefenderSurvivorArmyCost - Resolution.Withdrawals.Defence;
 
   const FS_BattlePayload &Battle = GameInstance->PendingBattle;
   UWorld *World = GetWorld();

@@ -29,6 +29,7 @@ bool FSkaldCompanyTest::RunTest(const FString&) {
     B.Identity=FGuid::NewGuid();
     B.Kit=0;
     B.FirstRoll=2;
+    A.bWithdrew=true;
     Side.LastBattle={A,B};
     Side.Warband=Side.LastBattle;
     FSkaldWarrior Dead=B;
@@ -50,6 +51,8 @@ bool FSkaldCompanyTest::RunTest(const FString&) {
         FSkaldCampaignSeat::StaticStruct()->SerializeItem(Load,&Copy,nullptr);
     }
     if (Copy.Warband.Num()!=2 || Copy.LastBattle.Num()!=3) return false;
+    TestTrue(TEXT("Exit and carrier survive save"),Copy.Warband[0].bWithdrew &&
+        Copy.LastBattle[0].bWithdrew && Copy.Warband[0].Kit==4 && !Copy.Warband[1].bWithdrew);
     TestTrue(TEXT("Pending decision survives"),Copy.bPhysicians && Copy.RecoveryId==Side.RecoveryId);
     FSkaldCampaignSeat Declined=Copy;
     TestTrue(TEXT("Decline the optional replacement"),Declined.CompleteRecovery(FGuid(),0));
@@ -65,6 +68,7 @@ bool FSkaldCompanyTest::RunTest(const FString&) {
     std::vector<int> Picks;
     TestEqual(TEXT("No split"),SkaldMarch::Select(Copy.Warband,6,5,1,Picks),0);
     Copy.CommitMarch({A},6,8,true);
+    TestFalse(TEXT("Leaving the origin clears the previous exit"),Copy.Warband[0].bWithdrew);
     TestTrue(TEXT("Carrier moved"),Copy.Warband[0].Site==8 && Copy.Warband[0].Kit==4);
     TestTrue(TEXT("Occupation locked"),Copy.Warband[1].bStationed && Copy.Warband[1].bHold);
     Copy.ReleaseCompany();

@@ -143,6 +143,10 @@ struct SKALD_API FSkaldWarrior
     UPROPERTY(SaveGame)
     bool bStationed = false;
     UPROPERTY(SaveGame)
+    bool bAtSea = false;
+    UPROPERTY(SaveGame)
+    bool bWithdrew = false;
+    UPROPERTY(SaveGame)
     bool bHurt = false;
     UPROPERTY(SaveGame)
     int32 FirstRoll = 0;
@@ -150,11 +154,43 @@ struct SKALD_API FSkaldWarrior
     int32 Replacement = 0;
 };
 
+USTRUCT()
+struct SKALD_API FSkaldExitRoute
+{
+    GENERATED_BODY()
+    UPROPERTY()
+    int32 Site = 0;
+    UPROPERTY()
+    int32 Capacity = 0;
+    UPROPERTY()
+    FString Name;
+};
+
+USTRUCT()
+struct SKALD_API FSkaldWithdrawals
+{
+    GENERATED_BODY()
+    UPROPERTY()
+    int32 Attack = 0;
+    UPROPERTY()
+    int32 Defence = 0;
+    UPROPERTY()
+    int32 AttackKit = 0;
+    UPROPERTY()
+    int32 DefenceKit = 0;
+};
+
 USTRUCT(BlueprintType)
 struct SKALD_API FS_BattlePayload
 {
     GENERATED_BODY()
 
+    UPROPERTY()
+    TArray<FSkaldExitRoute> Exits;
+    UPROPERTY()
+    FSkaldExitRoute Refuge;
+    UPROPERTY()
+    FString Settlement;
     UPROPERTY()
     int32 BattleFate = 0;
     UPROPERTY()
@@ -336,6 +372,9 @@ struct SKALD_API FBattlePlayerEntry
 USTRUCT(BlueprintType)
 struct SKALD_API FPrepareForBattlePromptData {
   GENERATED_BODY()
+  UPROPERTY()
+  TArray<FSkaldExitRoute> Exits;
+
 
   /** Unique ID of the attacking player. */
   UPROPERTY(BlueprintReadWrite, EditAnywhere)
@@ -458,6 +497,8 @@ struct SKALD_API FGridBattleResolution
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
     int32 DefenderCasualties = 0;
 
+    UPROPERTY()
+    FSkaldWithdrawals Withdrawals;
     UPROPERTY()
     TArray<FSkaldWarrior> CompanyReport;
 
@@ -628,7 +669,7 @@ struct SKALD_API FSkaldCampaignSeat
             auto& Unit=Warband[I];
             if (Unit.Site!=From) continue;
             if (Sent.ContainsByPredicate([&](const FSkaldWarrior& M){ return M.Identity==Unit.Identity; })) {
-                if (Peaceful) Unit.Site=To;
+                if (Peaceful) { Unit.Site=To; Unit.bWithdrew=false; }
                 else Warband.RemoveAt(I);
             } else Unit.bHold=Unit.bStationed=true;
         }

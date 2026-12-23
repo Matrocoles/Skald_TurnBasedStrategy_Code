@@ -1,3 +1,4 @@
+#include "CampaignWithdrawal.h"
 #include "FighterPawn.h"
 #include "TacticalArtifacts.h"
 #include "Skald_GameState.h"
@@ -1307,6 +1308,14 @@ void AFighterPawn::FinishActivation() {
   if (UGridOverlayComponent *Grid = GetGrid()) {
     Grid->ClearSelectionHighlight();
   }
+}
+
+bool AFighterPawn::AtBattleEdge() const {
+  auto* Board = GetGrid();
+  if (!Board) return false;
+  for (const auto& Cell : GetOccupiedCells())
+    if (SkaldExit::Edge(Cell.X,Cell.Y,Board->GetWidth(),Board->GetLength())) return true;
+  return false;
 }
 
 bool AFighterPawn::ConsumeAction() {

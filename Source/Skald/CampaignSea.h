@@ -44,4 +44,14 @@ inline SkaldWorks::Stock Salvage(SkaldWorks::Stock Hold, int Points) {
     }
     return Kept;
 }
+inline bool CanReturn(const SkaldWorks::Stock& Cargo, int Points) {
+    return Points>0 && Cargo.Valid(false) && Cargo.Qty[SkaldWorks::Boat]>=Required(Points);
+}
+// Split only the escorted manifest. Excess equipment remains at the landing.
+inline SkaldWorks::Stock ReturnCargo(SkaldWorks::Stock& Landing, int Points) {
+    if (!CanReturn(Landing,Points)) return {};
+    const auto Returning=Salvage(Landing,Points);
+    for (int I=0; I<SkaldWorks::Count; ++I) Landing.Qty[I]-=Returning.Qty[I];
+    return Returning;
+}
 }

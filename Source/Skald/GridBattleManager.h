@@ -416,6 +416,9 @@ public:
 
     // Populated on the server at spawn, finalized once before battle end.
     TArray<FSkaldWarrior> CompanyReport;
+    FSkaldWithdrawals Withdrawals;
+    bool TryWithdraw(AFighterPawn* Fighter);
+
     /** Total army cost of surviving attackers. Equivalent to GetAttackerSurvivors. */
     UFUNCTION(BlueprintCallable, BlueprintPure, Category="Skald|Battle")
     int32 GetAttackerSurvivorCost() const;

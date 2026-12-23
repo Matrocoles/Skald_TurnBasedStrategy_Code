@@ -440,6 +440,9 @@ void UBattleHUDWidget::BuildCompactLayout() {
   L.Command(Dock, AttackButton, TEXT("Attack"), 570, 15, 142, 82, true, 1);
   // A locked fighter may still need End Turn after the selection is cleared.
   L.Command(DockAnchor, EndTurnButton, TEXT("End Turn"), 722, 83, 142, 82, false, 2);
+  WithdrawCommand=L.Command(Commands,L.Make<UButton>(),TEXT("Withdraw"),0,0,156,60);
+  WithdrawCommand->SetToolTipText(FText::FromString(TEXT("Leave at any edge for 1 action. Disengage first.")));
+  WithdrawCommand->OnClicked.AddDynamic(this,&UBattleHUDWidget::WithdrawActive);
   L.Command(Commands, ActivateButton, TEXT("Activate"), 0, 0, 156, 60, true);
   L.Command(Board, RollInitiativeButton, TEXT("Roll Initiative"), 0, 0, 216, 60);
   L.Command(Board, AttackRollButton, TEXT("Roll Attack"), 0, 0, 216, 60, true);
@@ -601,6 +604,12 @@ void UBattleHUDWidget::BuildCompactLayout() {
   SyncCompactLayout();
 }
 
+void UBattleHUDWidget::WithdrawActive() {
+  auto* Unit=ActiveLockedInFighter.Get();
+  auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer());
+  if (Unit && PC) PC->ServerExecuteTacticalCommand(Unit,EBattleCommandMode::Withdraw,FIntPoint::ZeroValue,nullptr);
+}
+
 void UBattleHUDWidget::SyncCompactLayout() {
   using namespace SkaldCompact;
   AFighterPawn *Friendly = DisplayedFriendlyStatFighter.Get();
@@ -608,6 +617,26 @@ void UBattleHUDWidget::SyncCompactLayout() {
   const bool bInspectEnemy = Opponent && Opponent == BoundFighter &&
                              !bBoundFighterIsFriendly && Opponent->IsAlive();
   AFighterPawn *Unit = bInspectEnemy ? Opponent : Friendly;
+  FString ExitHint;
+  if (WithdrawCommand) {
+    auto* State=GetWorld()?GetWorld()->GetGameState<ASkaldGameState>():nullptr;
+    const auto* Payload=State?&State->GetActiveBattlePayload():nullptr;
+    const bool Show=Payload && !Visible(ActivateButton) && IsValid(Unit) && !bInspectEnemy && Unit==ActiveLockedInFighter.Get() &&
+      Unit->IsCurrentlyActive() && Unit->GetActionsRemaining()>0 && Unit->AtBattleEdge() &&
+      (Unit->bIsAttacker ? !Payload->bRevolt : Payload->Refuge.Site>0 && !Unit->bCapitalGarrison);
+    WithdrawCommand->SetVisibility(Show ? ESlateVisibility::Visible : Gone);
+    if (Show) {
+      const int32 Free=Payload->Refuge.Capacity-State->RetreatPointsUsed;
+      const bool Full=!Unit->bIsAttacker && Free<Unit->Stats.ArmyCost;
+      WithdrawCommand->SetIsEnabled(!Full && !Unit->IsMoving() && !Unit->IsEngaged());
+      if (Unit->IsEngaged()) ExitHint=TEXT("Disengage before withdrawing");
+      else if (Full) ExitHint=TEXT("Not enough capacity for this fighter");
+      else if (!Unit->bIsAttacker) ExitHint=FString::Printf(TEXT("Withdraw to %s   /   %d pts available   /   1 action"),
+          *Payload->Refuge.Name,Free);
+      else ExitHint=Payload->bOceanLanding ? TEXT("Withdraw to fleet   /   1 action") :
+          TEXT("Return to origin   /   1 action");
+    }
+  }
   SyncKit(Unit);
   // Preserve the live command slots. Inspection and idle states use the
   // same space for tactical information instead of repeating the stat rail.
@@ -737,6 +766,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
   }
   if (Hint.IsEmpty() && GetWorld() && GetWorld()->GetTimeSeconds()<KitNoticeUntil)
     Hint = LastKitNotice;
+  if (!ExitHint.IsEmpty() && (Hint.IsEmpty() || WithdrawCommand->IsHovered())) Hint=ExitHint;
   CommandHintPanel->SetVisibility(Hint.IsEmpty() ? Gone : Passive);
   if (!Hint.IsEmpty()) Write(CommandHintText.Get(), Hint);
   UTextBlock *NameSource = bInspectEnemy ? EnemyFighterNameText : FighterNameText;

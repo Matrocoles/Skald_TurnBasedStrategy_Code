@@ -2,6 +2,7 @@
 
 #include "Blueprint/UserWidget.h"
 #include "CoreMinimal.h"
+#include "SkaldTypes.h"
 #include "PrepareForBattleWidget.generated.h"
 
 class UButton;
@@ -22,6 +23,16 @@ class SKALD_API UPrepareForBattleWidget : public UUserWidget {
   GENERATED_BODY()
 
 public:
+  void SetRoutes(int32 Site,const TArray<FSkaldExitRoute>& Routes);
+  UFUNCTION()
+  void CycleRoute();
+  UPROPERTY()
+  TObjectPtr<UButton> RouteButton;
+  UPROPERTY()
+  TObjectPtr<UTextBlock> RouteLabel;
+  TArray<FSkaldExitRoute> RoutesShown;
+  int32 RouteIndex=0;
+  int32 DefendedSite=0;
   void SetBriefing(bool bAttack, bool bDefend, const FText &LeftFaction, const FText &RightFaction);
   void MarkReady();
   virtual void NativeOnInitialized() override;

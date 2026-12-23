@@ -46,6 +46,8 @@ public:
     UPROPERTY(Replicated)
     int32 ArtifactDrops = 0;
     UPROPERTY(Replicated)
+    int32 RetreatPointsUsed = 0;
+    UPROPERTY(Replicated)
     TArray<FIntPoint> ArtifactCells;
     UPROPERTY(Replicated)
     bool bSuppressArtifacts = false;

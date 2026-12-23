@@ -202,6 +202,8 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     }
     TSet<FGuid> Reports;
     int32 Replacements=0, Dice=0;
+    int64 ReturningPoints=0;
+    int32 ReturningKit=0;
     for (const auto& R : Seat.LastBattle) {
       if (!R.Identity.IsValid() || Reports.Contains(R.Identity) || R.Profile.IsNone() || R.Cost<=0 ||
           R.Maximum<=0 || R.HP<0 || R.HP>R.Maximum || R.FirstRoll<0 || R.FirstRoll>10 ||
@@ -210,11 +212,19 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
       Reports.Add(R.Identity);
       if (R.FirstRoll) ++Dice;
       if (R.Replacement && (!R.FirstRoll || Seat.Fate()!=16 || Seat.bPhysicians || ++Replacements>1)) return false;
-      if (Seat.bPhysicians && R.HP>0 && !Seat.Warband.ContainsByPredicate([&](const FSkaldWarrior& M) {
+      if (R.bAtSea) {
+        ReturningPoints+=R.Cost;
+        if (!R.bWithdrew || !R.HP || Seat.Fleet.To!=R.Site || Members.Contains(R.Identity) ||
+            (ReturningKit & R.Kit) || (R.Kit & ~Seat.Fleet.Cargo.Artifacts)) return false;
+        ReturningKit|=R.Kit;
+      }
+      if (Seat.bPhysicians && R.HP>0 && !R.bAtSea && !Seat.Warband.ContainsByPredicate([&](const FSkaldWarrior& M) {
          return M.Identity==R.Identity && M.HP==R.HP && M.Maximum==R.Maximum &&
                 M.Cost==R.Cost && M.Profile==R.Profile && M.Site==R.Site;
       })) return false;
     }
+    if (ReturningPoints && (ReturningPoints!=Seat.Fleet.Points ||
+        ReturningKit!=Seat.Fleet.Cargo.Artifacts)) return false;
     if (Seat.bPhysicians && !Dice) return false;
     if (Seat.Fleet.Die==11 && Seat.OrderFate()!=28) return false;
     if (Seat.AmnestySite && (Player.PlayerID!=PendingRollOwner || Seat.AmnestySite!=PendingSite)) return false;

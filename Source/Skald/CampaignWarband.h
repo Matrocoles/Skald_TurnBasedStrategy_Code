@@ -14,6 +14,16 @@ constexpr bool Eligible(int HP,int Maximum,bool Hurt) {
     return Hurt && HP>0 && HP<Maximum;
 }
 
+// Count existing reserves at the origin, without allowing them to join
+// a returning, roster-locked company. Conquests have no such spare pool.
+template<class List>
+int ReserveFor(const List& Army,int Site,int Stationed,int Required) {
+    long long Outside=Stationed;
+    for (const auto& Row : Army)
+        if (Row.Site==Site && Row.HP>0 && Row.Cost>0) Outside-=Row.Cost;
+    return Outside<=0 ? Required : Outside>=Required ? 0 : Required-int(Outside);
+}
+
 // Subset sum with a predecessor per reachable amount. Snapshot iteration
 // prevents a fighter being used twice. A negative budget requests no order.
 template<class List>

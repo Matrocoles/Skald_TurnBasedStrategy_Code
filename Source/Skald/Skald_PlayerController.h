@@ -68,7 +68,8 @@ enum class EBattleCommandMode : uint8 {
   VeilStep,
   AbilityTargetEnemy,
   AbilityTargetAlly,
-  AbilityTargetCell
+  AbilityTargetCell,
+  Withdraw
 };
 
 struct FSkaldAbilityTargetingInfo {
@@ -951,6 +952,9 @@ public:
 
   UFUNCTION(Server, Reliable)
   void ServerSetReadyForBattle(bool bReady);
+  UFUNCTION(Server,Reliable)
+  void ServerChooseRefuge(int32 Site, int32 Destination);
+
 
   UFUNCTION(Server, Reliable)
   void ServerRequestRetreat();

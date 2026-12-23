@@ -1977,6 +1977,7 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
           Record.Cost=Def.Stats.ArmyCost;
         }
         Record.bHurt=false;
+        Record.bWithdrew=false;
         Record.FirstRoll=Record.Replacement=0;
         Pawn->Stats.Health=Record.HP;
         Pawn->CampaignIndex=BattleManager->CompanyReport.Add(Record);
@@ -2115,6 +2116,7 @@ void ASkald_BattleGameMode::TryLaunchBattle() {
 
   GI->GridBattleManager->InitBattle(Attackers, Defenders);
   GI->GridBattleManager->CompanyReport.Reset();
+  GS->RetreatPointsUsed=0;
 
   SpawnFighterSide(AttackerDefs, /*bAsAttacker=*/true);
   SpawnFighterSide(DefenderDefs, /*bAsAttacker=*/false);

@@ -1,3 +1,4 @@
+#include "CampaignWithdrawal.h"
 #include "GridBattleManager.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
@@ -209,6 +210,7 @@ void UGridBattleManager::InitBattle(const TArray<FFighter>& Attackers, const TAr
 
     AttackerSurvivorUnitCount = 0;
     DefenderSurvivorUnitCount = 0;
+    Withdrawals = FSkaldWithdrawals{};
     AttackerSurvivorArmyCost = 0;
     DefenderSurvivorArmyCost = 0;
     bTeamsAssigned = false;
@@ -360,6 +362,52 @@ void UGridBattleManager::RegisterFighter(AFighterPawn* Fighter, bool bAsAttacker
     {
         InitiativeOrder.Add(Fighter);
     }
+}
+
+bool UGridBattleManager::TryWithdraw(AFighterPawn* Fighter)
+{
+    if (bBattleConcluded || bAwaitingInitiativeRoll || bRoundPresentationPending ||
+        !IsValid(Fighter) || !Fighter->HasAuthority() || Fighter != ActiveFighter ||
+        !InitiativeOrder.Contains(Fighter) || !Fighter->IsAlive() || Fighter->IsMoving() ||
+        Fighter->IsResolvingQueuedAttack() || IsAwaitingAttackPresentation()) return false;
+    auto* Instance = GetWorld() ? GetWorld()->GetGameInstance<USkaldGameInstance>() : nullptr;
+    if (!Instance) return false;
+    const auto& Payload = Instance->PendingBattle;
+    const bool Attacking = Fighter->bIsAttacker;
+    const int32 Cost = Fighter->Stats.ArmyCost;
+    int32& Used = Attacking ? Withdrawals.Attack : Withdrawals.Defence;
+    const int32 Limit = Attacking ? Payload.ArmyCountSent : Payload.Refuge.Capacity;
+    if (!SkaldExit::Allowed(Attacking,Payload.bRevolt,Payload.IsCapitalAttack,
+        Fighter->bCapitalGarrison,Payload.bNeutralDefence,Fighter->AtBattleEdge(),
+        !Fighter->CanBreakAway(),!Fighter->ActorHasTag(TEXT("KnockedDown")),Fighter->GetActionsRemaining()) ||
+        !SkaldExit::Fits(Cost,Used,Limit)) return false;
+    if (Attacking && (!CompanyReport.IsValidIndex(Fighter->CampaignIndex) ||
+        CompanyReport[Fighter->CampaignIndex].Cost != Cost)) return false;
+    if (!Attacking && Payload.Refuge.Site <= 0) return false;
+    if (!Fighter->ConsumeAction()) return false;
+
+    Used += Cost;
+    if (Attacking) {
+        auto& Row = CompanyReport[Fighter->CampaignIndex];
+        Row.bWithdrew = true;
+        Row.bHurt = Fighter->bCampaignDamage || Fighter->Stats.Health < Row.HP;
+        Row.HP = FMath::Clamp(int32(Fighter->Stats.Health),1,Row.Maximum);
+        Row.Kit = Fighter->CarriedKit;
+        Withdrawals.AttackKit |= Row.Kit;
+    } else {
+        Withdrawals.DefenceKit |= Fighter->CarriedKit;
+        if (auto* PublicState=GetWorld()->GetGameState<ASkaldGameState>()) {
+            PublicState->RetreatPointsUsed=Used;
+            PublicState->ForceNetUpdate();
+        }
+    }
+    UE_LOG(LogSkaldBattle,Display,TEXT("[Withdrawal] Attack=%d Cost=%d Total=%d Capacity=%d Site=%d"),
+        Attacking,Cost,Used,Limit,Attacking ? Payload.FromTerritoryID : Payload.Refuge.Site);
+    Fighter->CarriedKit = 0;
+    // Remove alive so the casualty path cannot drop evacuated artifacts.
+    UnregisterFighter(Fighter);
+    Fighter->Destroy();
+    return true;
 }
 
 void UGridBattleManager::UnregisterFighter(AFighterPawn* Fighter)
@@ -1924,6 +1972,7 @@ void UGridBattleManager::EndBattle()
     TArray<int32> EntryHealth;
     for (auto& Row : CompanyReport) {
         EntryHealth.Add(Row.HP);
+        if (Row.bWithdrew) continue;
         Row.HP=0;
         Row.Kit=0;
     }
@@ -1976,8 +2025,8 @@ void UGridBattleManager::EndBattle()
         Winner = DefenderTeam.Num() > 0 ? DefenderTeam[0].Faction : ESkaldFaction::None;
     }
 
-    const int32 AttackerCasualties = AttackerInitialArmyCost - AttackerSurvivorArmyCost;
-    const int32 DefenderCasualties = DefenderInitialArmyCost - DefenderSurvivorArmyCost;
+    const int32 AttackerCasualties = AttackerInitialArmyCost - AttackerSurvivorArmyCost - Withdrawals.Attack;
+    const int32 DefenderCasualties = DefenderInitialArmyCost - DefenderSurvivorArmyCost - Withdrawals.Defence;
 
     BattleConclusionWinner = Winner;
     BattleConclusionAttackerCasualties = AttackerCasualties;

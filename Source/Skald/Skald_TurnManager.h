@@ -243,6 +243,7 @@ public:
   /** Restore the pending battle payload from a saved game. */
   void SetPendingBattlePayload(const FS_BattlePayload &Battle);
 
+  void ChooseRefuge(int32 Side, int32 Site, int32 Destination);
   /** Restore the pending battle preparation payload from a saved game. */
   void SetPendingBattlePreparation(const FS_BattlePayload &Battle);
 

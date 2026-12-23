@@ -53,6 +53,7 @@ void ASkaldGameState::GetLifetimeReplicatedProps(
     DOREPLIFETIME(ASkaldGameState, ArtifactReserve);
     DOREPLIFETIME(ASkaldGameState, ArtifactSpent);
     DOREPLIFETIME(ASkaldGameState, ArtifactDrops);
+    DOREPLIFETIME(ASkaldGameState, RetreatPointsUsed);
     DOREPLIFETIME(ASkaldGameState, ArtifactCells);
     DOREPLIFETIME(ASkaldGameState, bSuppressArtifacts);
     DOREPLIFETIME(ASkaldGameState, BattleFate);
