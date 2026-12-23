@@ -596,6 +596,12 @@ public:
   TSubclassOf<UDeployWidget> DeployWidgetClass;
 
   bool HasTroopDialog(bool bIncludeWarbands = true) const;
+  void QueueCouncilRoll(const FString& Heading,const FString& Detail,const TArray<int32>& Pairs,int32 Discovery);
+  void InspectHolding(ATerritory* Site,bool bExpanded=false);
+  ATerritory* HoveredHolding() const;
+  bool CloseDispatch();
+  bool DispatchBlocks() const { return bDispatchModal; }
+
 
 protected:
   /** Ensure the broadcast text widget is positioned and styled for readability. */
@@ -774,6 +780,33 @@ protected:
   UPROPERTY(Transient)
   UTexture2D *OverviewTexture = nullptr;
 
+  struct FCouncilRoll {
+    FString Heading, Detail;
+    TArray<int32> Pairs;
+    int32 Discovery;
+  };
+  TArray<FCouncilRoll> CouncilRolls;
+  TWeakObjectPtr<ATerritory> InspectSite;
+  UPROPERTY(Transient)
+  UCanvasPanel* DispatchLayer=nullptr;
+  UPROPERTY(Transient)
+  UVerticalBox* DispatchRows=nullptr;
+  UPROPERTY(Transient)
+  class UFocusedDice* DispatchDice=nullptr;
+  UPROPERTY(Transient)
+  UTextBlock* DispatchLabel=nullptr;
+  UPROPERTY(Transient)
+  UTextBlock* DispatchNumber=nullptr;
+  UPROPERTY(Transient)
+  UImage* FateIcon=nullptr;
+  UPROPERTY(Transient)
+  UTexture2D* RelicAtlas=nullptr;
+  float DispatchAge=0.f;
+  bool bDispatchModal=false;
+  bool bShowingRoll=false;
+  bool bRollFinished=false;
+  void TickDispatch(float Seconds);
+  void DispatchButton(int32 Code,const FString& Caption);
   struct FMapTag {
     TWeakObjectPtr<ATerritory> Territory;
     TWeakObjectPtr<class UBorder> Plate;

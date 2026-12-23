@@ -1,4 +1,5 @@
 #include "UI/SkaldMainHUDWidget.h"
+#include "UI/FocusedDice.h"
 #include "FateCatalogue.h"
 #include "FighterDataLibrary.h"
 #include "Components/ProgressBar.h"
@@ -46,7 +47,7 @@
 
 void USkaldMapTokenButton::Inspect() {
   auto *PC = Cast<ASkaldPlayerController>(Viewer.Get());
-  if (PC && Holding.IsValid()) PC->RequestSelectTerritory(Holding.Get());
+  if (PC && Holding.IsValid()) PC->AcceptMapClick(Holding.Get());
 }
 
 namespace SkaldOverview {
@@ -308,7 +309,14 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   Seal->SetBackgroundColor(FLinearColor(.11f,.05f,.023f));
   FateCaption=WidgetTree->ConstructWidget<UTextBlock>();
   Style(FateCaption,15,Gold,252);
-  CastChecked<UButtonSlot>(Seal->AddChild(FateCaption))->SetPadding(FMargin(16,10));
+  auto* SealRow=WidgetTree->ConstructWidget<UHorizontalBox>();
+  CastChecked<UButtonSlot>(Seal->AddChild(SealRow))->SetPadding(FMargin(9,7));
+  FateIcon=WidgetTree->ConstructWidget<UImage>();
+  FateIcon->SetVisibility(Hidden);
+  SealRow->AddChildToHorizontalBox(FateIcon)->SetVerticalAlignment(VAlign_Center);
+  auto* CaptionSlot=SealRow->AddChildToHorizontalBox(FateCaption);
+  CaptionSlot->SetVerticalAlignment(VAlign_Center);
+  CaptionSlot->SetPadding(FMargin(10,0,3,0));
   Dock(WidgetTree,OverviewLayer,Seal,.748f,1,.76f,1,HAlign_Right,VAlign_Bottom);
   FateToggle=Seal;
   FateToggle->SetVisibility(Hidden);
@@ -325,6 +333,20 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   Dock(WidgetTree,OverviewLayer,CompanyButton,.75f,1,.36f,.54f,HAlign_Right,VAlign_Bottom);
   CompanyToggle=CompanyButton;
   CompanyToggle->SetVisibility(Hidden);
+  DispatchLayer=WidgetTree->ConstructWidget<UCanvasPanel>();
+  auto* Ledger=OverviewLayer->AddChildToCanvas(DispatchLayer);
+  Ledger->SetAnchors(FAnchors(0,0,1,1));
+  Ledger->SetOffsets(FMargin(0));
+  Ledger->SetZOrder(110);
+  auto* Scrim=WidgetTree->ConstructWidget<UButton>();
+  Scrim->SetBackgroundColor(FLinearColor(0,0,0,.53f));
+  auto* ShadeSlot=DispatchLayer->AddChildToCanvas(Scrim);
+  ShadeSlot->SetAnchors(FAnchors(0,0,1,1));
+  ShadeSlot->SetOffsets(FMargin(0));
+  Dock(WidgetTree,DispatchLayer,Panel(520,DispatchRows),.06f,.94f,.04f,.96f,HAlign_Center,VAlign_Center);
+  DispatchLayer->SetVisibility(Hidden);
+  const FString RelicPath=FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldRelics.png");
+  if (FPaths::FileExists(RelicPath)) RelicAtlas=FImageUtils::ImportFileAsTexture2D(RelicPath);
   CompanyLayer=WidgetTree->ConstructWidget<UCanvasPanel>();
   auto* Surface=OverviewLayer->AddChildToCanvas(CompanyLayer);
   Surface->SetAnchors(FAnchors(0,0,1,1));
@@ -462,6 +484,7 @@ void USkaldMainHUDWidget::TickOverview(const FVector2D &Viewport, float Seconds)
   using namespace SkaldOverview;
   auto *PC = GetOwningPlayer();
   if (!PC || !GetWorld() || GetWorld()->bIsTearingDown) return;
+  TickDispatch(Seconds);
   TickFate(Seconds);
   TickCompany(Seconds);
   if (ActivityRemaining > 0.f) {
@@ -749,6 +772,10 @@ bool USkaldMainHUDWidget::OfferCargo(int32 From, int32 To, int32 Troops) {
 }
 
 void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
+  if (Command==-201) { CloseDispatch(); return; }
+  if (Command==-202) { InspectHolding(InspectSite.Get(),true); return; }
+  if (bDispatchModal) return;
+
   if (!CouncilLayer) return;
   auto *Controller = Cast<ASkaldPlayerController>(GetOwningPlayer());
   auto *Seat = Controller ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
@@ -1305,6 +1332,24 @@ void USkaldMainHUDWidget::TickFate(float Seconds) {
     bFatePinned=false;
     FateShown=-1;
     if (Fresh) RingFate(this);
+    const auto& Current=SkaldFate::Lookup(Book.Fate());
+    auto* Tip=WidgetTree->ConstructWidget<UBorder>();
+    Tip->SetBrushColor(FLinearColor(.035f,.019f,.012f,.99f));
+    Tip->SetPadding(FMargin(18,12));
+    auto* Description=WidgetTree->ConstructWidget<UVerticalBox>();
+    Tip->SetContent(Description);
+    LineFor(WidgetTree,Description,Current.Name,18,Gold,370);
+    LineFor(WidgetTree,Description,Current.Rule,15,Ivory,370);
+    if (Current.Reference) LineFor(WidgetTree,Description,TEXT("Tabletop reference only"),14,Gold,370);
+    FateToggle->SetToolTip(Tip);
+    if (FateArtwork) {
+      FSlateBrush Thumb;
+      Thumb.SetResourceObject(FateArtwork);
+      Thumb.ImageSize=FVector2D(74,58);
+      Thumb.SetUVRegion(SkaldFate::ArtworkUV(Book.Fate()));
+      FateIcon->SetBrush(Thumb);
+      FateIcon->SetVisibility(Passive);
+    }
     FateCaption->SetText(FText::FromString(FString::Printf(TEXT("FATE   /   %d\n%s"),
         FateSeen,SkaldFate::Lookup(Book.Fate()).Name)));
   }
@@ -1518,4 +1563,154 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
     if (!Book.Warband.IsEmpty()) Order(-113,bCompanyReport ? TEXT("Marching orders") : TEXT("Last battle"));
     Order(-110,TEXT("Return to campaign"));
   }
+}
+
+
+void USkaldMainHUDWidget::DispatchButton(int32 Code,const FString& Caption) {
+  auto* Button=WidgetTree->ConstructWidget<USkaldCouncilButton>();
+  Button->Host=this;
+  Button->Command=Code;
+  Button->OnClicked.AddDynamic(Button,&USkaldCouncilButton::ChooseOrder);
+  Button->SetBackgroundColor(Code==-202 ? FLinearColor(.34f,.09f,.035f) : FLinearColor(.16f,.095f,.04f));
+  auto* Title=WidgetTree->ConstructWidget<UTextBlock>();
+  SkaldOverview::Style(Title,17,SkaldOverview::Ivory,460);
+  Title->SetText(FText::FromString(Caption));
+  CastChecked<UButtonSlot>(Button->AddChild(Title))->SetPadding(FMargin(24,8));
+  DispatchRows->AddChildToVerticalBox(Button)->SetPadding(FMargin(60,9,60,0));
+}
+
+bool USkaldMainHUDWidget::CloseDispatch() {
+  if (!DispatchLayer || !DispatchLayer->IsVisible()) return false;
+  if (bShowingRoll && bDispatchModal && !bRollFinished) {
+    DispatchAge=10000.f;
+    TickDispatch(0);
+    return true;
+  }
+  if (bShowingRoll && !CouncilRolls.IsEmpty()) CouncilRolls.RemoveAt(0);
+  InspectSite.Reset();
+  DispatchLayer->SetVisibility(SkaldOverview::Hidden);
+  DispatchRows->ClearChildren();
+  DispatchDice=nullptr;
+  DispatchLabel=DispatchNumber=nullptr;
+  bShowingRoll=bDispatchModal=bRollFinished=false;
+  return true;
+}
+
+ATerritory* USkaldMainHUDWidget::HoveredHolding() const {
+  for (const auto& Tag : MapTags)
+    if (Tag.Token.IsValid() && Tag.Token->IsHovered()) return Tag.Territory.Get();
+  return nullptr;
+}
+
+void USkaldMainHUDWidget::InspectHolding(ATerritory* Site,bool bExpanded) {
+  using namespace SkaldOverview;
+  if (!Site || !DispatchLayer || bShowingRoll) return;
+  InspectSite=Site;
+  bDispatchModal=true;
+  DispatchLayer->SetVisibility(ChildrenOnly);
+  DispatchRows->ClearChildren();
+  LineFor(WidgetTree,DispatchRows,Site->TerritoryName,26,Gold,490);
+  if (!bExpanded) DispatchButton(-202,TEXT("Inspect territory"));
+  else {
+    const FString OwnerName=IsValid(Site->OwningPlayer)
+        ? Site->OwningPlayer->GetResolvedPlayerName(TEXT("Inspection")) : FString(TEXT("Neutral"));
+    LineFor(WidgetTree,DispatchRows,(Site->bIsCapital ? FString(TEXT("Capital   /   ")) : FString(TEXT("Territory   /   ")))+OwnerName,18,Ivory,490);
+    LineFor(WidgetTree,DispatchRows,FString::Printf(TEXT("%d troops    /    %d mobile    /    %d garrison"),
+        Site->ArmyUnits,Site->MobilePoints(),Site->GarrisonPoints()),17,Gold,490);
+    LineFor(WidgetTree,DispatchRows,TEXT("Crossings and borders"),17,Gold,490);
+    LineFor(WidgetTree,DispatchRows,Connections(Site),15,Ivory,490);
+    const auto Stores=Site->Equipment.Read();
+    TArray<FString> Items;
+    for (int I=0;I<SkaldWorks::Count;++I)
+      if (Stores.Qty[I]) Items.Add(FString::Printf(TEXT("%s × %d"),SkaldWorks::Label(I),Stores.Qty[I]));
+    for (int I=0;I<10;++I)
+      if (Site->Relics.Held & SkaldRelics::Bit(I)) Items.Add(SkaldRelics::Catalogue[I].Title);
+    if (Items.Num()) {
+      LineFor(WidgetTree,DispatchRows,TEXT("Equipment and relics"),17,Gold,490);
+      LineFor(WidgetTree,DispatchRows,FString::Join(Items,TEXT("   /   ")),15,Ivory,490);
+    }
+  }
+  DispatchButton(-201,TEXT("Close"));
+}
+
+void USkaldMainHUDWidget::QueueCouncilRoll(const FString& Heading,const FString& Detail,
+    const TArray<int32>& Pairs,int32 Discovery) {
+  if (Pairs.Num()<2 || Pairs.Num()%2) return;
+  CouncilRolls.Add(FCouncilRoll{Heading,Detail,Pairs,Discovery});
+}
+
+void USkaldMainHUDWidget::TickDispatch(float Seconds) {
+  using namespace SkaldOverview;
+  if (!DispatchLayer || CouncilRolls.IsEmpty() || (bDispatchModal && !bShowingRoll)) return;
+  const auto& Roll=CouncilRolls[0];
+  if (!bShowingRoll) {
+    bShowingRoll=true;
+    DispatchAge=0;
+    DispatchRows->ClearChildren();
+    bDispatchModal=Roll.Discovery!=0;
+    DispatchLayer->SetVisibility(bDispatchModal ? ChildrenOnly : Passive);
+    LineFor(WidgetTree,DispatchRows,Roll.Heading,21,Gold,490);
+    DispatchLabel=LineFor(WidgetTree,DispatchRows,TEXT("Rolling"),17,Ivory,490);
+    auto* Mount=WidgetTree->ConstructWidget<USizeBox>();
+    Mount->SetHeightOverride(160);
+    auto* Stack=WidgetTree->ConstructWidget<UOverlay>();
+    Mount->SetContent(Stack);
+    DispatchDice=CreateWidget<UFocusedDice>(GetOwningPlayer(),UFocusedDice::StaticClass());
+    auto* DieSlot=Stack->AddChildToOverlay(DispatchDice);
+    DieSlot->SetHorizontalAlignment(HAlign_Fill);
+    DieSlot->SetVerticalAlignment(VAlign_Fill);
+    DispatchNumber=WidgetTree->ConstructWidget<UTextBlock>();
+    Style(DispatchNumber,27,Ivory,0);
+    auto* NumberSlot=Stack->AddChildToOverlay(DispatchNumber);
+    NumberSlot->SetHorizontalAlignment(HAlign_Center);
+    NumberSlot->SetVerticalAlignment(VAlign_Center);
+    DispatchRows->AddChildToVerticalBox(Mount);
+  }
+  DispatchAge+=Seconds;
+  const int32 Count=Roll.Pairs.Num()/2;
+  const float Step=Count>1 ? .77f : .93f;
+  if (DispatchAge<Step*Count) {
+    const int32 Index=FMath::Min(Count-1,int32(DispatchAge/Step));
+    const int32 Sides=Roll.Pairs[2*Index], Face=Roll.Pairs[2*Index+1];
+    const float Age=DispatchAge-Step*Index;
+    DispatchDice->PreviewCampaign(Sides,Face,Age);
+    DispatchNumber->SetText(Sides!=6 && Age>=.48f ? FText::AsNumber(Face) : FText::GetEmpty());
+    DispatchLabel->SetText(FText::FromString(Age<.48f ? FString::Printf(TEXT("Rolling D%d"),Sides) :
+        FString::Printf(TEXT("D%d   /   %d"),Sides,Face)));
+    return;
+  }
+  if (bRollFinished) {
+    if (!bDispatchModal && DispatchAge>Step*Count+1.85f) CloseDispatch();
+    return;
+  }
+  bRollFinished=true;
+  DispatchDice->PreviewCampaign(Roll.Pairs[2*Count-2],Roll.Pairs.Last(),1.f);
+  DispatchNumber->SetText(Roll.Pairs[2*Count-2]==6 ? FText::GetEmpty() : FText::AsNumber(Roll.Pairs.Last()));
+  DispatchLabel->SetText(FText::FromString(FString::Printf(TEXT("D%d   /   %d"),Roll.Pairs[2*Count-2],Roll.Pairs.Last())));
+  if (!Roll.Discovery) {
+    LineFor(WidgetTree,DispatchRows,Roll.Detail,17,Ivory,490);
+    return;
+  }
+  bDispatchModal=true;
+  DispatchLayer->SetVisibility(ChildrenOnly);
+  DispatchRows->ClearChildren();
+  LineFor(WidgetTree,DispatchRows,TEXT("ARTIFACT DISCOVERED"),16,Gold,490);
+  for (int I=0;I<10;++I) if (Roll.Discovery & SkaldRelics::Bit(I)) {
+    if (RelicAtlas) {
+      auto* Art=WidgetTree->ConstructWidget<UImage>();
+      FSlateBrush Brush;
+      Brush.SetResourceObject(RelicAtlas);
+      Brush.ImageSize=FVector2D(188,235);
+      const FVector2D UV((I%5)*.2,(I/5)*.5);
+      Brush.SetUVRegion(FBox2D(UV+FVector2D(.002,.004),UV+FVector2D(.198,.496)));
+      Art->SetBrush(Brush);
+      DispatchRows->AddChildToVerticalBox(Art)->SetHorizontalAlignment(HAlign_Center);
+    }
+    const auto& Item=SkaldRelics::Catalogue[I];
+    LineFor(WidgetTree,DispatchRows,Item.Title,23,Gold,490);
+    LineFor(WidgetTree,DispatchRows,Item.Bonus,17,Gain,490);
+    LineFor(WidgetTree,DispatchRows,Item.Ability,16,Ivory,480);
+  }
+  LineFor(WidgetTree,DispatchRows,Roll.Detail,14,Gold,490);
+  DispatchButton(-201,TEXT("Close"));
 }

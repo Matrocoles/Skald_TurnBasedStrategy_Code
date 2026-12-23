@@ -1,4 +1,5 @@
 #include "Skald_PlayerController.h"
+#include "PresentationRules.h"
 #include "CampaignWarband.h"
 #include "Maritime.h"
 #include "UI/OpeningChoiceWidget.h"
@@ -2277,6 +2278,7 @@ void ASkaldPlayerController::HandleBattleResultWidgetClosed() {
 }
 
 void ASkaldPlayerController::ToggleInGameMenu() {
+  if (MainHUD && MainHUD->DispatchBlocks()) { MainHUD->CloseDispatch(); return; }
   if (!IsLocalController()) {
     return;
   }
@@ -2655,6 +2657,11 @@ void ASkaldPlayerController::OnPossess(APawn *InPawn) {
 
 void ASkaldPlayerController::PlayerTick(float DeltaTime) {
   Super::PlayerTick(DeltaTime);
+  if (InspectCandidate.IsValid()) {
+    float X=0,Y=0;
+    if (!GetMousePosition(X,Y) || SkaldPresentation::Dragged((FVector2D(X,Y)-InspectOrigin).SizeSquared()))
+      InspectCandidate.Reset();
+  }
 
   if (!IsLocalController()) {
     return;
@@ -5238,8 +5245,27 @@ void ASkaldPlayerController::HandleOverviewTerritoryPress(ATerritory *Territory)
       IsCursorOverInteractableSlateWidget(MainHUD.Get())) {
     return;
   }
-  LastOverviewPressFrame = GFrameCounter;
-  RequestSelectTerritory(Territory);
+  AcceptMapClick(Territory);
+}
+
+bool ASkaldPlayerController::IsRollOnScreen() const {
+  return DiceView && DiceView->IsInViewport() && DiceView->IsVisible();
+}
+
+void ASkaldPlayerController::AcceptMapClick(ATerritory* Site) {
+  if (!IsLocalController() || !IsValid(Site) || bIsBattleMap ||
+      LastOverviewPressFrame==GFrameCounter || (MainHUD && MainHUD->HasTroopDialog())) return;
+  LastOverviewPressFrame=GFrameCounter;
+  const double Now=FPlatformTime::Seconds();
+  if (MainHUD && SkaldPresentation::Center(LastMapSite.Get()==Site,Now-LastMapTime,
+      MainHUD->IsPickingRetreatDestination())) {
+    LastMapSite.Reset();
+    if (auto* CameraPawn=Cast<ASkald_PlayerCharacter>(GetPawn())) CameraPawn->CenterHolding(Site);
+    return;
+  }
+  LastMapTime=Now;
+  LastMapSite=Site;
+  RequestSelectTerritory(Site);
 }
 
 bool ASkaldPlayerController::IsPrintedForeignDeploymentInspection(const ATerritory *Territory) const {
@@ -5872,6 +5898,11 @@ void ASkaldPlayerController::NotifyActionError_Implementation(
     const float DisplayTime = bArmyPlacementLimitMessage ? 2.f : 4.f;
     GEngine->AddOnScreenDebugMessage(-1, DisplayTime, FColor::Red, Message);
   }
+}
+
+void ASkaldPlayerController::ClientCouncilRoll_Implementation(const FString& Heading,const FString& Detail,
+    const TArray<int32>& RollPairs,int32 Discovery) {
+  if (IsLocalController() && MainHUD) MainHUD->QueueCouncilRoll(Heading,Detail,RollPairs,Discovery);
 }
 
 void ASkaldPlayerController::ClientEngineeringMessage_Implementation(const FString &Message) {
@@ -7061,8 +7092,12 @@ void ASkaldPlayerController::SetupInputComponent() {
   if (InputComponent) {
     InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this,
                             &ASkaldPlayerController::HandleGridClick);
+    InputComponent->BindKey(EKeys::LeftMouseButton, IE_DoubleClick, this,
+                            &ASkaldPlayerController::HandleMapDoubleClick);
     InputComponent->BindKey(EKeys::LeftMouseButton, IE_Pressed, this,
                             &ASkaldPlayerController::HandleCursorClickSound);
+    InputComponent->BindKey(EKeys::RightMouseButton, IE_Released, this,
+                            &ASkaldPlayerController::ReleaseInspect);
     InputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, this,
                             &ASkaldPlayerController::HandleRightClick);
     InputComponent->BindKey(EKeys::SpaceBar, IE_Pressed, this,
@@ -7336,6 +7371,11 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     }
   }
   return {};
+}
+
+void ASkaldPlayerController::HandleMapDoubleClick() {
+  DetectBattleMap();
+  if (!bIsBattleMap && !(CachedGameInstance && CachedGameInstance->bIsInBattleMap)) HandleGridClick();
 }
 
 void ASkaldPlayerController::HandleGridClick() {
@@ -7905,12 +7945,30 @@ void ASkaldPlayerController::HandleRightClick() {
   DetectBattleMap();
   const bool bBattleMapActive =
       bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap);
-  if (!bBattleMapActive) {
-    return;
+  InspectCandidate.Reset();
+  float X=0,Y=0;
+  if (!bBattleMapActive && GetMousePosition(X,Y)) {
+    InspectOrigin=FVector2D(X,Y);
+    InspectCandidate=InspectTarget();
   }
+}
 
-  // Intentionally left blank - right-clicking during grid battles should no longer
-  // clear selections or cancel active command modes.
+ATerritory* ASkaldPlayerController::InspectTarget() {
+  if (!MainHUD || MainHUD->HasTroopDialog() || MainHUD->IsPickingRetreatDestination() ||
+      bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap)) return nullptr;
+  if (auto* Token=MainHUD->HoveredHolding()) return Token;
+  if (IsCursorOverInteractableSlateWidget(MainHUD.Get())) return nullptr;
+  FHitResult Hit;
+  GetHitResultUnderCursor(ECC_Visibility,true,Hit);
+  return Cast<ATerritory>(Hit.GetActor());
+}
+
+void ASkaldPlayerController::ReleaseInspect() {
+  auto* Site=InspectCandidate.Get();
+  InspectCandidate.Reset();
+  float X=0,Y=0;
+  if (Site && GetMousePosition(X,Y) && !SkaldPresentation::Dragged((FVector2D(X,Y)-InspectOrigin).SizeSquared()) &&
+      InspectTarget()==Site) MainHUD->InspectHolding(Site);
 }
 
 void ASkaldPlayerController::HandleRoundStarted(int32 RoundNumber,

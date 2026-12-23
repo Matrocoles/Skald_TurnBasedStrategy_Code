@@ -1,4 +1,5 @@
 #include "UI/FocusedDice.h"
+#include "PresentationRules.h"
 #include "SkaldDiceD6.h"
 #include "Framework/Application/SlateApplication.h"
 #include "Rendering/DrawElements.h"
@@ -73,6 +74,7 @@ struct FMesh {
 }
 
 TSharedRef<SWidget> UFocusedDice::RebuildWidget() {
+  ForceVolatile(true);
   return SNew(SSpacer);
 }
 
@@ -109,8 +111,23 @@ void UFocusedDice::Confirm(const TArray<int32> &Values) {
 }
 
 void UFocusedDice::Clear() {
+  CampaignSides=6;
   Dice.Reset();
   bShowingResults = false;
+  InvalidateLayoutAndVolatility();
+}
+
+void UFocusedDice::PreviewCampaign(int32 Sides,int32 Value,float Elapsed) {
+  Dice.SetNum(1);
+  auto& Die=Dice[0];
+  CampaignSides=Sides;
+  Die.Tint=FColor(255,228,170);
+  Die.ConfirmedValue=Value;
+  for (int32 I=0;I<6;++I) Die.Faces[I]=I+1;
+  const float Progress=FMath::Clamp(Elapsed/.48f,0.f,1.f);
+  bShowingResults=Progress>=1.f;
+  const float Angle=720.f*(1.f-Progress)*(1.f-Progress);
+  Die.Spin=FRotator(Angle*.5f,Angle,Angle*.75f).Quaternion();
   InvalidateLayoutAndVolatility();
 }
 
@@ -159,6 +176,37 @@ int32 UFocusedDice::NativePaint(const FPaintArgs &Args, const FGeometry &Geometr
     SkaldPips::FMesh Mesh(Geometry);
     Mesh.Disc(Center+FVector2f(0,.28f*R),{R*1.36f,0},{0,R*1.15f},
               FColor(0,0,0,205),FColor(0,0,0,0),32);
+    if (CampaignSides!=6) {
+      // Numbered campaign dice use a faceted silhouette on the same felt.
+      const int32 Sides=CampaignSides==4 ? 3 : CampaignSides;
+      const float Angle=float(Q.Rotator().Yaw)*PI/180.f;
+      for (int32 K=0;K<Sides;++K) {
+        auto Corner=[&](int32 J) {
+          const float A=Angle+2.f*PI*J/Sides-PI*.5f;
+          return Center+FVector2f(FMath::Cos(A),FMath::Sin(A))*R*1.33f;
+        };
+        const int32 Base=Mesh.Vertices.Num();
+        Mesh.Point(Center,FColor(255,224,147));
+        Mesh.Point(Corner(K),FColor(118,61,26));
+        Mesh.Point(Corner(K+1),FColor(253,189,90));
+        Mesh.Indices.Add(Base); Mesh.Indices.Add(Base+1); Mesh.Indices.Add(Base+2);
+      }
+      Mesh.Disc(Center,{R*.61f,0},{0,R*.61f},FColor(45,24,14),FColor(89,47,21));
+      Draw(Mesh);
+      continue;
+    }
+    if (SkaldPresentation::Embers(bShowingResults,CampaignSides,D.ConfirmedValue)) {
+      const float T=float(FMath::Fmod(FPlatformTime::Seconds(),8.0));
+      Mesh.Disc(Center,{R*1.48f,0},{0,R*1.47f},FColor(255,147,15,238),FColor(255,42,0,0));
+      for (int32 J=0;J<17;++J) {
+        const float A=J*2.f*PI/17.f;
+        const float P=FMath::Frac(T*1.5f+J*.618f);
+        const FVector2f Spark=Center+FVector2f(FMath::Cos(A),FMath::Sin(A))*(R*1.07f)
+            -FVector2f(0,P*R*.35f);
+        Mesh.Disc(Spark,{R*.17f,0},{0,R*(.29f-.12f*P)},
+            FColor(255,195,44,uint8(254*(1.f-P))),FColor(255,48,0,0),9);
+      }
+    }
     if (bShowingResults) {
       if (D.ConfirmedValue >= 1 && D.ConfirmedValue <= 6)
         Mesh.Face(Center, {R,0}, {0,R}, D.ConfirmedValue, 1.f, D.Tint);

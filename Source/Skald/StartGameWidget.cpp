@@ -1,4 +1,5 @@
 #include "StartGameWidget.h"
+#include "PresentationRules.h"
 
 #include "Components/Button.h"
 #include "Components/VerticalBox.h"
@@ -162,7 +163,18 @@ void UStartGameWidget::OnMultiplayer() {
 
 void UStartGameWidget::OnHost() { StartGame(true, true); }
 
-void UStartGameWidget::OnJoin() { StartGame(true, false); }
+void UStartGameWidget::OnJoin() {
+  if (!JoinAddressBox) return;
+  const FString Address=JoinAddressBox->GetText().ToString().TrimStartAndEnd();
+  const bool Valid=SkaldPresentation::CanJoin(TCHAR_TO_UTF8(*Address));
+  if (NetworkHint.IsValid()) {
+    NetworkHint->SetText(FText::FromString(Valid ? TEXT("Connecting to the host…") :
+        TEXT("Use a host name or IPv4 address and optional port 1–65535.")));
+  }
+  if (!Valid) return;
+  JoinAddressBox->SetText(FText::FromString(Address));
+  StartGame(true, false);
+}
 
 void UStartGameWidget::OnLockIn() {
   const FString Name = DisplayNameBox ? DisplayNameBox->GetText().ToString() : FString();

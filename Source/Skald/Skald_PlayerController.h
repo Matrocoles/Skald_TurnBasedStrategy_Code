@@ -691,6 +691,7 @@ protected:
   /** Handle the player clicking on the grid. */
   UFUNCTION()
   void HandleGridClick();
+  void HandleMapDoubleClick();
 
   /** Find a fighter occupying the specified grid cell. */
   AFighterPawn *FindFighterAtCell(const FIntPoint &Cell) const;
@@ -874,6 +875,9 @@ public:
 
   UFUNCTION(Client, Reliable)
   void ClientEngineeringMessage(const FString &Message);
+  UFUNCTION(Client,Reliable)
+  void ClientCouncilRoll(const FString& Heading,const FString& Detail,const TArray<int32>& RollPairs,int32 Discovery);
+
   UFUNCTION(Server, Reliable)
   void ServerResolveRevolt(int32 Site, int32 Turn, ESkaldFaction Choice);
   UFUNCTION(Server, Reliable)
@@ -1007,6 +1011,8 @@ public:
 
 
   void HandleOverviewTerritoryPress(ATerritory *Territory);
+  void AcceptMapClick(ATerritory* Site);
+  bool IsRollOnScreen() const;
 
   /** Request the local player's selection be sent to the server for validation. */
   UFUNCTION(BlueprintCallable, Category = "Skald|Selection")
@@ -1185,6 +1191,11 @@ private:
 
   /** Territory highlighted locally while inspecting the map outside our turn. */
   TWeakObjectPtr<ATerritory> VisualOnlySelectedTerritory;
+  TWeakObjectPtr<ATerritory> LastMapSite, InspectCandidate;
+  FVector2D InspectOrigin=FVector2D::ZeroVector;
+  double LastMapTime=-1;
+  void ReleaseInspect();
+  ATerritory* InspectTarget();
   uint64 LastOverviewPressFrame = MAX_uint64;
 
   /** Timer used to poll for world map readiness after an early selection arrives. */

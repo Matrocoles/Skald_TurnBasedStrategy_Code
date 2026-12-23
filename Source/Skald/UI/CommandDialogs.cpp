@@ -142,9 +142,13 @@ TSharedRef<SWidget> UStartGameWidget::RebuildWidget() {
     Hint->SetVisibility(ESlateVisibility::Collapsed);
     SetupError = Hint;
     NetworkGroup = Group();
-    Panel.Action(HostButton,TEXT("Host game"),true);
-    Panel.Field(TEXT("Server address"),JoinAddressBox);
-    Panel.Action(JoinButton,TEXT("Join game"));
+    Panel.Add(Panel.Text(TEXT("Create a lobby and choose up to four seats."),14,true));
+    Panel.Action(HostButton,TEXT("Host campaign"),true);
+    Panel.Field(TEXT("Join an existing lobby"),JoinAddressBox);
+    JoinAddressBox->SetHintText(FText::FromString(TEXT("192.168.1.20:7777")));
+    NetworkHint=Panel.Text(TEXT("Enter the host name or IPv4 address. Port is optional."),14,true);
+    Panel.Add(NetworkHint.Get());
+    Panel.Action(JoinButton,TEXT("Join campaign"));
     Panel.Body = Main;
     Panel.Action(MainMenuButton,TEXT("Back to menu"));
   }

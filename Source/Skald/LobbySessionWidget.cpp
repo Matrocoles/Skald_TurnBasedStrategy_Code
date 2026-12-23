@@ -1,4 +1,14 @@
 #include "LobbySessionWidget.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
+#include "Components/SizeBox.h"
+#include "Styling/CoreStyle.h"
+#include "Skald_GameInstance.h"
+#include "Engine/World.h"
+#include "ImageUtils.h"
+#include "Engine/Texture2D.h"
+#include "Misc/Paths.h"
+
 
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -36,6 +46,19 @@ ULobbySessionWidget::ULobbySessionWidget(const FObjectInitializer& ObjectInitial
     SlotWidgets.SetNum(4);
 }
 
+TSharedRef<SWidget> ULobbySessionWidget::RebuildWidget()
+{
+    if (!IsDesignTime() && WidgetTree && !LobbyGuide) BuildLayout();
+    return Super::RebuildWidget();
+}
+
+void ULobbySessionWidget::LeaveRoom()
+{
+    if (CachedController)
+        if (auto* Game=GetWorld()->GetGameInstance<USkaldGameInstance>())
+            Game->EndMultiplayerSession(CachedController->IsLocalPlayerLobbyHost(),TEXT("LeaveLobby"),true);
+}
+
 void ULobbySessionWidget::NativeConstruct()
 {
     Super::NativeConstruct();
@@ -43,7 +66,7 @@ void ULobbySessionWidget::NativeConstruct()
     CachedController = GetOwningPlayer<ALobbyPlayerController>();
     CachedGameState = GetWorld() ? GetWorld()->GetGameState<ALobbyGameState>() : nullptr;
 
-    BuildLayout();
+    // The native view is built before Slate takes the widget tree.
 
     if (CachedGameState)
     {
@@ -51,6 +74,13 @@ void ULobbySessionWidget::NativeConstruct()
     }
 
     RefreshFromState();
+}
+
+void ULobbySessionWidget::NativeTick(const FGeometry& Geometry, float Seconds)
+{
+    Super::NativeTick(Geometry, Seconds);
+    if (!CachedGameState && GetWorld() && GetWorld()->GetGameState<ALobbyGameState>())
+        RefreshFromState();
 }
 
 void ULobbySessionWidget::NativeDestruct()
@@ -72,20 +102,51 @@ void ULobbySessionWidget::BuildLayout()
 
     SlotWidgets.SetNum(4);
 
-    const bool bNeedsProgrammaticLayout = !RootPanel || !SlotsPanel || !HostControls;
-
-    if (bNeedsProgrammaticLayout)
     {
-        RootPanel = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RootPanel"));
-        WidgetTree->RootWidget = RootPanel;
-
-        SlotsPanel = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SlotsPanel"));
-        RootPanel->AddChild(SlotsPanel);
-
+        auto* Veil=WidgetTree->ConstructWidget<UBorder>();
+        WidgetTree->RootWidget=Veil;
+        Veil->SetBrushColor(FLinearColor(.008f,.006f,.004f,.76f));
+        Veil->SetPadding(FMargin(30));
+        auto* Fit=WidgetTree->ConstructWidget<UScaleBox>();
+        Fit->SetStretch(EStretch::ScaleToFit);
+        Fit->SetStretchDirection(EStretchDirection::DownOnly);
+        Veil->SetContent(Fit);
+        auto* Frame=WidgetTree->ConstructWidget<UBorder>();
+        auto* Center=CastChecked<UScaleBoxSlot>(Fit->AddChild(Frame));
+        Center->SetHorizontalAlignment(HAlign_Center);
+        Center->SetVerticalAlignment(VAlign_Center);
+        Frame->SetPadding(FMargin(46,38));
+        if (auto* Art=FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir()/TEXT("SkaldHUD/Frame.jpg"))) {
+            FSlateBrush Brush;
+            Brush.SetResourceObject(Art);
+            Brush.DrawAs=ESlateBrushDrawType::Box;
+            Brush.Margin=FMargin(.15f);
+            Brush.ImageSize=FVector2D(232,232);
+            Frame->SetBrush(Brush);
+        } else Frame->SetBrushColor(FLinearColor(.025f,.015f,.009f));
+        auto* Size=WidgetTree->ConstructWidget<USizeBox>();
+        Size->SetWidthOverride(1140);
+        Frame->SetContent(Size);
+        RootPanel=WidgetTree->ConstructWidget<UVerticalBox>();
+        Size->SetContent(RootPanel);
+        auto Caption=[this](UVerticalBox* Box,const TCHAR* Value,int32 Points,bool Gold){
+            auto* Line=WidgetTree->ConstructWidget<UTextBlock>();
+            Line->SetText(FText::FromString(Value));
+            Line->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",Points));
+            Line->SetColorAndOpacity(FSlateColor(Gold?FLinearColor(1,.73f,.32f):FLinearColor(1,.93f,.8f)));
+            Line->SetJustification(ETextJustify::Center);
+            Line->SetWrapTextAt(Box==RootPanel?1080:228);
+            Box->AddChildToVerticalBox(Line)->SetPadding(FMargin(0,5));
+            return Line;
+        };
+        Caption(RootPanel,TEXT("Campaign lobby"),31,true);
+        LobbySummary=Caption(RootPanel,TEXT("Waiting for the host"),17,false);
+        SlotsPanel=WidgetTree->ConstructWidget<UHorizontalBox>();
+        RootPanel->AddChildToVerticalBox(SlotsPanel)->SetPadding(FMargin(0,20));
         for (int32 Index = 0; Index < SlotWidgets.Num(); ++Index)
         {
             UBorder* Border = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-            Border->SetPadding(FMargin(8.f));
+            Border->SetPadding(FMargin(15,20));
             Border->SetBrushColor(InactiveSlotColor);
 
             UVerticalBox* SlotBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
@@ -94,19 +155,23 @@ void ULobbySessionWidget::BuildLayout()
             UTextBlock* Title = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
             Title->SetText(FText::Format(NSLOCTEXT("Lobby", "SlotTitle", "Player {0}"), FText::AsNumber(Index + 1)));
             Title->SetJustification(ETextJustify::Center);
-            SlotBox->AddChildToVerticalBox(Title);
+            Title->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",18));
+            Title->SetColorAndOpacity(FSlateColor(FLinearColor(1,.74f,.36f)));
+            SlotBox->AddChildToVerticalBox(Title)->SetPadding(FMargin(0,0,0,16));
+            PublicNames.Add(Caption(SlotBox,TEXT("Open seat"),17,false));
+            PublicFactions.Add(Caption(SlotBox,TEXT("Waiting for player"),15,true));
 
             UEditableTextBox* NameEdit = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass());
             NameEdit->SetHintText(NSLOCTEXT("Lobby", "NameHint", "Display Name"));
-            SlotBox->AddChildToVerticalBox(NameEdit);
+            SlotBox->AddChildToVerticalBox(NameEdit)->SetPadding(FMargin(0,4));
 
             UComboBoxString* FactionCombo = WidgetTree->ConstructWidget<UComboBoxString>(UComboBoxString::StaticClass());
             RebuildFactionOptions(FactionCombo);
             FactionCombo->SetSelectedOption(FactionPlaceholder);
-            SlotBox->AddChildToVerticalBox(FactionCombo);
+            SlotBox->AddChildToVerticalBox(FactionCombo)->SetPadding(FMargin(0,8));
 
             UHorizontalBox* ReadyRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-            SlotBox->AddChildToVerticalBox(ReadyRow);
+            SlotBox->AddChildToVerticalBox(ReadyRow)->SetHorizontalAlignment(HAlign_Center);
 
             UButton* ReadyButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
             UHorizontalBoxSlot* ReadyButtonSlot = ReadyRow->AddChildToHorizontalBox(ReadyButton);
@@ -115,10 +180,15 @@ void ULobbySessionWidget::BuildLayout()
             UTextBlock* ReadyLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
             ReadyLabel->SetText(NSLOCTEXT("Lobby", "Ready", "Ready"));
             ReadyButton->SetContent(ReadyLabel);
+            ReadyButton->SetBackgroundColor(FLinearColor(.48f,.10f,.03f));
+            ReadyLabel->SetMargin(FMargin(16,8));
+            ReadyLabel->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",16));
 
             UTextBlock* StatusText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
             StatusText->SetText(NSLOCTEXT("Lobby", "StatusNotReady", "Not Ready"));
-            ReadyRow->AddChildToHorizontalBox(StatusText);
+            StatusText->SetJustification(ETextJustify::Center);
+            StatusText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
+            SlotBox->AddChildToVerticalBox(StatusText)->SetPadding(FMargin(0,14,0,0));
 
             UHorizontalBoxSlot* SlotContainer = SlotsPanel->AddChildToHorizontalBox(Border);
             SlotContainer->SetPadding(FMargin(4.f));
@@ -167,13 +237,17 @@ void ULobbySessionWidget::BuildLayout()
             }
         }
 
-        HostControls = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HostControls"));
-        RootPanel->AddChild(HostControls);
+        LobbyGuide=Caption(RootPanel,TEXT("Choose your name and faction"),16,false);
+        HostControls=WidgetTree->ConstructWidget<UHorizontalBox>();
+        auto* Footer=RootPanel->AddChildToVerticalBox(HostControls);
+        Footer->SetHorizontalAlignment(HAlign_Center);
+        Footer->SetPadding(FMargin(0,20,0,4));
 
         auto AddLabel = [this](UHorizontalBox* Target, const FText& InText)
         {
             UTextBlock* Label = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
             Label->SetText(InText);
+            Label->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
             Label->SetMargin(FMargin(8.f, 12.f, 8.f, 0.f));
             Target->AddChildToHorizontalBox(Label);
             return Label;
@@ -185,6 +259,8 @@ void ULobbySessionWidget::BuildLayout()
         PlayerCountSpinBox->SetMinValue(2.f);
         PlayerCountSpinBox->SetMaxValue(4.f);
         PlayerCountSpinBox->SetDelta(1.f);
+        PlayerCountSpinBox->SetMinDesiredWidth(80.f);
+        PlayerCountSpinBox->SetMaxFractionalDigits(0);
         HostControls->AddChildToHorizontalBox(PlayerCountSpinBox);
 
         AddLabel(HostControls, NSLOCTEXT("Lobby", "AICount", "AI:"));
@@ -193,18 +269,29 @@ void ULobbySessionWidget::BuildLayout()
         AICountSpinBox->SetMinValue(0.f);
         AICountSpinBox->SetMaxValue(3.f);
         AICountSpinBox->SetDelta(1.f);
+        AICountSpinBox->SetMinDesiredWidth(80.f);
+        AICountSpinBox->SetMaxFractionalDigits(0);
         HostControls->AddChildToHorizontalBox(AICountSpinBox);
 
         LaunchButton = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass());
         LaunchLabel = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
         LaunchLabel->SetText(NSLOCTEXT("Lobby", "Launch", "Launch Game"));
         LaunchButton->SetContent(LaunchLabel);
-        HostControls->AddChildToHorizontalBox(LaunchButton);
+        LaunchLabel->SetMargin(FMargin(24,10));
+        LaunchLabel->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",17));
+        LaunchButton->SetBackgroundColor(FLinearColor(.45f,.09f,.03f));
+        HostControls->AddChildToHorizontalBox(LaunchButton)->SetPadding(FMargin(28,0,10,0));
+        auto* Leave=WidgetTree->ConstructWidget<UButton>();
+        Leave->SetBackgroundColor(FLinearColor(.15f,.085f,.045f));
+        auto* ExitText=WidgetTree->ConstructWidget<UTextBlock>();
+        ExitText->SetText(FText::FromString(TEXT("Leave lobby")));
+        ExitText->SetFont(FCoreStyle::GetDefaultFontStyle("Bold",15));
+        ExitText->SetMargin(FMargin(18,10));
+        Leave->SetContent(ExitText);
+        Leave->OnClicked.AddDynamic(this,&ULobbySessionWidget::LeaveRoom);
+        HostControls->AddChildToHorizontalBox(Leave)->SetPadding(FMargin(16,0,0,0));
     }
-    else if (RootPanel)
-    {
-        WidgetTree->RootWidget = RootPanel;
-    }
+
 
     auto ConfigureSlot = [this](int32 Index, UBorder* Container, UTextBlock* Title, UEditableTextBox* NameEdit, UComboBoxString* FactionCombo, UButton* ReadyButton, UTextBlock* ReadyLabel, UTextBlock* StatusText)
     {
@@ -488,11 +575,26 @@ void ULobbySessionWidget::RefreshSlot(int32 SlotIndex, const FLobbyPlayerSlot& S
 
     const bool bIsLocal = SlotIndex == LocalSlotIndex;
     const bool bIsAI = SlotData.bIsAI;
+    const bool Open=!bIsAI && SlotData.PlayerId==INDEX_NONE;
+    const bool Editing=bIsLocal && !bIsAI && !SlotData.bIsReady && !Open;
+    Widgets.Container->SetVisibility(SlotData.bIsActive?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+    Widgets.Container->SetBrushColor(bIsLocal?FLinearColor(.15f,.085f,.032f):FLinearColor(.045f,.032f,.025f));
+    Widgets.Title->SetText(FText::FromString(FString::Printf(TEXT("%02d    %s"),SlotIndex+1,
+        bIsLocal?TEXT("YOU"):bIsAI?TEXT("AI"):Open?TEXT("OPEN"):TEXT("PLAYER"))));
+    PublicNames[SlotIndex]->SetVisibility(Editing?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
+    PublicNames[SlotIndex]->SetText(FText::FromString(Open?FString(TEXT("Open seat")):SlotData.DisplayName));
+    PublicFactions[SlotIndex]->SetVisibility(Editing?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
+    PublicFactions[SlotIndex]->SetText(SlotData.Faction==ESkaldFaction::None ?
+        FText::FromString(Open?TEXT("Awaiting connection"):TEXT("Choosing faction")) :
+        StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(SlotData.Faction)));
+    Widgets.NameEdit->SetVisibility(Editing?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+    Widgets.FactionCombo->SetVisibility(Editing?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
+
 
     if (Widgets.NameEdit)
     {
         Widgets.NameEdit->SetIsEnabled(SlotData.bIsActive && !bIsAI && bIsLocal && !SlotData.bIsReady);
-        Widgets.NameEdit->SetText(FText::FromString(SlotData.DisplayName));
+        if (!Widgets.NameEdit->HasKeyboardFocus()) Widgets.NameEdit->SetText(FText::FromString(SlotData.DisplayName));
     }
 
     if (Widgets.FactionCombo)
@@ -516,8 +618,8 @@ void ULobbySessionWidget::RefreshSlot(int32 SlotIndex, const FLobbyPlayerSlot& S
 
     if (Widgets.ReadyButton && Widgets.ReadyLabel)
     {
-        Widgets.ReadyButton->SetVisibility(SlotData.bIsActive && !bIsAI ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-        Widgets.ReadyButton->SetIsEnabled(bIsLocal && !bIsAI && !SlotData.bIsReady);
+        Widgets.ReadyButton->SetVisibility(Editing ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+        Widgets.ReadyButton->SetIsEnabled(Editing && SlotData.Faction!=ESkaldFaction::None);
         Widgets.ReadyLabel->SetText(SlotData.bIsReady ? NSLOCTEXT("Lobby", "LockedLabel", "Locked") : NSLOCTEXT("Lobby", "LockInAction", "Lock In"));
     }
 
@@ -527,6 +629,10 @@ void ULobbySessionWidget::RefreshSlot(int32 SlotIndex, const FLobbyPlayerSlot& S
         {
             Widgets.StatusText->SetText(NSLOCTEXT("Lobby", "Inactive", "Inactive"));
             Widgets.StatusText->SetColorAndOpacity(FSlateColor(FLinearColor::Gray));
+        }
+        else if (Open) {
+            Widgets.StatusText->SetText(FText::FromString(TEXT("Available")));
+            Widgets.StatusText->SetColorAndOpacity(FSlateColor(FLinearColor(.85f,.78f,.67f)));
         }
         else if (bIsAI)
         {
@@ -545,6 +651,23 @@ void ULobbySessionWidget::UpdateHostControls(int32 TotalSlots, int32 AISlots, bo
 {
     const bool bIsHost = CachedController && CachedController->IsLocalPlayerLobbyHost();
     const bool bConfigurationLocked = CachedGameState && CachedGameState->bSlotConfigurationLocked;
+    int32 Ready=0;
+    for (const auto& Seat : CachedGameState->LobbySlots) if (Seat.bIsActive && Seat.bIsReady) ++Ready;
+    bAllReady=bAllReady && TotalSlots>=2 && Ready==TotalSlots;
+    LobbySummary->SetText(FText::FromString(FString::Printf(TEXT("%s    /    %d of %d ready    /    %d AI"),
+        bIsHost?TEXT("Hosting"):TEXT("Guest"),Ready,TotalSlots,AISlots)));
+    const auto* Mine=CachedGameState->GetSlot(ResolveLocalSlotIndex());
+    LobbyGuide->SetText(FText::FromString(bAllReady ?
+        (bIsHost?TEXT("All commanders ready. Launch the campaign."):TEXT("All commanders ready. Waiting for the host.")) :
+        !Mine?TEXT("Connecting to the lobby…") :
+        !Mine->bIsReady?TEXT("Enter your name, choose a faction and lock in. Your choice is final.") :
+        bIsHost && !bConfigurationLocked?TEXT("Adjust total seats and AI before another player joins.") :
+        TEXT("Waiting for the other commanders to lock in.")));
+    const FText Reason=FText::FromString(!bIsHost?TEXT("Only the host can change seats."):
+        bConfigurationLocked?TEXT("Seat counts are locked after another player joins."):TEXT("Total seats include AI."));
+    PlayerCountSpinBox->SetToolTipText(Reason);
+    AICountSpinBox->SetToolTipText(Reason);
+
 
     if (PlayerCountSpinBox)
     {

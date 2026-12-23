@@ -1,4 +1,5 @@
 #include "UI/AttackFeedback.h"
+#include "Skald_PlayerController.h"
 #include "UI/W_DiceResolutionPanel.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -22,13 +23,13 @@ TSharedRef<SWidget> UAttackFeedback::RebuildWidget() {
     Fit->SetStretch(EStretch::ScaleToFit);
     Fit->SetStretchDirection(EStretchDirection::DownOnly);
     auto *Bounds = Root->AddChildToCanvas(Fit);
-    Bounds->SetAnchors(FAnchors(.20f,.09f,.80f,.28f));
+    Bounds->SetAnchors(FAnchors(.13f,.27f,.87f,.55f));
     Bounds->SetOffsets(FMargin(0));
     Frame = WidgetTree->ConstructWidget<UBorder>();
     auto *Cell = CastChecked<UScaleBoxSlot>(Fit->AddChild(Frame.Get()));
     Cell->SetHorizontalAlignment(HAlign_Center);
-    Cell->SetVerticalAlignment(VAlign_Top);
-    Frame->SetPadding(FMargin(34,14));
+    Cell->SetVerticalAlignment(VAlign_Center);
+    Frame->SetPadding(FMargin(48,23));
     if (auto *Art = FImageUtils::ImportFileAsTexture2D(FPaths::ProjectContentDir() / TEXT("SkaldHUD/Frame.jpg"))) {
       FSlateBrush Brush;
       Brush.SetResourceObject(Art);
@@ -51,7 +52,7 @@ TSharedRef<SWidget> UAttackFeedback::RebuildWidget() {
       return Text;
     };
     Headline = Label(23);
-    Breakdown = Label(16);
+    Breakdown = Label(20);
   }
   return Super::RebuildWidget();
 }
@@ -78,7 +79,7 @@ void UAttackFeedback::Present(const FDiceRollResult &Result, const FString &Targ
   const FString Title = bLanded ? FString::Printf(TEXT("%s     %d damage"),Verdict,Result.TotalDamage)
                                 : FString(Verdict);
   Headline->SetText(FText::FromString(Title));
-  Headline->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", bCritical ? 29 : 23));
+  Headline->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", bCritical ? 39 : 33));
   Headline->SetColorAndOpacity(FSlateColor(bCritical ? FLinearColor(1,.64f,.12f)
       : bLanded ? FLinearColor(.48f,1,.75f) : FLinearColor(.78f,.84f,.97f)));
   const FString Detail = Rolls.Num() > 5
@@ -87,14 +88,20 @@ void UAttackFeedback::Present(const FDiceRollResult &Result, const FString &Targ
   Breakdown->SetText(FText::FromString(TargetName.IsEmpty() || Detail.IsEmpty()
       ? TargetName + Detail : TargetName + TEXT("    /    ") + Detail));
   Age = 0.f;
-  Duration = bCritical ? 1.85f : 1.38f;
-  Frame->SetRenderOpacity(1.f);
+  Duration = bCritical ? 2.05f : 1.6f;
+  const auto* PC = GetOwningPlayer<ASkaldPlayerController>();
+  Frame->SetRenderOpacity(PC && PC->IsRollOnScreen() ? 0.f : 1.f);
   Frame->SetRenderScale(FVector2D(1,1));
   SetVisibility(ESlateVisibility::HitTestInvisible);
 }
 
 void UAttackFeedback::NativeTick(const FGeometry &Geometry, float Seconds) {
   Super::NativeTick(Geometry, Seconds);
+  // Let the configured face hold finish without delaying game logic.
+  if (Age == 0.f && Frame.IsValid()) {
+    const auto* PC = GetOwningPlayer<ASkaldPlayerController>();
+    if (PC && PC->IsRollOnScreen()) return;
+  }
   Age += Seconds;
   if (Age >= Duration || !Frame.IsValid()) {
     SetVisibility(ESlateVisibility::Collapsed);

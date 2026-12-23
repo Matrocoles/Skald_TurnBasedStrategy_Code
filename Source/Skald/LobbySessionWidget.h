@@ -52,7 +52,19 @@ class SKALD_API ULobbySessionWidget : public UUserWidget
 public:
     ULobbySessionWidget(const FObjectInitializer& ObjectInitializer);
 
+    virtual TSharedRef<SWidget> RebuildWidget() override;
+    UPROPERTY(Transient)
+    UTextBlock* LobbyGuide=nullptr;
+    UPROPERTY(Transient)
+    UTextBlock* LobbySummary=nullptr;
+    UPROPERTY(Transient)
+    TArray<UTextBlock*> PublicNames;
+    UPROPERTY(Transient)
+    TArray<UTextBlock*> PublicFactions;
+    UFUNCTION()
+    void LeaveRoom();
     virtual void NativeConstruct() override;
+    virtual void NativeTick(const FGeometry& Geometry, float Seconds) override;
     virtual void NativeDestruct() override;
 
 protected:

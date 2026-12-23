@@ -1062,8 +1062,9 @@ void ATurnManager::OpenStrategicTurn(ASkaldPlayerState *PS, const TCHAR *Caller)
       const int32 Lost = SkaldSea::Loss(Fleet.Die, Fleet.Points, PublicSeat.Fate()==3, Safe);
       Fleet.Points -= Lost;
       if (auto *PC = GetActiveController()) {
-        PC->ClientEngineeringMessage(Safe ? FString(TEXT("Safe Passage   /   No ocean losses")) : FString::Printf(TEXT("Great Ocean   /   D10 rolled %d   /   %d lost   /   %d survive"),
-            Fleet.Die, Lost, Fleet.Points));
+        if (Safe) PC->ClientEngineeringMessage(TEXT("Safe Passage   /   No ocean losses"));
+        else PC->ClientCouncilRoll(TEXT("Great Ocean   /   Attrition"),FString::Printf(TEXT("Great Ocean   /   D10 rolled %d   /   %d lost   /   %d survive"),
+            Fleet.Die, Lost, Fleet.Points),{10,Fleet.Die},0);
       }
       if (!Fleet.Points) {
         if (auto *Map = ResolveWorldMap()) {

@@ -35,7 +35,7 @@ bool ATurnManager::SearchArtifact(ASkaldPlayerController* Caller, int32 SiteId, 
   if (!SkaldRelics::Valid(Seen) || SkaldRelics::Check(History, SiteId, Site->ArmyUnits,
       Site->bIsCapital, Site->Relics.Used(), Seen, Seat->Campaign.LeftFor(SkaldFate::Order::Search)) != SkaldRelics::Reason::Ready) return false;
 
-  const auto Draw = SkaldRelics::Search(Seen, [this](int Sides) {
+  auto DrawFace = [this](int Sides) {
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
     if (!ArtifactTestRolls.IsEmpty()) {
       const int32 Face = ArtifactTestRolls[0];
@@ -46,7 +46,14 @@ bool ATurnManager::SearchArtifact(ASkaldPlayerController* Caller, int32 SiteId, 
     (void)this;
 #endif
     return FMath::RandRange(1, Sides);
-  }, Seat->Campaign.Fate()==22);
+  };
+  TArray<int32> Rolls;
+  const auto Draw=SkaldRelics::Search(Seen,[&](int Sides){
+    const int32 Value=DrawFace(Sides);
+    Rolls.Add(Sides);
+    Rolls.Add(Value);
+    return Value;
+  },Seat->Campaign.Fate()==22);
   auto& Order = Seat->Campaign.RecordOrder(SkaldFate::Order::Search);
   Order.TerritoryID = SiteId;
   Order.SearchDie = Draw.Die;
@@ -61,7 +68,10 @@ bool ATurnManager::SearchArtifact(ASkaldPlayerController* Caller, int32 SiteId, 
   Seat->ForceNetUpdate();
   const FString Notice = Site->TerritoryName + TEXT("    /    ") + SkaldRelics::Recap(Order);
   UE_LOG(LogTemp, Display, TEXT("[ArtifactSearch] %s"), *Notice);
-  if (!Seat->bIsAI) Caller->ClientEngineeringMessage(Notice);
+  if (!Seat->bIsAI) {
+    Caller->ClientCouncilRoll(FString(TEXT("Artifact search   /   "))+Site->TerritoryName,
+        SkaldRelics::Recap(Order),Rolls,Order.Discovery);
+  }
   return true;
 }
 

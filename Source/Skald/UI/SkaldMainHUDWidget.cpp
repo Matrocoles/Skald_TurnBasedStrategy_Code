@@ -2198,7 +2198,7 @@ void USkaldMainHUDWidget::PickRetreatDestination(int32 TerritoryID) {
 }
 
 bool USkaldMainHUDWidget::HasTroopDialog(bool bIncludeWarbands) const {
-  return (IsValid(ActiveConfirmWidget) && ActiveConfirmWidget->IsInViewport()) ||
+  return bDispatchModal || (IsValid(ActiveConfirmWidget) && ActiveConfirmWidget->IsInViewport()) ||
          (IsValid(ActiveDeployWidget) && ActiveDeployWidget->IsInViewport()) ||
          (IsValid(CouncilLayer) && CouncilLayer->IsVisible()) ||
          (bIncludeWarbands && IsValid(CompanyLayer) && CompanyLayer->IsVisible());

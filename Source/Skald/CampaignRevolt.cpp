@@ -170,7 +170,7 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
         Rising ? TEXT("REVOLT") : TEXT("LOYAL"));
     for (auto *PC : GetControllers()) {
       auto *PS = PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
-      if (PS && !PS->bIsAI) PC->ClientOpeningMessage(Message);
+      if (PS && !PS->bIsAI) PC->ClientCouncilRoll(TEXT("Loyalty test"),Message,{6,Local.Die},0);
     }
     UE_LOG(LogTemp, Display, TEXT("[Revolt] %s"), *Message);
     if (Rising && Seat->Campaign.Fate()==10 && !Seat->Campaign.bUsedAmnesty) {
@@ -182,6 +182,8 @@ void ATurnManager::ChooseRevolt(ASkaldPlayerController *Caller, int32 SiteId, in
     }
     if (!Rising) { Local = FSkaldUnrest{}; Local.bCleared = true; }
     else Local.BoardDie = Site->bIsCapital ? 0 : (BoardRoll ? BoardRoll : FMath::RandRange(1,6));
+    if (Local.BoardDie) for (auto* Viewer : GetControllers())
+      if (Viewer) Viewer->ClientCouncilRoll(TEXT("Revolt battlefield"),Site->TerritoryName,{6,Local.BoardDie},0);
     Site->ForceNetUpdate();
     GetWorldTimerManager().SetTimer(RevoltTimer, this, &ATurnManager::ProcessRevolts, 1.6f, false);
     return;
@@ -234,11 +236,13 @@ void ATurnManager::ResolveAmnesty(ASkaldPlayerController* Caller,int32 SiteId,in
     Check.Die=FMath::RandRange(1,6);
     const bool Rising=SkaldRevolt::Rises(Check.Die,Check.Adjustment);
     for (auto* PC : GetControllers())
-      if (PC) PC->ClientOpeningMessage(FString::Printf(TEXT("Royal Amnesty   /   %s   /   %d %+d   /   %s"),
-         *Site->TerritoryName,Check.Die,Check.Adjustment,Rising ? TEXT("Revolt") : TEXT("Loyal")));
+      if (PC) PC->ClientCouncilRoll(TEXT("Royal Amnesty"),FString::Printf(TEXT("Royal Amnesty   /   %s   /   %d %+d   /   %s"),
+         *Site->TerritoryName,Check.Die,Check.Adjustment,Rising ? TEXT("Revolt") : TEXT("Loyal")),{6,Check.Die},0);
     if (!Rising) { Check=FSkaldUnrest{}; Check.bCleared=true; }
   }
   if (Check.Die && !Site->bIsCapital) Check.BoardDie=FMath::RandRange(1,6);
+  if (Check.BoardDie) for (auto* Viewer : GetControllers())
+    if (Viewer) Viewer->ClientCouncilRoll(TEXT("Revolt battlefield"),Site->TerritoryName,{6,Check.BoardDie},0);
   Site->ForceNetUpdate();
   Side->ForceNetUpdate();
   ScheduleRevolts();

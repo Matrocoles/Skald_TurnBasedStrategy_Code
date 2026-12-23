@@ -27,6 +27,7 @@ public:
 
         /** Enable or disable the tactical battle camera behaviour. */
         void SetBattleCameraActive(bool bActive);
+        void CenterHolding(ATerritory* Site) { FocusOverviewCameraOnTerritory(Site); }
 
         void OrbitBattleCamera(const FVector2D& Delta);
         bool IsBattleCameraActive() const { return bBattleCameraActive; }

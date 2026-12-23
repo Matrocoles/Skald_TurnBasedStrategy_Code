@@ -22,7 +22,7 @@ class SKALD_API UStartGameWidget : public UUserWidget {
 public:
   virtual TSharedRef<SWidget> RebuildWidget() override;
   TWeakObjectPtr<class UVerticalBox> SetupGroup, NetworkGroup;
-  TWeakObjectPtr<class UTextBlock> SetupError;
+  TWeakObjectPtr<class UTextBlock> SetupError, NetworkHint;
   /** Button to start singleplayer. */
   UPROPERTY(BlueprintReadOnly, Category = "Skald|Widgets",
             meta = (BindWidgetOptional))

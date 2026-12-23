@@ -560,14 +560,8 @@ void ASkald_PlayerCharacter::HandleTerritorySelected(ATerritory* Territory)
 
         CurrentSelection = LocalSelection;
 
-        if (LocalSelection)
-        {
-                FocusOverviewCameraOnTerritory(LocalSelection);
-        }
-        else
-        {
-                ClearOverviewCameraFocus();
-        }
+        // Replicated selection changes must never pull the camera to a site.
+        if (LockedOverviewTerritory.Get()!=LocalSelection) ClearOverviewCameraFocus();
 }
 
 void ASkald_PlayerCharacter::AbilityOne()

@@ -13,6 +13,8 @@ public:
   void Confirm(const TArray<int32> &Values);
   void Advance(float Seconds);
   void Clear();
+  void PreviewCampaign(int32 Sides,int32 Value,float Elapsed);
+
 protected:
   virtual TSharedRef<SWidget> RebuildWidget() override;
   virtual int32 NativePaint(const FPaintArgs &Args, const FGeometry &Geometry,
@@ -30,5 +32,6 @@ private:
   TArray<FDie> Dice;
   FVector Origin = FVector::ZeroVector;
   FVector Half = FVector::OneVector;
+  int32 CampaignSides=6;
   bool bShowingResults = false;
 };
