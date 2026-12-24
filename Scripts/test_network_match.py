@@ -667,7 +667,8 @@ def main():
 
         if args.rules_only:
             subprocess.run([str(editor), str(project), "-unattended", "-NullRHI", "-NoSound",
-                            "-nosplash", "-ExecCmds=Automation RunTests Skald",
+                            "-nosplash", *( ["-SkaldFourArmies", "-SkaldFourArmiesOptimized"] if args.four_armies else []),
+                            "-ExecCmds=Automation RunTests Skald.FourArmies" if args.four_armies else "-ExecCmds=Automation RunTests Skald",
                             "-TestExit=Automation Test Queue Empty",
                             f"-ReportExportPath={report_dir}",
                             f"-abslog={report_dir / 'Rules.log'}"], cwd=checkout,
@@ -693,7 +694,7 @@ def main():
             rendering = (["-dx12", "-RenderOffscreen", "-windowed", f"-ResX={width}", f"-ResY={height}"]
                          if rendered else ["-NullRHI"])
             if args.four_armies:
-                rendering.append("-SkaldFourArmies")
+                rendering.extend(("-SkaldFourArmies", "-SkaldFourArmiesOptimized"))
             if args.capture_council:
                 rendering.append("-ForceRes")
                 rendering.append(f"-SkaldCouncilCapture={report_dir / (role + '-Council')}")

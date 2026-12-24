@@ -1,4 +1,5 @@
 #include "SkaldSaveGameLibrary.h"
+#include "FourArmies.h"
 #include "CampaignSea.h"
 #include "Kismet/GameplayStatics.h"
 #include "SkaldSaveGame.h"
@@ -40,7 +41,8 @@ bool USkaldSaveGameLibrary::SaveSkaldGame(USkaldSaveGame *SaveGameObject,
     }
     const USkaldSaveGame* Previous = Cast<USkaldSaveGame>(
         UGameplayStatics::LoadGameFromMemory(PreviousBytes));
-    if (Previous && Previous->SaveSchemaVersion > USkaldSaveGame::CurrentSchemaVersion) {
+    if (Previous && (Previous->SaveSchemaVersion > USkaldSaveGame::CurrentSchemaVersion ||
+                     Previous->bFourArmiesRoster != SaveGameObject->bFourArmiesRoster)) {
       return false;
     }
     if (Previous &&
@@ -89,6 +91,10 @@ bool USkaldSaveGameLibrary::HasSkaldSave(const FString& SlotName, int32 UserInde
 bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FText& OutError) {
   if (Save.SaveSchemaVersion < 0 || Save.SaveSchemaVersion > USkaldSaveGame::CurrentSchemaVersion) {
     OutError = NSLOCTEXT("SkaldSave", "Schema", "This save uses an unsupported format.");
+    return false;
+  }
+  if (Save.bFourArmiesRoster != SkaldArmies::Enabled()) {
+    OutError = NSLOCTEXT("SkaldSave", "RosterMode", "Open this save in the roster mode used to create it.");
     return false;
   }
 

@@ -2,6 +2,7 @@
 #include "FighterPawn.h"
 #include "Engine/Texture2D.h"
 #include "Misc/CommandLine.h"
+#include "Misc/PackageName.h"
 #include "Misc/Parse.h"
 
 namespace SkaldArmies
@@ -80,8 +81,13 @@ FText Name(FName Id)
 
 FString MeshPath(FName Id)
 {
-    if (const auto* Row = Lookup(Id)) return UTF8_TO_TCHAR(Row->Mesh);
-    return FString();
+    const auto* Row = Lookup(Id);
+    if (!Row) return FString();
+    static const bool UseReviewedAssets = FParse::Param(FCommandLine::Get(), TEXT("SkaldFourArmiesOptimized"));
+    const FString Original = UTF8_TO_TCHAR(Row->Mesh);
+    if (!UseReviewedAssets) return Original;
+    const FString Candidate = Original.Replace(TEXT("/Tabletop/"), TEXT("/Tabletop/Optimized/"));
+    return FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(Candidate)) ? Candidate : Original;
 }
 
 TArray<FFighterDefinition> Build(ESkaldFaction Side)

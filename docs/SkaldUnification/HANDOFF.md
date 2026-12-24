@@ -2,6 +2,10 @@
 
 Updated 24 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.2 Four Armies integration
+
+`codex/skald-u0282-four-armies-integrated` tracks the verified Four Armies candidate `bd6b69945b0b7697e76f34345436a152a77a00b9`. Launch both peers with `-SkaldFourArmies` and start a fresh campaign. The integration adds a network compatibility version and stamps the roster mode in save schema 5. Old saves use legacy mode. `-SkaldFourArmiesOptimized` selects locally installed reviewed derivatives when available. The four canonical armies remain opt-in while combat and persistence certification are outstanding. See [U02-8-2-Validation.md](U02-8-2-Validation.md) for executed checks, asset status and remaining gaps.
+
 ## Latest U02.8.1 Fighter Model Unification
 
 `codex/skald-u0281-fighter-models` preserves the U02.8 Legendary Warrior checkpoint. The supplied archive contains all 44 canonical tabletop sculpts, including the Cave Troll and Minotaur. All 44 were inventoried, converted, studio-rendered and imported locally as standalone static meshes. The original archive and gameplay fighter bindings were preserved. The staged meshes still need topology refinement, a painting UV pass and a verified runtime presentation binding. See [U02-8-1-FighterModels.md](U02-8-1-FighterModels.md) and the [complete mapping inventory](U02-8-1-FighterInventory.csv).

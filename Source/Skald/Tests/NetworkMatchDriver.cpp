@@ -822,26 +822,27 @@ struct FNetworkMatchDriver
                     if (View && View->IsVisible() && View->GetOwningPlayer() == &PC) return;
             }
             if (!CameraCapture(TEXT("Waiting"))) return;
+            if (bMiniaturePreview && !IFileManager::Get().FileExists(
+                *(DiceCapturePrefix + TEXT("-Camera-MiniatureCloseup.png"))))
+            {
+                if (!MiniatureFocusAt)
+                {
+                    auto* Camera = Cast<ASkald_PlayerCharacter>(PC.GetPawn());
+                    if (!Camera) return;
+                    for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+                        if (It->IsAlive() && PC.IsFriendlyFighter(*It))
+                        {
+                            Camera->FocusCameraOnActor(*It);
+                            MiniatureFocusAt = FPlatformTime::Seconds();
+                            break;
+                        }
+                }
+                if (!MiniatureFocusAt || FPlatformTime::Seconds() - MiniatureFocusAt < 2.75 ||
+                    !CameraCapture(TEXT("MiniatureCloseup"))) return;
+            }
             if (State.IsBattleAttackerTurn() != CameraFirstSide.GetValue())
             {
                 if (!CameraCapture(TEXT("Handoff"))) return;
-                if (bMiniaturePreview)
-                {
-                    if (!MiniatureFocusAt)
-                    {
-                        auto* Camera=Cast<ASkald_PlayerCharacter>(PC.GetPawn());
-                        if (!Camera) return;
-                        for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
-                            if (It->IsAlive() && PC.IsFriendlyFighter(*It))
-                            {
-                                Camera->FocusCameraOnActor(*It);
-                                MiniatureFocusAt=FPlatformTime::Seconds();
-                                break;
-                            }
-                    }
-                    if (!MiniatureFocusAt || FPlatformTime::Seconds()-MiniatureFocusAt<2.75 ||
-                        !CameraCapture(TEXT("MiniatureCloseup"))) return;
-                }
             }
         }
         const bool bAttacks = Payload.AttackerPlayerID ==

@@ -1,7 +1,13 @@
 #include "FourArmies.h"
 #include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 #include "FighterDataLibrary.h"
+#include "FighterPawn.h"
 #include "Misc/AutomationTest.h"
+#include "SkaldSaveGame.h"
+#include "SkaldSaveGameLibrary.h"
+#include "Tests/SkaldAutomationTestHelpers.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldFourArmiesTest, "Skald.FourArmies.Catalog",
@@ -11,6 +17,9 @@ bool FSkaldFourArmiesTest::RunTest(const FString&)
     TSet<FName> Keys;
     TSet<FString> Assets;
     auto* Manager = NewObject<UGridBattleManager>();
+    Skald::Tests::FScopedAutomationTestWorld Fixture;
+    UWorld* World = Fixture.Get();
+    if (!TestNotNull(TEXT("Roster fixture world"), World)) return false;
     for (auto Side : {ESkaldFaction::Human, ESkaldFaction::Orc, ESkaldFaction::Dwarf, ESkaldFaction::Elf})
     {
         const auto Rows = SkaldArmies::Build(Side);
@@ -35,12 +44,31 @@ bool FSkaldFourArmiesTest::RunTest(const FString&)
             TestTrue(TEXT("Printed identity"), !Path.IsEmpty() && Row.Faction == Side &&
                 SkaldArmies::Name(Row.Id).ToString() != Row.Id.ToString());
             if (SkaldArmies::Enabled())
-                TestNotNull(*Path, LoadObject<UStaticMesh>(nullptr, *Path));
+            {
+                UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
+                if (!TestNotNull(*Path, Mesh)) continue;
+                FActorSpawnParameters Spawn;
+                Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+                auto* Pawn = World->SpawnActor<AFighterPawn>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);
+                if (!TestNotNull(TEXT("Spawn canonical pawn"), Pawn)) continue;
+                Pawn->FighterId = Row.Id;
+                Pawn->Stats = Row.Stats;
+                Pawn->OnRep_FighterId();
+                TestTrue(TEXT("Native display binds canonical mesh"), Pawn->DisplayMesh->GetStaticMesh() == Mesh);
+                TestTrue(TEXT("Scale and pivot"), FMath::Abs(Mesh->GetBoundingBox().Min.Z) <= 1 &&
+                    Mesh->GetBoundingBox().Max.Z > 30 && Mesh->GetBoundingBox().Max.Z < 550);
+                Pawn->Destroy();
+            }
         }
     }
     TestEqual(TEXT("Unique ids"), Keys.Num(), 44);
     TestEqual(TEXT("Unique paths"), Assets.Num(), 44);
     TestTrue(TEXT("Unknown faction"), SkaldArmies::Build(ESkaldFaction::Ravpack).IsEmpty());
+    auto* OtherMode = NewObject<USkaldSaveGame>();
+    OtherMode->bFourArmiesRoster = !SkaldArmies::Enabled();
+    FText Error;
+    TestFalse(TEXT("Reject incompatible roster save"), USkaldSaveGameLibrary::ValidateMatchSnapshot(*OtherMode, Error));
+    TestTrue(TEXT("Explain incompatible roster save"), Error.ToString().Contains(TEXT("roster mode")));
     return true;
 }
 #endif

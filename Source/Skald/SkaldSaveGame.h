@@ -211,7 +211,10 @@ class SKALD_API USkaldSaveGame : public USaveGame
 
 public:
     /** Current native save schema version used for backward compatibility checks. */
-    static constexpr int32 CurrentSchemaVersion = 4;
+    static constexpr int32 CurrentSchemaVersion = 5;
+
+    UPROPERTY(SaveGame)
+    bool bFourArmiesRoster = false;
     USkaldSaveGame();
 
     /** Name of the save slot. */

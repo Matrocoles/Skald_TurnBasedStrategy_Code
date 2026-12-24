@@ -14,8 +14,8 @@ from mathutils import Vector
 
 
 def simplify(obj, target):
-    mesh = obj.data
     for _ in range(4):
+        mesh = obj.data
         mesh.calc_loop_triangles()
         count = len(mesh.loop_triangles)
         if 0 < count <= target:
@@ -46,9 +46,12 @@ def build(src, out, key):
     report = {}
     for level, target in enumerate((45000, 18000, 6000)):
         count = simplify(obj, target)
+        mesh = obj.data
         bm = bmesh.new()
         bm.from_mesh(mesh)
         bad = sum(not e.is_manifold for e in bm.edges)
+        bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+        bm.to_mesh(mesh)
         bm.free()
         if level == 0:
             bpy.ops.object.mode_set(mode='EDIT')
@@ -61,7 +64,8 @@ def build(src, out, key):
         report[level] = dict(triangles=count, nonmanifold_edges=bad,
                              min_z=min(v.co.z for v in mesh.vertices))
         bpy.ops.export_scene.fbx(filepath=str(out / f'{obj.name}_LOD{level}.fbx'),
-                                 use_selection=True, object_types={'MESH'}, bake_anim=False)
+                                 use_selection=True, object_types={'MESH'}, bake_anim=False,
+                                 axis_forward='-Y', axis_up='Z', apply_unit_scale=True)
         if level == 0:
             scene = bpy.context.scene
             scene.render.engine = 'BLENDER_WORKBENCH'

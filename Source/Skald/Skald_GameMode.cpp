@@ -2594,6 +2594,10 @@ void ASkaldGameMode::ApplyLoadedGame(USkaldSaveGame *LoadedGame) {
   if (!LoadedGame || !WorldMap) {
     return;
   }
+  if (LoadedGame->bFourArmiesRoster != SkaldArmies::Enabled()) {
+    UE_LOG(LogSkald, Error, TEXT("Cannot restore a save created in a different roster mode."));
+    return;
+  }
 
   bWorldInitialized = true;
   bTurnsStarted = true;
@@ -4298,6 +4302,7 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
   if (!SaveGameObject) {
     return;
   }
+  SaveGameObject->bFourArmiesRoster = SkaldArmies::Enabled();
 
   SaveGameObject->Controllers.Reset();
   SaveGameObject->Territories.Reset();
