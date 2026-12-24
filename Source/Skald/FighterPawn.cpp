@@ -373,6 +373,10 @@ void AFighterPawn::OnRep_FighterId() {
   DisplayMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
   UpdateMeshOffset();
   InitializeDisplayMeshMaterials();
+  // A screen-space widget projects a single upright bar above the actual sculpt.
+  if (HealthWidget) {
+    HealthWidget->SetRelativeLocation(FVector(0, 0, Model->GetBoundingBox().Max.Z + 18.f));
+  }
 }
 
 void AFighterPawn::BeginPlay() {
@@ -410,8 +414,21 @@ void AFighterPawn::BeginPlay() {
     }
   };
 
+  if (SkaldArmies::Enabled()) {
+    if (HealthWidget) {
+      HealthWidget->SetWidgetSpace(EWidgetSpace::Screen);
+      HealthWidget->SetRelativeScale3D(FVector::OneVector);
+      HealthWidget->SetPivot(FVector2D(0.5f, 1.f));
+    }
+    if (HealthWidgetBack) {
+      HealthWidgetBack->SetVisibility(false);
+      HealthWidgetBack->SetHiddenInGame(true);
+      HealthWidgetBack->SetComponentTickEnabled(false);
+    }
+  } else {
+    InitializeHealthWidgetComponent(HealthWidgetBack);
+  }
   InitializeHealthWidgetComponent(HealthWidget);
-  InitializeHealthWidgetComponent(HealthWidgetBack);
 
   const auto InitializeStatusWidgetComponent =
       [&](UWidgetComponent *Component,
@@ -1386,6 +1403,11 @@ UGridOverlayComponent *AFighterPawn::GetGrid() const {
 }
 
 void AFighterPawn::SetSelectionIndicatorVisible(bool bVisible) {
+  if (SkaldArmies::Enabled() && HealthWidget) {
+    if (auto* Bar = Cast<UFighterHealthWidget>(HealthWidget->GetUserWidgetObject())) {
+      Bar->SetHighlighted(bVisible);
+    }
+  }
   if (!SelectionDecal) {
     return;
   }

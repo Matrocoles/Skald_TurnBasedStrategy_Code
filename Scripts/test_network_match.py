@@ -457,6 +457,14 @@ def check_packaged_exit(executable, directory, budget, cycles):
 
 
 
+def validate_army_identity(log, expected):
+    found = re.findall(r"\[NetworkMatch\] MatchIdentity PlayerId=\d+ Faction=(\d+)\b", log)
+    if not found or any(int(value) != expected for value in found):
+        raise RuntimeError(f"Expected seat faction {expected}, saw {found}")
+    if "Four Armies missing " in log:
+        raise RuntimeError("Missing native model during roster test")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine-root", type=Path, default=Path("D:/UE5.5.4"))
@@ -491,6 +499,10 @@ def main():
                         help="Use a controlled Argoth attack and capture both opening views.")
     parser.add_argument("--legend-hall-check", action="store_true",
                         help="Open and capture the campaign Hall of Legends on both peers after camera restoration.")
+    parser.add_argument("--require-optimized", action="store_true",
+                        help="Reject original meshes, missing portraits and invalid LOD budgets in flagged fixtures")
+    parser.add_argument("--runebound-omenwood", action="store_true",
+                        help="Use Runebound host and Omenwood guest with --four-armies")
     parser.add_argument("--four-armies", action="store_true",
                         help="Use the canonical roster and native miniature bindings on both peers.")
     parser.add_argument("--miniature-preview", action="store_true",
@@ -530,6 +542,12 @@ def main():
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
     args = parser.parse_args()
+    if args.require_optimized and not (args.rules_only and args.four_armies):
+        parser.error("--require-optimized needs --rules-only --four-armies")
+    if args.runebound_omenwood and (args.rules_only or args.package_exe):
+        parser.error("--runebound-omenwood needs a live network scenario")
+    if args.runebound_omenwood and not args.four_armies:
+        parser.error("--runebound-omenwood requires --four-armies")
     if args.menu_departure and not args.menu_flow:
         parser.error("--menu-departure requires --menu-flow")
     if args.withdrawal and not args.warband_chain:
@@ -668,6 +686,7 @@ def main():
         if args.rules_only:
             subprocess.run([str(editor), str(project), "-unattended", "-NullRHI", "-NoSound",
                             "-nosplash", *( ["-SkaldFourArmies", "-SkaldFourArmiesOptimized"] if args.four_armies else []),
+                            *(["-SkaldRequireOptimized"] if args.require_optimized else []),
                             "-ExecCmds=Automation RunTests Skald.FourArmies" if args.four_armies else "-ExecCmds=Automation RunTests Skald",
                             "-TestExit=Automation Test Queue Empty",
                             f"-ReportExportPath={report_dir}",
@@ -695,6 +714,8 @@ def main():
                          if rendered else ["-NullRHI"])
             if args.four_armies:
                 rendering.extend(("-SkaldFourArmies", "-SkaldFourArmiesOptimized"))
+                if args.runebound_omenwood:
+                    rendering.append("-SkaldRuneboundOmenwood")
             if args.capture_council:
                 rendering.append("-ForceRes")
                 rendering.append(f"-SkaldCouncilCapture={report_dir / (role + '-Council')}")
@@ -915,6 +936,9 @@ def main():
             if args.capture_council and any("AtlasUI NorthConfirmed TokensSelected RouteCardsVerified" not in raw for raw in raw_peers):
                 raise RuntimeError("Missing rendered Atlas widget interaction on one seat")
             observation["atlas"] = dict(territories=42, capitals=6, connections=84, immediate=83, max_xy_error=max_error, stages=required)
+        if args.runebound_omenwood:
+            for peer, expected in ((host_log, 3), (client_log, 4)):
+                validate_army_identity(peer.read_text(encoding="utf-8", errors="replace"), expected)
         if args.revolts:
             texts = [peer.read_text(encoding="utf-8", errors="replace") for peer in (host_log, client_log)]
             host = texts[0]

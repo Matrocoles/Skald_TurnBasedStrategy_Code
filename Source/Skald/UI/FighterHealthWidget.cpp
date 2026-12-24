@@ -1,5 +1,7 @@
 #include "UI/FighterHealthWidget.h"
 
+#include "FourArmies.h"
+#include "Widgets/Layout/SBorder.h"
 #include "SlateOptMacros.h"
 #include "Styling/CoreStyle.h"
 #include "Widgets/Images/SImage.h"
@@ -39,8 +41,8 @@ TSharedRef<SWidget> UFighterHealthWidget::RebuildWidget() {
 
   const TSharedRef<SWidget> RootWidget =
       SNew(SBox)
-          .WidthOverride(HealthBarWidth)
-          .HeightOverride(HealthBarHeight)
+          .WidthOverride(SkaldArmies::Enabled() ? 74.f : HealthBarWidth)
+          .HeightOverride(SkaldArmies::Enabled() ? 8.f : HealthBarHeight)
       [SNew(SOverlay)
        + SOverlay::Slot()
              [SNew(SImage)
@@ -56,7 +58,23 @@ TSharedRef<SWidget> UFighterHealthWidget::RebuildWidget() {
   HealthBarWidget = LocalHealthBar;
   ApplyFillColor();
 
+  if (SkaldArmies::Enabled()) {
+    TSharedRef<SBorder> Frame = SNew(SBorder)
+        .BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush"))
+        .Padding(FMargin(2.f))[RootWidget];
+    SelectionFrame = Frame;
+    SetHighlighted(bHighlighted);
+    return Frame;
+  }
   return RootWidget;
+}
+
+void UFighterHealthWidget::SetHighlighted(bool bValue) {
+  bHighlighted = bValue;
+  if (auto Frame = SelectionFrame.Pin()) {
+    Frame->SetBorderBackgroundColor(bValue ? FLinearColor(1.f, .61f, .12f, 1.f)
+                                           : FLinearColor(.022f, .013f, .007f, .95f));
+  }
 }
 
 void UFighterHealthWidget::NativeTick(const FGeometry &MyGeometry,

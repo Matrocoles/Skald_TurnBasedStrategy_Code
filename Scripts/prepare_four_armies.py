@@ -13,20 +13,23 @@ import bmesh
 from mathutils import Vector
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from four_armies_budget import reduce_to_budget
+
+
 def simplify(obj, target):
-    for _ in range(4):
+    def measure():
         mesh = obj.data
         mesh.calc_loop_triangles()
-        count = len(mesh.loop_triangles)
-        if 0 < count <= target:
-            return count
-        if not count:
-            raise ValueError('Empty model')
+        return len(mesh.loop_triangles)
+
+    def collapse(ratio):
         dec = obj.modifiers.new('Reduce', 'DECIMATE')
-        dec.ratio = 0.98 * target / count
+        dec.ratio = ratio
         dec.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier=dec.name)
-    raise ValueError('Triangle limit missed')
+
+    return reduce_to_budget(target, measure, collapse)
 
 
 def build(src, out, key):
@@ -45,7 +48,7 @@ def build(src, out, key):
     mesh.transform(Matrix.Scale(0.04, 4) @ Matrix.Translation(-center))
     report = {}
     for level, target in enumerate((45000, 18000, 6000)):
-        count = simplify(obj, target)
+        history = simplify(obj, target)
         mesh = obj.data
         bm = bmesh.new()
         bm.from_mesh(mesh)
@@ -53,6 +56,15 @@ def build(src, out, key):
         bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
         bm.to_mesh(mesh)
         bm.free()
+        mesh.calc_loop_triangles()
+        count = len(mesh.loop_triangles)
+        if not 0 < count <= target:
+            raise ValueError(f'{key} LOD{level} after normals: {count} triangles')
+        floor = min(v.co.z for v in mesh.vertices)
+        if abs(floor) > 0.01:
+            raise ValueError(f'{key} LOD{level} excessive base drift {floor}')
+        mesh.transform(Matrix.Translation((0, 0, -floor)))
+        mesh.update()
         if level == 0:
             bpy.ops.object.mode_set(mode='EDIT')
             bpy.ops.mesh.select_all(action='SELECT')
@@ -61,7 +73,7 @@ def build(src, out, key):
         uv = mesh.uv_layers.active
         if not uv or not all(math.isfinite(n) for v in uv.data for n in v.uv):
             raise ValueError('Invalid UVs')
-        report[level] = dict(triangles=count, nonmanifold_edges=bad,
+        report[level] = dict(triangles=count, reductions=history, floor_shift=-floor, nonmanifold_edges=bad,
                              min_z=min(v.co.z for v in mesh.vertices))
         bpy.ops.export_scene.fbx(filepath=str(out / f'{obj.name}_LOD{level}.fbx'),
                                  use_selection=True, object_types={'MESH'}, bake_anim=False,

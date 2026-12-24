@@ -14,6 +14,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
@@ -78,6 +79,13 @@ namespace
 struct FNetworkMatchDriver
 {
     bool bHost = false;
+
+    ESkaldFaction ExpectedFaction() const
+    {
+        if (SkaldArmies::Enabled() && FParse::Param(FCommandLine::Get(), TEXT("SkaldRuneboundOmenwood")))
+            return bHost ? ESkaldFaction::Dwarf : ESkaldFaction::Elf;
+        return bHost ? ESkaldFaction::Human : ESkaldFaction::Orc;
+    }
     bool bComplete = false;
     bool bRetreatOnly = false;
     bool bObserveSync = false;
@@ -536,7 +544,7 @@ struct FNetworkMatchDriver
         {
             return;
         }
-        const ESkaldFaction Faction = bHost ? ESkaldFaction::Human : ESkaldFaction::Orc;
+        const ESkaldFaction Faction = ExpectedFaction();
         if (!MenuAddress.IsEmpty()) {
             TArray<UUserWidget*> Views;
             UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC, Views, ULobbySessionWidget::StaticClass(), true);
@@ -729,15 +737,22 @@ struct FNetworkMatchDriver
         if (bMiniaturePreview && !bMiniaturePreviewReady && SkaldArmies::Enabled())
         {
             int32 Seen = 0;
+            TSet<ESkaldFaction> Sides;
             for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
             {
                 if (!It->IsAlive()) continue;
                 const FString Asset = SkaldArmies::MeshPath(It->GetFighterId());
                 if (Asset.IsEmpty() || !It->DisplayMesh || !It->DisplayMesh->GetStaticMesh() ||
                     It->DisplayMesh->GetStaticMesh()->GetPathName() != Asset) return;
+                if (!It->HealthWidget || It->HealthWidget->GetWidgetSpace() != EWidgetSpace::Screen ||
+                    !It->HealthWidget->GetUserWidgetObject() ||
+                    (It->HealthWidgetBack && It->HealthWidgetBack->IsVisible())) return;
+                Sides.Add(It->Faction);
                 ++Seen;
             }
-            if (Seen < 2) return;
+            if (Seen < 2 || Sides.Num() != 2 || !Sides.Contains(ExpectedFaction())) return;
+            if (FParse::Param(FCommandLine::Get(), TEXT("SkaldRuneboundOmenwood")) &&
+                (!Sides.Contains(ESkaldFaction::Dwarf) || !Sides.Contains(ESkaldFaction::Elf))) return;
             bMiniaturePreviewReady = true;
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Verified %d native tabletop bindings"), Seen);
         }
@@ -1749,7 +1764,7 @@ struct FNetworkMatchDriver
                 if (const auto* State=World.GetGameState<ASkaldGameState>())
                     for (const auto* Side : State->Players)
                         if (Side && (Side->Campaign.FateRound || !Side->Campaign.FateHistory.IsEmpty() || Side->Campaign.AmnestySite || Side->Campaign.bUsedAmnesty ||
-                                     !Side->Campaign.Warband.IsEmpty() || !Side->Campaign.LastBattle.IsEmpty() ||
+                                     !Side->Campaign.Warband.IsEmpty() || !Side->Campaign.LastBattle.IsEmpty() || !Side->Campaign.Legends.IsEmpty() ||
                                      Side->Campaign.RecoveryId.IsValid() || Side->Campaign.bPhysicians)) {
                             UE_LOG(LogTemp, Error, TEXT("[ArtifactStandalone] Fresh match retained Fate or warband state"));
                             FPlatformMisc::RequestExitWithStatus(false,1);
@@ -2110,6 +2125,23 @@ struct FNetworkMatchDriver
                             }
                             return true;
                         };
+                        if (SkaldArmies::Enabled()) {
+                            if (A.Legends.Num()!=E.Legends.Num()) return;
+                            for (int32 I=0; I<A.Legends.Num(); ++I) {
+                                const auto& X=A.Legends[I];
+                                const auto& Y=E.Legends[I];
+                                if (X.Identity!=Y.Identity || X.Profile!=Y.Profile || X.Faction!=Y.Faction ||
+                                    X.Cost!=Y.Cost || X.Site!=Y.Site || X.Marker!=Y.Marker ||
+                                    X.bArchived!=Y.bArchived || X.Titles!=Y.Titles || X.Slain!=Y.Slain ||
+                                    X.Survived!=Y.Survived || X.LastEngagement!=Y.LastEngagement ||
+                                    X.History.Num()!=Y.History.Num()) return;
+                                for (int32 J=0; J<X.History.Num(); ++J)
+                                    if (X.History[J].Battle!=Y.History[J].Battle ||
+                                        X.History[J].Site!=Y.History[J].Site ||
+                                        X.History[J].PersonalKills!=Y.History[J].PersonalKills) return;
+                            }
+                            UE_LOG(LogTemp, Display, TEXT("[ArtifactStandalone] Legend records matched Count=%d"), A.Legends.Num());
+                        }
                         if (A.RecoveryId!=E.RecoveryId || A.bPhysicians!=E.bPhysicians ||
                             !Equal(A.Warband,E.Warband) || !Equal(A.LastBattle,E.LastBattle)) return;
                         UE_LOG(LogTemp,Display,TEXT("[ArtifactStandalone] Warband restored Fighters=%d Reports=%d Pending=%d"),
@@ -3365,7 +3397,7 @@ struct FNetworkMatchDriver
         ASkaldPlayerState* Player = PC.GetPlayerState<ASkaldPlayerState>();
         if (!State || !Player || State->Players.Num() != 2 ||
             ((!bPlayerValidated || !(State->GetActiveBattlePayload().bRevolt || State->GetActiveBattlePayload().bNeutralDefence))
-                && Player->Faction != (bHost ? ESkaldFaction::Human : ESkaldFaction::Orc)) ||
+                && Player->Faction != ExpectedFaction()) ||
             Player->GetStablePlayerId() <= 0)
         {
             return;

@@ -1,5 +1,8 @@
 #include "FourArmies.h"
 #include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
 #include "FighterDataLibrary.h"
@@ -47,6 +50,20 @@ bool FSkaldFourArmiesTest::RunTest(const FString&)
             {
                 UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, *Path);
                 if (!TestNotNull(*Path, Mesh)) continue;
+                if (FParse::Param(FCommandLine::Get(), TEXT("SkaldRequireOptimized")))
+                {
+                    TestTrue(*FString::Printf(TEXT("Optimized path %s"), *Path), Path.Contains(TEXT("/Optimized/")));
+                    TestNotNull(*Row.Portrait.ToString(), Row.Portrait.LoadSynchronous());
+                    const FStaticMeshRenderData* Data = Mesh->GetRenderData();
+                    const int32 Limits[] = {45000, 18000, 6000};
+                    if (!TestTrue(*Path, Data && Data->LODResources.Num() == 3)) continue;
+                    for (int32 Index=0; Index<3; ++Index)
+                    {
+                        const int32 Triangles = Data->LODResources[Index].GetNumTriangles();
+                        TestTrue(*FString::Printf(TEXT("%s LOD%d triangles %d"), *Path, Index, Triangles),
+                            Triangles > 0 && Triangles <= Limits[Index]);
+                    }
+                }
                 FActorSpawnParameters Spawn;
                 Spawn.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
                 auto* Pawn = World->SpawnActor<AFighterPawn>(FVector::ZeroVector, FRotator::ZeroRotator, Spawn);

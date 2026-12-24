@@ -14,11 +14,16 @@ UCLASS()
 class SKALD_API UFighterHealthWidget : public UUserWidget {
   GENERATED_BODY()
 
+  bool bHighlighted = false;
+  TWeakPtr<class SBorder> SelectionFrame;
+
 public:
   UFighterHealthWidget(const FObjectInitializer &ObjectInitializer);
 
   /** Update the health bar to reflect the provided values. */
   void SetHealthValues(int32 CurrentHealth, int32 MaxHealth);
+
+  void SetHighlighted(bool bValue);
 
   /** Width of the health bar in Slate units. */
   UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Health Bar",

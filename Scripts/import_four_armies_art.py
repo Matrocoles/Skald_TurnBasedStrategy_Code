@@ -1,5 +1,6 @@
 """Install reviewed portraits and independent LOD copies from the Blender worker."""
 import json
+import os
 from pathlib import Path
 
 import unreal
@@ -62,4 +63,5 @@ def install(root):
 
 
 if __name__ == "__main__":
-    install(Path(unreal.Paths.project_saved_dir()) / "Diagnostics" / "U0282-Trial")
+    default = Path(unreal.Paths.project_saved_dir()) / "Diagnostics" / "U0282-Trial"
+    install(Path(os.environ.get("SKALD_REVIEWED_ART", str(default))))
