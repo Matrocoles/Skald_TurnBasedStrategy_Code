@@ -1,0 +1,302 @@
+U02.7.3 rendered camera evidence. Raw logs, PNG frames and contact sheets remain local in Saved/Diagnostics.
+
+NetworkMatch-ts5wjw1_ | Execution budget exceeded | 313.2 s
+Runner: Required processes did not reach BattleRound.
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+[2026.12.24-01.39.13:492][748]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/Ruins/Ruins_01.Ruins_01
+[2026.12.24-01.39.25:844][177]LogSkald: [BattleOpening] request=1 session=242c7af1-4e30-0b9f-6d7a-f2a228f04e7d pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=-2489.229 Y=-1243.346 Z=-0.006
+[2026.12.24-01.39.25:876][177]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-01.39.26:954][198]LogSkald: [BattleOpening] request=2 session=242c7af1-4e30-0b9f-6d7a-f2a228f04e7d pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=-1739.229 Y=-1180.846 Z=258.398
+[2026.12.24-01.39.27:314][213]LogSkald: [BattleOpening] verified session=242c7af1-4e30-0b9f-6d7a-f2a228f04e7d pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-1739.229 Y=-1180.846 Z=258.398 camera=X=-2021.802 Y=394.479 Z=3028.109 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=801.182 Y=449.704
+Client
+[2026.12.24-01.39.13:510][ 46]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/Ruins/Ruins_01.Ruins_01
+[2026.12.24-01.39.25:747][472]LogSkald: [BattleOpening] request=1 session=242c7af1-4e30-0b9f-6d7a-f2a228f04e7d pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=-2489.229 Y=-1243.346 Z=-0.006
+[2026.12.24-01.39.26:582][480]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-01.39.31:410][491]LogSkald: [BattleOpening] request=2 session=242c7af1-4e30-0b9f-6d7a-f2a228f04e7d pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=-1739.500 Y=-1181.000 Z=258.421
+[2026.12.24-01.39.31:735][504]LogSkald: [BattleOpening] verified session=242c7af1-4e30-0b9f-6d7a-f2a228f04e7d pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-1739.500 Y=-1181.000 Z=258.421 camera=X=-2022.133 Y=394.317 Z=3045.506 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=801.209 Y=451.867
+
+NetworkMatch-0oy1m0iw | Execution budget exceeded | 312.6 s
+Runner: Required processes did not reach PlacementEnded.
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+Client
+
+NetworkMatch-oz9m_82r | Execution budget exceeded | 317.8 s
+Runner: Required processes did not reach TerritoryIds.
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+Client
+
+NetworkMatch-hfrd3e0d | Execution budget exceeded | 315.7 s
+Runner: Required processes did not reach PlacementEnded.
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+Client
+
+NetworkMatch-hp1_320p | Passed | 114.2 s
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+[2026.12.24-02.57.53:442][228]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-02.58.06:569][723]LogSkald: [BattleOpening] request=1 session=941cb730-4ff2-6b1b-72c3-f09a9d0f1efd pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=1211.423 Y=-860.123 Z=-1445.870
+[2026.12.24-02.58.06:735][726]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-02.58.07:243][746]LogSkald: [BattleOpening] request=2 session=941cb730-4ff2-6b1b-72c3-f09a9d0f1efd pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1086.423 Y=-172.623 Z=-1995.991
+[2026.12.24-02.58.07:605][761]LogSkald: [BattleOpening] verified session=941cb730-4ff2-6b1b-72c3-f09a9d0f1efd pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1086.423 Y=-172.623 Z=-1995.991 camera=X=862.888 Y=1387.766 Z=864.386 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=787.548 Y=466.115
+[2026.12.24-02.58.09:549][826]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Deployment" taken with size: 1600 x 900
+[2026.12.24-02.58.11:187][892]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative" taken with size: 1600 x 900
+[2026.12.24-02.58.12:604][940]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative-Late" taken with size: 1600 x 900
+[2026.12.24-02.58.16:267][123]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-02.58.17:421][179]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Waiting" taken with size: 1600 x 900
+[2026.12.24-02.58.18:962][255]LogTemp: Display: [NetworkMatch] TacticalAttackStarted Side=defender
+[2026.12.24-02.58.19:808][295]LogCore: Display: Tracing Screenshot "Host-Dice-Attack" taken with size: 1600 x 900
+[2026.12.24-02.58.20:608][324]LogCore: Display: Tracing Screenshot "Host-Dice-Attack-Late" taken with size: 1600 x 900
+[2026.12.24-02.58.30:886][809]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Handoff" taken with size: 1600 x 900
+[2026.12.24-02.58.41:227][345]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Restored" taken with size: 1600 x 900
+Client
+[2026.12.24-02.57.53:459][883]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-02.58.07:813][386]LogSkald: [BattleOpening] request=1 session=941cb730-4ff2-6b1b-72c3-f09a9d0f1efd pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1086.423 Y=-172.623 Z=-1995.991
+[2026.12.24-02.58.08:146][391]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-02.58.08:477][419]LogSkald: [BattleOpening] request=2 session=941cb730-4ff2-6b1b-72c3-f09a9d0f1efd pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1086.423 Y=-172.623 Z=-1995.991
+[2026.12.24-02.58.09:179][459]LogSkald: [BattleOpening] verified session=941cb730-4ff2-6b1b-72c3-f09a9d0f1efd pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1086.423 Y=-172.623 Z=-1995.991 camera=X=808.653 Y=1403.081 Z=1159.589 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=800.000 Y=493.512
+[2026.12.24-02.58.10:360][513]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Deployment" taken with size: 1600 x 900
+[2026.12.24-02.58.10:997][530]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative" taken with size: 1600 x 900
+[2026.12.24-02.58.12:353][595]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative-Late" taken with size: 1600 x 900
+[2026.12.24-02.58.16:250][812]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-02.58.17:600][889]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Waiting" taken with size: 1600 x 900
+[2026.12.24-02.58.19:730][988]LogCore: Display: Tracing Screenshot "Client-Dice-Attack" taken with size: 1600 x 900
+[2026.12.24-02.58.20:564][ 22]LogCore: Display: Tracing Screenshot "Client-Dice-Attack-Late" taken with size: 1600 x 900
+[2026.12.24-02.58.30:818][549]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Handoff" taken with size: 1600 x 900
+[2026.12.24-02.58.41:381][113]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Restored" taken with size: 1600 x 900
+
+NetworkMatch-4w8ub7bz | Passed | 137.1 s
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+[2026.12.24-02.43.32:858][529]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-02.43.51:091][225]LogSkald: [BattleOpening] request=1 session=3416ce97-441d-1bde-cf48-9c94bf82f7a4 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=1211.423 Y=-860.123 Z=-1445.870
+[2026.12.24-02.43.51:134][225]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-02.43.51:791][259]LogSkald: [BattleOpening] request=2 session=3416ce97-441d-1bde-cf48-9c94bf82f7a4 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1211.423 Y=-1672.623 Z=-1909.330
+[2026.12.24-02.43.52:163][274]LogSkald: [BattleOpening] verified session=3416ce97-441d-1bde-cf48-9c94bf82f7a4 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1211.423 Y=-1672.623 Z=-1909.330 camera=X=943.898 Y=-83.028 Z=885.256 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=1276.260 Y=540.401
+[2026.12.24-02.43.54:180][355]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Deployment" taken with size: 2560 x 1080
+[2026.12.24-02.43.55:152][385]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative" taken with size: 2560 x 1080
+[2026.12.24-02.43.56:481][425]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative-Late" taken with size: 2560 x 1080
+[2026.12.24-02.44.00:077][578]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=2
+[2026.12.24-02.44.01:535][643]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Waiting" taken with size: 2560 x 1080
+[2026.12.24-02.44.03:252][714]LogTemp: Display: [NetworkMatch] TacticalAttackStarted Side=attacker
+[2026.12.24-02.44.04:134][752]LogCore: Display: Tracing Screenshot "Host-Dice-Attack" taken with size: 2560 x 1080
+[2026.12.24-02.44.04:890][768]LogCore: Display: Tracing Screenshot "Host-Dice-Attack-Late" taken with size: 2560 x 1080
+[2026.12.24-02.44.21:567][484]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Handoff" taken with size: 2560 x 1080
+[2026.12.24-02.44.33:051][970]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Restored" taken with size: 2560 x 1080
+Client
+[2026.12.24-02.43.32:877][728]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-02.43.50:647][437]LogSkald: [BattleOpening] request=1 session=3416ce97-441d-1bde-cf48-9c94bf82f7a4 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=1211.423 Y=-860.123 Z=-1445.870
+[2026.12.24-02.43.51:709][498]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-02.43.51:845][504]LogSkald: [BattleOpening] request=2 session=3416ce97-441d-1bde-cf48-9c94bf82f7a4 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1211.500 Y=-1673.000 Z=-1909.429
+[2026.12.24-02.43.52:448][524]LogSkald: [BattleOpening] verified session=3416ce97-441d-1bde-cf48-9c94bf82f7a4 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1211.500 Y=-1673.000 Z=-1909.429 camera=X=933.729 Y=-94.105 Z=1416.142 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=1279.856 Y=611.557
+[2026.12.24-02.43.54:205][570]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Deployment" taken with size: 2560 x 1080
+[2026.12.24-02.43.55:052][584]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative" taken with size: 2560 x 1080
+[2026.12.24-02.43.56:451][628]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative-Late" taken with size: 2560 x 1080
+[2026.12.24-02.44.00:260][793]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=2
+[2026.12.24-02.44.01:654][859]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Waiting" taken with size: 2560 x 1080
+[2026.12.24-02.44.04:089][946]LogCore: Display: Tracing Screenshot "Client-Dice-Attack" taken with size: 2560 x 1080
+[2026.12.24-02.44.04:862][963]LogCore: Display: Tracing Screenshot "Client-Dice-Attack-Late" taken with size: 2560 x 1080
+[2026.12.24-02.44.21:684][683]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Handoff" taken with size: 2560 x 1080
+[2026.12.24-02.44.34:070][275]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Restored" taken with size: 2560 x 1080
+
+NetworkMatch-monopybz | Passed | 124.6 s
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+[2026.12.24-03.02.22:678][833]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-03.02.36:728][369]LogSkald: [BattleOpening] request=1 session=4f4e33e4-4842-3ee2-1969-bc836147a8ad pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=1211.423 Y=-860.123 Z=-1445.870
+[2026.12.24-03.02.36:765][369]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-03.02.38:116][389]LogSkald: [BattleOpening] request=2 session=4f4e33e4-4842-3ee2-1969-bc836147a8ad pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1148.923 Y=1327.377 Z=-2259.648
+[2026.12.24-03.02.38:478][402]LogSkald: [BattleOpening] verified session=4f4e33e4-4842-3ee2-1969-bc836147a8ad pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1148.923 Y=1327.377 Z=-2259.648 camera=X=893.091 Y=2856.050 Z=559.911 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=1275.969 Y=560.159
+[2026.12.24-03.02.40:371][486]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Deployment" taken with size: 2560 x 1080
+[2026.12.24-03.02.42:315][571]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative" taken with size: 2560 x 1080
+[2026.12.24-03.02.43:635][612]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative-Late" taken with size: 2560 x 1080
+[2026.12.24-03.02.47:197][754]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.02.48:387][802]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Waiting" taken with size: 2560 x 1080
+[2026.12.24-03.02.50:118][863]LogTemp: Display: [NetworkMatch] TacticalAttackStarted Side=defender
+[2026.12.24-03.02.50:983][896]LogCore: Display: Tracing Screenshot "Host-Dice-Attack" taken with size: 2560 x 1080
+[2026.12.24-03.02.51:738][911]LogCore: Display: Tracing Screenshot "Host-Dice-Attack-Late" taken with size: 2560 x 1080
+[2026.12.24-03.03.09:192][563]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Handoff" taken with size: 2560 x 1080
+[2026.12.24-03.03.19:315][993]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Restored" taken with size: 2560 x 1080
+Client
+[2026.12.24-03.02.22:698][685]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-03.02.39:000][234]LogSkald: [BattleOpening] request=1 session=4f4e33e4-4842-3ee2-1969-bc836147a8ad pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1149.000 Y=1327.000 Z=-2259.621
+[2026.12.24-03.02.39:030][234]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-03.02.39:675][278]LogSkald: [BattleOpening] request=2 session=4f4e33e4-4842-3ee2-1969-bc836147a8ad pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1149.000 Y=1327.000 Z=-2259.621
+[2026.12.24-03.02.40:097][296]LogSkald: [BattleOpening] verified session=4f4e33e4-4842-3ee2-1969-bc836147a8ad pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1149.000 Y=1327.000 Z=-2259.621 camera=X=871.229 Y=2902.703 Z=911.227 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=1280.000 Y=594.087
+[2026.12.24-03.02.41:246][347]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Deployment" taken with size: 2560 x 1080
+[2026.12.24-03.02.42:172][362]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative" taken with size: 2560 x 1080
+[2026.12.24-03.02.43:494][407]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative-Late" taken with size: 2560 x 1080
+[2026.12.24-03.02.47:106][559]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.02.48:465][618]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Waiting" taken with size: 2560 x 1080
+[2026.12.24-03.02.50:936][698]LogCore: Display: Tracing Screenshot "Client-Dice-Attack" taken with size: 2560 x 1080
+[2026.12.24-03.02.51:688][716]LogCore: Display: Tracing Screenshot "Client-Dice-Attack-Late" taken with size: 2560 x 1080
+[2026.12.24-03.03.09:320][435]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Handoff" taken with size: 2560 x 1080
+[2026.12.24-03.03.20:345][965]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Restored" taken with size: 2560 x 1080
+
+NetworkMatch-ghfr0aog | Passed | 124.1 s
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+[2026.12.24-03.04.33:824][371]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-03.04.46:406][875]LogSkald: [BattleOpening] request=1 session=d10d439e-4750-da3d-f7ef-aa92858dac69 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=1211.423 Y=-860.123 Z=-1445.870
+[2026.12.24-03.04.46:546][880]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-03.04.47:066][900]LogSkald: [BattleOpening] request=2 session=d10d439e-4750-da3d-f7ef-aa92858dac69 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1148.923 Y=-297.623 Z=-1976.765
+[2026.12.24-03.04.47:409][910]LogSkald: [BattleOpening] verified session=d10d439e-4750-da3d-f7ef-aa92858dac69 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1148.923 Y=-297.623 Z=-1976.765 camera=X=766.915 Y=1249.448 Z=974.632 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=825.678 Y=473.588
+[2026.12.24-03.04.49:283][968]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Deployment" taken with size: 1600 x 900
+[2026.12.24-03.04.50:088][  0]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative" taken with size: 1600 x 900
+[2026.12.24-03.04.51:456][ 53]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative-Late" taken with size: 1600 x 900
+[2026.12.24-03.04.54:820][197]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.04.56:230][257]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Waiting" taken with size: 1600 x 900
+[2026.12.24-03.04.57:767][322]LogTemp: Display: [NetworkMatch] TacticalAttackStarted Side=attacker
+[2026.12.24-03.04.58:586][357]LogCore: Display: Tracing Screenshot "Host-Dice-Attack" taken with size: 1600 x 900
+[2026.12.24-03.04.59:425][383]LogCore: Display: Tracing Screenshot "Host-Dice-Attack-Late" taken with size: 1600 x 900
+[2026.12.24-03.05.14:050][  5]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Handoff" taken with size: 1600 x 900
+[2026.12.24-03.05.23:834][517]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Restored" taken with size: 1600 x 900
+Client
+[2026.12.24-03.04.33:851][933]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-03.04.46:553][405]LogSkald: [BattleOpening] request=1 session=d10d439e-4750-da3d-f7ef-aa92858dac69 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=1211.423 Y=-860.123 Z=-1445.870
+[2026.12.24-03.04.46:887][409]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-03.04.47:150][415]LogSkald: [BattleOpening] request=2 session=d10d439e-4750-da3d-f7ef-aa92858dac69 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1149.000 Y=-298.000 Z=-1976.535
+[2026.12.24-03.04.48:075][453]LogSkald: [BattleOpening] verified session=d10d439e-4750-da3d-f7ef-aa92858dac69 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1149.000 Y=-298.000 Z=-1976.535 camera=X=871.233 Y=1277.671 Z=1111.237 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=800.001 Y=486.447
+[2026.12.24-03.04.49:337][496]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Deployment" taken with size: 1600 x 900
+[2026.12.24-03.04.49:947][510]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative" taken with size: 1600 x 900
+[2026.12.24-03.04.51:324][564]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative-Late" taken with size: 1600 x 900
+[2026.12.24-03.04.54:918][716]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.04.56:287][773]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Waiting" taken with size: 1600 x 900
+[2026.12.24-03.04.58:459][849]LogCore: Display: Tracing Screenshot "Client-Dice-Attack" taken with size: 1600 x 900
+[2026.12.24-03.04.59:381][877]LogCore: Display: Tracing Screenshot "Client-Dice-Attack-Late" taken with size: 1600 x 900
+[2026.12.24-03.05.14:006][460]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Handoff" taken with size: 1600 x 900
+[2026.12.24-03.05.24:956][964]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Restored" taken with size: 1600 x 900
+
+NetworkMatch-1fmph010 | Passed | 129.7 s
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, BattlePreparation, FighterSelectionSubmitted, BattleLoaded, BattleRound, TacticalAttackStarted, BattleReturned, DiceAgreement, TurnResumed, BattleReportDisplayed, BattleReportClosed, PublicStateAgreement
+Host
+[2026.12.24-03.06.43:893][ 26]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-03.06.56:347][534]LogSkald: [BattleOpening] request=1 session=bd96d302-49f3-ef5a-f37f-cb90119fd4bd pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=1211.423 Y=-860.123 Z=-1445.870
+[2026.12.24-03.06.56:611][536]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-03.06.57:013][554]LogSkald: [BattleOpening] request=2 session=bd96d302-49f3-ef5a-f37f-cb90119fd4bd pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1273.923 Y=-2672.623 Z=-2072.563
+[2026.12.24-03.06.57:365][567]LogSkald: [BattleOpening] verified session=bd96d302-49f3-ef5a-f37f-cb90119fd4bd pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1273.923 Y=-2672.623 Z=-2072.563 camera=X=1005.724 Y=-1065.342 Z=725.834 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=796.300 Y=447.052
+[2026.12.24-03.06.59:310][687]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Deployment" taken with size: 1600 x 900
+[2026.12.24-03.07.00:982][781]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative" taken with size: 1600 x 900
+[2026.12.24-03.07.02:297][845]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative-Late" taken with size: 1600 x 900
+[2026.12.24-03.07.06:106][ 57]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.07.07:234][119]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Waiting" taken with size: 1600 x 900
+[2026.12.24-03.07.08:765][199]LogTemp: Display: [NetworkMatch] TacticalAttackStarted Side=defender
+[2026.12.24-03.07.09:585][242]LogCore: Display: Tracing Screenshot "Host-Dice-Attack" taken with size: 1600 x 900
+[2026.12.24-03.07.10:382][275]LogCore: Display: Tracing Screenshot "Host-Dice-Attack-Late" taken with size: 1600 x 900
+[2026.12.24-03.07.20:721][831]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Handoff" taken with size: 1600 x 900
+[2026.12.24-03.07.31:581][483]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-Restored" taken with size: 1600 x 900
+Client
+[2026.12.24-03.06.43:910][623]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01
+[2026.12.24-03.06.57:962][133]LogSkald: [BattleOpening] request=1 session=bd96d302-49f3-ef5a-f37f-cb90119fd4bd pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1273.962 Y=-2672.811 Z=-2072.575
+[2026.12.24-03.06.58:019][133]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=7
+[2026.12.24-03.06.58:616][166]LogSkald: [BattleOpening] request=2 session=bd96d302-49f3-ef5a-f37f-cb90119fd4bd pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=2 pivot=X=1273.962 Y=-2672.811 Z=-2072.575
+[2026.12.24-03.06.59:078][192]LogSkald: [BattleOpening] verified session=bd96d302-49f3-ef5a-f37f-cb90119fd4bd pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1273.962 Y=-2672.811 Z=-2072.575 camera=X=996.191 Y=-1097.105 Z=996.602 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=800.000 Y=484.458
+[2026.12.24-03.07.00:215][247]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Deployment" taken with size: 1600 x 900
+[2026.12.24-03.07.00:869][265]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative" taken with size: 1600 x 900
+[2026.12.24-03.07.02:240][333]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative-Late" taken with size: 1600 x 900
+[2026.12.24-03.07.06:046][548]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.07.07:379][627]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Waiting" taken with size: 1600 x 900
+[2026.12.24-03.07.09:534][730]LogCore: Display: Tracing Screenshot "Client-Dice-Attack" taken with size: 1600 x 900
+[2026.12.24-03.07.10:327][765]LogCore: Display: Tracing Screenshot "Client-Dice-Attack-Late" taken with size: 1600 x 900
+[2026.12.24-03.07.20:590][337]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Handoff" taken with size: 1600 x 900
+[2026.12.24-03.07.31:295][938]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-Restored" taken with size: 1600 x 900
+
+NetworkMatch-_fy1zpcm | Passed | 933.0 s
+Checkpoints: LobbyReady, MatchIdentity, TerritoryIds, PlacementEnded, RevoltScenarioComplete, NeutralScenarioComplete, ChainOrder, WarbandChainComplete
+Host
+[2026.12.24-03.18.50:788][167]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/Ruins/Ruins_01.Ruins_01
+[2026.12.24-03.19.02:194][435]LogSkald: [BattleOpening] request=1 session=f2c997fc-471c-c23c-7385-63aebc12656c pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=-2489.229 Y=-1243.346 Z=-0.006
+[2026.12.24-03.19.02:454][446]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=18 To=18 Sent=5 Defence=10
+[2026.12.24-03.19.02:454][447]LogTemp: Display: [NetworkMatch] BattleLoaded From=18 To=18
+[2026.12.24-03.19.02:866][464]LogSkald: [BattleOpening] request=2 session=f2c997fc-471c-c23c-7385-63aebc12656c pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=8 pivot=X=-2239.229 Y=-1243.346 Z=706.366
+[2026.12.24-03.19.03:229][473]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative" taken with size: 1600 x 900
+[2026.12.24-03.19.03:493][474]LogSkald: [BattleOpening] verified session=f2c997fc-471c-c23c-7385-63aebc12656c pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-2239.229 Y=-1243.346 Z=706.366 camera=X=-2534.686 Y=186.963 Z=3606.568 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=810.513 Y=495.855
+[2026.12.24-03.19.04:668][514]LogCore: Display: Tracing Screenshot "Host-Dice-Initiative-Late" taken with size: 1600 x 900
+[2026.12.24-03.19.08:025][650]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.20.31:217][871]LogCore: Display: Tracing Screenshot "Host-Dice-Attack" taken with size: 1600 x 900
+[2026.12.24-03.20.32:079][896]LogCore: Display: Tracing Screenshot "Host-Dice-Attack-Late" taken with size: 1600 x 900
+[2026.12.24-03.21.27:826][ 17]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_2hAxe_C_0 ap=2
+[2026.12.24-03.21.35:044][273]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_2hAxe_C_0 ap=1
+[2026.12.24-03.21.51:389][884]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Dwarf_2hAxe_C_1 ap=2
+[2026.12.24-03.21.59:320][184]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Dwarf_2hAxe_C_1 ap=1
+[2026.12.24-03.22.15:759][795]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_1 target=Dwarf_2hAxe_C_0 ap=2
+[2026.12.24-03.22.39:401][678]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_4 target=Dwarf_2hAxe_C_1 ap=1
+[2026.12.24-03.22.55:313][303]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_2hAxe_C_1 ap=2
+[2026.12.24-03.23.04:807][686]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Dwarf_Archer_C_0 ap=1
+[2026.12.24-03.23.15:121][ 98]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_1 target=Dwarf_Archer_C_0 ap=1
+[2026.12.24-03.23.38:729][191]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/Skald_BM_Desert_01.Skald_BM_Desert_01
+[2026.12.24-03.23.42:857][321]LogSkald: [BattleOpening] request=1 session=a692cd18-4bd1-1bfa-323a-fbaea0bdbdde pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=-3638.543 Y=-6311.830 Z=-509.716
+[2026.12.24-03.23.43:109][336]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=6 To=4 Sent=12 Defence=3
+[2026.12.24-03.23.43:110][337]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=4
+[2026.12.24-03.23.43:524][357]LogSkald: [BattleOpening] request=2 session=a692cd18-4bd1-1bfa-323a-fbaea0bdbdde pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=8 pivot=X=-6513.543 Y=-4311.830 Z=364.703
+[2026.12.24-03.23.43:968][382]LogSkald: [BattleOpening] verified session=a692cd18-4bd1-1bfa-323a-fbaea0bdbdde pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-6513.543 Y=-4311.830 Z=364.703 camera=X=-6911.075 Y=-4214.300 Z=1190.590 rot=P=-60.000000 Y=-16.259255 R=0.000000 screen=X=815.373 Y=501.139
+[2026.12.24-03.23.50:196][747]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.23.50:482][763]LogCore: Display: Tracing Screenshot "Host-Tactical-Inspection" taken with size: 1600 x 900
+[2026.12.24-03.25.21:521][212]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_5 target=Dwarf_2hAxe_C_0 ap=1
+[2026.12.24-03.25.40:043][314]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_4 target=Dwarf_2hAxe_C_0 ap=1
+[2026.12.24-03.25.57:301][349]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_2hAxe_C_0 ap=1
+[2026.12.24-03.26.23:068][894]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_5 target=Dwarf_2hAxe_C_0 ap=2
+[2026.12.24-03.26.29:820][299]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_5 target=Dwarf_2hAxe_C_0 ap=1
+[2026.12.24-03.27.30:955][932]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Dwarf_Archer_C_0 ap=1
+[2026.12.24-03.27.39:044][412]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Dwarf_Archer_C_0 ap=2
+[2026.12.24-03.27.59:664][566]LogCore: Display: Tracing Screenshot "Host-Tactical-WarbandsReport" taken with size: 1600 x 900
+[2026.12.24-03.28.00:180][585]LogCore: Display: Tracing Screenshot "Host-Tactical-WarbandsOrders" taken with size: 1600 x 900
+[2026.12.24-03.28.02:934][738]LogCore: Display: Tracing Screenshot "Host-Tactical-WithdrawalBriefing" taken with size: 1600 x 900
+[2026.12.24-03.28.03:158][741]LogSkald: BattleLevelManager: Streaming battle level /Game/Arena/Maps/Demonstration.Demonstration
+[2026.12.24-03.28.12:623][997]LogSkald: [BattleOpening] request=1 session=da6cf8a9-40d4-d724-53b4-1a8953d54312 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=72.588 Y=268.315 Z=249.764
+[2026.12.24-03.28.12:631][997]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=4 To=3 Sent=10 Defence=3
+[2026.12.24-03.28.12:631][998]LogTemp: Display: [NetworkMatch] BattleLoaded From=4 To=3
+[2026.12.24-03.28.21:113][ 89]LogSkald: [BattleOpening] request=2 session=da6cf8a9-40d4-d724-53b4-1a8953d54312 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=7 pivot=X=-1827.412 Y=-831.685 Z=87.999
+[2026.12.24-03.28.21:485][ 94]LogSkald: [BattleOpening] verified session=da6cf8a9-40d4-d724-53b4-1a8953d54312 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-1827.412 Y=-831.685 Z=87.999 camera=X=-2162.921 Y=-682.348 Z=977.552 rot=P=-60.000000 Y=-15.000000 R=0.000000 screen=X=751.741 Y=559.815
+[2026.12.24-03.28.39:455][574]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=2
+[2026.12.24-03.28.47:319][841]LogCore: Display: Tracing Screenshot "Host-Tactical-WithdrawalEdge" taken with size: 1600 x 900
+[2026.12.24-03.30.26:995][356]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Orc_2hAxe_C_0 ap=1
+[2026.12.24-03.30.50:920][944]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_0 target=Orc_2hAxe_C_0 ap=2
+[2026.12.24-03.30.58:552][128]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_0 target=Orc_2hAxe_C_0 ap=1
+[2026.12.24-03.32.01:212][656]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Orc_2hAxe_C_0 ap=2
+[2026.12.24-03.32.18:514][ 84]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_3 target=Orc_2hAxe_C_0 ap=1
+[2026.12.24-03.32.27:622][308]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Human_2hAxe_C_2 target=Orc_2hAxe_C_0 ap=2
+[2026.12.24-03.32.54:795][ 65]LogCore: Display: Tracing Screenshot "Host-Tactical-WithdrawalResults" taken with size: 1600 x 900
+Client
+[2026.12.24-03.18.50:798][518]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/Ruins/Ruins_01.Ruins_01
+[2026.12.24-03.19.02:138][790]LogSkald: [BattleOpening] request=1 session=f2c997fc-471c-c23c-7385-63aebc12656c pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=-2489.229 Y=-1243.346 Z=-0.006
+[2026.12.24-03.19.02:862][805]LogSkald: [BattleOpening] request=2 session=f2c997fc-471c-c23c-7385-63aebc12656c pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=3 pivot=X=-1614.500 Y=-4118.500 Z=521.123
+[2026.12.24-03.19.02:989][807]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=18 To=18 Sent=5 Defence=10
+[2026.12.24-03.19.02:989][807]LogTemp: Display: [NetworkMatch] BattleLoaded From=18 To=18
+[2026.12.24-03.19.03:176][815]LogSkald: [BattleOpening] verified session=f2c997fc-471c-c23c-7385-63aebc12656c pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-1614.500 Y=-4118.500 Z=521.123 camera=X=-1926.412 Y=-2428.308 Z=3505.007 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=803.194 Y=450.819
+[2026.12.24-03.19.03:382][817]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative" taken with size: 1600 x 900
+[2026.12.24-03.19.04:738][864]LogCore: Display: Tracing Screenshot "Client-Dice-Initiative-Late" taken with size: 1600 x 900
+[2026.12.24-03.19.07:896][994]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.20.29:963][810]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Dwarf_Archer_C_0 target=Human_2hAxe_C_0 ap=1
+[2026.12.24-03.20.31:288][863]LogCore: Display: Tracing Screenshot "Client-Dice-Attack" taken with size: 1600 x 900
+[2026.12.24-03.20.32:115][887]LogCore: Display: Tracing Screenshot "Client-Dice-Attack-Late" taken with size: 1600 x 900
+[2026.12.24-03.21.42:323][266]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Dwarf_2hAxe_C_1 target=Human_2hAxe_C_0 ap=2
+[2026.12.24-03.22.06:661][ 24]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Dwarf_2hAxe_C_0 target=Human_2hAxe_C_1 ap=2
+[2026.12.24-03.22.46:569][280]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Dwarf_Archer_C_0 target=Human_2hAxe_C_0 ap=2
+[2026.12.24-03.23.38:784][250]LogSkald: BattleLevelManager: Streaming battle level /Game/Blueprints/Maps/Skald_BM_Desert_01.Skald_BM_Desert_01
+[2026.12.24-03.23.42:409][378]LogSkald: [BattleOpening] request=1 session=a692cd18-4bd1-1bfa-323a-fbaea0bdbdde pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=-3638.543 Y=-6311.830 Z=-509.716
+[2026.12.24-03.23.43:306][406]LogSkald: [BattleOpening] request=2 session=a692cd18-4bd1-1bfa-323a-fbaea0bdbdde pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=7 pivot=X=-3763.500 Y=-5499.000 Z=-381.081
+[2026.12.24-03.23.43:407][410]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=6 To=4 Sent=12 Defence=3
+[2026.12.24-03.23.43:407][410]LogTemp: Display: [NetworkMatch] BattleLoaded From=6 To=4
+[2026.12.24-03.23.43:629][422]LogSkald: [BattleOpening] verified session=a692cd18-4bd1-1bfa-323a-fbaea0bdbdde pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-3763.500 Y=-5499.000 Z=-381.081 camera=X=-4114.978 Y=-4020.475 Z=1580.245 rot=P=-54.960935 Y=-53.340694 R=-5.226985 screen=X=601.680 Y=426.230
+[2026.12.24-03.23.45:633][497]LogCore: Display: Tracing Screenshot "Client-Tactical-Planning" taken with size: 1600 x 900
+[2026.12.24-03.23.50:351][769]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-03.23.50:391][770]LogCore: Display: Tracing Screenshot "Client-Tactical-Inspection" taken with size: 1600 x 900
+[2026.12.24-03.25.28:666][650]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Dwarf_Archer_C_0 target=Human_2hAxe_C_5 ap=2
+[2026.12.24-03.25.46:203][692]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Dwarf_2hAxe_C_0 target=Human_2hAxe_C_4 ap=2
+[2026.12.24-03.27.12:872][476]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Dwarf_Archer_C_0 target=Human_2hAxe_C_0 ap=2
+[2026.12.24-03.28.02:732][365]LogCore: Display: Tracing Screenshot "Client-Tactical-WithdrawalBriefing" taken with size: 1600 x 900
+[2026.12.24-03.28.03:188][382]LogSkald: BattleLevelManager: Streaming battle level /Game/Arena/Maps/Demonstration.Demonstration
+[2026.12.24-03.28.12:711][642]LogSkald: [BattleOpening] request=1 session=da6cf8a9-40d4-d724-53b4-1a8953d54312 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=0 pivot=X=72.588 Y=268.315 Z=249.764
+[2026.12.24-03.28.21:050][658]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=0 From=4 To=3 Sent=10 Defence=3
+[2026.12.24-03.28.21:051][659]LogTemp: Display: [NetworkMatch] BattleLoaded From=4 To=3
+[2026.12.24-03.28.21:230][660]LogSkald: [BattleOpening] request=2 session=da6cf8a9-40d4-d724-53b4-1a8953d54312 pawn=Skald_PC_C_0 view=Skald_PC_C_0 fighters=3 pivot=X=-77.000 Y=-1182.000 Z=87.999
+[2026.12.24-03.28.21:557][662]LogSkald: [BattleOpening] verified session=da6cf8a9-40d4-d724-53b4-1a8953d54312 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-77.000 Y=-1182.000 Z=87.999 camera=X=-342.550 Y=512.135 Z=2902.463 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=792.085 Y=431.163
+[2026.12.24-03.28.39:556][938]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=2
+[2026.12.24-03.28.43:967][ 13]LogCore: Display: Tracing Screenshot "Client-Tactical-WithdrawalEdge" taken with size: 1600 x 900
+[2026.12.24-03.30.16:653][659]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Orc_2hAxe_C_0 target=Human_2hAxe_C_1 ap=2
+[2026.12.24-03.31.39:598][119]LogTemp: Display: [NetworkMatch] TacticalAttackStarted attack Orc_2hAxe_C_0 target=Human_2hAxe_C_1 ap=2
+[2026.12.24-03.32.55:258][592]LogCore: Display: Tracing Screenshot "Client-Tactical-WithdrawalResults" taken with size: 1600 x 900

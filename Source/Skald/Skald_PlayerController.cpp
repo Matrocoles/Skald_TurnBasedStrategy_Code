@@ -3643,9 +3643,11 @@ void ASkaldPlayerController::HandleActiveFighterChanged(
 
   if (IsLocalController()) {
     if (ASkald_PlayerCharacter *CameraPawn = Cast<ASkald_PlayerCharacter>(GetPawn())) {
-      if (bIsBattleMap && bHasValidNewFighter && bActiveFighterChanged) {
-        CameraPawn->FocusCameraOnActor(NewFighter);
-      } else if (bHadActiveFighter && bActiveFighterChanged) {
+      // Replicated activation ownership is not a local camera selection.
+      // Explicit roster/grid selections retain focus; a handoff must not
+      // pull the waiting commander's camera into an enemy or scenery.
+      if (bHadActiveFighter && bActiveFighterChanged &&
+          CameraPawn->GetCurrentBattleCameraLockTarget() == PreviousActiveFighter) {
         CameraPawn->ClearCameraFocus();
       }
     }
@@ -6818,11 +6820,11 @@ void ASkaldPlayerController::TickBattleOpening(float Seconds) {
   bool Locked = false;
   for (TActorIterator<AFighterPawn> It(GetWorld()); It; ++It) {
     const FVector Pos = It->GetActorLocation();
-    if (It->IsActorBeingDestroyed() || It->IsHidden() || Pos.ContainsNaN()) continue;
+    if (It->IsActorBeingDestroyed() || It->IsHidden() || !It->IsAlive() || Pos.ContainsNaN()) continue;
     // Streamed clients may receive the fighter transforms before grid initialization.
     if (HasGrid) {
       if (!Grid->IsCellInBounds(Grid->WorldToGrid(Pos))) continue;
-    } else if (!It->BattleSlot || !It->IsAlive() || Pos.IsNearlyZero()) continue;
+    } else if (Pos.IsNearlyZero()) continue;
     if (*It == Lock) { Locked = true; OpeningPivot = Pos; }
     Bounds += Pos;
     ++Count;
@@ -6909,7 +6911,6 @@ void ASkaldPlayerController::UpdateBattleCameraMode() {
   // on replicated phase ordering or fighter selection state; those systems can
   // lag behind streaming and make the camera appear frozen even though the
   // player has already entered battle flow.
-  const bool bEnteringBattle = bBattleCameraContext && !CameraPawn->IsBattleCameraActive();
   CameraPawn->SetBattleCameraActive(bBattleCameraContext);
 
   if (bBattleCameraContext && GetViewTarget() != CameraPawn) {
@@ -6922,10 +6923,6 @@ void ASkaldPlayerController::UpdateBattleCameraMode() {
     return;
   }
 
-  // A routine HUD refresh must not undo free pan or enemy inspection.
-  if (bEnteringBattle && LockedActiveFighter && LockedActiveFighter->IsAlive()) {
-    CameraPawn->FocusCameraOnActor(LockedActiveFighter.Get());
-  }
 }
 
 bool ASkaldPlayerController::ApplyBattleInteractionInputState(

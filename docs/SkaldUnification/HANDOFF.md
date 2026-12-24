@@ -1,6 +1,12 @@
 # SKALD development handoff
 
-Updated 23 December 2026. Start here when resuming development in ChatGPT or Codex.
+Updated 24 December 2026. Start here when resuming development in ChatGPT or Codex.
+
+## Latest U02.7.3 Tactical Camera Stability
+
+Integrated `bf68d31ded8312321e71d3635f79fd8ff25e1ac3` over `96bf1d4d3d33ccaa4eae9b49233c09f154db22cc` on `codex/skald-u0273-camera-integrated`. Local activation handoffs no longer refocus the camera, and opening framing accepts a live positioned fighter before its artifact slot replicates. Explicit roster and grid selection retain camera focus. See [U02-7-3-Validation.md](U02-7-3-Validation.md) for the exact forest reproduction, rendered host and guest evidence, builds, test counts and open verification.
+
+Both UE 5.5.4 Win64 Development targets built successfully. All 91 Unreal fixtures, 14 portable C++ suites and 23 Python tests passed. The commandlet compiled 19 relevant Blueprints in memory. Five completed Argoth forest scenarios produced rendered evidence at both resolutions and across clean and emulated networks. Four were host-first, including three with the host defending as in the original incident. The waiting guest saw the battlefield in every completed repetition. The emulated natural revolt, neutral conquest and warband withdrawal chain passed with verified openings on both peers across three distinct battles. Some fighters are still small or partly occluded by scenery at the opening zoom. Screenshots and artwork remain local.
 
 ## Latest U02.7.2 Presentation and Player Experience
 

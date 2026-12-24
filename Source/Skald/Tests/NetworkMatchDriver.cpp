@@ -27,6 +27,7 @@
 #include "LobbyGameState.h"
 #include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
 #include "Misc/DelayedAutoRegister.h"
 #include "Misc/Parse.h"
 #include "Public/LobbyPlayerController.h"
@@ -204,6 +205,20 @@ struct FNetworkMatchDriver
     double NextGrantAttempt = 0;
     FString OverviewCapturePath;
     FString DiceCapturePrefix;
+    bool bCameraCheck = false;
+    bool bCameraFixtureReady = false;
+    double CameraDeploymentAt = 0.0;
+    TOptional<bool> CameraFirstSide;
+    bool CameraCapture(const TCHAR* Stage)
+    {
+        if (!bCameraCheck) return true;
+        const FString Suffix = FString::Printf(TEXT("-Camera-%s.png"), Stage);
+        const FString Local = DiceCapturePrefix + Suffix;
+        const FString Peer = FPaths::GetPath(DiceCapturePrefix) / (bHost ? TEXT("Client-Dice") : TEXT("Host-Dice"));
+        if (!IFileManager::Get().FileExists(*Local) && !FScreenshotRequest::IsScreenshotRequested())
+            FScreenshotRequest::RequestScreenshot(Local, true, false);
+        return IFileManager::Get().FileExists(*Local) && IFileManager::Get().FileExists(*(Peer + Suffix));
+    }
     TWeakObjectPtr<USettingsWidget> SettingsCaptureWidget;
     double SettingsCaptureOpenedAt = 0.0;
     bool bSettingsCaptureRequested = false;
@@ -701,6 +716,15 @@ struct FNetworkMatchDriver
             }
             return;
         }
+        if (bCameraCheck && !bLoggedRound)
+        {
+            bool bDeployed = false;
+            for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+                if (It->IsAlive()) { bDeployed = true; break; }
+            if (!bDeployed) return;
+            if (!CameraDeploymentAt) CameraDeploymentAt = FPlatformTime::Seconds();
+            if (FPlatformTime::Seconds() - CameraDeploymentAt < 2.0 || !CameraCapture(TEXT("Deployment"))) return;
+        }
         if (State.GetReplicatedBattleRound() < 1 || State.GetBattleInitiativeWinner() == ESkaldFaction::None)
         {
             if (bLoggedRound && (bComplete || bNaturalRevolts) && State.GetReplicatedBattleRound()>0)
@@ -726,6 +750,19 @@ struct FNetworkMatchDriver
             }
         }
         const FS_BattlePayload& Payload = State.GetActiveBattlePayload();
+        if (bCameraCheck)
+        {
+            if (!CameraFirstSide.IsSet()) CameraFirstSide = State.IsBattleAttackerTurn();
+            if (!IFileManager::Get().FileExists(*(DiceCapturePrefix + TEXT("-Camera-Waiting.png"))))
+            {
+                TArray<UUserWidget*> Views;
+                UWidgetBlueprintLibrary::GetAllWidgetsOfClass(&PC, Views, UPhysicalDiceView::StaticClass(), true);
+                for (auto* View : Views)
+                    if (View && View->IsVisible() && View->GetOwningPlayer() == &PC) return;
+            }
+            if (!CameraCapture(TEXT("Waiting"))) return;
+            if (State.IsBattleAttackerTurn() != CameraFirstSide.GetValue() && !CameraCapture(TEXT("Handoff"))) return;
+        }
         const bool bAttacks = Payload.AttackerPlayerID ==
             PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId();
         const bool bPlayToConclusion = bComplete || bNaturalRevolts;
@@ -772,6 +809,11 @@ struct FNetworkMatchDriver
             {
                 PC.ServerSetTacticalActivation(LocalFighter, true);
             }
+            else if (bCameraCheck && LocalFighter->IsCurrentlyActive() &&
+                     LocalFighter->GetActionsRemaining() == 0 && !LocalFighter->IsResolvingQueuedAttack())
+            {
+                PC.ServerSetTacticalActivation(LocalFighter, false);
+            }
             else if (LocalFighter->IsCurrentlyActive() &&
                      LocalFighter->GetActionsRemaining() > 0 &&
                      (bObserveSync || LocalFighter->GetActionsRemaining() == 2) &&
@@ -813,6 +855,7 @@ struct FNetworkMatchDriver
                 const int32 RequiredAttacks = bObserveSync ? 2 : 1;
                 if (CompletedSmokeAttacks >= RequiredAttacks && FPlatformTime::Seconds() >= EarliestBattleConclusion)
                 {
+                    if (bCameraCheck && State.IsBattleAttackerTurn() == CameraFirstSide.GetValue()) return;
                     UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] ForcedBattleEnd"));
                     Battle->EndBattle();
                 }
@@ -1420,6 +1463,7 @@ struct FNetworkMatchDriver
             }
             return;
         }
+        if (!CameraCapture(TEXT("Restored"))) return;
         if (DisconnectAt.IsEmpty() &&
             State.ActivePlayerId == PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId() &&
             !Turns.IsAwaitingBattleResultAcknowledgement() &&
@@ -3521,6 +3565,60 @@ struct FNetworkMatchDriver
             ObserveCampaignTurns(PC, *State, *Player, *Turns, *World)) return;
         if (bRevoltScenario && bFinishedPlacement && Turns &&
             ObserveRevoltScenario(*State, *Turns, *World)) return;
+        if (bCameraCheck && bFinishedPlacement && Turns && Turns->GetCurrentPhase() == ETurnPhase::Attack && !bCameraFixtureReady)
+        {
+            for (TActorIterator<AWorldMap> Map(World); Map; ++Map)
+            {
+                if (!Map->IsWorldActive()) continue;
+                ATerritory* Origin = nullptr;
+                ATerritory* Target = nullptr;
+                ASkaldPlayerState* Active = nullptr;
+                for (auto* Seat : State->Players)
+                    if (Seat && Seat->GetStablePlayerId() == State->ActivePlayerId) Active = Seat;
+                for (ATerritory* Site : Map->Territories)
+                {
+                    if (Site && Site->TerritoryID == 6) Origin = Site;
+                    if (Site && Site->TerritoryID == 7) Target = Site;
+                }
+                if (!Origin || !Target || !Active || Origin->bIsCapital || Target->bIsCapital) return;
+                if (bHost)
+                {
+                    // Reproduce the exact streamed forest level from the original
+                    // Argoth failure. This is confined to the editor test driver.
+                    FBattleMapDescriptor Forest;
+                    Forest.Map = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01")));
+                    Turns->BattleMapEntries = {Forest};
+                    auto Exchange = [&](ATerritory* Site, bool bShouldOwn)
+                    {
+                        if ((Site->OwningPlayer == Active) == bShouldOwn) return;
+                        for (ATerritory* Other : Map->Territories)
+                        {
+                            if (!Other || Other == Origin || Other == Target || Other->bIsCapital || !Other->OwningPlayer ||
+                                (Other->OwningPlayer == Active) != bShouldOwn) continue;
+                            Swap(Site->OwningPlayer, Other->OwningPlayer);
+                            Site->RefreshAppearance(); Other->RefreshAppearance();
+                            Site->ForceNetUpdate(); Other->ForceNetUpdate();
+                            break;
+                        }
+                    };
+                    Exchange(Origin, true);
+                    Exchange(Target, false);
+                    if (Origin->MobilePoints() <= 0)
+                        for (ATerritory* Other : Map->Territories)
+                            if (Other && Other != Origin && !Other->bIsCapital && Other->OwningPlayer == Active && Other->MobilePoints() > 0)
+                            {
+                                Swap(Origin->ArmyUnits, Other->ArmyUnits);
+                                Origin->RefreshAppearance(); Other->RefreshAppearance();
+                                Origin->ForceNetUpdate(); Other->ForceNetUpdate();
+                                break;
+                            }
+                }
+                bCameraFixtureReady = Origin->OwningPlayer == Active && Target->OwningPlayer && Target->OwningPlayer != Active && Origin->MobilePoints() > 0;
+                if (bCameraFixtureReady) UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CameraArgothFixture From=6 To=7 Active=%d"), State->ActivePlayerId);
+                break;
+            }
+            if (!bCameraFixtureReady) return;
+        }
         if (!Turns || State->ActivePlayerId != Player->GetStablePlayerId())
         {
             return;
@@ -3960,12 +4058,14 @@ struct FNetworkMatchDriver
             {
                 for (ATerritory* Source : Map->Territories)
                 {
+                    if (bCameraCheck && Source && Source->TerritoryID != 6) continue;
                     if (!Source || Source->TerritoryID <= 0 || Source->OwningPlayer != Player || Source->MobilePoints() <= 0)
                     {
                         continue;
                     }
                     for (ATerritory* Target : Source->AdjacentTerritories)
                     {
+                        if (bCameraCheck && Target && Target->TerritoryID != 7) continue;
                         if (!Target || Target->TerritoryID <= 0 || !Target->OwningPlayer || Target->OwningPlayer == Player ||
                             (Player->Campaign.Version == 1 && !SkaldCampaign::CanTarget(Player->Campaign.Turn,
                                 Player->Campaign.AttackTargets.Num(), Player->Campaign.AttackTargets.Contains(Target->TerritoryID))) ||
@@ -4037,6 +4137,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bRetreatOnly = FParse::Param(FCommandLine::Get(), TEXT("SkaldRetreatOnly"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldOverviewCapture="), Driver->OverviewCapturePath);
     FParse::Value(FCommandLine::Get(), TEXT("SkaldDiceCapture="), Driver->DiceCapturePrefix);
+    Driver->bCameraCheck = FParse::Param(FCommandLine::Get(), TEXT("SkaldCameraCheck"));
     Driver->bComplete |= Driver->bRetreatOnly;
     FParse::Value(FCommandLine::Get(), TEXT("SkaldNetworkDisconnect="), Driver->DisconnectAt);
     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(

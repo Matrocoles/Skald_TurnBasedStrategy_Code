@@ -487,6 +487,8 @@ def main():
                         help="Capture both overview HUDs in a DX12 offscreen placement test.")
     parser.add_argument("--capture-dice", action="store_true",
                         help="Capture physical initiative and attack insets on both peers in DX12 offscreen synchronization mode.")
+    parser.add_argument("--camera-check", action="store_true",
+                        help="Use a controlled Argoth attack and capture both opening views.")
     parser.add_argument("--complete", action="store_true",
                         help="Drive legal commands until both peers observe the end screen and lobby return.")
     parser.add_argument("--observe-sync", action="store_true",
@@ -562,6 +564,11 @@ def main():
         parser.error("--tabletop requires a network editor scenario")
     if args.capture_overview and (not args.placement_only or args.rules_only or args.package_exe):
         parser.error("--capture-overview requires --placement-only.")
+    if args.camera_check and not (args.tabletop and args.observe_sync and args.capture_dice):
+        parser.error("--camera-check requires --tabletop --observe-sync --capture-dice.")
+    if args.camera_check and (args.complete or args.five_battles or args.retreat_only or
+                              args.revolts or args.placement_only or args.disconnect):
+        parser.error("--camera-check requires the single-battle synchronization scenario.")
     if args.capture_dice and (not (args.observe_sync or args.natural_revolts) or args.capture_overview or args.rules_only or args.package_exe):
         parser.error("--capture-dice requires --observe-sync or --natural-revolts.")
     args.complete |= args.five_battles
@@ -686,6 +693,8 @@ def main():
                 if "-ForceRes" not in rendering:
                     rendering.append("-ForceRes")
                 rendering.append(f"-SkaldDiceCapture={report_dir / (role + '-Dice')}")
+                if args.camera_check:
+                    rendering.append("-SkaldCameraCheck")
                 if not args.revolts:
                     rendering.append("-ExecCmds=ShowFlag.AmbientCubemap 0")
             process = subprocess.Popen(
@@ -1067,6 +1076,15 @@ def main():
             if missing:
                 raise RuntimeError(f"Missing rendered dice captures: {', '.join(missing)}")
             observation["dice_captures"] = [path.name for path in captures]
+        if args.camera_check:
+            captures = [report_dir / f"{role}-Dice-Camera-{stage}.png"
+                        for role in ("Host", "Client") for stage in ("Deployment", "Waiting", "Handoff", "Restored")]
+            if not all(path.is_file() for path in captures):
+                raise RuntimeError("Missing required Argoth camera screenshots")
+            for log in (host_log, client_log):
+                if not find_marker(log, r"\[NetworkMatch\] BattleLoaded From=6 To=7"):
+                    raise RuntimeError("Argoth camera fixture did not enter the expected battle")
+            observation["camera_captures"] = [path.name for path in captures]
     except (OSError, RuntimeError, StopIteration, subprocess.SubprocessError, ValueError, KeyError) as error:
         failure = str(error) or "Bundled Windows x64 .NET SDK is missing."
         if isinstance(error, BudgetExceeded) and not startup:
@@ -1141,6 +1159,7 @@ def main():
                   "five_battles": args.five_battles,
                   "rules_only": args.rules_only, "retreat_only": args.retreat_only,
                   "complete": args.complete, "disconnect": args.disconnect, "capture_overview": args.capture_overview, "capture_dice": args.capture_dice,
+                  "camera_check": args.camera_check,
                   "capture_council": args.capture_council,
                   "capture_tactical": args.capture_tactical,
                   "failure": failure, "checkpoints": checkpoints, "observation": observation,
