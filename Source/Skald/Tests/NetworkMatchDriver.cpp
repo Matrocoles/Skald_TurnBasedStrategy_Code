@@ -10,10 +10,14 @@
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/HorizontalBox.h"
 #include "Components/TextBlock.h"
 #include "Engine/Engine.h"
 #include "Engine/NetDriver.h"
+#include "Engine/StaticMesh.h"
 #include "HAL/FileManager.h"
 #include "UnrealClient.h"
 #include "EngineUtils.h"
@@ -206,6 +210,9 @@ struct FNetworkMatchDriver
     FString OverviewCapturePath;
     FString DiceCapturePrefix;
     bool bCameraCheck = false;
+    bool bMiniaturePreview = false;
+    bool bMiniaturePreviewReady = false;
+    double MiniatureFocusAt = 0.0;
     bool bLegendHallCheck = false;
     int32 LegendHallStep = 0;
     bool bCameraFixtureReady = false;
@@ -718,6 +725,42 @@ struct FNetworkMatchDriver
             }
             return;
         }
+        if (bMiniaturePreview && !bMiniaturePreviewReady)
+        {
+            TArray<AFighterPawn*> Models;
+            TArray<UStaticMesh*> Meshes;
+            for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+            {
+                if (!It->IsAlive() || !It->CollisionComponent) continue;
+                const FName Profile=It->GetFighterId();
+                const TCHAR* Path=Profile==TEXT("Human Archer") ?
+                    TEXT("/Game/Skald/Fighters/Tabletop/SM_KIN_03.SM_KIN_03") :
+                    Profile==TEXT("Orc Archer") ? TEXT("/Game/Skald/Fighters/Tabletop/SM_IRN_03.SM_IRN_03") : nullptr;
+                if (!Path) continue;
+                auto* Mesh=LoadObject<UStaticMesh>(nullptr,Path);
+                if (!Mesh) return;
+                Models.Add(*It);
+                Meshes.Add(Mesh);
+            }
+            if (Models.Num()!=2) return;
+            for (int32 Index=0; Index<Models.Num(); ++Index)
+            {
+                auto* Fighter=Models[Index];
+                for (auto* Component : TInlineComponentArray<USkeletalMeshComponent*>(Fighter))
+                    Component->SetVisibility(false,false);
+                if (Fighter->DisplayMesh) Fighter->DisplayMesh->SetVisibility(false,false);
+                auto* Miniature=NewObject<UStaticMeshComponent>(Fighter);
+                Fighter->AddInstanceComponent(Miniature);
+                Miniature->SetupAttachment(Fighter->CollisionComponent);
+                Miniature->SetRelativeLocation(FVector(0,0,-Fighter->CollisionComponent->GetUnscaledCapsuleHalfHeight()));
+                Miniature->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+                Miniature->SetStaticMesh(Meshes[Index]);
+                Miniature->RegisterComponent();
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TabletopMiniature Profile=%s Mesh=%s"),
+                    *Fighter->GetFighterId().ToString(),*Meshes[Index]->GetName());
+            }
+            bMiniaturePreviewReady=true;
+        }
         if (bCameraCheck && !bLoggedRound)
         {
             bool bDeployed = false;
@@ -763,7 +806,27 @@ struct FNetworkMatchDriver
                     if (View && View->IsVisible() && View->GetOwningPlayer() == &PC) return;
             }
             if (!CameraCapture(TEXT("Waiting"))) return;
-            if (State.IsBattleAttackerTurn() != CameraFirstSide.GetValue() && !CameraCapture(TEXT("Handoff"))) return;
+            if (State.IsBattleAttackerTurn() != CameraFirstSide.GetValue())
+            {
+                if (!CameraCapture(TEXT("Handoff"))) return;
+                if (bMiniaturePreview)
+                {
+                    if (!MiniatureFocusAt)
+                    {
+                        auto* Camera=Cast<ASkald_PlayerCharacter>(PC.GetPawn());
+                        if (!Camera) return;
+                        for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+                            if (It->IsAlive() && PC.IsFriendlyFighter(*It))
+                            {
+                                Camera->FocusCameraOnActor(*It);
+                                MiniatureFocusAt=FPlatformTime::Seconds();
+                                break;
+                            }
+                    }
+                    if (!MiniatureFocusAt || FPlatformTime::Seconds()-MiniatureFocusAt<2.75 ||
+                        !CameraCapture(TEXT("MiniatureCloseup"))) return;
+                }
+            }
         }
         const bool bAttacks = Payload.AttackerPlayerID ==
             PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId();
@@ -4180,6 +4243,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     FParse::Value(FCommandLine::Get(), TEXT("SkaldOverviewCapture="), Driver->OverviewCapturePath);
     FParse::Value(FCommandLine::Get(), TEXT("SkaldDiceCapture="), Driver->DiceCapturePrefix);
     Driver->bCameraCheck = FParse::Param(FCommandLine::Get(), TEXT("SkaldCameraCheck"));
+    Driver->bMiniaturePreview = Driver->bCameraCheck && FParse::Param(FCommandLine::Get(), TEXT("SkaldMiniaturePreview"));
     Driver->bLegendHallCheck = Driver->bCameraCheck && FParse::Param(FCommandLine::Get(), TEXT("SkaldLegendHallCheck"));
     Driver->bComplete |= Driver->bRetreatOnly;
     FParse::Value(FCommandLine::Get(), TEXT("SkaldNetworkDisconnect="), Driver->DisconnectAt);

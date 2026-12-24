@@ -491,6 +491,8 @@ def main():
                         help="Use a controlled Argoth attack and capture both opening views.")
     parser.add_argument("--legend-hall-check", action="store_true",
                         help="Open and capture the campaign Hall of Legends on both peers after camera restoration.")
+    parser.add_argument("--miniature-preview", action="store_true",
+                        help="Display locally imported tabletop archer meshes on the camera fixture pawns.")
     parser.add_argument("--complete", action="store_true",
                         help="Drive legal commands until both peers observe the end screen and lobby return.")
     parser.add_argument("--observe-sync", action="store_true",
@@ -566,6 +568,8 @@ def main():
         parser.error("--tabletop requires a network editor scenario")
     if args.capture_overview and (not args.placement_only or args.rules_only or args.package_exe):
         parser.error("--capture-overview requires --placement-only.")
+    if args.miniature_preview and not args.camera_check:
+        parser.error("--miniature-preview requires --camera-check.")
     if args.legend_hall_check and not args.camera_check:
         parser.error("--legend-hall-check requires --camera-check.")
     if args.camera_check and not (args.tabletop and args.observe_sync and args.capture_dice):
@@ -701,6 +705,8 @@ def main():
                     rendering.append("-SkaldCameraCheck")
                 if args.legend_hall_check:
                     rendering.append("-SkaldLegendHallCheck")
+                if args.miniature_preview:
+                    rendering.append("-SkaldMiniaturePreview")
                 if not args.revolts:
                     rendering.append("-ExecCmds=ShowFlag.AmbientCubemap 0")
             process = subprocess.Popen(
@@ -1091,6 +1097,15 @@ def main():
                 if not find_marker(log, r"\[NetworkMatch\] BattleLoaded From=6 To=7"):
                     raise RuntimeError("Argoth camera fixture did not enter the expected battle")
             observation["camera_captures"] = [path.name for path in captures]
+        if args.miniature_preview:
+            for log in (host_log, client_log):
+                for asset in ("SM_KIN_03", "SM_IRN_03"):
+                    if not find_marker(log, rf"\[NetworkMatch\] TabletopMiniature .*Mesh={asset}"):
+                        raise RuntimeError(f"Missing tabletop miniature {asset}")
+            closeups = [report_dir / f"{role}-Dice-Camera-MiniatureCloseup.png" for role in ("Host", "Client")]
+            if not all(path.is_file() for path in closeups):
+                raise RuntimeError("Missing tabletop miniature closeups")
+            observation["miniature_closeups"] = [p.name for p in closeups]
         if args.legend_hall_check:
             captures = [report_dir / f"{role}-Dice-Camera-LegendHall.png" for role in ("Host", "Client")]
             if not all(path.is_file() for path in captures):

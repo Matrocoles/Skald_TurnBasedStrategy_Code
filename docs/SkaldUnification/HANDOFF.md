@@ -2,6 +2,10 @@
 
 Updated 24 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.1 Fighter Model Unification
+
+`codex/skald-u0281-fighter-models` preserves the U02.8 Legendary Warrior checkpoint. The supplied archive contains all 44 canonical tabletop sculpts, including the Cave Troll and Minotaur. All 44 were inventoried, converted, studio-rendered and imported locally as standalone static meshes. The original archive and gameplay fighter bindings were preserved. The staged meshes still need topology refinement, a painting UV pass and a verified runtime presentation binding. See [U02-8-1-FighterModels.md](U02-8-1-FighterModels.md) and the [complete mapping inventory](U02-8-1-FighterInventory.csv).
+
 ## Latest U02.8 Legendary Warriors integration
 
 Integrated `985159ec12a1273ed06d72a4b9bf01b50b43e3e7` over the verified U02.7.3 checkpoint on `codex/skald-u028-legends-integrated`. Added authoritative direct-ability and reaction attribution, settlement-time artifact checks, saved engagement history, elimination archival and a read-only campaign Hall of Legends. U02.8 remains partial. Live elevation, AI naming, mandatory roster inclusion and whole-Cost strategic reservations must be completed together before creating active Legends in ordinary matches. The canonical Cave Troll and Minotaur were absent from the exported local fighter table. See [U02-8-Validation.md](U02-8-Validation.md) for the production gaps and the executed test and rendered evidence.
