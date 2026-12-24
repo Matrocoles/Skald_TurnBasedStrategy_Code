@@ -1,0 +1,174 @@
+U02.8 local validation excerpts. Full logs and screenshots remain under Saved/Diagnostics.
+
+U028-SkaldEditor-final.log
+Rebuild All: 1 succeeded, 0 failed, 0 skipped
+Total execution time: 47.74 seconds
+U028-Skald-final.log
+Rebuild All: 1 succeeded, 0 failed, 0 skipped
+Total execution time: 79.62 seconds
+U028-Blueprints-final.log
+[2026.12.24-15.41.56:535][  0]LogPython: [U021Blueprint] Checked 19 Blueprints in memory; no packages saved.
+
+Final automation: 93 passed, 0 failed, 0 skipped.
+Skald.Campaign.LegendaryWarriors.Attribution Success
+Skald.Campaign.LegendaryWarriors.Records Success
+
+NetworkMatch-r4rykvgi | Passed
+LobbyReady: True
+MatchIdentity: True
+TerritoryIds: True
+PlacementEnded: True
+BattlePreparation: True
+FighterSelectionSubmitted: True
+BattleLoaded: True
+BattleRound: True
+TacticalAttackStarted: True
+BattleReturned: True
+DiceAgreement: True
+TurnResumed: True
+BattleReportDisplayed: True
+BattleReportClosed: True
+PublicStateAgreement: True
+Host
+[2026.12.24-06.33.30:465][585]LogSkald: [BattleOpening] verified session=3507ab3a-41ad-e7ba-1865-0eaa68652bce pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1148.923 Y=-1735.123 Z=-2088.953 camera=X=863.005 Y=-147.629 Z=703.725 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=801.466 Y=449.855
+[2026.12.24-06.33.37:833][950]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-06.34.01:297][ 52]LogSkald: Display: [Warband] Player=256 Site=7 Sent=1 Surviving=1 Physicians=0
+Client
+[2026.12.24-06.33.30:651][575]LogSkald: [BattleOpening] verified session=3507ab3a-41ad-e7ba-1865-0eaa68652bce pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1149.000 Y=-1735.500 Z=-2088.958 camera=X=872.129 Y=-147.195 Z=693.129 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=799.236 Y=448.704
+[2026.12.24-06.33.37:748][887]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+
+NetworkMatch-9kdt_evb | Passed
+LobbyReady: True
+MatchIdentity: True
+TerritoryIds: True
+PlacementEnded: True
+BattlePreparation: True
+FighterSelectionSubmitted: True
+BattleLoaded: True
+BattleRound: True
+TacticalAttackStarted: True
+BattleReturned: True
+DiceAgreement: True
+TurnResumed: True
+BattleReportDisplayed: True
+BattleReportClosed: True
+PublicStateAgreement: True
+Host
+[2026.12.24-06.35.31:702][676]LogSkald: [BattleOpening] verified session=5e036835-42be-69f1-c2a8-25a58abfc15b pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1211.423 Y=1327.377 Z=-2270.835 camera=X=854.227 Y=2836.367 Z=638.729 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=1306.154 Y=573.254
+[2026.12.24-06.35.37:970][893]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=2
+[2026.12.24-06.36.03:667][942]LogSkald: Display: [Warband] Player=256 Site=7 Sent=1 Surviving=1 Physicians=0
+Client
+[2026.12.24-06.35.29:971][459]LogSkald: [BattleOpening] verified session=5e036835-42be-69f1-c2a8-25a58abfc15b pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-1663.500 Y=1764.500 Z=-2277.777 camera=X=-1729.980 Y=2279.670 Z=1281.675 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=1273.116 Y=922.147
+[2026.12.24-06.35.38:210][843]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=2
+
+NetworkMatch-ligb0v8p | Execution budget exceeded
+LobbyReady: True
+MatchIdentity: True
+TerritoryIds: True
+PlacementEnded: True
+RevoltScenarioComplete: True
+NeutralScenarioComplete: True
+ChainOrder: False
+WarbandChainComplete: False
+Host
+[2026.12.24-06.37.34:786][945]LogSkald: [BattleOpening] verified session=ea0e6cfd-4f60-12d9-6032-5ebece110516 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-3676.729 Y=-1180.846 Z=558.553 camera=X=-3909.983 Y=392.506 Z=3308.885 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=789.046 Y=449.553
+[2026.12.24-06.37.41:899][253]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=3
+[2026.12.24-06.43.39:142][183]LogSkald: [BattleOpening] verified session=5be7052b-4031-64ca-8d29-3e850269db85 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=3836.423 Y=1639.877 Z=-2218.475 camera=X=3427.019 Y=1597.488 Z=-1379.332 rot=P=-60.000000 Y=3.415238 R=-0.000000 screen=X=815.381 Y=504.453
+[2026.12.24-06.43.46:224][466]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=2
+[2026.12.24-06.54.25:280][  0]LogSkald: Display: [Warband] Player=257 Site=6 Sent=12 Surviving=0 Physicians=0
+Client
+[2026.12.24-06.37.38:552][273]LogSkald: [BattleOpening] verified session=ea0e6cfd-4f60-12d9-6032-5ebece110516 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-3677.000 Y=-1181.000 Z=558.599 camera=X=-3916.920 Y=392.803 Z=3381.840 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=790.880 Y=458.218
+[2026.12.24-06.37.41:791][382]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=3
+[2026.12.24-06.43.40:380][ 57]LogSkald: [BattleOpening] verified session=5be7052b-4031-64ca-8d29-3e850269db85 pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=-1663.577 Y=-485.123 Z=-2144.684 camera=X=-1936.761 Y=-179.263 Z=-1198.629 rot=P=-60.000000 Y=-50.000000 R=0.000000 screen=X=809.895 Y=542.197
+[2026.12.24-06.43.46:628][293]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=2
+
+NetworkMatch-zhhxc354 | Passed
+LobbyReady: True
+MatchIdentity: True
+TerritoryIds: True
+PlacementEnded: True
+BattlePreparation: True
+FighterSelectionSubmitted: True
+BattleLoaded: True
+BattleRound: True
+TacticalAttackStarted: True
+BattleReturned: True
+DiceAgreement: True
+TurnResumed: True
+BattleReportDisplayed: True
+BattleReportClosed: True
+PublicStateAgreement: True
+Host
+[2026.12.24-15.43.41:530][673]LogSkald: [BattleOpening] verified session=fbc5d45d-4e99-5fcc-d585-1b9de0e3f41b pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1148.923 Y=389.877 Z=-2185.143 camera=X=872.419 Y=1938.864 Z=601.944 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=800.831 Y=457.719
+[2026.12.24-15.43.48:786][971]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-15.44.11:469][819]LogSkald: Display: [Warband] Player=256 Site=7 Sent=1 Surviving=1 Physicians=0
+[2026.12.24-15.44.16:217][111]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-LegendHall" taken with size: 1600 x 900
+Client
+[2026.12.24-15.43.41:732][551]LogSkald: [BattleOpening] verified session=fbc5d45d-4e99-5fcc-d585-1b9de0e3f41b pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1149.000 Y=389.500 Z=-2185.131 camera=X=872.321 Y=1943.370 Z=599.068 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=800.679 Y=456.310
+[2026.12.24-15.43.48:872][893]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-15.44.16:167][237]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-LegendHall" taken with size: 1600 x 900
+
+NetworkMatch-wu9g03cy | Passed
+LobbyReady: True
+MatchIdentity: True
+TerritoryIds: True
+PlacementEnded: True
+BattlePreparation: True
+FighterSelectionSubmitted: True
+BattleLoaded: True
+BattleRound: True
+TacticalAttackStarted: True
+BattleReturned: True
+DiceAgreement: True
+TurnResumed: True
+BattleReportDisplayed: True
+BattleReportClosed: True
+PublicStateAgreement: True
+Host
+[2026.12.24-15.45.45:330][919]LogSkald: [BattleOpening] verified session=1cb9a8f1-4dce-dc81-af93-3788679dcc5e pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1023.923 Y=-547.623 Z=-1942.075 camera=X=749.022 Y=1023.164 Z=837.068 rot=P=-60.000000 Y=-80.000000 R=0.000000 screen=X=1279.389 Y=542.564
+[2026.12.24-15.45.53:228][261]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-15.46.17:025][283]LogSkald: Display: [Warband] Player=257 Site=7 Sent=1 Surviving=1 Physicians=0
+[2026.12.24-15.46.21:600][611]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-LegendHall" taken with size: 2560 x 1080
+Client
+[2026.12.24-15.45.45:995][381]LogSkald: [BattleOpening] verified session=1cb9a8f1-4dce-dc81-af93-3788679dcc5e pawn=Skald_PC_C_0 view=Skald_PC_C_0 pivot=X=1023.923 Y=-547.623 Z=-1942.075 camera=X=747.501 Y=1025.806 Z=832.992 rot=P=-60.000000 Y=-80.002441 R=0.000000 screen=X=1279.720 Y=541.210
+[2026.12.24-15.45.53:337][636]LogTemp: Display: [NetworkMatch] BattleRound Round=1 Winner=1
+[2026.12.24-15.46.21:490][713]LogCore: Display: Tracing Screenshot "Client-Dice-Camera-LegendHall" taken with size: 2560 x 1080
+
+U028-SkaldEditor-publish.log
+Total execution time: 46.88 seconds
+
+U028-Skald-publish.log
+Total execution time: 69.90 seconds
+
+NetworkMatch-0bi76dl7 final rules run: 93 passed, 0 failed, 0 skipped.
+
+NetworkMatch-bf1bds97 | Test infrastructure failure
+LobbyReady: True
+MatchIdentity: True
+TerritoryIds: True
+PlacementEnded: True
+RevoltScenarioComplete: True
+NeutralScenarioComplete: False
+[2026.12.24-15.47.58:342][227]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=1 Neutral=0 From=24 To=24 Sent=5 Defence=10
+[2026.12.24-15.53.59:717][817]LogSkaldBattle: Display: [LegendDeed] Fighter=0150B7144F7BB65AF6C95BB467F54A0E Profile=Orc 2h Axe Victim=Dwarf 2h Axe Cause=0 Kills=1 Reactions=0 Beast=0
+[2026.12.24-15.55.30:864][283]LogSkaldBattle: Display: [LegendDeed] Fighter=7DB0C5EB4AE8D7F9F1987DB1AD68B7C7 Profile=Orc 2h Axe Victim=Dwarf 2h Axe Cause=0 Kills=1 Reactions=0 Beast=0
+[2026.12.24-15.57.43:520][760]LogTemp: Display: [NetworkMatch] NaturalStart Revolt=0 Neutral=1 From=8 To=3 Sent=10 Defence=3
+[2026.12.24-15.59.58:801][989]LogTemp: Display: [NetworkMatch] TacticalStall Battle=0b586389-4ba7-2427-77d1-c392b9dd99a0 Stage=2 Phase=2 Round=8 Player=256 Fighter=None Rolling=0 Elapsed=129.2 Idle=0.0 LastCombatRound=4 Decision=finish exhausted activation Confirmed=move Dwarf_2hAxe_C_0 target=X=46 Y=24 ap=1 Unconfirmed= Units=Orc_2hAxe_C_0[0,18 hp=17 ap=0 move=4 rolling=0 moving=0];Orc_2hAxe_C_1[0,36 hp=17 ap=0 move=4 rolling=0 moving=0];Orc_2hAxe_C_2[0,6 hp=17 ap=0 move=4 rolling=0 moving=0];Orc_2hAxe_C_3[2,46 hp=17 ap=0 move=4 rolling=0 moving=0];Orc_2hAxe_C_4[1,4 hp=17 ap=0 move=4 rolling=0 moving=0];Dwarf_2hAxe_C_0[46,24 hp=18 ap=0 move=4 rolling=0 moving=0];Dwarf_Archer_C_0[28,31 hp=12 ap=0 move=4 rolling=0 moving=0]
+
+NetworkMatch-daz3qud8 | Passed
+LobbyReady: True
+MatchIdentity: True
+TerritoryIds: True
+PlacementEnded: True
+BattlePreparation: True
+FighterSelectionSubmitted: True
+BattleLoaded: True
+BattleRound: True
+TacticalAttackStarted: True
+BattleReturned: True
+DiceAgreement: True
+TurnResumed: True
+BattleReportDisplayed: True
+BattleReportClosed: True
+PublicStateAgreement: True
+[2026.12.24-16.12.50:893][866]LogCore: Display: Tracing Screenshot "Host-Dice-Camera-LegendHall" taken with size: 1600 x 900

@@ -2,6 +2,10 @@
 
 Updated 24 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8 Legendary Warriors integration
+
+Integrated `985159ec12a1273ed06d72a4b9bf01b50b43e3e7` over the verified U02.7.3 checkpoint on `codex/skald-u028-legends-integrated`. Added authoritative direct-ability and reaction attribution, settlement-time artifact checks, saved engagement history, elimination archival and a read-only campaign Hall of Legends. U02.8 remains partial. Live elevation, AI naming, mandatory roster inclusion and whole-Cost strategic reservations must be completed together before creating active Legends in ordinary matches. The canonical Cave Troll and Minotaur were absent from the exported local fighter table. See [U02-8-Validation.md](U02-8-Validation.md) for the production gaps and the executed test and rendered evidence.
+
 ## Latest U02.7.3 Tactical Camera Stability
 
 Integrated `bf68d31ded8312321e71d3635f79fd8ff25e1ac3` over `96bf1d4d3d33ccaa4eae9b49233c09f154db22cc` on `codex/skald-u0273-camera-integrated`. Local activation handoffs no longer refocus the camera, and opening framing accepts a live positioned fighter before its artifact slot replicates. Explicit roster and grid selection retain camera focus. See [U02-7-3-Validation.md](U02-7-3-Validation.md) for the exact forest reproduction, rendered host and guest evidence, builds, test counts and open verification.

@@ -1,6 +1,10 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Engine/World.h"
+#include "FighterPawn.h"
+#include "GridBattleManager.h"
 #include "SkaldTypes.h"
+#include "Tests/SkaldAutomationTestHelpers.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldLegendRecordsTest,"Skald.Campaign.LegendaryWarriors.Records",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -32,12 +36,74 @@ bool FSkaldLegendRecordsTest::RunTest(const FString&) {
     Seat.ReleaseCompany();
     TestEqual(TEXT("Legend outlives roster"),Seat.Legends.Num(),1);
     TestEqual(TEXT("Multiple titles"),Seat.Legends[0].Titles,int32(SkaldLegend::Deathless|SkaldLegend::Defiant));
+    if (!TestEqual(TEXT("One promotion history entry"),Seat.Legends[0].History.Num(),1)) return false;
+    TestEqual(TEXT("Original engagement recorded"),Seat.Legends[0].History[0].Battle,Battle);
     TestFalse(TEXT("No split"),Seat.TransferMarkers(9,false,10,4,1,12,false));
     TestTrue(TEXT("Whole warrior"),Seat.TransferMarkers(9,false,10,5,1,12,false));
     int32 Guard=8;
     TestTrue(TEXT("Join garrison"),Seat.AssignLegendGuard(Survivor.Identity,12,Guard));
     TestEqual(TEXT("Garrison cap"),Guard,10);
     TestFalse(TEXT("Immobile"),Seat.TransferMarkers(12,false,10,5,1,9,false));
+    Survivor.Marker=1;
+    Survivor.Site=12;
+    Survivor.bGuard=true;
+    Survivor.HP=0;
+    Survivor.Deeds=0;
+    Survivor.PersonalKills=2;
+    Seat.DeedWindow=FGuid::NewGuid();
+    Seat.DeedCandidates={Survivor};
+    TestTrue(TEXT("Settle death when no promotion is selected"),Seat.ResolveDeeds(Seat.DeedWindow,Side,{}));
+    TestTrue(TEXT("Death archives the identity"),Seat.Legends[0].bArchived);
+    TestEqual(TEXT("Final kills remain recorded"),Seat.Legends[0].Slain,2);
+    if (!TestEqual(TEXT("Death adds a separate engagement"),Seat.Legends[0].History.Num(),2)) return false;
+    TestFalse(TEXT("The final engagement records death"),Seat.Legends[0].History.Last().bSurvived);
+    TestEqual(TEXT("Death releases the marker"),SkaldLegend::FreeMarker(Seat.Legends),1);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldLegendAttributionTest,"Skald.Campaign.LegendaryWarriors.Attribution",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldLegendAttributionTest::RunTest(const FString&)
+{
+    Skald::Tests::FScopedAutomationTestWorld Fixture;
+    UWorld* World=Fixture.Get();
+    if (!TestNotNull(TEXT("Fixture world"),World)) return false;
+    auto* Battle=NewObject<UGridBattleManager>(World);
+    auto* Killer=World->SpawnActor<AFighterPawn>();
+    auto* Friend=World->SpawnActor<AFighterPawn>();
+    auto* First=World->SpawnActor<AFighterPawn>();
+    auto* Second=World->SpawnActor<AFighterPawn>();
+    if (!Killer || !Friend || !First || !Second) {
+        AddError(TEXT("Fighter spawn failed"));
+        return false;
+    }
+    Killer->CampaignIndex=Battle->CompanyReport.AddDefaulted();
+    First->DefenceIndex=Battle->DefenceReport.AddDefaulted();
+    Second->DefenceIndex=Battle->DefenceReport.AddDefaulted();
+    First->FighterId=Second->FighterId=TEXT("Armored Griffon");
+    First->Faction=Second->Faction=ESkaldFaction::Human;
+    Battle->DefenceReport[Second->DefenceIndex].Marker=2;
+    Battle->RegisterFighter(Killer,true);
+    Battle->RegisterFighter(Friend,true);
+    Battle->RegisterFighter(First,false);
+    Battle->RegisterFighter(Second,false);
+    First->Stats.Health=1;
+    Battle->RecordPersonalKill(Killer,First,SkaldLegend::Cause::Attack);
+    First->Stats.Health=Friend->Stats.Health=Second->Stats.Health=0;
+    First->CarriedKit=4;
+    Battle->RecordPersonalKill(Killer,Friend,SkaldLegend::Cause::Attack);
+    Battle->RecordPersonalKill(Killer,First,SkaldLegend::Cause::Hazard);
+    auto& Ledger=Battle->CompanyReport[Killer->CampaignIndex];
+    TestEqual(TEXT("Living, friendly and hazard victims are excluded"),Ledger.PersonalKills,0);
+    Battle->RecordPersonalKill(Killer,First,SkaldLegend::Cause::Reaction);
+    Battle->RecordPersonalKill(Killer,First,SkaldLegend::Cause::Attack);
+    Battle->RecordPersonalKill(Killer,Second,SkaldLegend::Cause::Ability);
+    TestEqual(TEXT("Same profile, two individual kills"),Ledger.PersonalKills,2);
+    TestEqual(TEXT("Exactly one reaction credit"),Ledger.ReactionKills,1);
+    TestEqual(TEXT("Victim custody recorded"),Ledger.VictimKit,4);
+    TestTrue(TEXT("Known legacy Beast alias"),Ledger.bSlewBeast);
+    TestTrue(TEXT("Victim was a pre-existing Legend"),Ledger.bSlewLegend);
     return true;
 }
 #endif

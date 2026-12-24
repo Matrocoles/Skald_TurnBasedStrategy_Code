@@ -183,6 +183,22 @@ struct SKALD_API FSkaldLegendChoice
 };
 
 USTRUCT()
+struct SKALD_API FSkaldLegendEngagement
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    FGuid Battle;
+    UPROPERTY(SaveGame)
+    int32 Site = 0;
+    UPROPERTY(SaveGame)
+    int32 PersonalKills = 0;
+    UPROPERTY(SaveGame)
+    int32 Deeds = 0;
+    UPROPERTY(SaveGame)
+    bool bSurvived = false;
+};
+
+USTRUCT()
 struct SKALD_API FSkaldLegendRecord
 {
     GENERATED_BODY()
@@ -214,6 +230,8 @@ struct SKALD_API FSkaldLegendRecord
     int32 Slain = 0;
     UPROPERTY(SaveGame)
     FGuid LastEngagement;
+    UPROPERTY(SaveGame)
+    TArray<FSkaldLegendEngagement> History;
 };
 
 USTRUCT()
@@ -709,15 +727,40 @@ struct SKALD_API FSkaldCampaignSeat
     UPROPERTY(SaveGame)
     TArray<FSkaldWarrior> DeedCandidates;
 
+    void ArchiveLegendsOnElimination() {
+        for (auto& Legend : Legends) Legend.bArchived=true;
+        DeedWindow.Invalidate();
+        DeedCandidates.Reset();
+    }
+
     bool ResolveDeeds(const FGuid& Session, ESkaldFaction Side,
                       const TArray<FSkaldLegendChoice>& Choices) {
         if (!Session.IsValid() || Session!=DeedWindow || Choices.Num()>SkaldLegend::Limit ||
             DeedCandidates.IsEmpty()) return false;
         for (const auto& Choice:Choices) {
-            if (!Choice.Identity.IsValid() || Choice.WarriorName.TrimStartAndEnd().IsEmpty() ||
-                Choice.WarriorName.Contains(TEXT("\n")) || Choice.WarriorName.Contains(TEXT("\r"))) return false;
+            const FString Name = Choice.WarriorName.TrimStartAndEnd();
+            if (!Choice.Identity.IsValid() || Name.IsEmpty() || Name.Len() > 32) return false;
+            for (TCHAR Character : Name)
+                if (FChar::IsControl(Character)) return false;
         }
+        for (const auto& Legend : Legends)
+            if (Legend.History.ContainsByPredicate([&Session](const FSkaldLegendEngagement& Entry) {
+                return Entry.Battle == Session;
+            })) return false;
         if (!SkaldLegend::Settle(Legends,DeedCandidates,Choices,Session,Side)) return false;
+        for (auto& Legend : Legends) {
+            if (Legend.LastEngagement != Session) continue;
+            const auto* Row = DeedCandidates.FindByPredicate([&Legend](const FSkaldWarrior& Candidate) {
+                return Candidate.Identity == Legend.Identity;
+            });
+            if (!Row) continue;
+            auto& Entry = Legend.History.Emplace_GetRef();
+            Entry.Battle = Session;
+            Entry.Site = Row->Site;
+            Entry.PersonalKills = Row->PersonalKills;
+            Entry.Deeds = Row->HP > 0 ? Row->Deeds : 0;
+            Entry.bSurvived = Row->HP > 0;
+        }
         for (auto& Row:Warband) {
             for (const auto& Legend:Legends)
                 if (!Legend.bArchived && Legend.Identity==Row.Identity) Row.Marker=Legend.Marker;

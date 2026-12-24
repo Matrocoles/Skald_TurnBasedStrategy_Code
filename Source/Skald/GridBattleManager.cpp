@@ -381,10 +381,20 @@ void UGridBattleManager::RecordPersonalKill(AFighterPawn* Killer, AFighterPawn* 
     const int32 EnemyIndex=Victim->bIsAttacker ? Victim->CampaignIndex : Victim->DefenceIndex;
     const bool Named=Victims.IsValidIndex(EnemyIndex) && Victims[EnemyIndex].Marker>0;
     const FName Profile=Victim->GetFighterId();
+    // The current FighterTable carries legacy display IDs for these two
+    // creatures. The Hydra and Crystal Beast are different profiles.
     const bool Beast=Profile==TEXT("KIN-09") || Profile==TEXT("IRN-09") ||
-        Profile==TEXT("RUN-09") || Profile==TEXT("OME-09") || Victim->ActorHasTag(TEXT("Beast"));
+        Profile==TEXT("RUN-09") || Profile==TEXT("OME-09") ||
+        (Victim->Faction==ESkaldFaction::Human && Profile==TEXT("Armored Griffon")) ||
+        (Victim->Faction==ESkaldFaction::Elf && Profile==TEXT("AncientEnt"));
     CreditedVictims.Add(Key);
     SkaldLegend::Credit(Rows[Index],Source,true,Beast,Named,Victim->CarriedKit);
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+    UE_LOG(LogSkaldBattle, Display,
+        TEXT("[LegendDeed] Fighter=%s Profile=%s Victim=%s Cause=%d Kills=%d Reactions=%d Beast=%d"),
+        *Rows[Index].Identity.ToString(), *Rows[Index].Profile.ToString(), *Profile.ToString(),
+        static_cast<int32>(Source), Rows[Index].PersonalKills, Rows[Index].ReactionKills, Beast);
+#endif
 }
 
 bool UGridBattleManager::TryWithdraw(AFighterPawn* Fighter)

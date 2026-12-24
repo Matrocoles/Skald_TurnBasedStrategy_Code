@@ -206,6 +206,8 @@ struct FNetworkMatchDriver
     FString OverviewCapturePath;
     FString DiceCapturePrefix;
     bool bCameraCheck = false;
+    bool bLegendHallCheck = false;
+    int32 LegendHallStep = 0;
     bool bCameraFixtureReady = false;
     double CameraDeploymentAt = 0.0;
     TOptional<bool> CameraFirstSide;
@@ -1464,6 +1466,18 @@ struct FNetworkMatchDriver
             return;
         }
         if (!CameraCapture(TEXT("Restored"))) return;
+        if (bLegendHallCheck && LegendHallStep < 2) {
+            auto* HUD=PC.GetHUDWidget();
+            if (!HUD) return;
+            if (LegendHallStep==0) {
+                if (ClickCouncil(*HUD,TEXT("Hall of Legends"))) ++LegendHallStep;
+                return;
+            }
+            auto* Close=CouncilButton(*HUD,TEXT("Return to campaign"));
+            if (!Close || !CameraCapture(TEXT("LegendHall"))) return;
+            if (ClickCouncil(*HUD,TEXT("Return to campaign"))) ++LegendHallStep;
+            return;
+        }
         if (DisconnectAt.IsEmpty() &&
             State.ActivePlayerId == PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId() &&
             !Turns.IsAwaitingBattleResultAcknowledgement() &&
@@ -3588,6 +3602,34 @@ struct FNetworkMatchDriver
                     FBattleMapDescriptor Forest;
                     Forest.Map = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01")));
                     Turns->BattleMapEntries = {Forest};
+                    if (bLegendHallCheck)
+                    {
+                        for (auto* Seat : State->Players)
+                        {
+                            if (!Seat || !Seat->Campaign.Legends.IsEmpty()) continue;
+                            const auto Profiles=UFighterDataLibrary::GetFightersForFaction(&PC,Seat->Faction);
+                            if (Profiles.IsEmpty()) continue;
+                            const auto& Profile=Profiles[0];
+                            auto& Record=Seat->Campaign.Legends.Emplace_GetRef();
+                            Record.Identity=FGuid::NewGuid();
+                            Record.WarriorName=TEXT("Warden of the Ashen Vale");
+                            Record.Faction=Seat->Faction;
+                            Record.Profile=Profile.Id;
+                            Record.Cost=Profile.Stats.ArmyCost;
+                            Record.Site=7;
+                            Record.Marker=1;
+                            Record.bArchived=true;
+                            Record.Titles=SkaldLegend::Bloodhand | SkaldLegend::Sentinel;
+                            Record.Slain=5;
+                            Record.Survived=1;
+                            Record.LastEngagement=FGuid::NewGuid();
+                            auto& Entry=Record.History.Emplace_GetRef();
+                            Entry.Battle=Record.LastEngagement;
+                            Entry.Site=7;
+                            Entry.PersonalKills=2;
+                            Seat->ForceNetUpdate();
+                        }
+                    }
                     auto Exchange = [&](ATerritory* Site, bool bShouldOwn)
                     {
                         if ((Site->OwningPlayer == Active) == bShouldOwn) return;
@@ -4138,6 +4180,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     FParse::Value(FCommandLine::Get(), TEXT("SkaldOverviewCapture="), Driver->OverviewCapturePath);
     FParse::Value(FCommandLine::Get(), TEXT("SkaldDiceCapture="), Driver->DiceCapturePrefix);
     Driver->bCameraCheck = FParse::Param(FCommandLine::Get(), TEXT("SkaldCameraCheck"));
+    Driver->bLegendHallCheck = Driver->bCameraCheck && FParse::Param(FCommandLine::Get(), TEXT("SkaldLegendHallCheck"));
     Driver->bComplete |= Driver->bRetreatOnly;
     FParse::Value(FCommandLine::Get(), TEXT("SkaldNetworkDisconnect="), Driver->DisconnectAt);
     FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda(

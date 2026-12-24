@@ -333,6 +333,18 @@ void USkaldMainHUDWidget::BuildOverviewLayout() {
   Dock(WidgetTree,OverviewLayer,CompanyButton,.75f,1,.36f,.54f,HAlign_Right,VAlign_Bottom);
   CompanyToggle=CompanyButton;
   CompanyToggle->SetVisibility(Hidden);
+  auto* HallButton=WidgetTree->ConstructWidget<USkaldCouncilButton>();
+  HallButton->Host=this;
+  HallButton->Command=-117;
+  HallButton->OnClicked.AddDynamic(HallButton,&USkaldCouncilButton::ChooseOrder);
+  HallButton->SetBackgroundColor(FLinearColor(.14f,.066f,.026f));
+  auto* HallLabel=WidgetTree->ConstructWidget<UTextBlock>();
+  Style(HallLabel,16,Gold,230);
+  HallLabel->SetText(FText::FromString(TEXT("Hall of Legends")));
+  CastChecked<UButtonSlot>(HallButton->AddChild(HallLabel))->SetPadding(FMargin(14,9));
+  Dock(WidgetTree,OverviewLayer,HallButton,.75f,1,.25f,.46f,HAlign_Right,VAlign_Bottom);
+  HallToggle=HallButton;
+  HallToggle->SetVisibility(Hidden);
   DispatchLayer=WidgetTree->ConstructWidget<UCanvasPanel>();
   auto* Ledger=OverviewLayer->AddChildToCanvas(DispatchLayer);
   Ledger->SetAnchors(FAnchors(0,0,1,1));
@@ -779,6 +791,15 @@ void USkaldMainHUDWidget::CouncilCommand(int32 Command) {
   if (!CouncilLayer) return;
   auto *Controller = Cast<ASkaldPlayerController>(GetOwningPlayer());
   auto *Seat = Controller ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
+  if (Command<=-117 && Command>=-119) {
+    if (!Seat || Seat->Campaign.Version!=1 || Seat->Campaign.bPhysicians ||
+        (Command!=-117 && !bHallOpen)) return;
+    if (Command==-117) { bHallOpen=!bHallOpen; CompanyPage=0; }
+    if (Command==-118) --CompanyPage;
+    if (Command==-119) ++CompanyPage;
+    bCompanyDirty=true;
+    return;
+  }
   if (Command<=-110 && Command>=-116) {
     if (!Seat || !Controller) return;
     const auto& Book=Seat->Campaign;
@@ -1426,11 +1447,23 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
   using namespace SkaldOverview;
   auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer());
   const auto* Side=PC ? PC->GetPlayerState<ASkaldPlayerState>() : nullptr;
-  if (!CompanyLayer || !CompanyToggle) return;
-  if (!Side || !Side->Campaign.RecoveryId.IsValid() || CurrentPhase!=ETurnPhase::Attack ||
-      CurrentPlayerID!=Side->GetStablePlayerId() || PC->HasCompanyReportOverlay() ||
-      HasTroopDialog(false) ||
-      (GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()))) {
+  if (!CompanyLayer || !CompanyToggle || !HallToggle) return;
+  const bool bOverviewAvailable=Side && !PC->HasCompanyReportOverlay() && !HasTroopDialog(false) &&
+      !(GameInstance && (GameInstance->bIsInBattleMap || GameInstance->IsTravelPending()));
+  const bool bCompanyAvailable=bOverviewAvailable && Side->Campaign.RecoveryId.IsValid() &&
+      CurrentPhase==ETurnPhase::Attack && CurrentPlayerID==Side->GetStablePlayerId();
+  const bool bHallAvailable=bOverviewAvailable && Side->Campaign.Version==1 &&
+      !Side->bTabletopSetup && !Side->Campaign.bPhysicians;
+  HallToggle->SetVisibility(bHallAvailable && !bHallOpen && !(bCompanyAvailable && bCompanyOpen) ?
+      ESlateVisibility::Visible : Hidden);
+  if (bHallOpen && bHallAvailable) {
+    CompanyToggle->SetVisibility(Hidden);
+    CompanyLayer->SetVisibility(ChildrenOnly);
+    DrawLegendHall(Side->Campaign,*PC);
+    return;
+  }
+  if (bHallOpen) { bHallOpen=false; bCompanyDirty=true; }
+  if (!bCompanyAvailable) {
     CompanyLayer->SetVisibility(Hidden);
     CompanyToggle->SetVisibility(Hidden);
     return;
@@ -1569,6 +1602,78 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
     if (!Book.Warband.IsEmpty()) Order(-113,bCompanyReport ? TEXT("Marching orders") : TEXT("Last battle"));
     Order(-110,TEXT("Return to campaign"));
   }
+}
+
+void USkaldMainHUDWidget::DrawLegendHall(const FSkaldCampaignSeat& Book, ASkaldPlayerController& Controller) {
+  using namespace SkaldOverview;
+  if (!bCompanyDirty) return;
+  bCompanyDirty=false;
+  CompanyRows->ClearChildren();
+  auto Line=[&](const FString& Text,int32 Size,FLinearColor Ink) {
+    LineFor(WidgetTree,CompanyRows,Text,Size,Ink,490);
+  };
+  auto Button=[&](int32 Command,const FString& Text) {
+    auto* Action=WidgetTree->ConstructWidget<USkaldCouncilButton>();
+    Action->Host=this;
+    Action->Command=Command;
+    Action->OnClicked.AddDynamic(Action,&USkaldCouncilButton::ChooseOrder);
+    Action->SetBackgroundColor(FLinearColor(.15f,.076f,.038f));
+    auto* Caption=WidgetTree->ConstructWidget<UTextBlock>();
+    Style(Caption,15,Gold,460);
+    Caption->SetText(FText::FromString(Text));
+    CastChecked<UButtonSlot>(Action->AddChild(Caption))->SetPadding(FMargin(6,7));
+    CompanyRows->AddChildToVerticalBox(Action)->SetPadding(FMargin(8,2));
+  };
+  Line(TEXT("HALL OF LEGENDS"),23,Gold);
+  int32 Active=0;
+  for (const auto& Record : Book.Legends) if (!Record.bArchived) ++Active;
+  Line(FString::Printf(TEXT("%d / 5 active    /    %d fallen"),Active,Book.Legends.Num()-Active),15,Ivory);
+  if (Book.Legends.IsEmpty()) {
+    Line(TEXT("No Legendary Warriors have been recorded."),16,Ivory);
+  } else {
+    const int32 Count=Book.Legends.Num();
+    CompanyPage=(CompanyPage+Count)%Count;
+    const auto& Record=Book.Legends[CompanyPage];
+    const auto* Site=OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(Record.Site) : nullptr;
+    const auto Profiles=UFighterDataLibrary::GetFightersForFaction(&Controller,Record.Faction);
+    for (const auto& Def : Profiles) if (Def.Id==Record.Profile) {
+      if (auto* Portrait=Def.Portrait.LoadSynchronous()) {
+        auto* Frame=WidgetTree->ConstructWidget<UBorder>();
+        Frame->SetBrushColor(Gold);
+        Frame->SetPadding(FMargin(2));
+        auto* Image=WidgetTree->ConstructWidget<UImage>();
+        Image->SetBrushFromTexture(Portrait);
+        Image->SetDesiredSizeOverride(FVector2D(80,80));
+        Frame->SetContent(Image);
+        CompanyRows->AddChildToVerticalBox(Frame)->SetHorizontalAlignment(HAlign_Center);
+      }
+      break;
+    }
+    Line(Record.bArchived ? Record.WarriorName+TEXT("  /  Fallen") :
+        FString::Printf(TEXT("L%d  /  %s"),Record.Marker,*Record.WarriorName),20,Gold);
+    Line(FString::Printf(TEXT("%s  /  Cost %d  /  %s"),
+        *FName::NameToDisplayString(Record.Profile.ToString(),false),Record.Cost,
+        Record.bAtSea ? TEXT("At sea") : Site ? *Site->TerritoryName : TEXT("Location unavailable")),15,Ivory);
+    TArray<FString> Titles;
+    for (int32 I=0; I<8; ++I) if (Record.Titles & (1<<I)) Titles.Add(UTF8_TO_TCHAR(SkaldLegend::Names[I]));
+    Line(FString::Join(Titles,TEXT("  /  ")),15,Gold);
+    Line(FString::Printf(TEXT("%d personal %s  /  %d %s survived"),
+        Record.Slain,Record.Slain==1 ? TEXT("kill") : TEXT("kills"),
+        Record.Survived,Record.Survived==1 ? TEXT("battle") : TEXT("battles")),15,Ivory);
+    if (!Record.bArchived) Line(Record.bGuard ? TEXT("Reserved in the immobile garrison") :
+        TEXT("Reserved at full Cost within the army"),14,Ivory);
+    for (int32 I=Record.History.Num()-1; I>=FMath::Max(0,Record.History.Num()-3); --I) {
+      const auto& Entry=Record.History[I];
+      const auto* Location=OverviewMap.IsValid() ? OverviewMap->GetTerritoryById(Entry.Site) : nullptr;
+      Line(FString::Printf(TEXT("%s  /  %d kills  /  %s"),Location ? *Location->TerritoryName : TEXT("Battle"),
+          Entry.PersonalKills,Entry.bSurvived ? TEXT("Survived") : TEXT("Fell")),14,Ivory);
+    }
+    if (Count>1) {
+      Button(-118,TEXT("Previous record"));
+      Button(-119,FString::Printf(TEXT("Next record (%d/%d)"),CompanyPage+1,Count));
+    }
+  }
+  Button(-117,TEXT("Return to campaign"));
 }
 
 

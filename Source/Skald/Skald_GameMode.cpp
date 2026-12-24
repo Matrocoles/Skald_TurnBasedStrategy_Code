@@ -386,6 +386,7 @@ void ASkaldGameMode::Logout(AController *Exiting) {
           TurnManager->GetControllers().Contains(PC) && !PS->IsEliminated && !PS->bIsAI;
       if (bAbandoned) {
         PS->IsEliminated = true;
+        PS->Campaign.ArchiveLegendsOnElimination();
         auto &Fleet = PS->Campaign.Fleet;
         if (Fleet.Points && WorldMap) {
           if (auto *Port = WorldMap->GetTerritoryById(Fleet.From)) {
@@ -4619,6 +4620,7 @@ void ASkaldGameMode::CheckVictoryConditions() {
 
     const int32 PlayerId = Player->GetStablePlayerId();
     if (!Owners.Contains(Player) && !Player->IsEliminated) {
+      Player->Campaign.ArchiveLegendsOnElimination();
       auto &Fleet = Player->Campaign.Fleet;
       if (Fleet.Points) {
         if (auto *Port = WorldMap->GetTerritoryById(Fleet.From)) {

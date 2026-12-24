@@ -297,7 +297,8 @@ void USkaldAbilityComponent::RefreshAbilityLoadout(const FFighterStats& InStats,
     BroadcastStateChanged();
 }
 
-void ApplyDamageToFighter(AFighterPawn* Target, int32 Damage)
+void ApplyDamageToFighter(AFighterPawn* Target, int32 Damage, AFighterPawn* Killer = nullptr,
+                          SkaldLegend::Cause Cause = SkaldLegend::Cause::Ability)
 {
     if (!Target || Damage <= 0)
     {
@@ -308,6 +309,12 @@ void ApplyDamageToFighter(AFighterPawn* Target, int32 Damage)
     Target->Stats.Health = FMath::Max(0, Target->Stats.Health - Damage);
     if (Target->Stats.Health != PreviousHealth)
     {
+        if (Killer && Target->HasAuthority() && PreviousHealth > 0 && !Target->IsAlive())
+        {
+            auto* Game = Killer->GetGameInstance<USkaldGameInstance>();
+            if (Game && Game->GridBattleManager)
+                Game->GridBattleManager->RecordPersonalKill(Killer, Target, Cause);
+        }
         Target->OnHealthChanged.Broadcast(Target->Stats.Health);
     }
 }
@@ -2110,7 +2117,7 @@ void USkaldAbilityComponent::NotifyOtherFighterMoved(AFighterPawn* Fighter, cons
     const bool bIsAdjacent = AreCellSetsAdjacent(OwnerCells, NewCells);
     if (!bWasAdjacent && bIsAdjacent)
     {
-        ApplyDamageToFighter(Fighter, 1);
+        ApplyDamageToFighter(Fighter, 1, OwnerFighter, SkaldLegend::Cause::Reaction);
 
         FSkaldActiveAbilityModifier Modifier;
         Modifier.SourceAbilityId = TEXT("Ability_Dwarf_Skirmish");
@@ -2986,7 +2993,7 @@ void USkaldAbilityComponent::HandleBattleAttackResolved(AFighterPawn* Attacker, 
 
                         if (Fighter->GetFootprintDistanceToCell(OriginCell) <= 1)
                         {
-                            ApplyDamageToFighter(Fighter, SplashDamage);
+                            ApplyDamageToFighter(Fighter, SplashDamage, OwnerFighter);
                         }
                     }
                 }
@@ -3140,7 +3147,7 @@ void USkaldAbilityComponent::HandleBattleAttackResolved(AFighterPawn* Attacker, 
             if (Defender && Result.HitCount > 0)
             {
                 const int32 AdditionalDamage = FMath::Clamp(Result.HitCount, 0, 3);
-                ApplyDamageToFighter(Defender, AdditionalDamage);
+                ApplyDamageToFighter(Defender, AdditionalDamage, OwnerFighter);
             }
 
             bRendAndTearActive = false;
@@ -3166,7 +3173,7 @@ void USkaldAbilityComponent::HandleBattleAttackResolved(AFighterPawn* Attacker, 
                     {
                         const bool bAlly = Fighter->Faction == OwnerFighter->Faction;
                         const int32 DamageToApply = bAlly ? FMath::Max(1, BaseDamage / 2) : BaseDamage;
-                        ApplyDamageToFighter(Fighter, DamageToApply);
+                        ApplyDamageToFighter(Fighter, DamageToApply, OwnerFighter);
                     }
                 }
             }
@@ -3224,7 +3231,7 @@ void USkaldAbilityComponent::HandleBattleAttackResolved(AFighterPawn* Attacker, 
 
         if (bForgeguardBraceReady)
         {
-            ApplyDamageToFighter(Attacker, 1);
+            ApplyDamageToFighter(Attacker, 1, OwnerFighter, SkaldLegend::Cause::Reaction);
             bForgeguardBraceReady = false;
             RemoveModifiersByAbilityId(TEXT("Ability_Dwarf_Skirmish"));
         }
@@ -4302,7 +4309,7 @@ void USkaldAbilityComponent::HandleRuneRiposteTriggered(AFighterPawn* Attacker, 
     }
 
     const int32 DamageToApply = BaseDamage * MissCount;
-    ApplyDamageToFighter(Attacker, DamageToApply);
+    ApplyDamageToFighter(Attacker, DamageToApply, OwnerFighter, SkaldLegend::Cause::Reaction);
 }
 
 void USkaldAbilityComponent::HandleOwnerHealthChanged(int32 NewHealth)

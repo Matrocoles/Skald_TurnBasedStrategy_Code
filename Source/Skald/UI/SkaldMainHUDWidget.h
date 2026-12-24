@@ -23,6 +23,7 @@ class UWidget;
 class SWidget;
 class ASkaldGameMode;
 class ASkaldGameState;
+class ASkaldPlayerController;
 class USkaldGameInstance;
 class USoundBase;
 class UCombatFloaterPoolSubsystem;
@@ -723,6 +724,8 @@ protected:
   UPROPERTY(Transient)
   UButton* CompanyToggle=nullptr;
   UPROPERTY(Transient)
+  UButton* HallToggle=nullptr;
+  UPROPERTY(Transient)
   class UCanvasPanel* CompanyLayer=nullptr;
   UPROPERTY(Transient)
   class UVerticalBox* CompanyRows=nullptr;
@@ -732,6 +735,8 @@ protected:
   FGuid ShownMember;
   int32 CompanyPage=0;
   bool bCompanyOpen=false;
+  bool bHallOpen=false;
+  void DrawLegendHall(const FSkaldCampaignSeat& Book, ASkaldPlayerController& Controller);
   bool bCompanyReport=true;
   bool bCompanyDirty=true;
   bool bShownHold=false;

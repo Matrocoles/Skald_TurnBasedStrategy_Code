@@ -489,6 +489,8 @@ def main():
                         help="Capture physical initiative and attack insets on both peers in DX12 offscreen synchronization mode.")
     parser.add_argument("--camera-check", action="store_true",
                         help="Use a controlled Argoth attack and capture both opening views.")
+    parser.add_argument("--legend-hall-check", action="store_true",
+                        help="Open and capture the campaign Hall of Legends on both peers after camera restoration.")
     parser.add_argument("--complete", action="store_true",
                         help="Drive legal commands until both peers observe the end screen and lobby return.")
     parser.add_argument("--observe-sync", action="store_true",
@@ -564,6 +566,8 @@ def main():
         parser.error("--tabletop requires a network editor scenario")
     if args.capture_overview and (not args.placement_only or args.rules_only or args.package_exe):
         parser.error("--capture-overview requires --placement-only.")
+    if args.legend_hall_check and not args.camera_check:
+        parser.error("--legend-hall-check requires --camera-check.")
     if args.camera_check and not (args.tabletop and args.observe_sync and args.capture_dice):
         parser.error("--camera-check requires --tabletop --observe-sync --capture-dice.")
     if args.camera_check and (args.complete or args.five_battles or args.retreat_only or
@@ -695,6 +699,8 @@ def main():
                 rendering.append(f"-SkaldDiceCapture={report_dir / (role + '-Dice')}")
                 if args.camera_check:
                     rendering.append("-SkaldCameraCheck")
+                if args.legend_hall_check:
+                    rendering.append("-SkaldLegendHallCheck")
                 if not args.revolts:
                     rendering.append("-ExecCmds=ShowFlag.AmbientCubemap 0")
             process = subprocess.Popen(
@@ -1085,6 +1091,11 @@ def main():
                 if not find_marker(log, r"\[NetworkMatch\] BattleLoaded From=6 To=7"):
                     raise RuntimeError("Argoth camera fixture did not enter the expected battle")
             observation["camera_captures"] = [path.name for path in captures]
+        if args.legend_hall_check:
+            captures = [report_dir / f"{role}-Dice-Camera-LegendHall.png" for role in ("Host", "Client")]
+            if not all(path.is_file() for path in captures):
+                raise RuntimeError("Missing Hall of Legends captures")
+            observation["legend_hall_captures"] = [path.name for path in captures]
     except (OSError, RuntimeError, StopIteration, subprocess.SubprocessError, ValueError, KeyError) as error:
         failure = str(error) or "Bundled Windows x64 .NET SDK is missing."
         if isinstance(error, BudgetExceeded) and not startup:

@@ -4493,6 +4493,19 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   }
   // The point ledger above remains authoritative. A report never awards
   // points. Existing survivors at the source become the occupation force.
+  // A deed from a carrier kill requires that specific fighter to retain
+  // the item after the authoritative custody and retreat settlement.
+  for (auto& Row : Resolution.CompanyReport) {
+    Row.Site=Row.bWithdrew ? Source->TerritoryID : Target->TerritoryID;
+    Row.Kit &= Row.bWithdrew ? Exited.AttackKit : Target->Relics.Held;
+    Row.bAtSea=Row.bWithdrew && Battle.bOceanLanding;
+    if (!(Row.Kit & Row.VictimKit)) Row.Deeds &= ~SkaldLegend::RelicHunter;
+  }
+  for (auto& Row : Resolution.DefenceReport) {
+    Row.Site=Row.bWithdrew && Refuge ? Refuge->TerritoryID : Target->TerritoryID;
+    Row.Kit &= Row.bWithdrew ? Exited.DefenceKit : Target->Relics.Held;
+    if (!(Row.Kit & Row.VictimKit)) Row.Deeds &= ~SkaldLegend::RelicHunter;
+  }
   if (AttackerPS && AttackerPS->Campaign.Version==1 && !Battle.bRevolt &&
       !Resolution.CompanyReport.IsEmpty()) {
     auto& Book=AttackerPS->Campaign;
@@ -4504,9 +4517,6 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
     int32 BestGain=0;
     int32 Living=0;
     for (auto& Row : Book.LastBattle) {
-      Row.Site=Row.bWithdrew ? Source->TerritoryID : Target->TerritoryID;
-      Row.Kit &= Row.bWithdrew ? Exited.AttackKit : Target->Relics.Held;
-      Row.bAtSea=Row.bWithdrew && Battle.bOceanLanding;
       if (Row.bWithdrew && Battle.IsCapitalAttack && Target->OwningPlayer!=AttackerPS)
         Row.bStationed=Row.bHold=true;
       if (Row.HP<=0) continue;

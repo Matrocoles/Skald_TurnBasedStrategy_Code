@@ -201,11 +201,19 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     TSet<int32> ActiveMarkers;
     for (const auto& L:Seat.Legends) {
       const FString Name=L.WarriorName.TrimStartAndEnd().ToLower();
-      if (!L.Identity.IsValid() || LegendIds.Contains(L.Identity) || Name.IsEmpty() ||
+      if (!L.Identity.IsValid() || LegendIds.Contains(L.Identity) || Name.IsEmpty() || Name.Len()>32 ||
           LegendNames.Contains(Name) || L.Marker<1 || L.Marker>SkaldLegend::Limit ||
           L.Faction==ESkaldFaction::None || L.Profile.IsNone() || L.Cost<=0 ||
           L.Survived<1 || L.Survived==MAX_int32 || L.Slain<0 || L.Slain==MAX_int32 ||
           !L.LastEngagement.IsValid() || L.Titles<=0 || L.Titles>255) return false;
+      TSet<FGuid> Engagements;
+      for (const auto& Entry : L.History) {
+        if (!Entry.Battle.IsValid() || Engagements.Contains(Entry.Battle) ||
+            Entry.Site<0 || Entry.PersonalKills<0 || Entry.Deeds<0 || Entry.Deeds>255 ||
+            (Entry.Deeds & ~L.Titles) || (!Entry.bSurvived && Entry.Deeds)) return false;
+        Engagements.Add(Entry.Battle);
+      }
+      if (!L.History.IsEmpty() && L.History.Last().Battle!=L.LastEngagement) return false;
       LegendIds.Add(L.Identity);
       LegendNames.Add(Name);
       if (L.bArchived) continue;
