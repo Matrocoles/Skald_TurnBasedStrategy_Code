@@ -1976,11 +1976,21 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
           Record.Maximum=Record.HP=Def.Stats.Health;
           Record.Cost=Def.Stats.ArmyCost;
         }
+        SkaldLegend::Begin(Record);
         Record.bHurt=false;
         Record.bWithdrew=false;
         Record.FirstRoll=Record.Replacement=0;
         Pawn->Stats.Health=Record.HP;
         Pawn->CampaignIndex=BattleManager->CompanyReport.Add(Record);
+      }
+      if (!bAsAttacker && !GI->PendingBattle.bNeutralDefence) {
+        FSkaldWarrior Record;
+        Record.Identity=FGuid::NewGuid();
+        Record.Profile=Def.Id;
+        Record.Maximum=Record.HP=Def.Stats.Health;
+        Record.Cost=Def.Stats.ArmyCost;
+        Record.bGuard=GuardIndices.Contains(RosterIndex);
+        Pawn->DefenceIndex=BattleManager->DefenceReport.Add(Record);
       }
       Pawn->InitializeMaxHealth(Def.Stats.Health);
       Pawn->bCampaignDamage=false;

@@ -1517,6 +1517,12 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
   }
   Line(FString::Printf(TEXT("%s   /   %s   /   Cost %d"),*FName::NameToDisplayString(Row.Profile.ToString(),false),
       *Row.Identity.ToString().Left(5),Row.Cost),17,Ivory);
+  if (bCompanyReport && Row.Deeds) {
+    TArray<FString> Titles;
+    for (int32 I=0; I<8; ++I)
+      if (Row.Deeds & (1<<I)) Titles.Add(UTF8_TO_TCHAR(SkaldLegend::Names[I]));
+    Line(FString::Join(Titles,TEXT("   /   ")),15,Gold);
+  }
   const int32 Die=Row.Replacement ? Row.Replacement : Row.FirstRoll;
   const int32 End=bCompanyReport && !Book.bPhysicians ? SkaldMarch::Recover(Row.HP,Row.Maximum,Die) : Row.HP;
   CompanyFrom=float(Row.HP)/FMath::Max(1,Row.Maximum);

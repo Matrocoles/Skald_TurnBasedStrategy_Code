@@ -416,6 +416,9 @@ public:
 
     // Populated on the server at spawn, finalized once before battle end.
     TArray<FSkaldWarrior> CompanyReport;
+    TArray<FSkaldWarrior> DefenceReport;
+    void RecordPersonalKill(AFighterPawn* Killer, AFighterPawn* Victim, SkaldLegend::Cause Source);
+    TSet<TWeakObjectPtr<AFighterPawn>> CreditedVictims;
     FSkaldWithdrawals Withdrawals;
     bool TryWithdraw(AFighterPawn* Fighter);
 

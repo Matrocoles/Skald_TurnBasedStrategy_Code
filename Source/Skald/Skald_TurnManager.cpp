@@ -4645,6 +4645,26 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   for (auto It = World->GetPlayerControllerIterator(); It; ++It) {
     auto *PC = Cast<ASkaldPlayerController>(It->Get());
     if (PC && (PC->GetLocalPlayer() || PC->GetNetConnection())) {
+      const auto* LocalSeat=PC->GetPlayerState<ASkaldPlayerState>();
+      const auto* DeedRows=LocalSeat && LocalSeat==AttackerPS && !Battle.bRevolt ? &Resolution.CompanyReport :
+          LocalSeat && LocalSeat==DefenderPS && !Battle.bNeutralDefence ? &Resolution.DefenceReport : nullptr;
+      Report.Settlement=Settlement;
+      if (DeedRows) {
+        int32 Qualifiers=0;
+        int32 DeedMask=0;
+        for (const auto& Entry : *DeedRows) if (Entry.Deeds) {
+          ++Qualifiers;
+          DeedMask |= Entry.Deeds;
+        }
+        if (Qualifiers) {
+          TArray<FString> Distinctions;
+          for (int32 I=0; I<8; ++I)
+            if (DeedMask & (1<<I)) Distinctions.Add(UTF8_TO_TCHAR(SkaldLegend::Names[I]));
+          Report.Settlement+=FString::Printf(TEXT("\nDeeds   /   %d %s   /   %s"),
+              Qualifiers,Qualifiers==1 ? TEXT("survivor") : TEXT("survivors"),
+              *FString::Join(Distinctions,TEXT(", ")));
+        }
+      }
       PC->ClientPresentBattleReport(Report, bDraw ? INDEX_NONE : WinningPlayerID,
           AttackerCasualties, DefenderCasualties, ResolvedTargetArmy, bCaptured);
     }
@@ -4823,6 +4843,7 @@ bool ATurnManager::CapturePendingBattleResolution(
   FGridBattleResolution Resolution;
   Resolution.bValid = true;
   Resolution.CompanyReport = GameInstance->GridBattleManager->CompanyReport;
+  Resolution.DefenceReport = GameInstance->GridBattleManager->DefenceReport;
   Resolution.Withdrawals = GameInstance->GridBattleManager->Withdrawals;
   Resolution.AttackerSurvivorArmyCost =
       GameInstance->GridBattleManager->GetAttackerSurvivorCost();

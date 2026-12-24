@@ -182,6 +182,8 @@ void UGridBattleManager::SetRandomSeed(int32 Seed)
 
 void UGridBattleManager::InitBattle(const TArray<FFighter>& Attackers, const TArray<FFighter>& Defenders)
 {
+    CreditedVictims.Reset();
+    DefenceReport.Reset();
     AttackerTeam = Attackers;
     DefenderTeam = Defenders;
     CurrentRound = 0;
@@ -364,6 +366,27 @@ void UGridBattleManager::RegisterFighter(AFighterPawn* Fighter, bool bAsAttacker
     }
 }
 
+void UGridBattleManager::RecordPersonalKill(AFighterPawn* Killer, AFighterPawn* Victim, SkaldLegend::Cause Source)
+{
+    if (bBattleConcluded || !IsValid(Killer) || !IsValid(Victim) || !Killer->HasAuthority() ||
+        Victim->IsAlive() || Killer->bIsAttacker==Victim->bIsAttacker ||
+        !InitiativeOrder.Contains(Killer) || !InitiativeOrder.Contains(Victim) ||
+        !SkaldLegend::Personal(Source)) return;
+    const TWeakObjectPtr<AFighterPawn> Key(Victim);
+    if (CreditedVictims.Contains(Key)) return;
+    auto& Rows=Killer->bIsAttacker ? CompanyReport : DefenceReport;
+    const int32 Index=Killer->bIsAttacker ? Killer->CampaignIndex : Killer->DefenceIndex;
+    if (!Rows.IsValidIndex(Index)) return;
+    const auto& Victims=Victim->bIsAttacker ? CompanyReport : DefenceReport;
+    const int32 EnemyIndex=Victim->bIsAttacker ? Victim->CampaignIndex : Victim->DefenceIndex;
+    const bool Named=Victims.IsValidIndex(EnemyIndex) && Victims[EnemyIndex].Marker>0;
+    const FName Profile=Victim->GetFighterId();
+    const bool Beast=Profile==TEXT("KIN-09") || Profile==TEXT("IRN-09") ||
+        Profile==TEXT("RUN-09") || Profile==TEXT("OME-09") || Victim->ActorHasTag(TEXT("Beast"));
+    CreditedVictims.Add(Key);
+    SkaldLegend::Credit(Rows[Index],Source,true,Beast,Named,Victim->CarriedKit);
+}
+
 bool UGridBattleManager::TryWithdraw(AFighterPawn* Fighter)
 {
     if (bBattleConcluded || bAwaitingInitiativeRoll || bRoundPresentationPending ||
@@ -395,6 +418,12 @@ bool UGridBattleManager::TryWithdraw(AFighterPawn* Fighter)
         Row.Kit = Fighter->CarriedKit;
         Withdrawals.AttackKit |= Row.Kit;
     } else {
+        if (DefenceReport.IsValidIndex(Fighter->DefenceIndex)) {
+            auto& Exit=DefenceReport[Fighter->DefenceIndex];
+            Exit.bWithdrew=true;
+            Exit.HP=Fighter->Stats.Health;
+            Exit.Kit=Fighter->CarriedKit;
+        }
         Withdrawals.DefenceKit |= Fighter->CarriedKit;
         if (auto* PublicState=GetWorld()->GetGameState<ASkaldGameState>()) {
             PublicState->RetreatPointsUsed=Used;
@@ -1989,6 +2018,7 @@ void UGridBattleManager::EndBattle()
     DefenderSurvivorUnitCount = 0;
     AttackerSurvivorArmyCost = 0;
     DefenderSurvivorArmyCost = 0;
+    for (auto& Row : DefenceReport) if (!Row.bWithdrew) { Row.HP=0; Row.Kit=0; }
     int32 GuardSurvivors = 0;
     TArray<int32> EntryHealth;
     for (auto& Row : CompanyReport) {
@@ -2015,6 +2045,11 @@ void UGridBattleManager::EndBattle()
             }
             else
             {
+                if (DefenceReport.IsValidIndex(Fighter->DefenceIndex)) {
+                    auto& Survivor=DefenceReport[Fighter->DefenceIndex];
+                    Survivor.HP=Fighter->Stats.Health;
+                    Survivor.Kit=Fighter->CarriedKit;
+                }
                 ++DefenderSurvivorUnitCount;
                 DefenderSurvivorArmyCost += Fighter->Stats.ArmyCost;
                 if (Fighter->bCapitalGarrison) GuardSurvivors += Fighter->Stats.ArmyCost;
@@ -2025,6 +2060,15 @@ void UGridBattleManager::EndBattle()
     if (const auto* Campaign = GetWorld() ? GetWorld()->GetGameInstance<USkaldGameInstance>() : nullptr)
     {
         const auto& Uprising = Campaign->PendingBattle;
+        const bool Siege=Uprising.IsCapitalAttack && !Uprising.bRevolt;
+        for (auto& Row : CompanyReport)
+            Row.Deeds=SkaldLegend::Earned(Row,!Uprising.bRevolt,true,
+                AttackerSurvivorUnitCount>0 && DefenderSurvivorUnitCount==0,Siege,
+                AttackerInitialArmyCost,DefenderInitialArmyCost);
+        for (auto& Row : DefenceReport)
+            Row.Deeds=SkaldLegend::Earned(Row,!Uprising.bNeutralDefence,true,
+                DefenderSurvivorUnitCount>0 && AttackerSurvivorUnitCount==0,Siege,
+                DefenderInitialArmyCost,AttackerInitialArmyCost);
         if (Uprising.bRevolt && Uprising.RevoltGarrison > 0)
         {
             // The overview derives the refilled garrison from the combined survivors.

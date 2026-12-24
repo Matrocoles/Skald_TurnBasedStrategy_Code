@@ -6,6 +6,7 @@
 #include "CampaignEngineering.h"
 #include "CampaignFate.h"
 #include "CampaignWarband.h"
+#include "CampaignLegends.h"
 #include "SkaldTypes.generated.h"
 
 class UTexture2D;
@@ -152,6 +153,67 @@ struct SKALD_API FSkaldWarrior
     int32 FirstRoll = 0;
     UPROPERTY(SaveGame)
     int32 Replacement = 0;
+    // Server-side evidence for one engagement. HP is captured before recovery.
+    UPROPERTY(SaveGame)
+    int32 PersonalKills = 0;
+    UPROPERTY(SaveGame)
+    int32 ReactionKills = 0;
+    UPROPERTY(SaveGame)
+    int32 VictimKit = 0;
+    UPROPERTY(SaveGame)
+    int32 Deeds = 0;
+    UPROPERTY(SaveGame)
+    bool bSlewBeast = false;
+    UPROPERTY(SaveGame)
+    bool bSlewLegend = false;
+    UPROPERTY(SaveGame)
+    bool bGuard = false;
+    UPROPERTY(SaveGame)
+    int32 Marker = 0;
+};
+
+USTRUCT()
+struct SKALD_API FSkaldLegendChoice
+{
+    GENERATED_BODY()
+    UPROPERTY()
+    FGuid Identity;
+    UPROPERTY()
+    FString WarriorName;
+};
+
+USTRUCT()
+struct SKALD_API FSkaldLegendRecord
+{
+    GENERATED_BODY()
+    UPROPERTY(SaveGame)
+    FGuid Identity;
+    UPROPERTY(SaveGame)
+    FString WarriorName;
+    UPROPERTY(SaveGame)
+    ESkaldFaction Faction = ESkaldFaction::None;
+    UPROPERTY(SaveGame)
+    FName Profile;
+    UPROPERTY(SaveGame)
+    int32 Marker = 0;
+    UPROPERTY(SaveGame)
+    int32 Cost = 0;
+    UPROPERTY(SaveGame)
+    int32 Site = 0;
+    UPROPERTY(SaveGame)
+    bool bGuard = false;
+    UPROPERTY(SaveGame)
+    bool bAtSea = false;
+    UPROPERTY(SaveGame)
+    bool bArchived = false;
+    UPROPERTY(SaveGame)
+    int32 Titles = 0;
+    UPROPERTY(SaveGame)
+    int32 Survived = 0;
+    UPROPERTY(SaveGame)
+    int32 Slain = 0;
+    UPROPERTY(SaveGame)
+    FGuid LastEngagement;
 };
 
 USTRUCT()
@@ -501,6 +563,8 @@ struct SKALD_API FGridBattleResolution
     FSkaldWithdrawals Withdrawals;
     UPROPERTY()
     TArray<FSkaldWarrior> CompanyReport;
+    UPROPERTY()
+    TArray<FSkaldWarrior> DefenceReport;
 
     /** Surviving attacker army cost that should garrison the captured territory. */
     UPROPERTY(BlueprintReadWrite, EditAnywhere)
@@ -630,10 +694,66 @@ struct SKALD_API FSkaldCampaignSeat
     TArray<FSkaldWarrior> Warband;
     UPROPERTY(SaveGame)
     TArray<FSkaldWarrior> LastBattle;
+    // Separate from the turn-limited roster. Records never grant additional troops.
+    UPROPERTY(SaveGame)
+    TArray<FSkaldLegendRecord> Legends;
     UPROPERTY(SaveGame)
     FGuid RecoveryId;
     UPROPERTY(SaveGame)
     bool bPhysicians = false;
+
+    // A server opens this window from settled rows only. Never reconstruct from
+    // the last-battle HUD (a declined deed expires with the engagement).
+    UPROPERTY(SaveGame)
+    FGuid DeedWindow;
+    UPROPERTY(SaveGame)
+    TArray<FSkaldWarrior> DeedCandidates;
+
+    bool ResolveDeeds(const FGuid& Session, ESkaldFaction Side,
+                      const TArray<FSkaldLegendChoice>& Choices) {
+        if (!Session.IsValid() || Session!=DeedWindow || Choices.Num()>SkaldLegend::Limit ||
+            DeedCandidates.IsEmpty()) return false;
+        for (const auto& Choice:Choices) {
+            if (!Choice.Identity.IsValid() || Choice.WarriorName.TrimStartAndEnd().IsEmpty() ||
+                Choice.WarriorName.Contains(TEXT("\n")) || Choice.WarriorName.Contains(TEXT("\r"))) return false;
+        }
+        if (!SkaldLegend::Settle(Legends,DeedCandidates,Choices,Session,Side)) return false;
+        for (auto& Row:Warband) {
+            for (const auto& Legend:Legends)
+                if (!Legend.bArchived && Legend.Identity==Row.Identity) Row.Marker=Legend.Marker;
+        }
+        DeedWindow.Invalidate();
+        DeedCandidates.Reset();
+        return true;
+    }
+
+    // These operations only affect markers. The strategic order remains
+    // responsible for route, owner, pool, occupation and point transitions.
+    bool TransferMarkers(int32 From, bool Embarked, int32 Available, int32 Amount,
+                         int32 Mask, int32 Destination, bool Sailing) {
+        if (From<=0 || Destination<=0 ||
+            !SkaldLegend::CanSend(Legends,From,Embarked,Available,Amount,Mask)) return false;
+        for (auto& Legend:Legends) {
+            if (Legend.bArchived || !(Mask & (1<<(Legend.Marker-1)))) continue;
+            Legend.Site=Destination;
+            Legend.bAtSea=Sailing;
+        }
+        return true;
+    }
+
+    bool AssignLegendGuard(const FGuid& Member,int32 Capital,int32& GuardPoints) {
+        const int32 Dedicated=SkaldLegend::Reserved(Legends,Capital,true,false);
+        for (auto& Legend:Legends) {
+            if (Legend.Identity!=Member || Legend.bArchived || Legend.Site!=Capital ||
+                Legend.bGuard || Legend.bAtSea) continue;
+            const int32 Shift=SkaldLegend::Displaced(GuardPoints,Dedicated,Legend.Cost);
+            if (Shift<0) return false;
+            GuardPoints+=Legend.Cost-Shift;
+            Legend.bGuard=true;
+            return true;
+        }
+        return false;
+    }
 
     bool CompleteRecovery(FGuid Choice, int32 Face) {
         if (Choice.IsValid()) {

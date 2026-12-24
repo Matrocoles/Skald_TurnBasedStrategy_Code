@@ -3967,6 +3967,11 @@ void AFighterPawn::FinalizeQueuedAttack() {
     if (USkaldGameInstance *GI =
             Cast<USkaldGameInstance>(GetGameInstance())) {
       if (UGridBattleManager *BattleManager = GI->GridBattleManager) {
+        // Attribute the final authoritative outcome once, after physical dice correction
+        // and before unregistering the casualty or dropping its artifacts.
+        if (Target && !Target->IsAlive() && PendingAttackDiceResult.StartingHealth>0 &&
+            PendingAttackDiceResult.EndingHealth==0 && PendingAttackDiceResult.TotalDamage>0)
+          BattleManager->RecordPersonalKill(this,Target,SkaldLegend::Cause::Attack);
         BattleManager->ReportAttackResolution(this, Target,
                                              PendingAttackDiceResult);
       }

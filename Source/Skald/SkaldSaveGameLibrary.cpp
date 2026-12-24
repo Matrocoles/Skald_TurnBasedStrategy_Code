@@ -185,6 +185,44 @@ bool USkaldSaveGameLibrary::ValidateMatchSnapshot(const USkaldSaveGame& Save, FT
     if (!Seat.Warband.IsEmpty() && !Seat.RecoveryId.IsValid()) return false;
     if (Seat.RecoveryId.IsValid()==Seat.LastBattle.IsEmpty()) return false;
     if (Seat.bPhysicians && (Seat.Fate()!=16 || Phase!=ETurnPhase::Attack)) return false;
+    if (Seat.DeedWindow.IsValid()==Seat.DeedCandidates.IsEmpty()) return false;
+    TSet<FGuid> DecisionIds;
+    for (const auto& Candidate:Seat.DeedCandidates) {
+      if (!Candidate.Identity.IsValid() || DecisionIds.Contains(Candidate.Identity) ||
+          Candidate.Profile.IsNone() || Candidate.Cost<=0 || Candidate.Maximum<=0 ||
+          Candidate.HP<0 || Candidate.HP>Candidate.Maximum || Candidate.Deeds<0 || Candidate.Deeds>255 ||
+          (!Candidate.HP && Candidate.Deeds) || Candidate.PersonalKills<0 ||
+          Candidate.ReactionKills<0 || Candidate.ReactionKills>Candidate.PersonalKills ||
+          Candidate.Marker<0 || Candidate.Marker>SkaldLegend::Limit) return false;
+      DecisionIds.Add(Candidate.Identity);
+    }
+    TSet<FGuid> LegendIds;
+    TSet<FString> LegendNames;
+    TSet<int32> ActiveMarkers;
+    for (const auto& L:Seat.Legends) {
+      const FString Name=L.WarriorName.TrimStartAndEnd().ToLower();
+      if (!L.Identity.IsValid() || LegendIds.Contains(L.Identity) || Name.IsEmpty() ||
+          LegendNames.Contains(Name) || L.Marker<1 || L.Marker>SkaldLegend::Limit ||
+          L.Faction==ESkaldFaction::None || L.Profile.IsNone() || L.Cost<=0 ||
+          L.Survived<1 || L.Survived==MAX_int32 || L.Slain<0 || L.Slain==MAX_int32 ||
+          !L.LastEngagement.IsValid() || L.Titles<=0 || L.Titles>255) return false;
+      LegendIds.Add(L.Identity);
+      LegendNames.Add(Name);
+      if (L.bArchived) continue;
+      if (ActiveMarkers.Contains(L.Marker) || L.Site<=0) return false;
+      ActiveMarkers.Add(L.Marker);
+      if (L.bAtSea) {
+        const int32 Held=SkaldLegend::Reserved(Seat.Legends,L.Site,false,true);
+        if (L.bGuard || L.Site!=Seat.Fleet.To || Held<0 || Held>Seat.Fleet.Points) return false;
+      } else {
+        const auto* Home=Save.Territories.FindByPredicate([&](const FS_Territory& T){return T.TerritoryID==L.Site;});
+        if (!Home || Home->OwnerPlayerID!=Player.PlayerID) return false;
+        const int32 Guard=SkaldLegend::Reserved(Seat.Legends,L.Site,true,false);
+        const int32 Mobile=SkaldLegend::Reserved(Seat.Legends,L.Site,false,false);
+        if (Guard<0 || Guard>(Home->IsCapital ? 10 : 0) || Mobile<0 ||
+            int64(Guard)+Mobile>Home->ArmyUnits) return false;
+      }
+    }
     TSet<FGuid> Members;
     TMap<int32,int64> PaidBySite;
     int32 Carried=0;
