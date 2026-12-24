@@ -491,6 +491,8 @@ def main():
                         help="Use a controlled Argoth attack and capture both opening views.")
     parser.add_argument("--legend-hall-check", action="store_true",
                         help="Open and capture the campaign Hall of Legends on both peers after camera restoration.")
+    parser.add_argument("--four-armies", action="store_true",
+                        help="Use the canonical roster and native miniature bindings on both peers.")
     parser.add_argument("--miniature-preview", action="store_true",
                         help="Display locally imported tabletop archer meshes on the camera fixture pawns.")
     parser.add_argument("--complete", action="store_true",
@@ -690,6 +692,8 @@ def main():
             width, height = (args.capture_tactical or args.capture_council or args.dice_resolution).split("x")
             rendering = (["-dx12", "-RenderOffscreen", "-windowed", f"-ResX={width}", f"-ResY={height}"]
                          if rendered else ["-NullRHI"])
+            if args.four_armies:
+                rendering.append("-SkaldFourArmies")
             if args.capture_council:
                 rendering.append("-ForceRes")
                 rendering.append(f"-SkaldCouncilCapture={report_dir / (role + '-Council')}")
@@ -1099,6 +1103,10 @@ def main():
             observation["camera_captures"] = [path.name for path in captures]
         if args.miniature_preview:
             for log in (host_log, client_log):
+                if args.four_armies:
+                    if not find_marker(log, r"\[NetworkMatch\] Verified [0-9]+ native tabletop bindings"):
+                        raise RuntimeError("Unverified native tabletop models")
+                    continue
                 for asset in ("SM_KIN_03", "SM_IRN_03"):
                     if not find_marker(log, rf"\[NetworkMatch\] TabletopMiniature .*Mesh={asset}"):
                         raise RuntimeError(f"Missing tabletop miniature {asset}")

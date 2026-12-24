@@ -1995,6 +1995,7 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
       Pawn->InitializeMaxHealth(Def.Stats.Health);
       Pawn->bCampaignDamage=false;
       Pawn->FighterId = Def.Id;
+      Pawn->OnRep_FighterId();
       Pawn->FighterPortrait = Def.Portrait;
       Pawn->Faction = Def.Faction;
       Pawn->SetAttackType(Def.AttackType);

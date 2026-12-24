@@ -1,4 +1,5 @@
 #include "FighterDataLibrary.h"
+#include "FourArmies.h"
 
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
@@ -28,6 +29,7 @@ static UDataTable* ResolveFighterDataTable(UObject* WorldContext)
 
 TArray<FFighterDefinition> UFighterDataLibrary::GetFightersForFaction(UObject* WorldContext, ESkaldFaction Faction)
 {
+    if (SkaldArmies::Enabled()) return SkaldArmies::Build(Faction);
     TArray<FFighterDefinition> Out;
     if (UDataTable* DT = ResolveFighterDataTable(WorldContext))
     {

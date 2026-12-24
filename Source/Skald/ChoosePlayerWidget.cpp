@@ -1,4 +1,5 @@
 #include "ChoosePlayerWidget.h"
+#include "FourArmies.h"
 
 #include "Components/Button.h"
 #include "Components/ComboBoxString.h"
@@ -51,11 +52,11 @@ void UChoosePlayerWidget::NativeConstruct()
                 }
 
                 ESkaldFaction Fac = static_cast<ESkaldFaction>(Value);
-                if (Fac == ESkaldFaction::None || Taken.Contains(Fac))
+                if (Fac == ESkaldFaction::None || !SkaldArmies::Allows(Fac) || Taken.Contains(Fac))
                 {
                     continue;
                 }
-                FactionComboBox->AddOption(EnumName);
+                FactionComboBox->AddOption(SkaldArmies::Label(Fac, EnumName));
             }
         }
         FactionComboBox->ClearSelection();
@@ -98,7 +99,7 @@ void UChoosePlayerWidget::OnLockIn()
         const FString Option = FactionComboBox->GetSelectedOption();
         if (UEnum* EnumPtr = StaticEnum<ESkaldFaction>())
         {
-            const int64 Value = EnumPtr->GetValueByNameString(Option);
+            const int64 Value = SkaldArmies::Parse(EnumPtr, Option);
             if (Value != INDEX_NONE)
             {
                 Faction = static_cast<ESkaldFaction>(Value);

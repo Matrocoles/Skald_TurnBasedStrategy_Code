@@ -1,4 +1,5 @@
 #include "UI/SkaldMainHUDWidget.h"
+#include "FourArmies.h"
 #include "UI/FocusedDice.h"
 #include "FateCatalogue.h"
 #include "FighterDataLibrary.h"
@@ -452,7 +453,7 @@ void USkaldMainHUDWidget::RefreshOverviewOrder() {
     Band->SetContent(Lines);
     const FString Name = P->PlayerName + (P->PlayerID == LocalPlayerID ? TEXT("  (You)") : TEXT(""));
     LineFor(WidgetTree, Lines, Name, 16, Ivory, 238);
-    const FString Faction = StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(P->Faction)).ToString();
+    const FString Faction = SkaldArmies::Label(P->Faction, StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(P->Faction)).ToString());
     const FString State = Now ? TEXT("ACTIVE   /   ") : (I == Next && !bAwaitingStrategicInitiative ? TEXT("NEXT   /   ") : TEXT(""));
     LineFor(WidgetTree, Lines, State + Faction, 13, Now ? Gold : FLinearColor(.81f,.76f,.65f), 238);
   }
@@ -1548,7 +1549,7 @@ void USkaldMainHUDWidget::TickCompany(float Seconds) {
     }
     break;
   }
-  Line(FString::Printf(TEXT("%s   /   %s   /   Cost %d"),*FName::NameToDisplayString(Row.Profile.ToString(),false),
+  Line(FString::Printf(TEXT("%s   /   %s   /   Cost %d"),*(SkaldArmies::Enabled() ? SkaldArmies::Name(Row.Profile).ToString() : FName::NameToDisplayString(Row.Profile.ToString(),false)),
       *Row.Identity.ToString().Left(5),Row.Cost),17,Ivory);
   if (bCompanyReport && Row.Deeds) {
     TArray<FString> Titles;
@@ -1652,7 +1653,7 @@ void USkaldMainHUDWidget::DrawLegendHall(const FSkaldCampaignSeat& Book, ASkaldP
     Line(Record.bArchived ? Record.WarriorName+TEXT("  /  Fallen") :
         FString::Printf(TEXT("L%d  /  %s"),Record.Marker,*Record.WarriorName),20,Gold);
     Line(FString::Printf(TEXT("%s  /  Cost %d  /  %s"),
-        *FName::NameToDisplayString(Record.Profile.ToString(),false),Record.Cost,
+        *(SkaldArmies::Enabled() ? SkaldArmies::Name(Record.Profile).ToString() : FName::NameToDisplayString(Record.Profile.ToString(),false)),Record.Cost,
         Record.bAtSea ? TEXT("At sea") : Site ? *Site->TerritoryName : TEXT("Location unavailable")),15,Ivory);
     TArray<FString> Titles;
     for (int32 I=0; I<8; ++I) if (Record.Titles & (1<<I)) Titles.Add(UTF8_TO_TCHAR(SkaldLegend::Names[I]));

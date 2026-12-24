@@ -1,4 +1,5 @@
 #include "GridBattleManager.h"
+#include "FourArmies.h"
 #include "CampaignWithdrawal.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
@@ -507,6 +508,7 @@ TArray<AFighterPawn*> UGridBattleManager::GetInitiativeOrderSnapshot() const
 
 TArray<FFighterDefinition> UGridBattleManager::GetFightersForFaction(ESkaldFaction Faction) const
 {
+    if (SkaldArmies::Enabled()) return SkaldArmies::Build(Faction);
     TArray<FFighterDefinition> Out;
     if (!FighterDefinitions) return Out;
 
@@ -1229,7 +1231,7 @@ void UGridBattleManager::ReportAttackResolution(AFighterPawn* Attacker, AFighter
                 const int32 Id = Seat->GetStablePlayerId();
                 if (Id != Payload.AttackerPlayerID && Id != Payload.DefenderPlayerID) continue;
                 PC->ClientAttackRecap(Game->GetTravelSessionToken(),
-                    IsValid(Defender) ? Defender->GetFighterId().ToString() : FString(), Result);
+                    IsValid(Defender) ? SkaldArmies::Name(Defender->GetFighterId()).ToString() : FString(), Result);
             }
         }
     }

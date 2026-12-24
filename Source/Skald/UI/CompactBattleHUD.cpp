@@ -1,4 +1,5 @@
 #include "UI/BattleHUDWidget.h"
+#include "FourArmies.h"
 #include "ArtifactCatalogue.h"
 #include "TacticalArtifacts.h"
 #include "FateCatalogue.h"
@@ -738,7 +739,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
             FString::Printf(TEXT("%d+   %d%%"), Hit, FMath::RoundToInt((7-Hit)*100.f/6.f));
         if (Visible(EndTurnButton)) Title = FString(TEXT("ENEMY    /    ")) + BadgeText + TEXT("  ") + Value;
         if (Detail.IsEmpty()) Detail = FString::Printf(TEXT("%s    /    %d tiles"),
-            *Source->GetFighterId().ToString(), Distance);
+            *SkaldArmies::Name(Source->GetFighterId()).ToString(), Distance);
       }
       if (Detail.IsEmpty()) {
         if (Unit->IsEngaged()) Detail = TEXT("Engaged in melee");
@@ -772,7 +773,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
   if (!Hint.IsEmpty()) Write(CommandHintText.Get(), Hint);
   UTextBlock *NameSource = bInspectEnemy ? EnemyFighterNameText : FighterNameText;
   Write(CompactName.Get(), !Unit ? FString() : NameSource && !NameSource->GetText().IsEmpty()
-      ? NameSource->GetText().ToString() : Unit->GetFighterId().ToString());
+      ? NameSource->GetText().ToString() : SkaldArmies::Name(Unit->GetFighterId()).ToString());
   UTextBlock *HPSource = bInspectEnemy ? EnemyHealthText : HealthText;
   const FString HP = HPSource ? HPSource->GetText().ToString()
                              : Unit ? FString::FromInt(Unit->Stats.Health) : FString();
@@ -912,7 +913,7 @@ void UBattleHUDWidget::UpdateTargetMarker(AFighterPawn *Target) {
   if (auto *Cell = Cast<UCanvasPanelSlot>(TargetMarker->Slot)) {
     Cell->SetPosition(Screen);
   }
-  const FText Name = FText::FromName(Target->GetFighterId());
+  const FText Name = SkaldArmies::Name(Target->GetFighterId());
   if (!TargetLabel->GetText().EqualTo(Name)) TargetLabel->SetText(Name);
   TargetMarker->SetVisibility(Passive);
 }
@@ -1034,7 +1035,7 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
   KitTitle->SetText(FText::FromString(FString::Printf(TEXT("%s    /    %s"),Item.Title,Status)));
   KitTitle->SetColorAndOpacity(FSlateColor(KitIndex<3 ? FLinearColor(1,.73f,.28f) : FLinearColor(.8f,.9f,1)));
   FString Detail = bKitDropped ? FString(TEXT("Move into contact   /   Pick up for 1 action")) :
-      Holder ? FString::Printf(TEXT("#%d  %s    /    %s"),Holder->BattleSlot,*Holder->GetFighterId().ToString(),
+      Holder ? FString::Printf(TEXT("#%d  %s    /    %s"),Holder->BattleSlot,*SkaldArmies::Name(Holder->GetFighterId()).ToString(),
         State->bSuppressArtifacts ? TEXT("Effects inactive") : Item.Bonus) : FString();
   KitDetail->SetText(FText::FromString(Detail));
   const FString Hint = State->bSuppressArtifacts ? FString(TEXT("The Curse of Kings suppresses combat effects. Carrying and pickup remain available.")) :

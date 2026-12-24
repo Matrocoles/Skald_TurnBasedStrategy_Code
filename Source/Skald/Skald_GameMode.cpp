@@ -1,4 +1,5 @@
 #include "Skald_GameMode.h"
+#include "FourArmies.h"
 #include "CampaignEngineeringText.h"
 #include "Algo/RandomShuffle.h"
 #include "Algo/Sort.h"
@@ -785,7 +786,7 @@ void ASkaldGameMode::PopulateAIPlayers() {
   TArray<ESkaldFaction> ReservedFactions;
   TSet<ESkaldFaction> RemainingReserved;
   for (ESkaldFaction Faction : GI->TakenFactions) {
-    if (Faction == ESkaldFaction::None || UsedFactions.Contains(Faction)) {
+    if (Faction == ESkaldFaction::None || !SkaldArmies::Allows(Faction) || UsedFactions.Contains(Faction)) {
       continue;
     }
 
@@ -807,7 +808,7 @@ void ASkaldGameMode::PopulateAIPlayers() {
       }
       ESkaldFaction Fac =
           static_cast<ESkaldFaction>(Enum->GetValueByIndex(i));
-      if (Fac != ESkaldFaction::None && !UsedFactions.Contains(Fac)) {
+      if (Fac != ESkaldFaction::None && SkaldArmies::Allows(Fac) && !UsedFactions.Contains(Fac)) {
         Available.Add(Fac);
       }
     }

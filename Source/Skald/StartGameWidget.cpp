@@ -1,4 +1,5 @@
 #include "StartGameWidget.h"
+#include "FourArmies.h"
 #include "PresentationRules.h"
 
 #include "Components/Button.h"
@@ -88,8 +89,8 @@ void UStartGameWidget::NativeConstruct() {
           continue;
         }
 
-        if (EnumName != TEXT("None")) {
-          FactionComboBox->AddOption(EnumName);
+        if (EnumName != TEXT("None") && SkaldArmies::Allows(ESkaldFaction(Value))) {
+          FactionComboBox->AddOption(SkaldArmies::Label(ESkaldFaction(Value), EnumName));
         }
       }
     }
@@ -262,7 +263,7 @@ void UStartGameWidget::StartGame(bool bMultiplayer, bool bHost) {
           if (!Option.IsEmpty() && Option != TEXT("None") &&
               Option != FactionPlaceholderOption) {
             if (UEnum *Enum = StaticEnum<ESkaldFaction>()) {
-              const int64 Value = Enum->GetValueByNameString(Option);
+              const int64 Value = SkaldArmies::Parse(Enum, Option);
               if (Value != INDEX_NONE) {
                 GI->Faction = static_cast<ESkaldFaction>(Value);
               }

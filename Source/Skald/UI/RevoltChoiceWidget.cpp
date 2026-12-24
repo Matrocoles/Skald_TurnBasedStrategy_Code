@@ -1,5 +1,6 @@
 #include "UI/RevoltChoiceWidget.h"
 #include "Skald_PlayerController.h"
+#include "FourArmies.h"
 #include "Widgets/SBoxPanel.h"
 #include "Widgets/Input/SButton.h"
 #include "Widgets/Layout/SBox.h"
@@ -50,7 +51,7 @@ TSharedRef<SWidget> URevoltChoiceWidget::RebuildWidget() {
               PC->ServerResolveRevolt(SiteId, SeatTurn, Pick);
             return FReply::Handled();
           })
-          [SNew(STextBlock).Text(StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(Pick)))
+          [SNew(STextBlock).Text(FText::FromString(SkaldArmies::Label(Pick, StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(Pick)).ToString())))
             .Font(FCoreStyle::GetDefaultFontStyle("Bold",16)).ColorAndOpacity(Ivory)]];
     }
   }

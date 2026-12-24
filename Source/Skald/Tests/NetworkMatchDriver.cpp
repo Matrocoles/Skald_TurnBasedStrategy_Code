@@ -1,4 +1,5 @@
 #include "CoreMinimal.h"
+#include "FourArmies.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
@@ -583,7 +584,7 @@ struct FNetworkMatchDriver
             if (!bConfiguredLobby && Factions && Name) {
                 Name->SetText(FText::FromString(bHost ? TEXT("Loopback Host") : TEXT("Loopback Client")));
                 Name->OnTextCommitted.Broadcast(Name->GetText(), ETextCommit::OnEnter);
-                Factions->SetSelectedOption(StaticEnum<ESkaldFaction>()->GetNameStringByValue(int64(Faction)));
+                Factions->SetSelectedOption(SkaldArmies::Label(Faction, StaticEnum<ESkaldFaction>()->GetNameStringByValue(int64(Faction))));
                 bConfiguredLobby = true;
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] LobbyJoined PlayerId=%d"), Player->GetPlayerId());
                 return;
@@ -724,6 +725,21 @@ struct FNetworkMatchDriver
                 break;
             }
             return;
+        }
+        if (bMiniaturePreview && !bMiniaturePreviewReady && SkaldArmies::Enabled())
+        {
+            int32 Seen = 0;
+            for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+            {
+                if (!It->IsAlive()) continue;
+                const FString Asset = SkaldArmies::MeshPath(It->GetFighterId());
+                if (Asset.IsEmpty() || !It->DisplayMesh || !It->DisplayMesh->GetStaticMesh() ||
+                    It->DisplayMesh->GetStaticMesh()->GetPathName() != Asset) return;
+                ++Seen;
+            }
+            if (Seen < 2) return;
+            bMiniaturePreviewReady = true;
+            UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Verified %d native tabletop bindings"), Seen);
         }
         if (bMiniaturePreview && !bMiniaturePreviewReady)
         {
@@ -1679,7 +1695,7 @@ struct FNetworkMatchDriver
                     Menu->SingleplayerButton->OnClicked.Broadcast(); ++RestartMenuStep; return;
                 }
                 if (RestartMenuStep == 2 && Menu->DisplayNameBox && Menu->FactionComboBox && Menu->AICountSpinBox && Menu->LockInButton) {
-                    const FString Faction = StaticEnum<ESkaldFaction>()->GetNameStringByValue(int64(ESkaldFaction::Human));
+                    const FString Faction = SkaldArmies::Label(ESkaldFaction::Human, StaticEnum<ESkaldFaction>()->GetNameStringByValue(int64(ESkaldFaction::Human)));
                     Menu->DisplayNameBox->SetText(FText::FromString(TEXT("Atlas Restart Test")));
                     Menu->FactionComboBox->SetSelectedOption(Faction);
                     Menu->AICountSpinBox->SetValue(1.f);

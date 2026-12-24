@@ -319,8 +319,11 @@ public:
   FFighterStats Stats;
 
   /** Identifier of the fighter definition used to spawn this pawn. */
-  UPROPERTY(BlueprintReadOnly, Replicated, Category = "Fighter")
+  UPROPERTY(BlueprintReadOnly, ReplicatedUsing = OnRep_FighterId, Category = "Fighter")
   FName FighterId;
+
+  UFUNCTION()
+  void OnRep_FighterId();
 
   /** Faction owning this fighter instance. */
   UPROPERTY(BlueprintReadWrite, EditAnywhere, ReplicatedUsing = OnRep_Faction,

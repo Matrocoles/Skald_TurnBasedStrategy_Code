@@ -1,4 +1,5 @@
 #include "LobbyGameMode.h"
+#include "FourArmies.h"
 
 #include "Algo/RandomShuffle.h"
 #include "LobbyGameState.h"
@@ -65,7 +66,7 @@ TArray<ESkaldFaction> BuildFactionPool()
             }
 
             const ESkaldFaction Faction = static_cast<ESkaldFaction>(Value);
-            if (Faction != ESkaldFaction::None)
+            if (Faction != ESkaldFaction::None && SkaldArmies::Allows(Faction))
             {
                 Result.Add(Faction);
             }
@@ -349,7 +350,7 @@ bool ALobbyGameMode::LockInPlayer(int32 PlayerId)
 
 bool ALobbyGameMode::SetPlayerFaction(int32 PlayerId, ESkaldFaction Faction)
 {
-    if (Faction == ESkaldFaction::None)
+    if (Faction == ESkaldFaction::None || !SkaldArmies::Allows(Faction))
     {
         return false;
     }

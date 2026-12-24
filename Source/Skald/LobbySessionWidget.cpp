@@ -1,4 +1,5 @@
 #include "LobbySessionWidget.h"
+#include "FourArmies.h"
 #include "Components/ScaleBox.h"
 #include "Components/ScaleBoxSlot.h"
 #include "Components/SizeBox.h"
@@ -526,7 +527,7 @@ void ULobbySessionWidget::RebuildFactionOptions(UComboBoxString* Combo) const
                 continue;
             }
 
-            Combo->AddOption(Name);
+            if (SkaldArmies::Allows(ESkaldFaction(Value))) Combo->AddOption(SkaldArmies::Label(ESkaldFaction(Value), Name));
         }
     }
 
@@ -594,7 +595,7 @@ void ULobbySessionWidget::RefreshSlot(int32 SlotIndex, const FLobbyPlayerSlot& S
     PublicFactions[SlotIndex]->SetVisibility(Editing?ESlateVisibility::Collapsed:ESlateVisibility::Visible);
     PublicFactions[SlotIndex]->SetText(SlotData.Faction==ESkaldFaction::None ?
         FText::FromString(Open?TEXT("Awaiting connection"):TEXT("Choosing faction")) :
-        StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(SlotData.Faction)));
+        FText::FromString(SkaldArmies::Label(SlotData.Faction, StaticEnum<ESkaldFaction>()->GetDisplayNameTextByValue(int64(SlotData.Faction)).ToString())));
     Widgets.NameEdit->SetVisibility(Editing?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
     Widgets.FactionCombo->SetVisibility(Editing?ESlateVisibility::Visible:ESlateVisibility::Collapsed);
 
@@ -613,7 +614,7 @@ void ULobbySessionWidget::RefreshSlot(int32 SlotIndex, const FLobbyPlayerSlot& S
             if (UEnum* Enum = StaticEnum<ESkaldFaction>())
             {
                 const FString Name = Enum->GetNameStringByValue(static_cast<int64>(SlotData.Faction));
-                Widgets.FactionCombo->SetSelectedOption(Name);
+                Widgets.FactionCombo->SetSelectedOption(SkaldArmies::Label(SlotData.Faction, Name));
             }
         }
         else
@@ -794,7 +795,7 @@ void ULobbySessionWidget::HandleFactionSelected(int32 SlotIndex, const FString& 
 
     if (UEnum* Enum = StaticEnum<ESkaldFaction>())
     {
-        const int64 Value = Enum->GetValueByNameString(SelectedItem);
+        const int64 Value = SkaldArmies::Parse(Enum, SelectedItem);
         if (Value != INDEX_NONE)
         {
             CachedController->RequestFactionSelection(static_cast<ESkaldFaction>(Value));

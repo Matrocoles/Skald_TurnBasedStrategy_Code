@@ -1,4 +1,6 @@
 #include "FighterPawn.h"
+#include "FourArmies.h"
+#include "Engine/StaticMesh.h"
 #include "CampaignWithdrawal.h"
 #include "TacticalArtifacts.h"
 #include "Skald_GameState.h"
@@ -352,8 +354,30 @@ void AFighterPawn::OnConstruction(const FTransform &Transform) {
   RefreshMovementAudioComponent();
 }
 
+void AFighterPawn::OnRep_FighterId() {
+  if (!SkaldArmies::Enabled() || FighterId.IsNone() || !DisplayMesh ||
+      GetNetMode() == NM_DedicatedServer) return;
+  const FString Asset = SkaldArmies::MeshPath(FighterId);
+  if (Asset.IsEmpty()) return;
+  if (DisplayMesh->GetStaticMesh() && DisplayMesh->GetStaticMesh()->GetPathName() == Asset) return;
+  UStaticMesh* Model = LoadObject<UStaticMesh>(nullptr, *Asset);
+  if (!Model) {
+    UE_LOG(LogTemp, Error, TEXT("Four Armies missing %s for %s"), *Asset, *FighterId.ToString());
+    Model = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone.Cone"));
+  }
+  if (!Model) return;
+  CachedDisplayMeshMIDs.Reset();
+  DisplayMesh->EmptyOverrideMaterials();
+  DisplayMesh->SetStaticMesh(Model);
+  DisplayMesh->SetCanEverAffectNavigation(false);
+  DisplayMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+  UpdateMeshOffset();
+  InitializeDisplayMeshMaterials();
+}
+
 void AFighterPawn::BeginPlay() {
   Super::BeginPlay();
+  OnRep_FighterId();
 
   RefreshAbilityLoadout();
 
@@ -2594,7 +2618,7 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
   auto* Game = GetGameInstance<USkaldGameInstance>();
   if (!Game || !Checks) return false;
   const FString Key = FighterId.ToString();
-  const bool Agile = Faction == ESkaldFaction::Elf && !Key.EndsWith(TEXT("Ent"),ESearchCase::IgnoreCase);
+  const bool Agile = Faction == ESkaldFaction::Elf && Key != TEXT("OME-09") && !Key.EndsWith(TEXT("Ent"),ESearchCase::IgnoreCase);
   bool UsedBoots = false;
   const bool Passed = SkaldKit::CheckExit(Checks,Agile ? 3 : 4,!!(ReadyKit() & SkaldKit::Boots),
       UsedBoots,[Game]() { return Game->CombatRandomStream.RandRange(1,6); });
@@ -4182,7 +4206,19 @@ void AFighterPawn::ApplyHitFlash(float NormalisedValue) {
 void AFighterPawn::UpdateMeshOffset() {
   if (DisplayMesh && CollisionComponent) {
     const float HalfHeight = CollisionComponent->GetUnscaledCapsuleHalfHeight();
-    DisplayMesh->SetRelativeLocation(FVector(0.f, 0.f, -HalfHeight));
+    float Offset = -HalfHeight;
+    if (SkaldArmies::Enabled() && DisplayMesh->GetStaticMesh() && !SkaldArmies::MeshPath(FighterId).IsEmpty()) {
+      Offset -= DisplayMesh->GetStaticMesh()->GetBoundingBox().Min.Z * DisplayMesh->GetRelativeScale3D().Z;
+      // Correct small ground differences without moving the authoritative capsule.
+      if (GetWorld() && GetWorld()->IsGameWorld()) {
+        FVector Point = GetActorLocation();
+        ConformPathPointToGround(Point);
+        const double Delta = Point.Z - GetActorLocation().Z;
+        if (FMath::Abs(Delta) <= HalfHeight * 0.25f)
+          Offset += GetActorTransform().InverseTransformVector(FVector(0, 0, Delta)).Z;
+      }
+    }
+    DisplayMesh->SetRelativeLocation(FVector(0.f, 0.f, Offset));
   }
 }
 

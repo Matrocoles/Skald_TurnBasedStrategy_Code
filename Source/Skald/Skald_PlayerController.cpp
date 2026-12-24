@@ -1,4 +1,5 @@
 #include "Skald_PlayerController.h"
+#include "FourArmies.h"
 #include "PresentationRules.h"
 #include "CampaignWarband.h"
 #include "Maritime.h"
@@ -2744,6 +2745,7 @@ void ASkaldPlayerController::PlayerTick(float DeltaTime) {
 
 void ASkaldPlayerController::ServerInitPlayerState_Implementation(
     const FString &Name, ESkaldFaction Faction, int32 NumAIPlayers) {
+  if (Faction != ESkaldFaction::None && !SkaldArmies::Allows(Faction)) return;
   UE_LOG(LogSkald, Log,
          TEXT("ServerInitPlayerState_Implementation: Name=%s Faction=%d AI=%d"),
          *Name, static_cast<int32>(Faction), NumAIPlayers);
@@ -7479,7 +7481,7 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     const auto Offence = Source->KitDisplayStats();
     const auto Guard = Enemy->KitDisplayStats(Source->GetAttackType()==EFighterAttackType::Melee);
     return FString::Printf(TEXT("STR %d    vs    %s    DEF %d      Hit on %d+"),
-        Offence.Strength, *Enemy->GetFighterId().ToString(), Guard.Defence,
+        Offence.Strength, *SkaldArmies::Name(Enemy->GetFighterId()).ToString(), Guard.Defence,
         AFighterPawn::HitTarget(Offence, Guard, Source->GetCriticalHitThreshold()));
   }
 
@@ -9084,7 +9086,7 @@ void ASkaldPlayerController::UpdateBattleHUDSelection() {
   BattleHudWidget->BindToFighter(SelectedFighter);
   if (SelectedFighter) {
     BattleHudWidget->SetSelectedFighterName(
-        FText::FromName(SelectedFighter->GetFighterId()));
+        SkaldArmies::Name(SelectedFighter->GetFighterId()));
   } else {
     BattleHudWidget->SetSelectedFighterName(FText::GetEmpty());
   }

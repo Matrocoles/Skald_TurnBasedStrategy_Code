@@ -1,4 +1,5 @@
 #include "UI/BattleHUDWidget.h"
+#include "FourArmies.h"
 #include "UI/AttackFeedback.h"
 #include "SkaldLogging.h"
 #include "Skald_PlayerController.h"
@@ -1318,7 +1319,7 @@ void UBattleHUDWidget::UpdateEnemyStatPanel(AFighterPawn *Fighter) {
 
   if (EnemyFighterNameText) {
     EnemyFighterNameText->SetText(
-        FText::FromName(ResolvedFighter->GetFighterId()));
+        SkaldArmies::Name(ResolvedFighter->GetFighterId()));
     EnemyFighterNameText->SetVisibility(ESlateVisibility::HitTestInvisible);
   }
 
@@ -1435,7 +1436,7 @@ void UBattleHUDWidget::ApplyPrimaryFighterDisplay(AFighterPawn *Fighter) {
   }
 
   if (FighterNameText) {
-    FighterNameText->SetText(FText::FromName(Fighter->GetFighterId()));
+    FighterNameText->SetText(SkaldArmies::Name(Fighter->GetFighterId()));
   }
 
   if (FighterImage) {
@@ -2576,7 +2577,7 @@ void UBattleHUDWidget::ProcessNextDiceResolution() {
   if (DiceBoardImage) DiceBoardImage->SetVisibility(ESlateVisibility::Collapsed);
   if (DiceResolutionPanel) DiceResolutionPanel->SetVisibility(ESlateVisibility::Collapsed);
   const auto *Target = ActiveDiceResolution.Defender.Get();
-  PresentAttackRecap(ActiveDiceResolution.Result, Target ? Target->GetFighterId().ToString() : FString());
+  PresentAttackRecap(ActiveDiceResolution.Result, Target ? SkaldArmies::Name(Target->GetFighterId()).ToString() : FString());
   FeedbackIndex = 0;
   AdvanceAttackFeedback();
 }

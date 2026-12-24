@@ -1,4 +1,5 @@
 #include "UI/FighterSelectionWidget.h"
+#include "FourArmies.h"
 #include "CampaignRevolt.h"
 #include "Engine/World.h"
 #include "Skald_GameState.h"
@@ -59,7 +60,7 @@ void UFighterEntryWidget::Init(const FFighterDefinition &InFighter,
   Fighter = InFighter;
   Owner = InOwner;
   if (NameText) {
-    NameText->SetText(FText::FromName(Fighter.Id));
+    NameText->SetText(SkaldArmies::Name(Fighter.Id));
   }
   if (StrengthText) {
     StrengthText->SetText(FText::AsNumber(Fighter.Stats.Strength));
