@@ -248,6 +248,7 @@ public:
 
   UFUNCTION(BlueprintPure, Category="Skald|Tactical")
   FSkaldMovePreview PreviewMove(FIntPoint TargetCell) const;
+  FSkaldMovePreview MeasureMove(FIntPoint TargetCell,bool* UsedPendant) const;
   void PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverride,
                             bool bActionAlreadyPaid);
 
@@ -1076,6 +1077,8 @@ private:
 
   /** True when the pending attack stat snapshots contain valid data. */
   bool bHasPendingAttackSnapshot = false;
+  int32 PendingFriendlyFireFace = 0;
+  int32 PendingCoverFace = 0;
 
   /** Cached pointer to the dice subsystem for attack rolls. */
   TWeakObjectPtr<USkaldDiceManager> CachedDiceManager;

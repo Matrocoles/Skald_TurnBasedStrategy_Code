@@ -7469,6 +7469,37 @@ AFighterPawn *ASkaldPlayerController::PickEnemy(UGridOverlayComponent *Grid,
 
 FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
   if (!IsLocalController() || IsBattlePointerBlocked() || (DiceView && DiceView->IsVisible())) return {};
+  if (SkaldWar::Enabled() && bOverBoard && CurrentCommandMode==EBattleCommandMode::Move) {
+    AFighterPawn* Source=LockedActiveFighter;
+    auto* Grid=FindGridOverlay();
+    FHitResult Hit;
+    FIntPoint Cell;
+    AFighterPawn* Candidate=nullptr;
+    if (!Grid || !IsValid(Source) || !PickBattleCell(Grid,Hit,Cell,Candidate)) return {};
+    if (Cell==Source->GetCurrentCell()) return TEXT("Choose a destination");
+    const double Now=FPlatformTime::Seconds();
+    if (MeasuredHoverPawn.Get()==Source && MeasuredHoverCell==Cell && Now-MeasuredHoverTime<.15)
+      return MeasuredHoverText;
+    MeasuredHoverPawn=Source;
+    MeasuredHoverCell=Cell;
+    MeasuredHoverTime=Now;
+    bool UsedPendant=false;
+    const auto Move=Source->MeasureMove(Cell,&UsedPendant);
+    if (Move.Block!=ESkaldTacticalBlock::None) {
+      MeasuredHoverText=TEXT("No legal route within movement allowance");
+      return MeasuredHoverText;
+    }
+    double Travel=0,Spent=0;
+    for (int32 I=1;I<Move.Path.Num();++I) {
+      const auto A=Move.Path[I-1],B=Move.Path[I];
+      Travel+=SkaldWar::Step(Source,Grid,A,B,true);
+      Spent+=SkaldWar::Step(Source,Grid,A,B,UsedPendant);
+    }
+    MeasuredHoverText=FString::Printf(TEXT("Move %.2f in    Cost %.2f / %d%s"),Travel/SkaldWar::Precision,
+        Spent/SkaldWar::Precision,Source->FateMovement(),Source->StopsAtContact(Cell) ? TEXT("    Engage") : TEXT(""));
+    if (UsedPendant) MeasuredHoverText+=TEXT("    Pendant");
+    return MeasuredHoverText;
+  }
   if (CurrentCommandMode == EBattleCommandMode::Attack) {
     AFighterPawn *Source = LockedActiveFighter;
     if (!bOverBoard || !IsValid(Source) || !Source->IsAlive() || !IsFriendlyFighter(Source)) return {};
@@ -7612,7 +7643,7 @@ void ASkaldPlayerController::HandleGridClick() {
           const int32 DistanceToStart = FMath::Max(
               FMath::Abs(CandidateAnchor.X - StartCell.X),
               FMath::Abs(CandidateAnchor.Y - StartCell.Y));
-          if (DistanceToStart > MovementRange) {
+          if (!SkaldWar::Enabled() && DistanceToStart > MovementRange) {
             continue;
           }
 

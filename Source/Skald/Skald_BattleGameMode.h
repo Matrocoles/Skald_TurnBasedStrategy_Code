@@ -70,7 +70,7 @@ public:
 private:
   void SetupPendingBattle();
   void AutoCommitAIArmy(ASkaldPlayerState *PlayerState, int32 Budget) const;
-  void SpawnFighterSide(const TArray<FFighterDefinition> &Roster, bool bAsAttacker);
+  void SpawnFighterSide(const TArray<FFighterDefinition> &Roster, bool bAsAttacker, const TArray<FIntPoint>& Plan);
   void TryStartBattle();
 
   bool AreBothParticipantsLocked() const;

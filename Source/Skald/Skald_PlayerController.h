@@ -1452,6 +1452,10 @@ private:
 
   UPROPERTY()
   TObjectPtr<AFighterPawn> LockedActiveFighter;
+  mutable TWeakObjectPtr<AFighterPawn> MeasuredHoverPawn;
+  mutable FIntPoint MeasuredHoverCell=FIntPoint::ZeroValue;
+  mutable double MeasuredHoverTime=-1.;
+  mutable FString MeasuredHoverText;
   void TickBattleOpening(float Seconds);
   void ReleaseOpeningCamera();
   void ResetBattleOpening();

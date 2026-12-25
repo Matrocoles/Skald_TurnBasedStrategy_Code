@@ -134,6 +134,9 @@ public:
 
   /** Query whether a grid cell is dynamically occupied by an actor. */
   bool IsDynamicallyOccupied(const FIntPoint &GridCoord) const;
+  bool HasStaticBlock(const FIntPoint& Cell) const {
+    return IsCellInBounds(Cell) && Cells.IsValidIndex(Index(Cell)) && Cells[Index(Cell)];
+  }
 
   /** Query whether a grid cell is obscured. */
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Grid")

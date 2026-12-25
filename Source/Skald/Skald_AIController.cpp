@@ -1,5 +1,6 @@
 #include "Skald_AIController.h"
 #include "ArtOfWar.h"
+#include "TacticalArtifacts.h"
 #include "Maritime.h"
 #include "CampaignDeployment.h"
 #include "AIController.h"
@@ -2230,7 +2231,8 @@ float ASkaldAIController::EvaluateAttackTargetScoreInternal(
   AFighterPawn *MutableAttacker = const_cast<AFighterPawn *>(Attacker);
   AFighterPawn *MutableTarget = const_cast<AFighterPawn *>(Target);
 
-  FFighterStats EffectiveAttackerStats = SkaldWar::Resolve(Attacker,Target).Apply(Attacker->Stats,Attacker->GetFighterId());
+  const auto Order=SkaldWar::Resolve(Attacker,Target);
+  FFighterStats EffectiveAttackerStats = Order.Apply(Attacker->Stats,Attacker->GetFighterId());
   if (USkaldAbilityComponent *AttackerAbility =
           MutableAttacker->FindComponentByClass<USkaldAbilityComponent>()) {
     AttackerAbility->ModifyOutgoingAttackStats(MutableTarget,
@@ -2283,6 +2285,7 @@ float ASkaldAIController::EvaluateAttackTargetScoreInternal(
     Score += ThreatenedAllies * 20.f;
   }
   Score += FMath::Min(Target->ActionsRemaining, 3) * 4.f;
+  Score *= Order.TargetChance();
 
   if (bIncludeRandom) {
     Score += FMath::FRandRange(0.f, 1.f);
@@ -2923,6 +2926,7 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
   };
 
   const int32 CurrentDistance = ComputeDistanceFromAnchor(StartCell);
+  const SkaldWar::FPlacement Field(Grid,Fighter->GetFighterId(),Fighter);
   const int32 MaxSteps = SkaldWar::Budget(Fighter->FateMovement());
 
   TSet<FIntPoint> IgnoredCells;
@@ -2937,7 +2941,7 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
       if (!Grid->IsCellInBounds(Cell) || Grid->IsObscured(Cell)) {
         return false;
       }
-      if (Grid->IsOccupied(Cell) && !IgnoredCells.Contains(Cell)) {
+      if (Grid->IsOccupied(Cell) && !IgnoredCells.Contains(Cell) && !Field.Friendly(Cell)) {
         return false;
       }
     }
@@ -3031,9 +3035,9 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
     for (const FIntPoint &Dir : Directions) {
       const FIntPoint Next = Cell + Dir;
 
-      if (SkaldWar::Enabled() && !Grid->CanTraverseVertical(Cell,Next)) continue;
+      if (SkaldWar::Enabled() && (!Grid->CanTraverseVertical(Cell,Next) || !Field.Clear(Cell,Next,true))) continue;
       const int32 MovementCost =
-          SkaldWar::Step(Fighter,Grid,Cell,Next,false);
+          SkaldWar::Step(Fighter,Grid,Cell,Next,SkaldWar::Enabled() && !!(Fighter->ReadyKit() & SkaldKit::Pendant));
       const int32 StepCost = DistanceFromStart + MovementCost;
       if (StepCost > MaxSteps) {
         continue;
@@ -3054,6 +3058,7 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
 
       BestPathCosts.Add(Next, StepCost);
       Frontier.Add({Next, StepCost});
+      if (!Field.Clear(Next,Next)) continue;
 
       const int32 CandidateDistance = ComputeDistanceFromAnchor(Next);
       const bool bWithinRange = CandidateDistance <= AttackRange;
@@ -3222,6 +3227,7 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
   };
 
   const int32 CurrentDistance = ComputeDistanceFromAnchor(StartCell);
+  const SkaldWar::FPlacement Field(Grid,Fighter->GetFighterId(),Fighter);
   const int32 MaxSteps = SkaldWar::Budget(Fighter->FateMovement());
 
   TSet<FIntPoint> IgnoredCells;
@@ -3236,7 +3242,7 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
       if (!Grid->IsCellInBounds(Cell) || Grid->IsObscured(Cell)) {
         return false;
       }
-      if (Grid->IsOccupied(Cell) && !IgnoredCells.Contains(Cell)) {
+      if (Grid->IsOccupied(Cell) && !IgnoredCells.Contains(Cell) && !Field.Friendly(Cell)) {
         return false;
       }
     }
@@ -3326,9 +3332,9 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
     for (const FIntPoint &Dir : Directions) {
       const FIntPoint Next = Cell + Dir;
 
-      if (SkaldWar::Enabled() && !Grid->CanTraverseVertical(Cell,Next)) continue;
+      if (SkaldWar::Enabled() && (!Grid->CanTraverseVertical(Cell,Next) || !Field.Clear(Cell,Next,true))) continue;
       const int32 MovementCost =
-          SkaldWar::Step(Fighter,Grid,Cell,Next,false);
+          SkaldWar::Step(Fighter,Grid,Cell,Next,SkaldWar::Enabled() && !!(Fighter->ReadyKit() & SkaldKit::Pendant));
       const int32 StepCost = DistanceFromStart + MovementCost;
       if (StepCost > MaxSteps) {
         continue;
@@ -3349,6 +3355,7 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
 
       BestPathCosts.Add(Next, StepCost);
       Frontier.Add({Next, StepCost});
+      if (!Field.Clear(Next,Next)) continue;
 
       const int32 CandidateDistance = ComputeDistanceFromAnchor(Next);
       const float CandidateScore =

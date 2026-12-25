@@ -1,0 +1,25 @@
+# U02.8.3.1 • The Measured Battlefield
+
+Integration candidate based on U02.8.3 at 2b13c43e68dc4ebe82b8ef6e9ef391e217c5ccd9. Use -SkaldFourArmies -SkaldFourArmiesOptimized -SkaldArtOfWar on both peers. The measured network identifier has changed. Use disposable pilot save slots since the roster save marker alone does not identify this rules revision.
+
+## Rules and scope
+
+Volume I sections 2, 3.1, 5.1.1, 6, 7, 8, 9 and the movement amendments guide this pilot. One tabletop inch remains 101.6 Unreal units.
+
+- Both rosters are planned before battle initialization. Each side starts at its back line and uses successive rows as needed. An infeasible plan leaves the battle unstarted with a diagnostic. Manual terrain adjustment and expansion are still open. Verify that every spawned actor matches its reserved cell and roster identity.
+- Round and oval footprint geometry uses the board transform. The long cavalry axis follows board X. Cosmetic facing has no rules effect. Larger bases shift inward at the edge. Voluntary retreat requires physical edge contact plus existing action, engagement and campaign checks.
+- Ordinary route searches sweep against enemy bases. Allies may be crossed but cannot share the endpoint. Endpoint checks include static blocked cells. The hover reports travel, allowance spent, contact and any required Pendant. Visual interpolation rebuilds its route separately. Terrain sampling, diagonal corner checks and contact stops remain grid based. No free oval pivoting, continuous path contact, stacked floors, full sculpt support, pass-through charge, ladder or flying exceptions are claimed.
+- Attack previews estimate visible area with 16 lanes to a proxy using base width and imported mesh height. Terrain uses obscured cells and sampled elevations. Different-height melee samples a vertical target segment including the closest height. Exact sculpt silhouettes, manual cover adjudication and precise platform edges remain open. Full concealment blocks ordinary declarations. An engaged ally intersecting an otherwise visible ranged lane can redirect a shot.
+- The server chooses a blocker in cell order using D6, D10, D20 or a uniform token index, rerolling unassigned faces. One friendly-fire D6 redirects on 1–3. The declared weapon is retained. One cover D6 against the resulting target fails on 1–3 and consumes the action without hit dice. Both checks use the campaign combat stream and are displayed in the recap. Hit dice retain physical and numeric paths. Preview per-die hit odds are conditional. Whole-pool odds against the intended target include the gates. The projection ignores all qualifying blockers for the intended target when multiple allies intercept. Check this approximation during adjudication review. Ability overrides, split Frenzy pools and reaction ordering remain outside this pass.
+
+## Verification here
+
+GCC C++17 with warnings as errors passed Tests/PrintedCombat.cpp and Tests/MeasuredField.cpp independently. The latter checks 1,936 ordered base pairs at both 100 and 125 cm pitch for existence of a legal contact offset on an empty board, tangency, sweeps, visibility thresholds and 324 check sequences. Address and undefined behavior sanitizer run passed with leak detection disabled because the environment uses tracing. No Unreal or Windows validation here.
+
+## Windows integration checklist
+
+1. Preserve local modifications, assets, configuration, saves and stash. Integrate on a separate branch. Run UHT, both UE 5.5.4 Win64 Development targets, all default and flagged Unreal tests including Skald.FourArmies.MeasuredField, portable suites, Python and Blueprint checks.
+2. Test all four factions in both initiative orders through the lobby. Run normal 1600×900 and reversed 2560×1080 with 35 ms latency, 1% loss and 5 ms jitter. Reject an earlier pilot client. Compare actual anchors, centers and edge legality on both peers. Inspect the opening camera. Check dense armies, cavalry and beasts on every edge. Reject lost or overlapping fighters.
+3. Inspect movement and hover on both pitches, rough ground with and without a Pendant, enemy sweeps, friendly passage, legal and illegal withdrawal, occupied and blocked endpoints, diagonal engagement and unreachable AI targets. Compare highlights, preview and server. Check AI completion and frame time on populated boards.
+4. Exercise open, half and fully concealed targets, uphill and downhill melee, ranged minimums, multiple engaged blockers, redirection and an allied casualty. Verify no friendly Legend credit, correct armour, kit custody, action consumption, recap on both peers and no dice or presentation stall on blocked attacks. Verify both numeric and physical paths. Capture actual coverage and any discrepancies.
+5. Repeat natural revolt, neutral conquest, withdrawal, cold restore and same-process reset. Check packaged tactical rendering when available. Keep the pilot opt-in and live Legend elevation disabled. Document failed attempts and unresolved scenarios. Keep binaries, saves and screenshots local.

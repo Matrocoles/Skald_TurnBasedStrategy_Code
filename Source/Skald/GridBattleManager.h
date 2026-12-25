@@ -79,6 +79,12 @@ struct FDiceRollResult
     TArray<FDiceRollOutcome> DiceOutcomes;
 
     UPROPERTY(BlueprintReadOnly, Category="Skald|Battle|Dice")
+    int32 FriendlyFireFace = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Skald|Battle|Dice")
+    int32 CoverFace = 0;
+
+    UPROPERTY(BlueprintReadOnly, Category="Skald|Battle|Dice")
     int32 TotalDamage = 0;
 
     UPROPERTY(BlueprintReadOnly, Category="Skald|Battle|Dice")

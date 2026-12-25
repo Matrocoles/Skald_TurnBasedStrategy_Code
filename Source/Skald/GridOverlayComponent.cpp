@@ -1702,13 +1702,14 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
     IgnoredCells.Add(Cell);
   }
 
+  const SkaldWar::FPlacement Field(this,Fighter->GetFighterId(),Fighter);
   auto CanOccupyAnchor = [&](const FIntPoint &Anchor) {
     const TArray<FIntPoint> CandidateCells = Fighter->GetOccupiedCells(Anchor);
     for (const FIntPoint &Cell : CandidateCells) {
       if (!IsCellInBounds(Cell) || IsObscured(Cell)) {
         return false;
       }
-      if (IsOccupied(Cell) && !IgnoredCells.Contains(Cell)) {
+      if (IsOccupied(Cell) && !IgnoredCells.Contains(Cell) && !Field.Friendly(Cell)) {
         return false;
       }
     }
@@ -1725,7 +1726,7 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
       continue;
     }
 
-    if (Distance > 0) {
+    if (Distance > 0 && Field.Clear(Cell,Cell)) {
       HighlightFootprint(Cell, MovementColor);
     }
 
@@ -1742,7 +1743,7 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
       if (!CanTraverseVertical(Cell, Next)) {
         continue;
       }
-      if (!CanOccupyAnchor(Next)) {
+      if (!CanOccupyAnchor(Next) || !Field.Clear(Cell,Next,true)) {
         continue;
       }
       if (Dir.X != 0 && Dir.Y != 0) {
@@ -1840,13 +1841,14 @@ void UGridOverlayComponent::HighlightDisengage(AFighterPawn *Fighter,
     IgnoredCells.Add(Cell);
   }
 
+  const SkaldWar::FPlacement Field(this,Fighter->GetFighterId(),Fighter);
   auto CanOccupyAnchor = [&](const FIntPoint &Anchor) {
     const TArray<FIntPoint> CandidateCells = Fighter->GetOccupiedCells(Anchor);
     for (const FIntPoint &Cell : CandidateCells) {
       if (!IsCellInBounds(Cell) || IsObscured(Cell)) {
         return false;
       }
-      if (IsOccupied(Cell) && !IgnoredCells.Contains(Cell)) {
+      if (IsOccupied(Cell) && !IgnoredCells.Contains(Cell) && !Field.Friendly(Cell)) {
         return false;
       }
     }
@@ -1867,7 +1869,7 @@ void UGridOverlayComponent::HighlightDisengage(AFighterPawn *Fighter,
       continue;
     }
 
-    if (Distance > 0 &&
+    if (Distance > 0 && Field.Clear(Cell,Cell) &&
         !Fighter->HasAdjacentEnemyAtAnchor(Cell, FighterSnapshot)) {
       HighlightFootprint(Cell, MovementColor);
     }
@@ -1881,7 +1883,7 @@ void UGridOverlayComponent::HighlightDisengage(AFighterPawn *Fighter,
       if (!CanTraverseVertical(Cell, Next)) {
         continue;
       }
-      if (!CanOccupyAnchor(Next)) {
+      if (!CanOccupyAnchor(Next) || !Field.Clear(Cell,Next,true)) {
         continue;
       }
       if (Dir.X != 0 && Dir.Y != 0) {

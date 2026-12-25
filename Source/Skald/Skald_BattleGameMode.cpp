@@ -1,4 +1,5 @@
 #include "Skald_BattleGameMode.h"
+#include "ArtOfWar.h"
 #include "CampaignRevolt.h"
 #include "SkaldLogging.h"
 
@@ -1805,7 +1806,7 @@ void ASkald_BattleGameMode::AutoCommitAIArmy(ASkaldPlayerState *PlayerState,
 }
 
 void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &Roster,
-                                             bool bAsAttacker) {
+                                             bool bAsAttacker, const TArray<FIntPoint>& Plan) {
   if (!BattleManager || !GetWorld()) {
     return;
   }
@@ -1861,64 +1862,68 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
 
     const AFighterPawn *DefaultPawn =
         DesiredClass->GetDefaultObject<AFighterPawn>();
-    const int32 FootprintSideLength =
-        DefaultPawn ? FMath::Max(DefaultPawn->GetFootprintSideLength(), 1) : 1;
-    const int32 MaxAnchorX = FMath::Max(0, GridWidth - FootprintSideLength);
-    const int32 MaxAnchorY = FMath::Max(0, GridLength - FootprintSideLength);
+    if (Plan.IsValidIndex(RosterIndex)) {
+      Cell=Plan[RosterIndex];
+    } else {
+      const int32 FootprintSideLength =
+          DefaultPawn ? FMath::Max(DefaultPawn->GetFootprintSideLength(), 1) : 1;
+      const int32 MaxAnchorX = FMath::Max(0, GridWidth - FootprintSideLength);
+      const int32 MaxAnchorY = FMath::Max(0, GridLength - FootprintSideLength);
 
-    const int32 MinSpawnX = bAsAttacker ? 0
-                                        : FMath::Clamp(GridWidth - EffectiveEdge, 0, MaxAnchorX);
-    const int32 MaxSpawnX = bAsAttacker
-                                ? FMath::Clamp(EffectiveEdge - 1, 0, MaxAnchorX)
-                                : MaxAnchorX;
-    const int32 ClampedMaxSpawnX = FMath::Max(MinSpawnX, MaxSpawnX);
+      const int32 MinSpawnX = bAsAttacker ? 0
+                                          : FMath::Clamp(GridWidth - EffectiveEdge, 0, MaxAnchorX);
+      const int32 MaxSpawnX = bAsAttacker
+                                  ? FMath::Clamp(EffectiveEdge - 1, 0, MaxAnchorX)
+                                  : MaxAnchorX;
+      const int32 ClampedMaxSpawnX = FMath::Max(MinSpawnX, MaxSpawnX);
 
-    const int32 MinSpawnY = 0;
-    const int32 MaxSpawnY = MaxAnchorY;
+      const int32 MinSpawnY = 0;
+      const int32 MaxSpawnY = MaxAnchorY;
 
-    TArray<FIntPoint> CandidateCells;
-    CandidateCells.Reserve((ClampedMaxSpawnX - MinSpawnX + 1) *
-                           (MaxSpawnY - MinSpawnY + 1));
-    for (int32 CandidateX = MinSpawnX; CandidateX <= ClampedMaxSpawnX; ++CandidateX) {
-      for (int32 CandidateY = MinSpawnY; CandidateY <= MaxSpawnY; ++CandidateY) {
-        CandidateCells.Emplace(CandidateX, CandidateY);
+      TArray<FIntPoint> CandidateCells;
+      CandidateCells.Reserve((ClampedMaxSpawnX - MinSpawnX + 1) *
+                             (MaxSpawnY - MinSpawnY + 1));
+      for (int32 CandidateX = MinSpawnX; CandidateX <= ClampedMaxSpawnX; ++CandidateX) {
+        for (int32 CandidateY = MinSpawnY; CandidateY <= MaxSpawnY; ++CandidateY) {
+          CandidateCells.Emplace(CandidateX, CandidateY);
+        }
       }
-    }
 
-    for (int32 Index = CandidateCells.Num() - 1; Index > 0; --Index) {
-      const int32 SwapIndex = GI->CombatRandomStream.RandRange(0, Index);
-      CandidateCells.Swap(Index, SwapIndex);
-    }
+      for (int32 Index = CandidateCells.Num() - 1; Index > 0; --Index) {
+        const int32 SwapIndex = GI->CombatRandomStream.RandRange(0, Index);
+        CandidateCells.Swap(Index, SwapIndex);
+      }
 
-    bool bFoundValidCell = false;
-    for (const FIntPoint &CandidateCell : CandidateCells) {
-      bool bBlocked = false;
-      const TArray<FIntPoint> CandidateFootprint =
-          DefaultPawn ? DefaultPawn->GetOccupiedCells(CandidateCell)
-                      : TArray<FIntPoint>{CandidateCell};
+      bool bFoundValidCell = false;
+      for (const FIntPoint &CandidateCell : CandidateCells) {
+        bool bBlocked = false;
+        const TArray<FIntPoint> CandidateFootprint =
+            DefaultPawn ? DefaultPawn->GetOccupiedCells(CandidateCell)
+                        : TArray<FIntPoint>{CandidateCell};
 
-      for (const FIntPoint &OccupiedCell : CandidateFootprint) {
-        if (!Grid->IsCellInBounds(OccupiedCell) || Grid->IsOccupied(OccupiedCell) ||
-            Grid->IsObscured(OccupiedCell)) {
-          bBlocked = true;
+        for (const FIntPoint &OccupiedCell : CandidateFootprint) {
+          if (!Grid->IsCellInBounds(OccupiedCell) || Grid->IsOccupied(OccupiedCell) ||
+              Grid->IsObscured(OccupiedCell)) {
+            bBlocked = true;
+            break;
+          }
+        }
+
+        if (!bBlocked) {
+          Cell = CandidateCell;
+          bFoundValidCell = true;
           break;
         }
       }
 
-      if (!bBlocked) {
-        Cell = CandidateCell;
-        bFoundValidCell = true;
-        break;
+      if (!bFoundValidCell) {
+        UE_LOG(LogSkaldBattle, Warning,
+               TEXT("SpawnFighterSide: Could not find open grid cell for fighter %s on %s side."),
+               *Def.Id.ToString(), bAsAttacker ? TEXT("attacker") : TEXT("defender"));
+        continue;
       }
-    }
 
-    if (!bFoundValidCell) {
-      UE_LOG(LogSkaldBattle, Warning,
-             TEXT("SpawnFighterSide: Could not find open grid cell for fighter %s on %s side."),
-             *Def.Id.ToString(), bAsAttacker ? TEXT("attacker") : TEXT("defender"));
-      continue;
     }
-
     FVector TerrainLocation = Grid->GridToWorld(Cell);
     float RequestedHalfHeight = 0.f;
     if (DefaultPawn) {
@@ -1946,6 +1951,7 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
     FActorSpawnParameters Params;
     Params.SpawnCollisionHandlingOverride =
         ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+    if (SkaldWar::Enabled()) Params.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
     // Spawn tactical fighters into the streamed battle level, not the persistent
     // overworld. Without an override, SpawnActor places them in the persistent
     // root, so unloading the battle sublevel leaves fighters behind on the
@@ -1995,6 +2001,8 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
       Pawn->InitializeMaxHealth(Def.Stats.Health);
       Pawn->bCampaignDamage=false;
       Pawn->FighterId = Def.Id;
+      if (SkaldWar::Enabled())
+        Pawn->SetActorLocation(SkaldWar::CenterOf(Grid,Cell,Def.Id)+FVector(0,0,ActualHalfHeight));
       Pawn->OnRep_FighterId();
       Pawn->FighterPortrait = Def.Portrait;
       Pawn->Faction = Def.Faction;
@@ -2101,6 +2109,40 @@ void ASkald_BattleGameMode::TryLaunchBattle() {
   TArray<FFighterDefinition> DefenderDefs =
       DefenderPS ? DefenderPS->PendingArmy : TArray<FFighterDefinition>();
 
+  TArray<FIntPoint> AttackPlan,DefencePlan;
+  if (SkaldWar::Enabled()) {
+    auto* Board=ActiveGrid;
+    // Reserve both armies before InitBattle. Never trim a roster to make it fit.
+    SkaldWar::FPlacement Layout(Board,NAME_None,nullptr);
+    auto Deploy=[&](const TArray<FFighterDefinition>& Army,bool Attacking,TArray<FIntPoint>& Plan) {
+      const int32 Width=Board->GetWidth(),Length=Board->GetLength();
+      int32 NextRow=0;
+      for (const auto& Def:Army) {
+        Layout.Select(Def.Id);
+        bool Found=false;
+        for (int32 Row=NextRow;Row<Width/2 && !Found;++Row) {
+          for (int32 Slot=0;Slot<Length;++Slot) {
+            const int32 Y=Length/2+((Slot%2) ? -(Slot+1)/2 : Slot/2);
+            const FIntPoint Cell(Attacking ? Row : Width-1-Row,Y);
+            if (Board->IsOccupied(Cell) || Board->IsObscured(Cell) || !Layout.Clear(Cell,Cell)) continue;
+            Layout.Reserve(Def.Id,Cell);
+            Plan.Add(Cell);
+            NextRow=Row;
+            Found=true;
+            break;
+          }
+        }
+        if (!Found) return false;
+      }
+      return true;
+    };
+    if (!Deploy(AttackerDefs,true,AttackPlan) || !Deploy(DefenderDefs,false,DefencePlan)) {
+      UE_LOG(LogSkaldBattle,Error,TEXT("[MeasuredField] Cannot fit both armies. Battle initialization deferred."));
+      GS->ArtifactNotice=TEXT("Deployment blocked. Both armies require legal positions.");
+      GS->ForceNetUpdate();
+      return;
+    }
+  }
   TArray<FFighter> Attackers;
   Attackers.Reserve(AttackerDefs.Num());
   for (const FFighterDefinition &Def : AttackerDefs) {
@@ -2129,8 +2171,8 @@ void ASkald_BattleGameMode::TryLaunchBattle() {
   GI->GridBattleManager->CompanyReport.Reset();
   GS->RetreatPointsUsed=0;
 
-  SpawnFighterSide(AttackerDefs, /*bAsAttacker=*/true);
-  SpawnFighterSide(DefenderDefs, /*bAsAttacker=*/false);
+  SpawnFighterSide(AttackerDefs,true,AttackPlan);
+  SpawnFighterSide(DefenderDefs,false,DefencePlan);
 
   GS->BeginArtifactPlanning(Battle);
 

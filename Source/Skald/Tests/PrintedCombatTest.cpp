@@ -57,4 +57,26 @@ bool FSkaldPrintedCombatTest::RunTest(const FString&)
     TestEqual(TEXT("All printed weapons"),Count,52);
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldMeasuredFieldTest, "Skald.FourArmies.MeasuredField",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldMeasuredFieldTest::RunTest(const FString&)
+{
+    const auto Foot=SkaldPrint::Footprint("KIN-03");
+    TestTrue(TEXT("Argoth adjacent overlap"),SkaldPrint::Sweeps(Foot,Foot,{31.25,0},{0,0}));
+    TestFalse(TEXT("Argoth diagonal fits"),SkaldPrint::Sweeps(Foot,Foot,{31.25,31.25},{0,0}));
+    int32 Count=0;
+    const int32 Faces[]={6,2,3,4};
+    const auto Result=SkaldPrint::ResolveChecks(2,[&](int Sides){
+        TestEqual(TEXT("D6"),Sides,6);
+        return Count<4 ? Faces[Count++] : 1;
+    },[](int Index){return Index==1;});
+    TestEqual(TEXT("Unassigned face rerolled, redirect then cover"),Count,4);
+    TestEqual(TEXT("Second ally"),Result.Index,1);
+    TestEqual(TEXT("Passed cover"),Result.Cover,4);
+    SkaldWar::FOrder Order;
+    Order.Cover=true;
+    TestEqual(TEXT("Whole pool cover probability"),Order.TargetChance(),.5);
+    return true;
+}
 #endif

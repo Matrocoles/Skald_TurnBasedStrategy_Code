@@ -1,5 +1,8 @@
 #include "ArtOfWar.h"
 #include "FighterPawn.h"
+#include "EngineUtils.h"
+#include "Engine/StaticMesh.h"
+#include "Components/StaticMeshComponent.h"
 #include "FourArmies.h"
 #include "GridOverlayComponent.h"
 #include "Misc/CommandLine.h"
@@ -26,17 +29,125 @@ static const SkaldPrint::Card* CardFor(FName Id)
     return Cards.FindRef(Id);
 }
 
+struct FBoardAxes
+{
+    FVector Origin,X,Y;
+    double DX,DY;
+    explicit FBoardAxes(const UGridOverlayComponent* Board)
+    {
+        Origin=Board->GridToWorld({0,0});
+        X=Board->GridToWorld({1,0})-Origin;
+        Y=Board->GridToWorld({0,1})-Origin;
+        X.Z=Y.Z=0;
+        DX=X.Size(); DY=Y.Size();
+        X.Normalize(); Y.Normalize();
+    }
+    FVector Local(FVector Delta) const
+    {
+        return FVector(Delta|X,Delta|Y,Delta.Z)/UnitsPerMM;
+    }
+};
+static SkaldPrint::Base Shape(FName Id)
+{
+    const auto* Card=CardFor(Id);
+    return Card ? SkaldPrint::Footprint(Card->Id) : SkaldPrint::Base{16,16};
+}
+FVector CenterOf(const UGridOverlayComponent* Board,FIntPoint Cell,FName Id)
+{
+    FVector P=Board->GridToWorld(Cell);
+    if (!Enabled() || Id.IsNone()) return P;
+    const FBoardAxes Axes(Board);
+    const auto Base=Shape(Id);
+    P+=Axes.X*(SkaldPrint::Center(Cell.X,Axes.DX,Base.X*UnitsPerMM,Board->GetWidth()*Axes.DX)-(Cell.X+.5)*Axes.DX);
+    P+=Axes.Y*(SkaldPrint::Center(Cell.Y,Axes.DY,Base.Y*UnitsPerMM,Board->GetLength()*Axes.DY)-(Cell.Y+.5)*Axes.DY);
+    return P;
+}
+
+FPlacement::FPlacement(const UGridOverlayComponent* Board,FName Id,const AFighterPawn* Moving)
+    : Grid(Board),Profile(Id)
+{
+    if (!Enabled() || !Board || !Board->GetWorld()) return;
+    for (TActorIterator<AFighterPawn> It(Board->GetWorld()); It; ++It)
+    {
+        if (*It==Moving || !It->IsAlive() || It->IsActorBeingDestroyed() || It->GetGrid()!=Board) continue;
+        const auto Cell=It->GetCurrentCell();
+        if (!Board->IsCellInBounds(Cell)) continue;
+        const bool Ally=Moving && Moving->bIsAttacker==It->bIsAttacker;
+        Bodies.Add(FBody{CenterOf(Board,Cell,It->GetFighterId()),Shape(It->GetFighterId()),Ally,Cell});
+    }
+}
+bool AtEdge(const UGridOverlayComponent* Board,FName Id,FIntPoint Cell)
+{
+    if (!Board || !Board->IsCellInBounds(Cell)) return false;
+    const FBoardAxes Axes(Board);
+    const FVector P=Axes.Local(CenterOf(Board,Cell,Id)-Axes.Origin)*UnitsPerMM;
+    const auto Base=Shape(Id);
+    const double X=FMath::Min(P.X+.5*Axes.DX,(Board->GetWidth()-.5)*Axes.DX-P.X);
+    const double Y=FMath::Min(P.Y+.5*Axes.DY,(Board->GetLength()-.5)*Axes.DY-P.Y);
+    return FMath::Abs(X-Base.X*UnitsPerMM)<.01 || FMath::Abs(Y-Base.Y*UnitsPerMM)<.01;
+}
+void FPlacement::Reserve(FName Id,FIntPoint Cell)
+{
+    Bodies.Add(FBody{CenterOf(Grid,Cell,Id),Shape(Id),false,Cell});
+}
+bool FPlacement::Friendly(FIntPoint Cell) const
+{
+    return Bodies.ContainsByPredicate([Cell](const FBody& B){return B.Ally && B.Cell==Cell;});
+}
+bool FPlacement::Clear(FIntPoint From,FIntPoint To,bool Transit) const
+{
+    if (!Enabled()) return true;
+    if (!Grid || !Grid->IsCellInBounds(From) || !Grid->IsCellInBounds(To)) return false;
+    const FBoardAxes Axes(Grid);
+    const auto Base=Shape(Profile);
+    if (Axes.DX*Grid->GetWidth()<2*Base.X*UnitsPerMM || Axes.DY*Grid->GetLength()<2*Base.Y*UnitsPerMM) return false;
+    const FVector Start=CenterOf(Grid,From,Profile);
+    const FVector V=Axes.Local(CenterOf(Grid,To,Profile)-Start);
+    if (!Transit)
+    {
+        // Conserve the full footprint at rest, including static blocked cells.
+        const FVector Pos=Start;
+        const FIntPoint Middle=Grid->WorldToGrid(Pos);
+        const int32 ReachX=FMath::CeilToInt(Base.X*UnitsPerMM/Axes.DX);
+        const int32 ReachY=FMath::CeilToInt(Base.Y*UnitsPerMM/Axes.DY);
+        for (int32 X=-ReachX;X<=ReachX;++X)
+        for (int32 Y=-ReachY;Y<=ReachY;++Y)
+        {
+            const FIntPoint Cell=Middle+FIntPoint(X,Y);
+            if (!Grid->IsCellInBounds(Cell) || (!Grid->IsObscured(Cell) && !Grid->HasStaticBlock(Cell))) continue;
+            const FVector D=Pos-Grid->GridToWorld(Cell);
+            const double U=FMath::Max(0.,FMath::Abs(D|Axes.X)-Axes.DX*.5)/(Base.X*UnitsPerMM);
+            const double W=FMath::Max(0.,FMath::Abs(D|Axes.Y)-Axes.DY*.5)/(Base.Y*UnitsPerMM);
+            if (U*U+W*W<1.-1.e-8) return false;
+        }
+    }
+    for (const auto& Other:Bodies)
+    {
+        if (Transit && Other.Ally) continue;
+        const FVector P=Axes.Local(Start-Other.Center);
+        if (SkaldPrint::Sweeps(Base,Other.Base,{P.X,P.Y},{V.X,V.Y}))
+        {
+            // Permit escape from pre-existing overlaps in old fixtures.
+            if (Transit && From!=To && P.X*V.X+P.Y*V.Y>=0 &&
+                !SkaldPrint::Sweeps(Base,Other.Base,{P.X+V.X,P.Y+V.Y},{0,0})) continue;
+            return false;
+        }
+    }
+    return true;
+}
+
 static double Separation(const UGridOverlayComponent* Grid, FIntPoint A, FIntPoint B,
                          const SkaldPrint::Card& First, const SkaldPrint::Card& Second)
 {
     // Use sampled grid elevations, never animated actor offsets or local render LODs.
-    const FVector Delta=(Grid->GridToWorld(B)-Grid->GridToWorld(A))/UnitsPerMM;
+    const FVector Delta=FBoardAxes(Grid).Local(CenterOf(Grid,B,FName(UTF8_TO_TCHAR(Second.Id)))-CenterOf(Grid,A,FName(UTF8_TO_TCHAR(First.Id))));
     return SkaldPrint::Gap(SkaldPrint::Footprint(First.Id),SkaldPrint::Footprint(Second.Id),
                           Delta.X,Delta.Y,Delta.Z);
 }
 
 bool InContact(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor)
 {
+    if (!IsValid(Source) || !IsValid(Target)) return false;
     const auto* Grid=Source->GetGrid();
     const auto* A=CardFor(Source->GetFighterId());
     const auto* B=CardFor(Target->GetFighterId());
@@ -44,6 +155,149 @@ bool InContact(const AFighterPawn* Source, const AFighterPawn* Target, const FIn
     return Grid && A && B && Grid->IsCellInBounds(Anchor) && Grid->IsCellInBounds(Cell)
         && SkaldPrint::Contact(Separation(Grid,Anchor,Cell,*A,*B),true)
         && Grid->HasLineOfSight(Anchor,Cell) && Grid->HasLineOfSight(Cell,Anchor);
+}
+
+// Model height comes from the imported asset, independent of animation and camera.
+static double HeightOf(const AFighterPawn* Pawn)
+{
+    const UStaticMeshComponent* Mesh=Pawn->DisplayMesh;
+    if (Mesh && Mesh->GetStaticMesh())
+    {
+        const double Height=Mesh->GetStaticMesh()->GetBounds().BoxExtent.Z*2.*FMath::Abs(Mesh->GetComponentTransform().GetScale3D().Z);
+        if (Height>0.) return Height;
+    }
+    return 32.*UnitsPerMM;
+}
+static bool TerrainLane(const UGridOverlayComponent* Board,FVector A,FVector B,FIntPoint From,FIntPoint To)
+{
+    const int32 Steps=FMath::Max(2,4*FMath::Max(FMath::Abs(To.X-From.X),FMath::Abs(To.Y-From.Y)));
+    for (int32 I=1;I<Steps;++I)
+    {
+        const FVector P=A+(B-A)*(double(I)/Steps);
+        const FIntPoint Cell=Board->WorldToGrid(P);
+        if (Cell==From || Cell==To) continue;
+        if (!Board->IsCellInBounds(Cell) || Board->IsObscured(Cell) || Board->GetCellHeight(Cell)>P.Z+1.) return false;
+    }
+    return true;
+}
+struct FScreenBody
+{
+    AFighterPawn* Pawn;
+    FVector Position;
+    double Height;
+    SkaldPrint::Base Base;
+    bool Risk;
+};
+static bool Intersects(const FBoardAxes& Axes,const FScreenBody& Body,FVector A,FVector B)
+{
+    FVector P=Axes.Local(A-Body.Position),V=Axes.Local(B-A);
+    double Low=0.,High=1.;
+    if (FMath::Abs(V.Z)<1.e-8)
+    {
+        if (P.Z<0 || P.Z>Body.Height/UnitsPerMM) return false;
+    }
+    else
+    {
+        const double T=-P.Z/V.Z,U=(Body.Height/UnitsPerMM-P.Z)/V.Z;
+        Low=FMath::Max(0.,FMath::Min(T,U));
+        High=FMath::Min(1.,FMath::Max(T,U));
+        if (Low>High) return false;
+    }
+    P+=V*Low; V*=High-Low;
+    return SkaldPrint::Sweeps(Body.Base,{0,0},{P.X,P.Y},{V.X,V.Y});
+}
+static void Survey(FOrder& Order,const AFighterPawn* Source,const AFighterPawn* Target,
+                   FIntPoint Anchor,const SkaldPrint::Card& Card,bool Engaged,bool Redirect=false)
+{
+    const auto* Board=Source->GetGrid();
+    const auto Cell=Target->GetCurrentCell();
+    const FBoardAxes Axes(Board);
+    const FVector A=CenterOf(Board,Anchor,Source->GetFighterId());
+    const FVector B=CenterOf(Board,Cell,Target->GetFighterId());
+    const FVector Direction=(B-A).GetSafeNormal2D();
+    const FVector Across(-Direction.Y,Direction.X,0);
+    const double H=HeightOf(Target);
+    const auto First=Shape(Source->GetFighterId()),Last=Shape(Target->GetFighterId());
+    auto radius=[&](SkaldPrint::Base Base,FVector Axis) {
+        return UnitsPerMM/std::max(1.e-8,std::hypot((Axis|Axes.X)/Base.X,(Axis|Axes.Y)/Base.Y));
+    };
+    const double Width=radius(Last,Across);
+    const FVector Eye=A+FVector(0,0,HeightOf(Source)*.8);
+    const FVector Start=A+Direction*radius(First,Direction);
+    const FVector End=B-Direction*radius(Last,Direction);
+    const double MeleeReach=Card.Sidearm.Dice ? Card.Sidearm.Reach : Card.Primary.Reach;
+    const bool Elevated=FMath::Abs(A.Z-B.Z)>1.;
+    const double Close=SkaldPrint::Gap(First,Last,((B-A)|Axes.X)/UnitsPerMM,((B-A)|Axes.Y)/UnitsPerMM,
+        (FMath::Clamp(A.Z,B.Z,B.Z+H)-A.Z)/UnitsPerMM);
+    const bool TryMelee=!Redirect && Elevated && (!Card.Primary.Near || Engaged || Close<=MeleeReach+SkaldPrint::Epsilon);
+    if (!TryMelee && !Order.Legal()) return;
+    if (TryMelee && Close>MeleeReach+SkaldPrint::Epsilon && !Card.Primary.Near)
+    {
+        Order.Inches=Close;
+        return;
+    }
+    TArray<FScreenBody> Bodies;
+    for (TActorIterator<AFighterPawn> It(Board->GetWorld());It;++It)
+    {
+        if (*It==Source || *It==Target || !It->IsAlive() || It->IsActorBeingDestroyed() || It->GetGrid()!=Board) continue;
+        const auto Other=It->GetCurrentCell();
+        if (!Board->IsCellInBounds(Other)) continue;
+        const FVector P=CenterOf(Board,Other,It->GetFighterId());
+        const bool Ally=It->bIsAttacker==Source->bIsAttacker;
+        Bodies.Add(FScreenBody{*It,P,HeightOf(*It),Shape(It->GetFighterId()),Ally && !Redirect &&
+            !TryMelee && !Order.Melee() && InContact(*It,Target,Other)});
+    }
+    if (TryMelee)
+    {
+        double Best=1.e10;
+        for (int32 I=0;I<=10;++I)
+        {
+            const double Z=I==10 ? FMath::Clamp(A.Z,B.Z,B.Z+H) : B.Z+H*I/9.;
+            const FVector Point(End.X,End.Y,Z);
+            if (!TerrainLane(Board,Start,Point,Anchor,Cell)) continue;
+            if (Bodies.ContainsByPredicate([&](const FScreenBody& Body){return Intersects(Axes,Body,Start,Point);})) continue;
+            Best=FMath::Min(Best,SkaldPrint::Gap(First,Last,((B-A)|Axes.X)/UnitsPerMM,((B-A)|Axes.Y)/UnitsPerMM,(Z-A.Z)/UnitsPerMM));
+        }
+        if (Best>MeleeReach && Card.Primary.Near && !Engaged && Order.Legal() && !Order.Melee())
+        {
+            for (auto& Body:Bodies)
+                Body.Risk=Body.Pawn->bIsAttacker==Source->bIsAttacker && InContact(Body.Pawn,Target,Body.Pawn->GetCurrentCell());
+        }
+        else
+        {
+            Order.Inches=Best>=1.e10 ? Close : Best;
+            Order.Weapon=SkaldPrint::Choose(Card,Order.Inches,Engaged,Best<1.e10,Source->FateRange());
+            if (!Order.Legal() || !Order.Melee()) { Order.Weapon.Reason=SkaldPrint::Status::Blocked; return; }
+        }
+    }
+    int32 Visible=0;
+    for (int32 Row=0;Row<4;++Row)
+    for (int32 Col=0;Col<4;++Col)
+    {
+        const FVector Aim=B+Across*((Col-1.5)*Width*.5)+FVector(0,0,(Row+.5)*H*.25);
+        if (!TerrainLane(Board,Eye,Aim,Anchor,Cell)) continue;
+        if (Bodies.ContainsByPredicate([&](const FScreenBody& Body){
+            return !Body.Risk && Intersects(Axes,Body,Eye,Aim);
+        })) continue;
+        ++Visible;
+        for (const auto& Body:Bodies)
+            if (Body.Risk && Intersects(Axes,Body,Eye,Aim)) Order.Blockers.AddUnique(Body.Pawn);
+    }
+    Order.Blockers.Sort([](const AFighterPawn& L,const AFighterPawn& R){
+        const auto X=L.GetCurrentCell(),Y=R.GetCurrentCell();
+        return X.X==Y.X ? X.Y<Y.Y : X.X<Y.X;
+    });
+    const auto Sight=SkaldPrint::Visibility(Visible,16);
+    Order.Cover=Sight==SkaldPrint::Sight::Cover;
+    if (Sight==SkaldPrint::Sight::Hidden) Order.Weapon.Reason=SkaldPrint::Status::Blocked;
+}
+
+bool RedirectCover(const AFighterPawn* Source,const AFighterPawn* Ally)
+{
+    FOrder Actual;
+    if (const auto* Card=CardFor(Source->GetFighterId()))
+        Survey(Actual,Source,Ally,Source->GetCurrentCell(),*Card,false,true);
+    return Actual.Cover;
 }
 
 FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor, bool Engaged)
@@ -54,10 +308,11 @@ FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIn
     const auto* B=CardFor(Target->GetFighterId());
     const auto* Grid=Source->GetGrid();
     const auto Cell=Target->GetCurrentCell();
-    if (!A || !B || !Grid || !Grid->IsCellInBounds(Anchor) || !Grid->IsCellInBounds(Cell)) return Order;
+    if (Source==Target || !A || !B || !Grid || Target->GetGrid()!=Grid || !Grid->IsCellInBounds(Anchor) || !Grid->IsCellInBounds(Cell)) return Order;
     Order.Inches=Separation(Grid,Anchor,Cell,*A,*B);
     Order.Measured=true;
-    Order.Weapon=SkaldPrint::Choose(*A, Order.Inches,Engaged,Grid->HasLineOfSight(Anchor,Cell),Source->FateRange());
+    Order.Weapon=SkaldPrint::Choose(*A, Order.Inches,Engaged,true,Source->FateRange());
+    Survey(Order,Source,Target,Anchor,*A,Engaged);
     return Order;
 }
 
@@ -91,6 +346,9 @@ FString FOrder::Describe() const
     if (!Measured) return TEXT("Waiting for battlefield");
     const auto& W=Weapon.Profile;
     const FString Range=W.Near ? FString::Printf(TEXT("%d-%d"), W.Near,W.Reach) : FString::FromInt(W.Reach);
+    if (Legal() && (Cover || Blockers.Num()))
+        return FString::Printf(TEXT("%.2f in%s%s"),Inches,Blockers.Num() ? TEXT("   Ally risk 1-3") : TEXT(""),
+            Cover ? TEXT("   Cover 4+") : TEXT(""));
     const TCHAR* Reason=TEXT("");
     switch (Weapon.Reason)
     {
@@ -114,7 +372,7 @@ int32 Step(const AFighterPawn* Unit, const UGridOverlayComponent* Grid, FIntPoin
     if (Enabled() && (!Grid || !Grid->IsCellInBounds(From) || !Grid->IsCellInBounds(To))) return MAX_int32/2;
     const int32 Legacy=Unit->GetMovementStepCost(From,To,Grid);
     if (!Enabled()) return Pendant ? 1 : FMath::Max(1,Legacy);
-    const double Inches=FVector::Dist(Grid->GridToWorld(From),Grid->GridToWorld(To))/(25.4*UnitsPerMM);
+    const double Inches=FVector::Dist(CenterOf(Grid,From,Unit->GetFighterId()),CenterOf(Grid,To,Unit->GetFighterId()))/(25.4*UnitsPerMM);
     const double Cost=SkaldPrint::TravelCost(Inches,Grid->IsDifficultTerrain(From),
         Grid->IsDifficultTerrain(To),Pendant || Legacy<=1);
     return FMath::Max(1,FMath::RoundToInt(Cost*Precision));

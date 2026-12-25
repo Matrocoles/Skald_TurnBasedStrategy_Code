@@ -1206,6 +1206,7 @@ struct FNetworkMatchDriver
             LastMoveTarget.Reset();
         }
         auto Score=[&](const FIntPoint& Anchor) {
+            if (SkaldWar::Enabled() && SkaldWar::AtEdge(Grid,Fighter.GetFighterId(),Anchor)) return 0;
             int32 Distance=MAX_int32;
             for (const auto& Cell : Fighter.GetOccupiedCells(Anchor))
                 Distance=FMath::Min(Distance,FMath::Min(FMath::Min(Cell.X,Grid->GetWidth()-1-Cell.X),
@@ -1325,6 +1326,7 @@ struct FNetworkMatchDriver
             TMap<FIntPoint, int32> RouteToAttack;
             TArray<FIntPoint> Frontier;
             const bool bMeasured = SkaldWar::Enabled();
+            const SkaldWar::FPlacement Field(Grid,Fighter.GetFighterId(),&Fighter);
             for (int32 Y = 0; Y < Grid->GetLength(); ++Y)
             {
                 for (int32 X = 0; X < Grid->GetWidth(); ++X)
@@ -1338,6 +1340,7 @@ struct FNetworkMatchDriver
                     {
                         continue;
                     }
+                    if (!Field.Clear(Anchor,Anchor)) continue;
                     Walkable.Add(Anchor);
                     if (Enemies.ContainsByPredicate([&](const AFighterPawn* Enemy) {
                         if (bMeasured)
@@ -1373,7 +1376,7 @@ struct FNetworkMatchDriver
                         const bool bBlockedCorner = Offset.X && Offset.Y &&
                             (!Walkable.Contains(From + FIntPoint(Offset.X, 0)) ||
                              !Walkable.Contains(From + FIntPoint(0, Offset.Y)));
-                        if (bMeasured && (bBlockedCorner || !Grid->CanTraverseVertical(Neighbor, From)))
+                        if (bMeasured && (bBlockedCorner || !Field.Clear(Neighbor,From,true) || !Grid->CanTraverseVertical(Neighbor, From)))
                             continue;
                         RouteToAttack.Add(Neighbor, RouteToAttack.FindChecked(From) + 1);
                         Frontier.Add(Neighbor);

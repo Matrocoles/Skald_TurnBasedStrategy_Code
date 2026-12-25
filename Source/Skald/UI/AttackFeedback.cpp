@@ -75,14 +75,17 @@ void UAttackFeedback::Present(const FDiceRollResult &Result, const FString &Targ
   }
   bCritical = Crits > 0;
   const bool bLanded = bCritical || Hits > 0 || Result.TotalDamage > 0;
-  const TCHAR *Verdict = bCritical ? TEXT("CRITICAL HIT") : bLanded ? TEXT("HIT") : TEXT("MISS");
+  const TCHAR *Verdict = Result.CoverFace>0 && Result.CoverFace<4 ? TEXT("BLOCKED BY COVER") : bCritical ? TEXT("CRITICAL HIT") : bLanded ? TEXT("HIT") : TEXT("MISS");
   const FString Title = bLanded ? FString::Printf(TEXT("%s\n%d damage"),Verdict,Result.TotalDamage)
                                 : FString(Verdict);
   Headline->SetText(FText::FromString(Title));
   Headline->SetFont(FCoreStyle::GetDefaultFontStyle("Bold", bCritical ? 39 : 33));
   Headline->SetColorAndOpacity(FSlateColor(bCritical ? FLinearColor(1,.64f,.12f)
       : bLanded ? FLinearColor(.48f,1,.75f) : FLinearColor(.78f,.84f,.97f)));
-  const FString Detail = Rolls.Num() > 5
+  if (Result.CoverFace) Rolls.Insert(FString::Printf(TEXT("Cover %d"),Result.CoverFace),0);
+  if (Result.FriendlyFireFace) Rolls.Insert(FString::Printf(TEXT("%s %d"),
+      Result.FriendlyFireFace<=3 ? TEXT("Redirect") : TEXT("On target"),Result.FriendlyFireFace),0);
+  const FString Detail = Rolls.Num() > 5 && !Result.FriendlyFireFace && !Result.CoverFace
       ? FString::Printf(TEXT("%d hits   %d crits   %d misses"),Hits,Crits,Misses)
       : FString::Join(Rolls,TEXT("    "));
   Breakdown->SetText(FText::FromString(TargetName.IsEmpty() || Detail.IsEmpty()

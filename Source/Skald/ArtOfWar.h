@@ -1,15 +1,33 @@
 #pragma once
 #include "GridBattleManager.h"
-#include "PrintedCombat.h"
+#include "MeasuredField.h"
 
 class AFighterPawn;
 class UGridOverlayComponent;
 namespace SkaldWar
 {
     bool Enabled();
+    FVector CenterOf(const UGridOverlayComponent* Grid,FIntPoint Cell,FName Id);
+    bool AtEdge(const UGridOverlayComponent* Grid,FName Id,FIntPoint Cell);
+    struct FPlacement
+    {
+        FPlacement(const UGridOverlayComponent* Board,FName Id,const AFighterPawn* Moving);
+        bool Clear(FIntPoint From,FIntPoint To,bool Transit=false) const;
+        bool Friendly(FIntPoint Cell) const;
+        void Reserve(FName Id,FIntPoint Cell);
+        void Select(FName Id) { Profile=Id; }
+    private:
+        struct FBody { FVector Center; SkaldPrint::Base Base; bool Ally; FIntPoint Cell; };
+        const UGridOverlayComponent* Grid;
+        FName Profile;
+        TArray<FBody> Bodies;
+    };
     struct FOrder
     {
         bool Measured = false;
+        bool Cover = false;
+        TArray<AFighterPawn*> Blockers;
+        double TargetChance() const { return (Cover ? .5 : 1.)*(Blockers.Num() ? .5 : 1.); }
         double Inches = 0;
         SkaldPrint::Choice Weapon{};
         FFighterStats Apply(FFighterStats Stats, FName Id) const;
@@ -19,6 +37,7 @@ namespace SkaldWar
     };
     FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor, bool Engaged);
     FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target);
+    bool RedirectCover(const AFighterPawn* Source,const AFighterPawn* Ally);
     bool InContact(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor);
     constexpr int32 Precision=10000;
     int32 Budget(int32 Inches);
