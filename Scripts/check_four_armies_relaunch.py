@@ -25,6 +25,7 @@ def main():
     parser.add_argument('report', help='Fresh NetworkMatch-... directory name')
     parser.add_argument('--engine-root', type=Path, default=Path('D:/UE5.5.4'))
     parser.add_argument('--resolution', choices=['1600x900','2560x1080'], default='1600x900')
+    parser.add_argument('--art-of-war', action='store_true', help='Restore an Art of War postbattle fixture in the same combat mode.')
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     if not re.fullmatch(r'NetworkMatch-[A-Za-z0-9_-]+', args.report):
@@ -33,6 +34,8 @@ def main():
     raw = (diagnostics / args.report / 'Host.log').read_text(encoding='utf-8', errors='replace')
     if '[ArtifactStandalone] Postbattle fixture saved' not in raw or '-SkaldFourArmies' not in raw:
         parser.error('Expected a Four Armies postbattle fixture')
+    if ('[ArtOfWar] Measured combat enabled' in raw) != args.art_of_war:
+        parser.error('The fixture and relaunch must use the same Art of War mode')
     slot = 'Automation_Artifact_' + args.report
     if (root / 'Saved/SaveGames' / (slot + '_Live.sav')).exists():
         parser.error('Live slot exists. Use a fresh test report to preserve it.')
@@ -49,6 +52,8 @@ def main():
                '-SkaldArtifactFixtureSlot='+slot, f'-SkaldCouncilCapture={out / mode}', f'-abslog={log}']
         if mode == 'AtlasRestart':
             cmd.extend(['-SkaldFateRestart', '-SkaldAtlasRun'])
+        if args.art_of_war:
+            cmd.append('-SkaldArtOfWar')
         subprocess.run(cmd, cwd=root, check=True, timeout=360)
         counts = verify(mode, log.read_text(encoding='utf-8', errors='replace'))
         print(mode, 'passed', flush=True)

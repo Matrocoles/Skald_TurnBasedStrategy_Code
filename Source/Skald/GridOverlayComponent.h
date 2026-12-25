@@ -108,6 +108,7 @@ public:
 
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Grid")
   float GetCellSize() const;
+  bool CanTraverseVertical(const FIntPoint &From, const FIntPoint &To) const;
 
   UFUNCTION(BlueprintCallable, BlueprintPure, Category = "Grid")
   FVector GetOrigin() const;
@@ -529,7 +530,6 @@ protected:
   TArray<FGridCell3D> GeneratedCells;
 
   /** Determine if movement between two cells is allowed vertically. */
-  bool CanTraverseVertical(const FIntPoint &From, const FIntPoint &To) const;
 
   /** Regenerate cached 3D grid cells. */
   void BuildGeneratedCells();

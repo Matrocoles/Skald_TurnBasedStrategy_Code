@@ -222,6 +222,11 @@ struct FNetworkMatchDriver
     bool bCameraCheck = false;
     bool bMiniaturePreview = false;
     bool bMiniaturePreviewReady = false;
+    bool bCheckedInvalidPrintedAttack = false;
+    TOptional<int32> RejectedAttackActions;
+    int32 RejectedAttackKit = 0;
+    int32 RejectedAttackReadyKit = 0;
+    int32 RejectedAttackRolls = 0;
     double MiniatureFocusAt = 0.0;
     bool bLegendHallCheck = false;
     int32 LegendHallStep = 0;
@@ -917,9 +922,33 @@ struct FNetworkMatchDriver
                      (bObserveSync || LocalFighter->GetActionsRemaining() == 2) &&
                      !LocalFighter->IsResolvingQueuedAttack())
             {
+                if (SkaldWar::Enabled() && !bCheckedInvalidPrintedAttack)
+                {
+                    if (!RejectedAttackActions.IsSet())
+                    {
+                        RejectedAttackActions = LocalFighter->GetActionsRemaining();
+                        RejectedAttackKit = LocalFighter->CarriedKit;
+                        RejectedAttackReadyKit = LocalFighter->ReadyKit();
+                        RejectedAttackRolls = DiceProbe.IsValid() ? DiceProbe->GetCompletedRollCount() : 0;
+                        PC.ServerExecuteTacticalCommand(LocalFighter, EBattleCommandMode::Attack,
+                                                        LocalFighter->GetCurrentCell(), LocalFighter);
+                        return;
+                    }
+                    const int32 Rolls = DiceProbe.IsValid() ? DiceProbe->GetCompletedRollCount() : 0;
+                    if (LocalFighter->GetActionsRemaining() != RejectedAttackActions.GetValue() ||
+                        LocalFighter->CarriedKit != RejectedAttackKit || LocalFighter->ReadyKit() != RejectedAttackReadyKit ||
+                        Rolls != RejectedAttackRolls)
+                    {
+                        UE_LOG(LogTemp, Error, TEXT("[ArtOfWar] Invalid attack changed action, roll, or kit state"));
+                        return;
+                    }
+                    bCheckedInvalidPrintedAttack = true;
+                    UE_LOG(LogTemp, Display, TEXT("[ArtOfWar] Invalid self attack preserved actions, rolls and kit"));
+                }
                 for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
                 {
-                    if (It->bIsAttacker != bAttacks && LocalFighter->CanStartAbilityAttack(*It, INDEX_NONE))
+                    if (It->bIsAttacker != bAttacks &&
+                        LocalFighter->PreviewBasicAttack(*It).Block == ESkaldTacticalBlock::None)
                     {
                         PC.ServerExecuteTacticalCommand(LocalFighter, EBattleCommandMode::Attack,
                                                         It->GetCurrentCell(), *It);
@@ -975,6 +1004,14 @@ struct FNetworkMatchDriver
             Attacker->TriggerManualAttackRoll();
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalAttackStarted Side=%s"),
                 Attacker->bIsAttacker ? TEXT("attacker") : TEXT("defender"));
+            if (const auto* Grid = Attacker->GetGrid(); SkaldWar::Enabled() && Grid)
+            {
+                const FVector Dimensions = Attacker->DisplayMesh ? Attacker->DisplayMesh->Bounds.BoxExtent * 2 : FVector::ZeroVector;
+                UE_LOG(LogTemp, Display, TEXT("[ArtOfWar] LiveGrid %dx%dx%d pitch=%.2f cm fighter=%s mesh bounds=%s cm anchor=%s"),
+                    Grid->GetWidth(), Grid->GetLength(), Grid->GetHeight(), Grid->GetCellSize(),
+                    *Attacker->GetFighterId().ToString(), *Dimensions.ToString(),
+                    *Grid->GridToWorld(Attacker->GetCurrentCell()).ToString());
+            }
             return;
         }
 
@@ -984,17 +1021,30 @@ struct FNetworkMatchDriver
             {
                 continue;
             }
-            if (!Attacker->CanStartAbilityAttack(Defender, INDEX_NONE))
+            if (Attacker->PreviewBasicAttack(Defender).Block != ESkaldTacticalBlock::None)
             {
                 // Place the test fighters within reach so this scenario does not
                 // depend on the distance between the map's random spawn cells.
                 const FIntPoint Cell = Defender->GetCurrentCell();
-                const FIntPoint Adjacent[] = {Cell + FIntPoint(1, 0), Cell + FIntPoint(-1, 0),
-                    Cell + FIntPoint(0, 1), Cell + FIntPoint(0, -1)};
-                for (const FIntPoint& Position : Adjacent)
+                TArray<FIntPoint> Candidates = {Cell + FIntPoint(1, 0), Cell + FIntPoint(-1, 0),
+                    Cell + FIntPoint(0, 1), Cell + FIntPoint(0, -1), Cell + FIntPoint(1, 1),
+                    Cell + FIntPoint(-1, 1), Cell + FIntPoint(1, -1), Cell + FIntPoint(-1, -1)};
+                if (SkaldWar::Enabled())
                 {
+                    // Wider footprints and spear reach can permit anchors past
+                    // the neighboring cell, particularly beside stepped terrain.
+                    for (int32 X = -2; X <= 2; ++X)
+                        for (int32 Y = -2; Y <= 2; ++Y)
+                            if (FMath::Max(FMath::Abs(X), FMath::Abs(Y)) == 2)
+                                Candidates.Add(Cell + FIntPoint(X, Y));
+                }
+                for (const FIntPoint& Position : Candidates)
+                {
+                    if (SkaldWar::Enabled() &&
+                        !SkaldWar::Resolve(Attacker, Defender, Position, Attacker->EngagedAt(Position)).Legal())
+                        continue;
                     if (Attacker->TryForceMoveToCell(Position) &&
-                        Attacker->CanStartAbilityAttack(Defender, INDEX_NONE))
+                        Attacker->PreviewBasicAttack(Defender).Block == ESkaldTacticalBlock::None)
                     {
                         break;
                     }
@@ -1274,6 +1324,7 @@ struct FNetworkMatchDriver
             TSet<FIntPoint> Walkable;
             TMap<FIntPoint, int32> RouteToAttack;
             TArray<FIntPoint> Frontier;
+            const bool bMeasured = SkaldWar::Enabled();
             for (int32 Y = 0; Y < Grid->GetLength(); ++Y)
             {
                 for (int32 X = 0; X < Grid->GetWidth(); ++X)
@@ -1289,7 +1340,7 @@ struct FNetworkMatchDriver
                     }
                     Walkable.Add(Anchor);
                     if (Enemies.ContainsByPredicate([&](const AFighterPawn* Enemy) {
-                        if (SkaldWar::Enabled())
+                        if (bMeasured)
                             return SkaldWar::Resolve(&Fighter, Enemy, Anchor, Fighter.EngagedAt(Anchor)).Legal();
                         const auto TargetCells = Enemy->GetOccupiedCells();
                         return Footprint.ContainsByPredicate([&](const FIntPoint& From) {
@@ -1305,21 +1356,32 @@ struct FNetworkMatchDriver
                     }
                 }
             }
-            // Estimate future opportunity across occupied cells. The actual
-            // move still has to pass the fighter's terrain and path validation.
+            const FIntPoint Directions[] = {FIntPoint(1, 0), FIntPoint(-1, 0),
+                FIntPoint(0, 1), FIntPoint(0, -1), FIntPoint(1, 1), FIntPoint(1, -1),
+                FIntPoint(-1, 1), FIntPoint(-1, -1)};
+            // Build the reverse route through plausible transitions. Validate
+            // the actual move again using the fighter's full path rules below.
             for (int32 Index = 0; Index < Frontier.Num(); ++Index)
             {
                 const FIntPoint From = Frontier[Index];
-                for (const FIntPoint Offset : {FIntPoint(1, 0), FIntPoint(-1, 0), FIntPoint(0, 1), FIntPoint(0, -1)})
+                for (int32 Direction = 0; Direction < (bMeasured ? UE_ARRAY_COUNT(Directions) : 4); ++Direction)
                 {
+                    const FIntPoint Offset = Directions[Direction];
                     const FIntPoint Neighbor = From + Offset;
                     if (Walkable.Contains(Neighbor) && !RouteToAttack.Contains(Neighbor))
                     {
+                        const bool bBlockedCorner = Offset.X && Offset.Y &&
+                            (!Walkable.Contains(From + FIntPoint(Offset.X, 0)) ||
+                             !Walkable.Contains(From + FIntPoint(0, Offset.Y)));
+                        if (bMeasured && (bBlockedCorner || !Grid->CanTraverseVertical(Neighbor, From)))
+                            continue;
                         RouteToAttack.Add(Neighbor, RouteToAttack.FindChecked(From) + 1);
                         Frontier.Add(Neighbor);
                     }
                 }
             }
+            if (const int32* CurrentRoute = RouteToAttack.Find(Here); bMeasured && CurrentRoute)
+                BestScore = *CurrentRoute;
             for (int32 Y = -Budget; Y <= Budget; ++Y)
             {
                 for (int32 X = -Budget; X <= Budget; ++X)
@@ -3505,7 +3567,9 @@ struct FNetworkMatchDriver
                     {
                         for (const ATerritory* Adjacent : Target->AdjacentTerritories)
                         {
-                            if (Adjacent && Adjacent->OwningPlayer == Player)
+                            if (Adjacent && Adjacent->OwningPlayer == Player &&
+                                (!Target->bAtlasRules || SkaldSea::CanSail(Target, Adjacent,
+                                    Target->ArmyUnits - Target->GarrisonPoints())))
                             {
                                 bRequestedRetreat = true;
                                 RetreatTargetId = Target->TerritoryID;
@@ -4080,8 +4144,10 @@ struct FNetworkMatchDriver
                             if (!SkaldSea::CanSail(Source,Target,Source->MobilePoints())) continue;
                             const bool bOffersRetreat = Target->AdjacentTerritories.ContainsByPredicate(
                                 [Target](const ATerritory* Adjacent) {
-                                    return Adjacent && Adjacent != Target && SkaldSea::CanSail(Target,Adjacent,Target->ArmyUnits) && Adjacent->TerritoryID > 0 &&
-                                        Adjacent->OwningPlayer == Target->OwningPlayer;
+                                    return Adjacent && Adjacent != Target && Adjacent->TerritoryID > 0 &&
+                                        Adjacent->OwningPlayer == Target->OwningPlayer &&
+                                        (!Target->bAtlasRules || SkaldSea::CanSail(Target, Adjacent,
+                                            Target->ArmyUnits - Target->GarrisonPoints()));
                                 });
                             if (Target->bIsCapital && Player->Campaign.Version == 1 &&
                                 (bRetreatOnly || !Source->Equipment.Read().CanAssault(Source->MobilePoints()))) continue;

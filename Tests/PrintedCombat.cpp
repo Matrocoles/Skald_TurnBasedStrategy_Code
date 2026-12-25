@@ -51,5 +51,29 @@ int main()
     near(TravelCost(1,false,true,false),1.5);
     near(TravelCost(2,true,true,false),4);
     near(TravelCost(2,true,true,true),2);
+    // The shipped grid Blueprint uses 100 cm between cells and the imported
+    // tabletop meshes use 4 cm per printed millimetre.
+    const Base foot=Footprint("KIN-03");
+    const double step=100.0/4.0;
+    const auto& archer=*Find("KIN-03");
+    const auto& mage=*Find("KIN-07");
+    const auto& spear=*Find("KIN-06");
+    assert(Contact(Gap(foot,foot,step,step,0),true));
+    assert(!Contact(Gap(foot,foot,step,step,26),true));
+    assert(Choose(archer,Gap(foot,foot,step,step,0),false,true,6).IsSidearm);
+    assert(Choose(mage,Gap(foot,foot,step,0,0),true,true,6).IsSidearm);
+    assert(Choose(archer,Gap(foot,foot,step*4,0,0),false,true,6).Reason==Status::TooClose);
+    assert(Choose(archer,Gap(foot,foot,step*5,0,0),false,true,6).Reason==Status::Legal);
+    assert(Choose(archer,Gap(foot,foot,step*8,0,0),false,true,6).Reason==Status::TooFar);
+    const double spearGap=Gap(foot,foot,step*3,0,0);
+    assert(!Contact(spearGap,true) && Choose(spear,spearGap,false,true,3).Reason==Status::Legal);
+    // Argoth uses an instance override of 125 cm. Contact and ranged legal
+    // bands are still reachable on that grid, at different cell counts.
+    const double argothStep=125.0/4.0;
+    assert(Contact(Gap(foot,foot,argothStep,argothStep,0),true));
+    assert(!Contact(Gap(foot,foot,argothStep*2,0,0),true));
+    assert(Choose(archer,Gap(foot,foot,argothStep*3,0,0),false,true,6).Reason==Status::TooClose);
+    assert(Choose(archer,Gap(foot,foot,argothStep*4,0,0),false,true,6).Reason==Status::Legal);
+    assert(Choose(archer,Gap(foot,foot,argothStep*6,0,0),false,true,6).Reason==Status::TooFar);
     std::cout << "44 cards, 52 weapons, 1936 base pairs passed\n";
 }

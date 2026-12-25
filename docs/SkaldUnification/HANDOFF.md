@@ -2,6 +2,10 @@
 
 Updated 25 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.3 Art of War integration
+
+`codex/skald-u0283-art-of-war-integrated` is based on verified candidate `42a06a260965885c0601786f02ebc02e689133ef`. The combat pilot requires `-SkaldFourArmies -SkaldFourArmiesOptimized -SkaldArtOfWar` on both peers. Use fresh disposable saves throughout a test campaign. See [U02-8-3-Validation.md](U02-8-3-Validation.md) for the 52 printed weapon profiles, measured grid findings, multiplayer evidence and remaining tabletop discrepancies.
+
 ## Latest U02.8.2.1 Battlefield Readiness
 
 Integration branch `codex/skald-u02821-battlefield-readiness-integrated` includes verified candidate `523db95a915368bfaca9e7d46a66520b95e6ee98`. All 44 optimized fighters, portraits and three LODs passed the strict local asset fixture. The natural revolt and neutral conquest passed, and the resulting artifact and warband fixture passed standalone save, relaunch and fresh-match reset. Keep `-SkaldFourArmies` opt-in on both peers while tactical performance, packaged battle rendering and remaining rules work are open. See [U02-8-2-1-Validation.md](U02-8-2-1-Validation.md) for the evidence and scope of each check.
