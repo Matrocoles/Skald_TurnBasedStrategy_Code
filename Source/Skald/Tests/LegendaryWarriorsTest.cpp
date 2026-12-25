@@ -3,6 +3,8 @@
 #include "Engine/World.h"
 #include "FighterPawn.h"
 #include "GridBattleManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "SkaldSaveGame.h"
 #include "SkaldTypes.h"
 #include "Tests/SkaldAutomationTestHelpers.h"
 
@@ -58,6 +60,31 @@ bool FSkaldLegendRecordsTest::RunTest(const FString&) {
     if (!TestEqual(TEXT("Death adds a separate engagement"),Seat.Legends[0].History.Num(),2)) return false;
     TestFalse(TEXT("The final engagement records death"),Seat.Legends[0].History.Last().bSurvived);
     TestEqual(TEXT("Death releases the marker"),SkaldLegend::FreeMarker(Seat.Legends),1);
+
+    // A naturally completed Four Armies battle can have an empty Hall. Use
+    // this populated archive to exercise the real save archive on disk.
+    const FString Slot = TEXT("Automation_LegendArchive_") + FGuid::NewGuid().ToString();
+    USkaldSaveGame* Save = NewObject<USkaldSaveGame>();
+    Save->Players.Emplace_GetRef().Campaign = Seat;
+    if (!TestTrue(TEXT("Write populated Legend archive"), UGameplayStatics::SaveGameToSlot(Save, Slot, 0)))
+    {
+        return false;
+    }
+    const auto* Loaded = Cast<USkaldSaveGame>(UGameplayStatics::LoadGameFromSlot(Slot, 0));
+    TestTrue(TEXT("Delete disposable Legend test slot"), UGameplayStatics::DeleteGameInSlot(Slot, 0));
+    if (!TestNotNull(TEXT("Read populated Legend archive"), Loaded) || Loaded->Players.Num() != 1 ||
+        !TestEqual(TEXT("Restored archive count"), Loaded->Players[0].Campaign.Legends.Num(), 1))
+    {
+        return false;
+    }
+    const auto& Restored = Loaded->Players[0].Campaign.Legends[0];
+    TestEqual(TEXT("Restored identity"), Restored.Identity, Survivor.Identity);
+    TestEqual(TEXT("Restored name"), Restored.WarriorName, Pick.WarriorName);
+    TestEqual(TEXT("Restored titles"), Restored.Titles, Seat.Legends[0].Titles);
+    TestTrue(TEXT("Restored archived flag"), Restored.bArchived);
+    if (!TestEqual(TEXT("Restored history count"), Restored.History.Num(), 2)) return false;
+    TestEqual(TEXT("Restored opening engagement"), Restored.History[0].Battle, Battle);
+    TestEqual(TEXT("Restored final engagement kills"), Restored.History.Last().PersonalKills, 2);
     return true;
 }
 

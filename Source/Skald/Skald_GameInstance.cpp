@@ -1,4 +1,6 @@
 #include "Skald_GameInstance.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Skald_GameUserSettings.h"
 #include "Engine/LocalPlayer.h"
 
@@ -208,7 +210,11 @@ void USkaldGameInstance::Init() {
         this, &USkaldGameInstance::HandleNetworkFailure);
   }
 
-  if (bVerboseControlChannelLogging) {
+  // Let the automation harness control packet logging even when an editor
+  // Blueprint opts into full control-channel tracing.
+  FString NetworkMatchRole;
+  if (bVerboseControlChannelLogging &&
+      !FParse::Value(FCommandLine::Get(), TEXT("SkaldNetworkMatch="), NetworkMatchRole)) {
     EnableControlChannelDiagnostics();
   }
 

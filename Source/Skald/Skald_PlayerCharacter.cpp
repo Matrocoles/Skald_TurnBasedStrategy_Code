@@ -5,6 +5,8 @@
 #include "Skald.h"
 #include "SkaldLogging.h"
 #include "WorldMap.h"
+#include "FighterPawn.h"
+#include "FourArmies.h"
 #include "Territory.h"
 #include "Skald_PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -996,6 +998,36 @@ void ASkald_PlayerCharacter::FocusCameraOnActor(AActor* FocusActor)
         {
                 if (bAutoFaceLockTarget) Facing.Yaw = FocusActor->GetActorRotation().Yaw + LockedBattleYawOffset;
                 Facing.Pitch = FMath::Clamp(LockedBattlePitch, MinBattlePitch, MaxBattlePitch);
+
+                // Only explicit focus chooses a clearer orbit. The trace is
+                // local presentation and leaves terrain and collision intact.
+                if (const AFighterPawn* Fighter = Cast<AFighterPawn>(FocusActor);
+                    Fighter && IsLocallyControlled() && SkaldArmies::Enabled())
+                {
+                        FVector Origin, Extent;
+                        Fighter->GetActorBounds(true, Origin, Extent);
+                        const FVector SightPoint = Origin + FVector(0.f, 0.f, Extent.Z * .5f);
+                        FCollisionQueryParams Query(SCENE_QUERY_STAT(BattleFocusSight), false, this);
+                        Query.AddIgnoredActor(FocusActor);
+                        const auto IsClear = [&](const FRotator& Orbit)
+                        {
+                                return !GetWorld()->LineTraceTestByChannel(
+                                    Target - Orbit.Vector() * Zoom, SightPoint, ECC_Visibility, Query);
+                        };
+                        if (!IsClear(Facing))
+                        {
+                                for (const float Offset : { 25.f, -25.f, 50.f, -50.f })
+                                {
+                                        FRotator Candidate = Facing;
+                                        Candidate.Yaw += Offset;
+                                        if (IsClear(Candidate))
+                                        {
+                                                Facing = Candidate;
+                                                break;
+                                        }
+                                }
+                        }
+                }
         }
         Facing.Roll = 0.f;
         const float Duration = FMath::Clamp(.26f + Distance / 3600.f, .26f, .88f);
