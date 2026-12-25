@@ -1,4 +1,5 @@
 #include "UI/BattleHUDWidget.h"
+#include "ArtOfWar.h"
 #include "FourArmies.h"
 #include "ArtifactCatalogue.h"
 #include "TacticalArtifacts.h"
@@ -724,7 +725,15 @@ void UBattleHUDWidget::SyncCompactLayout() {
       FString Detail = Unit->GetBattleEffectSummary();
       FString BadgeText = TEXT("CRITICAL");
       FString Value = FString::Printf(TEXT("%d+"), FMath::Clamp(Unit->GetCriticalHitThreshold(),1,6));
-      if (bMatch) {
+      if (bMatch && SkaldWar::Enabled()) {
+        const auto Order=SkaldWar::Resolve(Source,Unit);
+        Detail=Order.Describe();
+        const auto Attack=Order.Apply(Source->KitDisplayStats(),Source->GetFighterId());
+        const auto Guard=Unit->KitDisplayStats(Order.Melee());
+        Title=FString::Printf(TEXT("POW %d   /   ARM %d   /   %d DICE"), Attack.Strength,Guard.Defence,Attack.AttackDice);
+        BadgeText=Order.Legal() ? TEXT("TO HIT") : TEXT("ATTACK");
+        Value=Order.Legal() ? FString::Printf(TEXT("%d+"), AFighterPawn::HitTarget(Attack,Guard,Source->GetCriticalHitThreshold())) : FString(TEXT("Blocked"));
+      } else if (bMatch) {
         const int32 Distance = Source->GetFootprintDistanceToFighter(Unit);
         const auto AttackStats = Source->KitDisplayStats();
         const auto GuardStats = Unit->KitDisplayStats(Source->GetAttackType()==EFighterAttackType::Melee);

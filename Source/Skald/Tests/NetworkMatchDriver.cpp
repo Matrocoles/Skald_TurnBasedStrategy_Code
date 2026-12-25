@@ -1,4 +1,5 @@
 #include "CoreMinimal.h"
+#include "ArtOfWar.h"
 #include "FourArmies.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
@@ -1288,6 +1289,8 @@ struct FNetworkMatchDriver
                     }
                     Walkable.Add(Anchor);
                     if (Enemies.ContainsByPredicate([&](const AFighterPawn* Enemy) {
+                        if (SkaldWar::Enabled())
+                            return SkaldWar::Resolve(&Fighter, Enemy, Anchor, Fighter.EngagedAt(Anchor)).Legal();
                         const auto TargetCells = Enemy->GetOccupiedCells();
                         return Footprint.ContainsByPredicate([&](const FIntPoint& From) {
                             return TargetCells.ContainsByPredicate([&](const FIntPoint& To) {

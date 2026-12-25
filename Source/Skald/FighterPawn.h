@@ -373,6 +373,9 @@ public:
   void OnKitActivation(bool AutoPickup);
   bool PickUpKit(int32 Index, int32 Choice);
   bool bKitFullAttack = false;
+  bool bDeclaredMelee = false;
+  bool StopsAtContact(const FIntPoint& Anchor) const;
+  bool EngagedAt(const FIntPoint& Anchor) const { return HasAdjacentEnemyAtAnchor(Anchor); }
   bool bKitDamageReady = false;
   void PrepareKitDamage();
   void DeclareKitAttack(AFighterPawn* Target);

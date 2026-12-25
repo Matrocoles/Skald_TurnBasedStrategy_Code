@@ -1,4 +1,5 @@
 #include "FighterPawn.h"
+#include "ArtOfWar.h"
 #include "FourArmies.h"
 #include "Engine/StaticMesh.h"
 #include "CampaignWithdrawal.h"
@@ -727,7 +728,7 @@ void AFighterPawn::RebuildVisualMovementPath(const FVector &Destination) {
           FMath::Max(FMath::Abs(TargetAnchor.X - StartAnchor.X),
                      FMath::Abs(TargetAnchor.Y - StartAnchor.Y));
       const int32 SearchCostLimit =
-          FMath::Max3(FateMovement(), EstimatedDistance * 4, 32);
+          SkaldWar::Budget(FMath::Max3(FateMovement(), EstimatedDistance * 4, 32));
 
       TArray<FVisualPathNode> Frontier;
       Frontier.Reserve(32);
@@ -779,7 +780,7 @@ void AFighterPawn::RebuildVisualMovementPath(const FVector &Destination) {
 
           const int32 StepCost =
               DistanceFromStart +
-              FMath::Max(1, GetMovementStepCost(Cell, Next, Grid));
+              SkaldWar::Step(this,Grid,Cell,Next,false);
           if (StepCost > SearchCostLimit) {
             continue;
           }
@@ -1137,7 +1138,7 @@ void AFighterPawn::SpawnPreAttackSoundAtLocation(
 void AFighterPawn::PlayPreAttackFX(AFighterPawn *Target) {
   PlayMeleePreAttackFX(Target);
 
-  if (AttackType == EFighterAttackType::Ranged) {
+  if (AttackType == EFighterAttackType::Ranged && !SkaldWar::Resolve(this,Target).Weapon.IsSidearm) {
     PlayRangedPreAttackFX(Target);
   }
 }
@@ -2215,7 +2216,7 @@ bool AFighterPawn::ValidateMovementDestination(
   const int32 Distance = FMath::Max(
       FMath::Abs(TargetCell.X - StartCell.X),
       FMath::Abs(TargetCell.Y - StartCell.Y));
-  if (Distance > MaxDistance) {
+  if (!SkaldWar::Enabled() && Distance > MaxDistance) {
     return false;
   }
 
@@ -2242,6 +2243,7 @@ bool AFighterPawn::ValidateMovementDestination(
     return false;
   }
 
+  MaxDistance=SkaldWar::Budget(MaxDistance);
   bool bTargetReachable = (StartCell == TargetCell);
   if (bTargetReachable) {
     return true;
@@ -2282,7 +2284,7 @@ bool AFighterPawn::ValidateMovementDestination(
     const FIntPoint Cell = Node.Key;
     const int32 DistanceFromStart = Node.Value;
 
-    if (DistanceFromStart > MaxDistance) {
+    if (DistanceFromStart > MaxDistance || (Cell != TargetCell && StopsAtContact(Cell))) {
       continue;
     }
 
@@ -2341,7 +2343,7 @@ bool AFighterPawn::ValidateMovementDestination(
       }
 
       const int32 StepCost =
-          bPendantMove ? 1 : FMath::Max(1, GetMovementStepCost(Cell, Next, OutGrid));
+          SkaldWar::Step(this, OutGrid, Cell, Next, bPendantMove);
       const int32 NewCost = DistanceFromStart + StepCost;
       if (NewCost > MaxDistance) {
         continue;
@@ -2361,7 +2363,8 @@ bool AFighterPawn::ValidateMovementDestination(
   }
 
   if (Preview && bTargetReachable) {
-    Preview->PathCost = BestCost.FindChecked(TargetCell);
+    const int32 Cost=BestCost.FindChecked(TargetCell);
+    Preview->PathCost = SkaldWar::Enabled() ? FMath::DivideAndRoundUp(Cost,SkaldWar::Precision) : Cost;
     Preview->Footprint = OutTargetCells;
     for (FIntPoint Cell = TargetCell; Cell != StartCell; Cell = PreviousAnchor.FindChecked(Cell)) {
       Preview->Path.Add(Cell);
@@ -2484,11 +2487,15 @@ bool AFighterPawn::HasAdjacentEnemyAtAnchor(
     if (!Fighter || Fighter == this) {
       continue;
     }
-    if (!Fighter->IsAlive() || Fighter->Faction == Faction ||
+    if (!Fighter->IsAlive() || (SkaldWar::Enabled() ? Fighter->bIsAttacker==bIsAttacker : Fighter->Faction == Faction) ||
         Fighter->IsActorBeingDestroyed()) {
       continue;
     }
 
+    if (SkaldWar::Enabled()) {
+      if (SkaldWar::InContact(this,Fighter,Anchor)) return true;
+      continue;
+    }
     const TArray<FIntPoint> OtherCells = Fighter->GetOccupiedCells();
     for (const FIntPoint &SelfCell : CandidateCells) {
       for (const FIntPoint &OtherCell : OtherCells) {
@@ -2505,7 +2512,18 @@ bool AFighterPawn::HasAdjacentEnemyAtAnchor(
   return false;
 }
 
+bool AFighterPawn::StopsAtContact(const FIntPoint& Anchor) const {
+  return SkaldWar::Enabled() && Anchor!=CurrentCell && !IsEngaged() &&
+         !CanIgnoreEngagementRestrictions() && EngagedAt(Anchor);
+}
+
 bool AFighterPawn::HasAdjacentEnemyAtAnchor(const FIntPoint &Anchor) const {
+  if (SkaldWar::Enabled() && GetWorld()) {
+    for (TActorIterator<AFighterPawn> It(GetWorld()); It; ++It)
+      if (It->bIsAttacker!=bIsAttacker && It->IsAlive() && It->GetGrid()==GetGrid() &&
+          SkaldWar::InContact(this,*It,Anchor)) return true;
+    return false;
+  }
   if (const USkaldGameInstance *GI =
           Cast<USkaldGameInstance>(GetGameInstance())) {
     if (UGridBattleManager *BattleManager = GI->GridBattleManager) {
@@ -2634,8 +2652,9 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
   if (!HasAuthority() || IsMoving() || IsResolvingQueuedAttack()) return false;
   int32 Checks = 0;
   for (AFighterPawn* Enemy : FighterSnapshot) {
-    if (!IsValid(Enemy) || Enemy==this || Enemy->Faction==Faction || !Enemy->IsAlive() || Enemy->IsActorBeingDestroyed()) continue;
-    if (SkaldKit::Contact(GetFootprintDistanceToFighter(Enemy))) ++Checks;
+    if (!IsValid(Enemy) || Enemy==this || (SkaldWar::Enabled() ? Enemy->bIsAttacker==bIsAttacker : Enemy->Faction==Faction) || !Enemy->IsAlive() || Enemy->IsActorBeingDestroyed()) continue;
+    if (SkaldWar::Enabled() ? SkaldWar::InContact(this,Enemy,CurrentCell)
+                            : SkaldKit::Contact(GetFootprintDistanceToFighter(Enemy))) ++Checks;
   }
   auto* Game = GetGameInstance<USkaldGameInstance>();
   if (!Game || !Checks) return false;
@@ -3512,17 +3531,19 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
   }
 
   Odds.bAvailable = true;
-  const auto Offence = KitDisplayStats();
-  const auto Guard = Target->KitDisplayStats(AttackType==EFighterAttackType::Melee);
+  const auto Order=SkaldWar::Resolve(this,Target);
+  const auto Offence = Order.Apply(KitDisplayStats(),FighterId);
+  const auto Guard = Target->KitDisplayStats(Order.Measured ? Order.Melee() : AttackType==EFighterAttackType::Melee);
   Odds.DiceCount = Offence.AttackDice;
-  Odds.HitThreshold = GetBaseHitThreshold(Offence, Guard);
+  Odds.HitThreshold = Order.Measured ? HitTarget(Offence,Guard,GetCriticalHitThreshold())
+                                     : GetBaseHitThreshold(Offence, Guard);
   int32 HitFaces = 0;
   int32 CriticalFaces = 0;
   double FaceDamageSum = 0;
   int32 PeakDamage = 0;
   for (int32 Face = 1; Face <= 6; ++Face) {
-    const FDiceRollOutcome Outcome = InterpretAttackFace(Face, Odds.HitThreshold, 6,
-        FMath::Max(0, Offence.AttackDamage), FMath::Max(0, Stats.CriticalBonusDamage));
+    const FDiceRollOutcome Outcome = InterpretAttackFace(Face, Odds.HitThreshold, Order.Measured ? GetCriticalHitThreshold() : 6,
+        FMath::Max(0, Offence.AttackDamage), FMath::Max(0, Offence.CriticalBonusDamage));
     HitFaces += Outcome.bHit;
     CriticalFaces += Outcome.bCritical;
     FaceDamageSum += Outcome.Damage;
@@ -3553,7 +3574,21 @@ FSkaldAttackPreview AFighterPawn::PreviewBasicAttack(AFighterPawn* Target) const
   Result.Range = FateRange();
   FIntPoint SelfCell = CurrentCell;
   FIntPoint TargetCell = FIntPoint::ZeroValue;
-  Result.Block = CheckAttackGeometry(Target, Result.Range, SelfCell, TargetCell, Result.Distance);
+  if (SkaldWar::Enabled()) {
+    const auto Order=SkaldWar::Resolve(this,Target);
+    if (!IsValid(Target) || !Target->IsAlive() || Target->GetWorld()!=GetWorld())
+      Result.Block=ESkaldTacticalBlock::InvalidTarget;
+    else if (!Order.Measured) Result.Block=ESkaldTacticalBlock::NoGrid;
+    else {
+      Result.Range=Order.Weapon.Profile.Reach;
+      Result.Distance=FMath::CeilToInt(Order.Inches);
+      Result.Block=Order.Legal() ? ESkaldTacticalBlock::None :
+          Order.Weapon.Reason==SkaldPrint::Status::Blocked ? ESkaldTacticalBlock::BlockedLineOfSight :
+          ESkaldTacticalBlock::OutOfRange;
+    }
+  } else {
+    Result.Block = CheckAttackGeometry(Target, Result.Range, SelfCell, TargetCell, Result.Distance);
+  }
   if (Result.Block != ESkaldTacticalBlock::None) {
     return Result;
   }
@@ -3624,7 +3659,9 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
   FIntPoint ClosestTargetCell = Target->GetCurrentCell();
   const int32 Range = RangeOverride == INDEX_NONE ? FateRange() : RangeOverride;
   int32 Distance = INDEX_NONE;
-  if (CheckAttackGeometry(Target, Range, ClosestSelfCell, ClosestTargetCell, Distance) != ESkaldTacticalBlock::None) {
+  const bool MeasuredBasic = SkaldWar::Enabled() && RangeOverride==INDEX_NONE && !bActionAlreadyPaid;
+  if (MeasuredBasic ? (!HasAuthority() || PreviewBasicAttack(Target).Block != ESkaldTacticalBlock::None)
+                    : CheckAttackGeometry(Target, Range, ClosestSelfCell, ClosestTargetCell, Distance) != ESkaldTacticalBlock::None) {
     return;
   }
 
@@ -4684,11 +4721,18 @@ void AFighterPawn::SetIsMoving(bool bNewIsMoving) {
 }
 
 void AFighterPawn::DeclareKitAttack(AFighterPawn* Target) {
-  PendingAttackAttackerSnapshot = Stats;
+  const auto Order = bKitFullAttack ? SkaldWar::Resolve(this,Target) : SkaldWar::FOrder{};
+  bDeclaredMelee = Order.Measured ? Order.Melee() : AttackType==EFighterAttackType::Melee;
+  PendingAttackAttackerSnapshot = Order.Apply(Stats,FighterId);
+  if (Order.Measured && HasAuthority()) {
+    UE_LOG(LogTemp, Display, TEXT("[ArtOfWar] Attack %s -> %s gap=%.5f weapon=%s sidearm=%d"),
+        *FighterId.ToString(), *Target->GetFighterId().ToString(), Order.Inches,
+        UTF8_TO_TCHAR(Order.Weapon.Profile.Label), int32(Order.Weapon.IsSidearm));
+  }
   PendingAttackDefenderSnapshot = Target->Stats;
   bHasPendingAttackSnapshot = true;
   PendingAttackAttackerSnapshot.Strength += SkaldKit::Strength(EffectiveKit());
-  PendingAttackDefenderSnapshot.Defence += SkaldKit::Defence(Target->EffectiveKit(),AttackType==EFighterAttackType::Melee);
+  PendingAttackDefenderSnapshot.Defence += SkaldKit::Defence(Target->EffectiveKit(),bDeclaredMelee);
   if (!bKitFullAttack) return;
   PendingAttackAttackerSnapshot.AttackDice += SkaldKit::Dice(EffectiveKit());
   if (EffectiveKit() & SkaldKit::Attack) return;
@@ -4710,7 +4754,7 @@ void AFighterPawn::PrepareKitDamage() {
   if (bKitDamageReady || !HasAuthority() || !Victim || Victim->bIsAttacker==bIsAttacker ||
       !(EffectiveKit() | Victim->EffectiveKit())) return;
   auto& Result = PendingAttackDiceResult;
-  const bool Melee = AttackType==EFighterAttackType::Melee;
+  const bool Melee = bDeclaredMelee;
   if (Melee && (ReadyKit() & SkaldKit::Gloves)) {
     for (auto& Face : Result.DiceOutcomes) {
       if (Face.bHit) continue;

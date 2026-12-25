@@ -1,4 +1,5 @@
 #include "Skald_AIController.h"
+#include "ArtOfWar.h"
 #include "Maritime.h"
 #include "CampaignDeployment.h"
 #include "AIController.h"
@@ -2124,6 +2125,13 @@ bool ASkaldAIController::GatherEnemiesInRange(
       continue;
     }
 
+    if (SkaldWar::Enabled()) {
+      if (SkaldWar::Resolve(Fighter,Candidate).Legal()) {
+        OutTargets.Add(Candidate);
+        bFoundTarget=true;
+      }
+      continue;
+    }
     const int32 Distance = Fighter->GetFootprintDistanceToFighter(Candidate);
     if (Distance > AttackRange) {
       continue;
@@ -2160,6 +2168,10 @@ int32 ASkaldAIController::CountAlliesThreateningTarget(
       continue;
     }
 
+    if (SkaldWar::Enabled()) {
+      if (SkaldWar::Resolve(Candidate,Target).Legal()) ++Count;
+      continue;
+    }
     const int32 Range = FMath::Max(1, Candidate->FateRange());
     if (Candidate->GetFootprintDistanceToFighter(Target) > Range) {
       continue;
@@ -2218,7 +2230,7 @@ float ASkaldAIController::EvaluateAttackTargetScoreInternal(
   AFighterPawn *MutableAttacker = const_cast<AFighterPawn *>(Attacker);
   AFighterPawn *MutableTarget = const_cast<AFighterPawn *>(Target);
 
-  FFighterStats EffectiveAttackerStats = Attacker->Stats;
+  FFighterStats EffectiveAttackerStats = SkaldWar::Resolve(Attacker,Target).Apply(Attacker->Stats,Attacker->GetFighterId());
   if (USkaldAbilityComponent *AttackerAbility =
           MutableAttacker->FindComponentByClass<USkaldAbilityComponent>()) {
     AttackerAbility->ModifyOutgoingAttackStats(MutableTarget,
@@ -2403,7 +2415,8 @@ bool ASkaldAIController::ShouldTriggerAbilityForAttack(
   const int32 AttackRange = FMath::Max(1, Fighter->FateRange());
   bool bHasDirectAttack =
       Fighter->GetFootprintDistanceToFighter(Target) <= AttackRange;
-  if (bHasDirectAttack) {
+  if (SkaldWar::Enabled()) bHasDirectAttack=SkaldWar::Resolve(Fighter,Target).Legal();
+  else if (bHasDirectAttack) {
     if (UGridOverlayComponent *Grid = Fighter->GetGrid()) {
       if (!Fighter->HasLineOfSightToFighter(Target, AttackRange, Grid)) {
         bHasDirectAttack = false;
@@ -2910,7 +2923,7 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
   };
 
   const int32 CurrentDistance = ComputeDistanceFromAnchor(StartCell);
-  const int32 MaxSteps = Fighter->FateMovement();
+  const int32 MaxSteps = SkaldWar::Budget(Fighter->FateMovement());
 
   TSet<FIntPoint> IgnoredCells;
   const TArray<FIntPoint> CurrentFootprint = Fighter->GetOccupiedCells();
@@ -3011,15 +3024,16 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
     const int32 DistanceFromStart = Node.PathCost;
 
     const int32 *RecordedCost = BestPathCosts.Find(Cell);
-    if (!RecordedCost || DistanceFromStart > *RecordedCost) {
+    if (!RecordedCost || DistanceFromStart > *RecordedCost || Fighter->StopsAtContact(Cell)) {
       continue;
     }
 
     for (const FIntPoint &Dir : Directions) {
       const FIntPoint Next = Cell + Dir;
 
+      if (SkaldWar::Enabled() && !Grid->CanTraverseVertical(Cell,Next)) continue;
       const int32 MovementCost =
-          FMath::Max(1, Fighter->GetMovementStepCost(Cell, Next, Grid));
+          SkaldWar::Step(Fighter,Grid,Cell,Next,false);
       const int32 StepCost = DistanceFromStart + MovementCost;
       if (StepCost > MaxSteps) {
         continue;
@@ -3043,7 +3057,9 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
 
       const int32 CandidateDistance = ComputeDistanceFromAnchor(Next);
       const bool bWithinRange = CandidateDistance <= AttackRange;
-      const bool bHasLineOfSight = bWithinRange && HasLineOfSightFromAnchor(Next);
+      const bool bHasLineOfSight = SkaldWar::Enabled()
+          ? SkaldWar::Resolve(Fighter,Enemy,Next,Fighter->EngagedAt(Next)).Legal()
+          : bWithinRange && HasLineOfSightFromAnchor(Next);
 
       if (bHasLineOfSight &&
           (!bFoundAttackAnchor || CandidateDistance < BestAttackDistance ||
@@ -3056,7 +3072,7 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
 
       const float CandidateScore =
           CandidateDistance * MovementHuntDistanceWeight +
-          static_cast<float>(StepCost) * MovementHuntStepWeight;
+          static_cast<float>(StepCost) / SkaldWar::Budget(1) * MovementHuntStepWeight;
 
       if (CandidateDistance < CurrentDistance) {
         if (!bFoundCloserDestination || CandidateScore < BestImprovementScore) {
@@ -3134,7 +3150,7 @@ AFighterPawn *ASkaldAIController::FindAllyToSupport(
     }
 
     const int32 EnemyDistance = ComputeDistanceToNearestEnemy(Candidate);
-    const bool bEngaged = EnemyDistance <= 1;
+    const bool bEngaged = SkaldWar::Enabled() ? Candidate->IsEngaged() : EnemyDistance <= 1;
     const bool bThreatened = EnemyDistance <= 3;
 
     const int32 Priority = bEngaged ? 0 : (bThreatened ? 1 : 2);
@@ -3206,7 +3222,7 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
   };
 
   const int32 CurrentDistance = ComputeDistanceFromAnchor(StartCell);
-  const int32 MaxSteps = Fighter->FateMovement();
+  const int32 MaxSteps = SkaldWar::Budget(Fighter->FateMovement());
 
   TSet<FIntPoint> IgnoredCells;
   const TArray<FIntPoint> CurrentFootprint = Fighter->GetOccupiedCells();
@@ -3303,15 +3319,16 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
     const int32 DistanceFromStart = Node.PathCost;
 
     const int32 *RecordedCost = BestPathCosts.Find(Cell);
-    if (!RecordedCost || DistanceFromStart > *RecordedCost) {
+    if (!RecordedCost || DistanceFromStart > *RecordedCost || Fighter->StopsAtContact(Cell)) {
       continue;
     }
 
     for (const FIntPoint &Dir : Directions) {
       const FIntPoint Next = Cell + Dir;
 
+      if (SkaldWar::Enabled() && !Grid->CanTraverseVertical(Cell,Next)) continue;
       const int32 MovementCost =
-          FMath::Max(1, Fighter->GetMovementStepCost(Cell, Next, Grid));
+          SkaldWar::Step(Fighter,Grid,Cell,Next,false);
       const int32 StepCost = DistanceFromStart + MovementCost;
       if (StepCost > MaxSteps) {
         continue;
@@ -3336,7 +3353,7 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
       const int32 CandidateDistance = ComputeDistanceFromAnchor(Next);
       const float CandidateScore =
           CandidateDistance * MovementHuntDistanceWeight +
-          static_cast<float>(StepCost) * MovementHuntStepWeight;
+          static_cast<float>(StepCost) / SkaldWar::Budget(1) * MovementHuntStepWeight;
 
       if (CandidateDistance < CurrentDistance) {
         if (!bFoundCloserDestination || CandidateScore < BestImprovementScore) {

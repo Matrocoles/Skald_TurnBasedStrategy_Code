@@ -1,4 +1,5 @@
 #include "Skald_PlayerController.h"
+#include "ArtOfWar.h"
 #include "FourArmies.h"
 #include "PresentationRules.h"
 #include "CampaignWarband.h"
@@ -7478,6 +7479,16 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     if (!Grid || !PickBattleCell(Grid, Hit, Cell, Candidate)) return {};
     AFighterPawn *Enemy = PickEnemy(Grid, Hit, Candidate);
     if (!Enemy) return {};
+    if (SkaldWar::Enabled()) {
+      const auto Order=SkaldWar::Resolve(Source,Enemy);
+      if (!Order.Legal()) return Order.Describe();
+      const auto Attack=Order.Apply(Source->KitDisplayStats(),Source->GetFighterId());
+      const auto Defence=Enemy->KitDisplayStats(Order.Melee());
+      return FString::Printf(TEXT("%s    POW %d vs ARM %d    Hit %d+    Wound %d/%d"),
+          *Order.Describe(),Attack.Strength,Defence.Defence,
+          AFighterPawn::HitTarget(Attack,Defence,Source->GetCriticalHitThreshold()),
+          Attack.AttackDamage,Attack.AttackDamage+Attack.CriticalBonusDamage);
+    }
     const auto Offence = Source->KitDisplayStats();
     const auto Guard = Enemy->KitDisplayStats(Source->GetAttackType()==EFighterAttackType::Melee);
     return FString::Printf(TEXT("STR %d    vs    %s    DEF %d      Hit on %d+"),

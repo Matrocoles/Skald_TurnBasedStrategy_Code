@@ -503,6 +503,7 @@ def main():
                         help="Reject original meshes, missing portraits and invalid LOD budgets in flagged fixtures")
     parser.add_argument("--runebound-omenwood", action="store_true",
                         help="Use Runebound host and Omenwood guest with --four-armies")
+    parser.add_argument("--art-of-war", action="store_true", help="Opt into measured Four Armies combat on both peers")
     parser.add_argument("--four-armies", action="store_true",
                         help="Use the canonical roster and native miniature bindings on both peers.")
     parser.add_argument("--miniature-preview", action="store_true",
@@ -542,6 +543,8 @@ def main():
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
     args = parser.parse_args()
+    if args.art_of_war and (not args.four_armies or args.package_exe):
+        parser.error("--art-of-war requires --four-armies in an editor scenario")
     if args.require_optimized and not (args.rules_only and args.four_armies):
         parser.error("--require-optimized needs --rules-only --four-armies")
     if args.runebound_omenwood and (args.rules_only or args.package_exe):
@@ -686,6 +689,7 @@ def main():
         if args.rules_only:
             subprocess.run([str(editor), str(project), "-unattended", "-NullRHI", "-NoSound",
                             "-nosplash", *( ["-SkaldFourArmies", "-SkaldFourArmiesOptimized"] if args.four_armies else []),
+                            *(["-SkaldArtOfWar"] if args.art_of_war else []),
                             *(["-SkaldRequireOptimized"] if args.require_optimized else []),
                             "-ExecCmds=Automation RunTests Skald.FourArmies" if args.four_armies else "-ExecCmds=Automation RunTests Skald",
                             "-TestExit=Automation Test Queue Empty",
@@ -714,6 +718,8 @@ def main():
                          if rendered else ["-NullRHI"])
             if args.four_armies:
                 rendering.extend(("-SkaldFourArmies", "-SkaldFourArmiesOptimized"))
+                if args.art_of_war:
+                    rendering.append("-SkaldArtOfWar")
                 if args.runebound_omenwood:
                     rendering.append("-SkaldRuneboundOmenwood")
             if args.capture_council:
@@ -936,6 +942,12 @@ def main():
             if args.capture_council and any("AtlasUI NorthConfirmed TokensSelected RouteCardsVerified" not in raw for raw in raw_peers):
                 raise RuntimeError("Missing rendered Atlas widget interaction on one seat")
             observation["atlas"] = dict(territories=42, capitals=6, connections=84, immediate=83, max_xy_error=max_error, stages=required)
+        if args.art_of_war:
+            for peer in (host_log, client_log):
+                if not find_marker(peer, r"\[ArtOfWar\] Measured combat enabled"):
+                    raise RuntimeError(f"Measured combat absent on {peer.name}")
+            if args.camera_check and not find_marker(host_log, r"\[ArtOfWar\] Attack "):
+                raise RuntimeError("Camera run did not resolve a measured basic attack")
         if args.runebound_omenwood:
             for peer, expected in ((host_log, 3), (client_log, 4)):
                 validate_army_identity(peer.read_text(encoding="utf-8", errors="replace"), expected)

@@ -1,4 +1,5 @@
 #include "GridOverlayComponent.h"
+#include "ArtOfWar.h"
 #include "CollisionQueryParams.h"
 #include "Containers/Map.h"
 #include "Containers/Queue.h"
@@ -1676,7 +1677,7 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
   ClearHighlights();
 
   const FIntPoint StartCell = Fighter->GetCurrentCell();
-  const int32 Range = Fighter->FateMovement();
+  const int32 Range = SkaldWar::Budget(Fighter->FateMovement());
 
   const FColor SelectionColor = SelectionHighlightColor.ToFColor(true);
   const FColor MovementColor = MovementHighlightColor.ToFColor(true);
@@ -1728,7 +1729,7 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
       HighlightFootprint(Cell, MovementColor);
     }
 
-    if (Distance >= Range) {
+    if (Distance >= Range || Fighter->StopsAtContact(Cell)) {
       continue;
     }
 
@@ -1775,8 +1776,7 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
           continue;
         }
       }
-      const int32 StepCost = (Fighter->ReadyKit() & SkaldKit::Pendant)
-          ? 1 : FMath::Max(1, Fighter->GetMovementStepCost(Cell, Next, this));
+      const int32 StepCost = SkaldWar::Step(Fighter,this,Cell,Next,!!(Fighter->ReadyKit() & SkaldKit::Pendant));
       const int32 NewCost = Distance + StepCost;
       if (NewCost > Range) {
         continue;
@@ -1802,7 +1802,7 @@ void UGridOverlayComponent::HighlightDisengage(AFighterPawn *Fighter,
   ClearHighlights();
 
   const FIntPoint StartCell = Fighter->GetCurrentCell();
-  const int32 Range = FMath::Max(0, MaxDistance);
+  const int32 Range = SkaldWar::Budget(FMath::Max(0, MaxDistance));
 
   const FColor SelectionColor = SelectionHighlightColor.ToFColor(true);
   const FColor MovementColor = MovementHighlightColor.ToFColor(true);
@@ -1919,7 +1919,7 @@ void UGridOverlayComponent::HighlightDisengage(AFighterPawn *Fighter,
       }
 
       const int32 StepCost =
-          FMath::Max(1, Fighter->GetMovementStepCost(Cell, Next, this));
+          SkaldWar::Step(Fighter,this,Cell,Next,false);
       const int32 NewCost = Distance + StepCost;
       if (NewCost > Range) {
         continue;
@@ -1954,6 +1954,15 @@ void UGridOverlayComponent::HighlightAttack(AFighterPawn *Fighter) {
   for (const FIntPoint &Cell : Footprint) {
     Occupied.Add(Cell);
     HighlightCell(Cell, SelectionColor, 0.f, false);
+  }
+
+  if (SkaldWar::Enabled()) {
+    for (TActorIterator<AFighterPawn> It(GetWorld()); It; ++It) {
+      if (!It->IsAlive() || It->bIsAttacker==Fighter->bIsAttacker || It->GetGrid()!=this) continue;
+      if (SkaldWar::Resolve(Fighter,*It).Legal())
+        for (const auto& Cell : It->GetOccupiedCells()) HighlightCell(Cell,AttackColor,0.f,false);
+    }
+    return;
   }
 
   const int32 GridWidth = GetWidth();
