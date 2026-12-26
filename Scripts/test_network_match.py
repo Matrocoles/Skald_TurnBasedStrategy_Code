@@ -457,6 +457,23 @@ def check_packaged_exit(executable, directory, budget, cycles):
 
 
 
+def compare_champion_awards(host, guest):
+    def latest(log, source):
+        events = re.findall(
+            rf"\[Champions\] {source} Profile=(\S+) Faction=(\d+) Slot=(\d+) Side=(\d+) Mask=(\d+)", log
+        )
+        return {(profile, faction, slot, side): int(mask) for profile, faction, slot, side, mask in events}
+
+    authority = latest(host, "Authority")
+    replicated = latest(guest, "Replicated")
+    if not authority or authority != replicated:
+        raise RuntimeError(f"Champions award mismatch: host={authority}, guest={replicated}")
+    return [
+        dict(profile=profile, faction=int(faction), slot=int(slot), side=int(side), mask=mask)
+        for (profile, faction, slot, side), mask in sorted(authority.items())
+    ]
+
+
 def validate_army_identity(log, expected):
     found = re.findall(r"\[NetworkMatch\] MatchIdentity PlayerId=\d+ Faction=(\d+)\b", log)
     if not found or any(int(value) != expected for value in found):
@@ -956,6 +973,11 @@ def main():
                     raise RuntimeError(f"Measured combat absent on {peer.name}")
             if args.camera_check and not find_marker(host_log, r"\[ArtOfWar\] Attack "):
                 raise RuntimeError("Camera run did not resolve a measured basic attack")
+            if args.champions and args.camera_check:
+                observation["champion_awards"] = compare_champion_awards(
+                    host_log.read_text(encoding="utf-8", errors="replace"),
+                    client_log.read_text(encoding="utf-8", errors="replace"),
+                )
         if args.runebound_omenwood:
             for peer, expected in ((host_log, 3), (client_log, 4)):
                 validate_army_identity(peer.read_text(encoding="utf-8", errors="replace"), expected)

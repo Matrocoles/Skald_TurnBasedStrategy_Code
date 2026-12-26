@@ -1,6 +1,12 @@
 # SKALD development handoff
 
-Updated 25 December 2026. Start here when resuming development in ChatGPT or Codex.
+Updated 26 December 2026. Start here when resuming development in ChatGPT or Codex.
+
+## Latest U02.8.4.1 Champions integration
+
+`codex/skald-u02841-champions-integrated` starts from `80e796f5d2bd43ce9a7c109694ee8e2183e3aa0e`. Add `-SkaldChampions` to the three Measured Battlefield pilot flags on both peers. Standard measured full attacks can publish earned feat masks and update ability inspection. Unique effects remain previews. Hold the Line and Fate unlocks still need live integration. Keep the pilot opt-in and live Legend elevation disabled. See [U02-8-4-1-Validation.md](U02-8-4-1-Validation.md).
+
+The emulated natural run completed capital revolt, neutral conquest and the withdrawal battle, including both sides' legal exits and postbattle reconciliation. Cold relaunch and fresh-match reset passed for the conquest and withdrawal fixtures. The withdrawal battle's extended approach, four-edge coverage and packaged tactical combat remain open.
 
 ## Latest U02.8.3.1 Measured Battlefield integration
 

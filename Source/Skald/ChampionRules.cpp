@@ -52,15 +52,16 @@ void AFighterPawn::FinishChampionInteraction()
     ChampionAwards=ChampionState.Earned;
     if (WasLocked) OnRep_ChampionAwards(0);
     ForceNetUpdate();
-    UE_LOG(LogTemp,Display,TEXT("[Champions] Pawn=%s Profile=%s Awards=%d NewUnlock=%d"),
-        *GetName(),*FighterId.ToString(),ChampionAwards,int32(WasLocked));
+    UE_LOG(LogTemp,Display,TEXT("[Champions] Authority Profile=%s Faction=%d Slot=%d Side=%d Mask=%d"),
+        *FighterId.ToString(),int32(Faction),BattleSlot,int32(bIsAttacker),ChampionAwards);
 }
 
 void AFighterPawn::OnRep_ChampionAwards(int32 Previous)
 {
     if (!SkaldChampions::Enabled() || !ChampionAwards || !GetWorld()) return;
-    UE_LOG(LogTemp,Display,TEXT("[Champions] Observed %s Slot=%d Side=%d Mask=%d"),
-        *FighterId.ToString(),BattleSlot,int32(bIsAttacker),ChampionAwards);
+    if (!HasAuthority())
+        UE_LOG(LogTemp,Display,TEXT("[Champions] Replicated Profile=%s Faction=%d Slot=%d Side=%d Mask=%d"),
+            *FighterId.ToString(),int32(Faction),BattleSlot,int32(bIsAttacker),ChampionAwards);
     if (Previous || !IsAlive()) return;
     const auto* Profile=SkaldChampions::Find(TCHAR_TO_UTF8(*FighterId.ToString()));
     if (!Profile) return;

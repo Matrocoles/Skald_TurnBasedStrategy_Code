@@ -26,17 +26,26 @@ def main():
     parser.add_argument('--engine-root', type=Path, default=Path('D:/UE5.5.4'))
     parser.add_argument('--resolution', choices=['1600x900','2560x1080'], default='1600x900')
     parser.add_argument('--art-of-war', action='store_true', help='Restore an Art of War postbattle fixture in the same combat mode.')
+    parser.add_argument('--champions', action='store_true', help='Restore a Champions fixture with the same pilot flags.')
+    parser.add_argument('--withdrawal-save', action='store_true', help='Restore the isolated post-withdrawal snapshot.')
     args = parser.parse_args()
+    if args.champions and not args.art_of_war:
+        parser.error('--champions requires --art-of-war')
     root = Path(__file__).resolve().parents[1]
     if not re.fullmatch(r'NetworkMatch-[A-Za-z0-9_-]+', args.report):
         parser.error('Expected a NetworkMatch directory basename')
     diagnostics = root / 'Saved/Diagnostics'
     raw = (diagnostics / args.report / 'Host.log').read_text(encoding='utf-8', errors='replace')
-    if '[ArtifactStandalone] Postbattle fixture saved' not in raw or '-SkaldFourArmies' not in raw:
+    marker = 'Withdrawal fixture saved' if args.withdrawal_save else 'Postbattle fixture saved'
+    if '[ArtifactStandalone] ' + marker not in raw or '-SkaldFourArmies' not in raw:
         parser.error('Expected a Four Armies postbattle fixture')
     if ('[ArtOfWar] Measured combat enabled' in raw) != args.art_of_war:
         parser.error('The fixture and relaunch must use the same Art of War mode')
+    if ('[Champions] Battle feats enabled' in raw) != args.champions:
+        parser.error('The fixture and relaunch must use the same Champions mode')
     slot = 'Automation_Artifact_' + args.report
+    if args.withdrawal_save:
+        slot += '_Withdrawal'
     if (root / 'Saved/SaveGames' / (slot + '_Live.sav')).exists():
         parser.error('Live slot exists. Use a fresh test report to preserve it.')
     out = Path(tempfile.mkdtemp(prefix='FourArmies-', dir=diagnostics))
@@ -54,6 +63,8 @@ def main():
             cmd.extend(['-SkaldFateRestart', '-SkaldAtlasRun'])
         if args.art_of_war:
             cmd.append('-SkaldArtOfWar')
+        if args.champions:
+            cmd.append('-SkaldChampions')
         subprocess.run(cmd, cwd=root, check=True, timeout=360)
         counts = verify(mode, log.read_text(encoding='utf-8', errors='replace'))
         print(mode, 'passed', flush=True)

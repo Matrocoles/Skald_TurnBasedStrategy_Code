@@ -39,6 +39,70 @@ bool FSkaldChampionFrameworkTest::RunTest(const FString&)
     TestFalse(TEXT("Fully prevented wound leaves First Blood available"),Battle.Claimed);
     TestEqual(TEXT("Both offensive feats"),A.Finish(),int32(SkaldChampions::Precision|SkaldChampions::CriticalStrike));
     TestEqual(TEXT("Survived hit rolls"),B.Finish(),int32(SkaldChampions::Survive));
+
+    using namespace SkaldChampions;
+    Fighter Duplicate;
+    Hit.Before=3;
+    Hit.After=0;
+    Hit.Dice=3;
+    Hit.Hits=2;
+    Hit.NaturalSix=false;
+    Hit.Stopped=true;
+    Action.Record(Battle,Duplicate,B,"IRN-02",Hit);
+    Action.ClosePool(Duplicate);
+    TestEqual(TEXT("Failed cover awards nothing"),Duplicate.Finish(),0);
+    Hit.Stopped=false;
+    Hit.Enemy=false;
+    Action.Record(Battle,Duplicate,B,"IRN-02",Hit);
+    Action.ClosePool(Duplicate);
+    TestEqual(TEXT("Redirected allied kill awards nothing"),Duplicate.Finish(),0);
+    Hit.Enemy=true;
+    Action.Record(Battle,B,Duplicate,"IRN-02",Hit);
+    Action.ClosePool(B);
+    TestEqual(TEXT("Other side can claim first wound. Extra miss denies Precision"),
+        B.Finish(),int32(FirstBlood|KillShot));
+    Action.Record(Battle,A,Duplicate,"IRN-02",Hit);
+    Action.ClosePool(A);
+    TestEqual(TEXT("The first wound cannot be claimed again"),A.Finish(),int32(KillShot));
+    TestFalse(TEXT("Duplicate profile stays independent"),Duplicate.Unlocked());
+
+    Hit.Before=Hit.After=3;
+    Hit.Hits=0;
+    Action.Record(Battle,B,Duplicate,"IRN-02",Hit);
+    Action.ClosePool(B);
+    TestEqual(TEXT("All misses qualify the actual defender"),Duplicate.Finish(),int32(Survive));
+    Hit.Hits=1;
+    Hit.Spell=true;
+    Hit.Gap=Hit.PrintedRange=7;
+    Action.Record(Battle,B,Duplicate,"IRN-02",Hit);
+    Action.ClosePool(B);
+    TestEqual(TEXT("Non-Mage cannot earn Arcane Focus"),B.Finish(),0);
+    Action.Record(Battle,B,Duplicate,"IRN-07",Hit);
+    Action.ClosePool(B);
+    TestEqual(TEXT("Mage hit at printed maximum qualifies"),B.Finish(),int32(ArcaneFocus));
+
+    Fighter Fresh;
+    Fresh.Objective(false,true,2);
+    Fresh.Objective(true,false,2);
+    Fresh.Objective(true,true,4);
+    TestEqual(TEXT("Ineligible locations do not award Hold the Line"),Fresh.Finish(),0);
+    Fresh.Objective(true,true,3);
+    TestEqual(TEXT("Eligible capital objective at boundary"),Fresh.Finish(),int32(HoldLine));
+    for (auto Event : {BloodMoon,Awakening})
+    {
+        Fighter Recipient;
+        TestTrue(TEXT("Fate stages one unlock"),Recipient.Fate(Event));
+        TestFalse(TEXT("Pending Fate cannot be spent"),Recipient.Spend(Window::Action));
+        TestEqual(TEXT("Fate is distinct from feats"),Recipient.Finish(),int32(Event));
+        for (auto Scope : {Window::Action,Window::Activation,Window::Round,Window::Battle})
+        {
+            TestTrue(TEXT("First use succeeds"),Recipient.Spend(Scope));
+            TestFalse(TEXT("Duplicate use fails"),Recipient.Spend(Scope));
+        }
+        Recipient.Refresh(Window::Activation);
+        TestTrue(TEXT("Activation limit refreshes"),Recipient.Spend(Window::Activation));
+        TestFalse(TEXT("Battle limit survives activation refresh"),Recipient.Spend(Window::Battle));
+    }
     return true;
 }
 #endif

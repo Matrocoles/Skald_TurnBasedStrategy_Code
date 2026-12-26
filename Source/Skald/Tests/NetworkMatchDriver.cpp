@@ -222,6 +222,8 @@ struct FNetworkMatchDriver
     bool bCameraCheck = false;
     bool bMiniaturePreview = false;
     bool bMiniaturePreviewReady = false;
+    int32 ChampionSheetStep = 0;
+    bool bChampionSheetOpened = false;
     bool bCheckedInvalidPrintedAttack = false;
     TOptional<int32> RejectedAttackActions;
     int32 RejectedAttackKit = 0;
@@ -857,6 +859,32 @@ struct FNetworkMatchDriver
                     if (View && View->IsVisible() && View->GetOwningPlayer() == &PC) return;
             }
             if (!CameraCapture(TEXT("Waiting"))) return;
+            if (SkaldChampions::Enabled() && ChampionSheetStep < 2)
+            {
+                auto* HUD = PC.GetBattleHUD();
+                if (!HUD) return;
+                const bool bFriendlySheet = ChampionSheetStep == 0;
+                const TCHAR* Stage = bFriendlySheet ? TEXT("ChampionFriendly") : TEXT("ChampionEnemy");
+                if (!bChampionSheetOpened)
+                {
+                    for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+                    {
+                        if (!It->IsAlive() || PC.IsFriendlyFighter(*It) != bFriendlySheet) continue;
+                        if (bFriendlySheet) PC.RequestLockedInEntrySelection(*It);
+                        else PC.RequestEnemyLockedInEntrySelection(*It);
+                        const FName Toggle(bFriendlySheet ? TEXT("ToggleFriendlySheet") : TEXT("ToggleEnemySheet"));
+                        if (UFunction* Function = HUD->FindFunction(Toggle)) HUD->ProcessEvent(Function, nullptr);
+                        bChampionSheetOpened = true;
+                        break;
+                    }
+                }
+                if (!bChampionSheetOpened) return;
+                if (!CameraCapture(Stage)) return;
+                if (UFunction* Close = HUD->FindFunction(FName(TEXT("CloseCompactSheet")))) HUD->ProcessEvent(Close, nullptr);
+                bChampionSheetOpened = false;
+                ++ChampionSheetStep;
+                return;
+            }
             if (bMiniaturePreview && !IFileManager::Get().FileExists(
                 *(DiceCapturePrefix + TEXT("-Camera-MiniatureCloseup.png"))))
             {

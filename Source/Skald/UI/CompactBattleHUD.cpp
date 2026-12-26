@@ -498,9 +498,9 @@ void UBattleHUDWidget::BuildCompactLayout() {
     Row(TEXT("Health"), bEnemy ? EnemyHealthText : HealthText,
         bEnemy ? nullptr : HealthImage);
     Row(TEXT("Actions"), bEnemy ? EnemyActionsText : ActionsText, nullptr);
-    Row(TEXT("Attack damage"), bEnemy ? EnemyAttackText : AttackText,
+    Row(TEXT("Damage"), bEnemy ? EnemyAttackText : AttackText,
         bEnemy ? EnemyAttackDamageImage : AttackDamageImage);
-    Row(TEXT("Critical damage"), bEnemy ? EnemyCriticalDamageText : CriticalDamageText, nullptr);
+    Row(TEXT("Crit damage"), bEnemy ? EnemyCriticalDamageText : CriticalDamageText, nullptr);
     Row(TEXT("Attack dice"), bEnemy ? EnemyAttackDiceText : AttackDiceText,
         bEnemy ? EnemyAttackDiceImage : AttackDiceImage);
     Row(TEXT("Range"), bEnemy ? EnemyAttackRangeText : AttackRangeText,
@@ -518,6 +518,7 @@ void UBattleHUDWidget::BuildCompactLayout() {
       L.Fit(Card,ChampionName[Side].Get(),15,559,294,32);
       auto* Scroll=L.Make<UScrollBox>();
       Scroll->SetAllowRightClickDragScrolling(false);
+      Scroll->SetAlwaysShowScrollbar(true);
       L.Place(Card,Scroll,20,594,284,145);
       auto* Copy=L.Text(TEXT(""),14);
       Copy->SetJustification(ETextJustify::Left);
@@ -842,8 +843,8 @@ void UBattleHUDWidget::SyncCompactLayout() {
     TArray<FString> Earned;
     for (int32 I=0;I<9;++I)
       if (Mask & (1<<I)) Earned.Add(UTF8_TO_TCHAR(SkaldChampions::Names[I]));
-    FString Body=Mask ? FString::Join(Earned,TEXT("  /  ")) : FString(TEXT("Complete any one eligible feat this battle."));
-    Body+=TEXT("\nEffect preview only in this build.\n\n");
+    FString Body=Mask ? FString::Join(Earned,TEXT("  /  ")) : FString(TEXT("Earn one eligible feat this battle."));
+    Body+=TEXT("\nEffect preview only.\n\n");
     Body+=UTF8_TO_TCHAR(Profile->Rules);
     Body+=TEXT("\n\nBATTLE FEATS\nFirst Blood — Deal the first eligible enemy HP loss.\nKill Shot — Kill an enemy.\nCritical Strike — Roll a final natural six.\nSurvive the Blow — Take zero damage after enemy hit rolls.\nPrecision — Hit with every die of a full attack.\nHold the Line — Siege objectives only (pending).");
     if (SkaldChampions::Mage(TCHAR_TO_UTF8(*Key)))

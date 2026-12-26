@@ -1,5 +1,6 @@
 #include "TacticalArtifacts.h"
 #include "ArtifactCatalogue.h"
+#include "ChampionRules.h"
 #include "Skald_GameState.h"
 #include "Skald_GameInstance.h"
 #include "Skald_PlayerController.h"
@@ -35,13 +36,18 @@ void ASkaldGameState::BeginArtifactPlanning(const FS_BattlePayload& Payload) {
   ArtifactCells.Init(FIntPoint::ZeroValue, 10);
   ArtifactNotice.Reset();
   SetBattleRoundState(0, ESkaldFaction::None, 0, 0, true);
-  if (!(Payload.AttackingArtifacts | Payload.DefendingArtifacts)) {
+  const bool bHasArtifacts = (Payload.AttackingArtifacts | Payload.DefendingArtifacts) != 0;
+  if (!bHasArtifacts && !SkaldChampions::Enabled()) {
     GI->GridBattleManager->StartRound();
     return;
   }
   const auto Units = GI->GridBattleManager->GetInitiativeOrderSnapshot();
   int32 Slot = 0;
   for (auto* Unit : Units) Unit->BattleSlot = ++Slot;
+  if (!bHasArtifacts) {
+    GI->GridBattleManager->StartRound();
+    return;
+  }
   for (bool AttackSide : {true,false}) {
     const int32 Items = AttackSide ? Payload.AttackingArtifacts : Payload.DefendingArtifacts;
     if (!Items) continue;

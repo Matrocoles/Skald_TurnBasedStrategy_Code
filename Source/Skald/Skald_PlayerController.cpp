@@ -7549,13 +7549,13 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     return TEXT("YOUR TURN     Choose Activate to command this fighter");
   }
   if (!HasAuthority()) {
-    return TEXT("YOUR TURN     Select a ready ally on the grid or in Rosters");
+    return TEXT("YOUR TURN     Pick a ready fighter");
   }
   if (Manager) {
     for (AFighterPawn *Unit : Manager->GetInitiativeOrderSnapshot()) {
       if (IsValid(Unit) && IsFriendlyFighter(Unit) && Unit->IsAlive() &&
           !Unit->HasActivatedThisRound() && Manager->CanActivateFighter(Unit)) {
-        return TEXT("YOUR TURN     Select a ready ally on the grid or in Rosters");
+        return TEXT("YOUR TURN     Pick a ready fighter");
       }
     }
   }
