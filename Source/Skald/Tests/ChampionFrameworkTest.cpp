@@ -4,10 +4,123 @@
 #include "FourArmies.h"
 #include "GridBattleManager.h"
 #include "Misc/AutomationTest.h"
+#if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#include "FighterPawn.h"
+#include "GridOverlayActor.h"
+#include "GridOverlayComponent.h"
+#include "Skald_GameInstance.h"
+#include "Tests/SkaldAutomationTestHelpers.h"
+#include "UObject/UnrealType.h"
+#endif
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldChampionFrameworkTest, "Skald.FourArmies.ChampionFramework",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+#if WITH_EDITOR
+static bool CheckBattleOrders(FAutomationTestBase& Test)
+{
+    for (const auto* Profile : {TEXT("KIN-10"), TEXT("IRN-10"), TEXT("RUN-10"), TEXT("OME-10"),
+                               TEXT("KIN-11"), TEXT("IRN-11"), TEXT("RUN-11"), TEXT("OME-11"), TEXT("IRN-08")})
+    {
+        using namespace SkaldOrders;
+        Skald::Tests::FScopedAutomationTestWorld Fixture;
+        UWorld* World=Fixture.Get();
+        if (!Test.TestNotNull(TEXT("Support test world"),World)) return false;
+        auto* Game=World->GetGameInstance<USkaldGameInstance>();
+        auto* Board=World->SpawnActor<AGridOverlayActor>();
+        const auto* Cell=FindFProperty<FStructProperty>(AFighterPawn::StaticClass(),TEXT("CurrentCell"));
+        if (!Game || !Board || !Cell) return false;
+        if (!Board->HasActorBegunPlay()) Board->DispatchBeginPlay();
+        auto* Grid=Board->FindComponentByClass<UGridOverlayComponent>();
+        if (!Grid) return false;
+        auto* Manager=NewObject<UGridBattleManager>(World);
+        Game->GridBattleManager=Manager;
+        TArray<FFighter> Army;
+        Army.AddDefaulted(1);
+        Army[0].Stats.Health=10;
+        Army[0].Stats.ArmyCost=2;
+        Army[0].Faction=ESkaldFaction::Human;
+        auto Defence=Army;
+        Defence[0].Faction=ESkaldFaction::Orc;
+        Manager->InitBattle(Army,Defence);
+        const FIntPoint Centre(Grid->GetWidth()/2,Grid->GetLength()/2);
+        FActorSpawnParameters Spawn;
+        Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        const auto Add=[&](const TCHAR* Id,FIntPoint Offset,bool Friendly) {
+            auto* Pawn=World->SpawnActor<AFighterPawn>(FVector::ZeroVector,FRotator::ZeroRotator,Spawn);
+            *Cell->ContainerPtrToValuePtr<FIntPoint>(Pawn)=Centre+Offset;
+            Pawn->FighterId=FName(Id);
+            Pawn->Faction=Friendly ? ESkaldFaction::Human : ESkaldFaction::Orc;
+            Pawn->InitializeMaxHealth(20);
+            Pawn->Stats.Health=10;
+            Manager->RegisterFighter(Pawn,Friendly);
+            return Pawn;
+        };
+        auto* Source=Add(Profile,{0,0},true);
+        auto* First=Add(TEXT("KIN-01"),{2,0},true);
+        auto* Second=Add(TEXT("KIN-01"),{0,2},true);
+        auto* Enemy=Add(TEXT("IRN-01"),{-5,0},false);
+        Manager->StartRound();
+        Manager->ConfirmInitiativeRoll(6,1);
+        Skald::Tests::TickAutomationTimers(*World,12,.25f);
+        if (!Test.TestTrue(TEXT("Activate support fighter"),Manager->ActivateFighter(Source))) return false;
+        const auto Stamp=Source->OrderStamp;
+        const bool Healing=Role(TCHAR_TO_UTF8(Profile))==Kind::Mend;
+        Source->ChampionAwards=SkaldChampions::FirstBlood;
+        if (Source->LionId()==20)
+        {
+            Source->LionFlags=EarnPursuit(FuryReady,20,true,true);
+            const FIntPoint Destination=Centre+FIntPoint(0,-1);
+            Source->bIsEngaged=true;
+            Test.TestFalse(TEXT("Engaged Savage Pursuit cannot move"),Source->TryPursuit(Destination,true));
+            Source->bIsEngaged=false;
+            Test.TestFalse(TEXT("Savage Pursuit rejects a route beyond three inches"),
+                           Source->TryPursuit(Centre+FIntPoint(0,-4),true));
+            Test.TestTrue(TEXT("Savage Pursuit accepts a legal route"),Source->TryPursuit(Destination,true));
+            Test.TestEqual(TEXT("Savage Pursuit spends no normal action"),Source->GetActionsRemaining(),2);
+            Test.TestTrue(TEXT("Savage Pursuit spends only its own bonus"),
+                          (Source->LionFlags & (Pursuit|FuryReady))==FuryReady);
+            Test.TestFalse(TEXT("Savage Pursuit cannot move twice"),Source->TryPursuit(Centre,true));
+            Game->GridBattleManager=nullptr;
+            continue;
+        }
+        const bool Enhanced=Enhancement(Source->LionId(),Source->Stats.Health)!=0;
+        Test.TestFalse(TEXT("Reject stale support request"),Source->IssueOrder(FGuid::NewGuid(),First,nullptr,false,false));
+        Test.TestFalse(TEXT("Reject opposing recipient"),Source->IssueOrder(Stamp,Enemy,nullptr,false,false));
+        Test.TestFalse(TEXT("Reject duplicate recipient"),Source->IssueOrder(Stamp,First,First,false,false));
+        Test.TestEqual(TEXT("Invalid requests preserve both actions"),Source->GetActionsRemaining(),2);
+        if (!Test.TestTrue(FString::Printf(TEXT("%s submits a support order"),Profile),
+                           Source->IssueOrder(Stamp,First,Healing ? nullptr : Second,Enhanced,false))) return false;
+        Test.TestEqual(TEXT("Legal support costs one normal action"),Source->GetActionsRemaining(),1);
+        Test.TestFalse(TEXT("Duplicate submission rejected"),Source->IssueOrder(Stamp,First,nullptr,false,false));
+        Test.TestTrue(TEXT("First recipient records support"),(First->LionFlags & (Healing ? Mended : Inspired))!=0);
+        Test.TestTrue(TEXT("Only Inspire grants the second recipient a die"),
+                      bool(Second->LionFlags & ExtraDie)==!Healing);
+        Test.TestEqual(TEXT("Blood Covenant cost bypasses damage"),Source->Stats.Health,
+                       FName(Profile)==FName(TEXT("IRN-10")) ? 8 : 10);
+        Source->LionFlags &= ~SupportSpent;
+        Test.TestFalse(TEXT("Recipient cap is independent of the source cap"),Source->CanOrder(First,false));
+        if (FName(Profile)==FName(TEXT("IRN-10")))
+        {
+            Test.TestTrue(TEXT("Spend remaining normal action"),Source->ConsumeAction());
+            *Cell->ContainerPtrToValuePtr<FIntPoint>(Enemy)=Centre+FIntPoint(-1,0);
+            Source->LionFlags=EarnFury(0,true,true,true);
+            Test.TestTrue(TEXT("Earned Blood Fury accepts an attack at zero normal actions"),
+                          Source->IssueOrder(Stamp,Enemy,nullptr,false,true));
+            Test.TestEqual(TEXT("Blood Fury does not spend normal actions"),Source->GetActionsRemaining(),0);
+            Test.TestTrue(TEXT("Blood Fury records spent instead of ready"),
+                          (Source->LionFlags & (FuryReady|FurySpent))==FurySpent);
+            Test.TestFalse(TEXT("Duplicate Blood Fury is rejected"),
+                           Source->IssueOrder(Stamp,Enemy,nullptr,false,true));
+        }
+        Source->FinishActivation();
+        Test.TestFalse(TEXT("Finished activation invalidates order stamp"),Source->OrderStamp.IsValid());
+        Game->GridBattleManager=nullptr;
+    }
+    return true;
+}
+#endif
 
 bool FSkaldChampionFrameworkTest::RunTest(const FString&)
 {
@@ -73,6 +186,9 @@ bool FSkaldChampionFrameworkTest::RunTest(const FString&)
         }
     }
     TestEqual(TEXT("All 44 fighters"),Count,44);
+#if WITH_EDITOR
+    if (SkaldChampions::Enabled() && !CheckBattleOrders(*this)) return false;
+#endif
     SkaldChampions::Battle Battle;
     SkaldChampions::Fighter A,B;
     SkaldChampions::Action Action;

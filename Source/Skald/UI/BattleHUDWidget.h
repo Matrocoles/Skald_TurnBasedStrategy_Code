@@ -88,6 +88,8 @@ class SKALD_API UBattleHUDWidget : public UUserWidget {
   GENERATED_BODY()
 
 public:
+  bool IsBattleOrderPickerOpen() const { return ShownOrderStamp.IsValid(); }
+  void DismissBattleOrderPicker() { CloseOrders(); }
   UBattleHUDWidget(const FObjectInitializer &ObjectInitializer);
 
   bool UsesBattlePointer() const { return BattleSurface.IsValid(); }

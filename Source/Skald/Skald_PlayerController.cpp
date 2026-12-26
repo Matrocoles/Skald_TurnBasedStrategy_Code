@@ -2290,6 +2290,10 @@ void ASkaldPlayerController::ToggleInGameMenu() {
   if (!IsLocalController()) {
     return;
   }
+  if (BattleHudWidget && BattleHudWidget->IsBattleOrderPickerOpen()) {
+    BattleHudWidget->DismissBattleOrderPicker();
+    return;
+  }
 
   if (InGameMenuWidget &&
       InGameMenuWidget->GetVisibility() != ESlateVisibility::Hidden &&
@@ -7640,6 +7644,9 @@ void ASkaldPlayerController::HandleGridClick() {
   const bool bBattleMapActive =
       bIsBattleMap || (CachedGameInstance && CachedGameInstance->bIsInBattleMap);
 
+  if (bBattleMapActive && BattleHudWidget && BattleHudWidget->IsBattleOrderPickerOpen()) {
+    return;
+  }
   if (bBattleMapActive && !bHandlingBattleHudForwardedClick &&
       IsCursorOverInteractableSlateWidget()) {
     return;
