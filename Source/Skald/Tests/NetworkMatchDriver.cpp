@@ -86,6 +86,8 @@ struct FNetworkMatchDriver
     {
         if (SkaldArmies::Enabled() && FParse::Param(FCommandLine::Get(), TEXT("SkaldRuneboundOmenwood")))
             return bHost ? ESkaldFaction::Dwarf : ESkaldFaction::Elf;
+        if (SkaldChampions::Enabled() && FParse::Param(FCommandLine::Get(), TEXT("SkaldClashGuest")))
+            return bHost ? ESkaldFaction::Orc : ESkaldFaction::Human;
         return bHost ? ESkaldFaction::Human : ESkaldFaction::Orc;
     }
     bool bComplete = false;
@@ -947,6 +949,9 @@ struct FNetworkMatchDriver
             return;
         }
 
+        const bool bClashProbe = FParse::Param(FCommandLine::Get(), TEXT("SkaldCaptureClash")) ||
+            FParse::Param(FCommandLine::Get(), TEXT("SkaldDeclineClash")) ||
+            FParse::Param(FCommandLine::Get(), TEXT("SkaldTimeoutClash"));
         if (LocalFighter && State.IsBattleAttackerTurn() == bAttacks &&
             FPlatformTime::Seconds() >= NextTacticalRequest)
         {
@@ -955,14 +960,18 @@ struct FNetworkMatchDriver
             {
                 PC.ServerSetTacticalActivation(LocalFighter, true);
             }
-            else if (bCameraCheck && LocalFighter->IsCurrentlyActive() &&
+            else if ((bClashProbe || DisconnectAt==TEXT("clash")) && LocalFighter->IsAwaitingPhysicalAttackRoll())
+            {
+                PC.ServerTriggerManualAttackRoll(LocalFighter);
+            }
+            else if ((bCameraCheck || DisconnectAt==TEXT("clash")) && LocalFighter->IsCurrentlyActive() &&
                      LocalFighter->GetActionsRemaining() == 0 && !LocalFighter->IsResolvingQueuedAttack())
             {
                 PC.ServerSetTacticalActivation(LocalFighter, false);
             }
             else if (LocalFighter->IsCurrentlyActive() &&
                      LocalFighter->GetActionsRemaining() > 0 &&
-                     (bObserveSync || LocalFighter->GetActionsRemaining() == 2) &&
+                     (bObserveSync || DisconnectAt==TEXT("clash") || LocalFighter->GetActionsRemaining() == 2) &&
                      !LocalFighter->IsResolvingQueuedAttack())
             {
                 if (SkaldWar::Enabled() && !bCheckedInvalidPrintedAttack)
@@ -1007,6 +1016,15 @@ struct FNetworkMatchDriver
         }
         if (bIssuedTacticalAttack)
         {
+            if (bClashProbe || DisconnectAt==TEXT("clash"))
+            {
+                if (auto* Active = Battle->GetActiveFighter(); Active && Active->IsResolvingQueuedAttack())
+                {
+                    if (Active->IsAwaitingPhysicalAttackRoll())
+                        Active->TriggerManualAttackRoll();
+                    return;
+                }
+            }
             if (AFighterPawn* Attacker = TacticalAttacker.Get())
             {
                 if (Attacker->IsResolvingQueuedAttack())
@@ -1022,7 +1040,8 @@ struct FNetworkMatchDriver
                     UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] AttackPresentationCompleted Count=%d Actions=%d"),
                         CompletedSmokeAttacks, Attacker->GetActionsRemaining());
                 }
-                const int32 RequiredAttacks = bObserveSync ? 2 : 1;
+                if (DisconnectAt==TEXT("clash")) return;
+                const int32 RequiredAttacks = bClashProbe ? 4 : bObserveSync ? 2 : 1;
                 if (CompletedSmokeAttacks >= RequiredAttacks && FPlatformTime::Seconds() >= EarliestBattleConclusion)
                 {
                     if (bCameraCheck && State.IsBattleAttackerTurn() == CameraFirstSide.GetValue()) return;

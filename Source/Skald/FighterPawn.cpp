@@ -1,4 +1,6 @@
 #include "FighterPawn.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "ArtOfWar.h"
 #include "FourArmies.h"
 #include "Engine/StaticMesh.h"
@@ -540,6 +542,7 @@ void AFighterPawn::BeginPlay() {
 }
 
 void AFighterPawn::EndPlay(const EEndPlayReason::Type EndPlayReason) {
+  ClearClashOffer();
   ClearFloatingStatusEffects();
   CleanupDiceManagerBinding();
   Super::EndPlay(EndPlayReason);
@@ -3904,14 +3907,15 @@ void AFighterPawn::StartQueuedAttack(AFighterPawn *Target,
 
   bPendingPhysicalRollValuesApplied = false;
   ApplyPendingPhysicalRollValues();
-  if (auto* Recipient=PendingAttackTarget.Get()) Recipient->HandleIncomingAttackStarted();
   if (HasAuthority() && SkaldChampions::Enabled() && bKitFullAttack && !bKitDamageReady &&
       !PendingAttackDiceResult.DiceOutcomes.IsEmpty()) {
+    if (auto* Recipient=PendingAttackTarget.Get()) Recipient->HandleIncomingAttackStarted();
     ApplyClashGloves();
     ContinueClash();
     return;
   }
   PrepareKitDamage();
+  if (auto* Recipient=PendingAttackTarget.Get()) Recipient->HandleIncomingAttackStarted();
   StartDamagePlayback();
 }
 
@@ -4286,7 +4290,6 @@ void AFighterPawn::CancelQueuedAttack() {
 void AFighterPawn::ClearQueuedAttackState(bool bBroadcastFinalized) {
   ClearClashOffer();
   ClashPool={};
-  bOfferedDiscipline=false;
   bGlovesChecked=false;
   if (AFighterPawn *TargetPawn = PendingAttackTarget.Get()) {
     TargetPawn->HandleIncomingAttackFinished();
@@ -4945,10 +4948,12 @@ void AFighterPawn::ClearClashOffer() {
   ClashChoice=SkaldClash::Choice::None;
   ClashOwner.Reset();
   ClashVictim.Reset();
-  if (PC && Old.IsValid()) PC->ClientClashOffer(this,Old,FString());
+  if (IsValid(PC) && Old.IsValid() && GetWorld() && !GetWorld()->bIsTearingDown)
+    PC->ClientClashOffer(this,Old,FString());
 }
 
 void AFighterPawn::ExpireClash() {
+  if (ClashToken.IsValid()) UE_LOG(LogTemp,Display,TEXT("[Clash] Expired Choice=%d"),int32(ClashChoice));
   AnswerClash(nullptr,ClashToken,false);
 }
 
@@ -4970,6 +4975,19 @@ void AFighterPawn::OfferClash(SkaldClash::Choice Choice,AFighterPawn* Victim,con
     auto* PC=Cast<ASkaldPlayerController>(It->Get());
     if (!PC || !PC->ControlsClashSide(Decider)) continue;
     ClashOwner=PC;
+#if WITH_DEV_AUTOMATION_TESTS
+    FString TestRole;
+    if (FParse::Value(FCommandLine::Get(), TEXT("SkaldNetworkMatch="), TestRole)) {
+      for (FConstPlayerControllerIterator Peer=GetWorld()->GetPlayerControllerIterator(); Peer; ++Peer) {
+        auto* Other=Cast<ASkaldPlayerController>(Peer->Get());
+        if (!Other || Other==PC) continue;
+        const FGuid Token=ClashToken;
+        AnswerClash(Other,Token,true);
+        UE_LOG(LogTemp,Display,TEXT("[Clash] Wrong side probe rejected=%d"),int32(Token==ClashToken));
+        break;
+      }
+    }
+#endif
     GetWorld()->GetTimerManager().SetTimer(ClashTimer,this,&AFighterPawn::ExpireClash,45.f,false);
     PC->ClientClashOffer(this,ClashToken,Prompt);
     return;
@@ -4979,7 +4997,11 @@ void AFighterPawn::OfferClash(SkaldClash::Choice Choice,AFighterPawn* Victim,con
 
 void AFighterPawn::AnswerClash(ASkaldPlayerController* Sender,FGuid Token,bool Accept) {
   using SkaldClash::Choice;
-  if (!HasAuthority() || !Token.IsValid() || Token!=ClashToken || (Sender && Sender!=ClashOwner.Get())) return;
+  if (!HasAuthority() || !Token.IsValid()) return;
+  if (Token!=ClashToken || (Sender && Sender!=ClashOwner.Get())) {
+    UE_LOG(LogTemp,Verbose,TEXT("[Clash] Ignored stale or unauthorized answer"));
+    return;
+  }
   auto* Victim=ClashVictim.Get();
   auto* Game=GetGameInstance<USkaldGameInstance>();
   const auto ChoiceMade=ClashChoice;
@@ -5013,16 +5035,14 @@ void AFighterPawn::AnswerClash(ASkaldPlayerController* Sender,FGuid Token,bool A
     StartDamagePlayback();
     return;
   }
-  if (ChoiceMade==Choice::Discipline) bOfferedDiscipline=true;
-  if (!Accept && ChoiceMade==Choice::Flow) ClashPool.Passed=true;
   if (Accept) {
     const auto& Attack=PendingAttackAttackerSnapshot;
     const int32 Roll=Game->CombatRandomStream.RandRange(1,6);
     const auto Die=InterpretAttackFace(Roll,GetBaseHitThreshold(Attack,PendingAttackDefenderSnapshot),
         GetCriticalHitThreshold(),Attack.AttackDamage,Attack.CriticalBonusDamage);
     if (ChoiceMade==Choice::Discipline) {
-      const int32 Index=ClashPool.Failure(Result.DiceOutcomes);
-      if (Index>=0) {
+      const int32 Index=ClashPool.OfferedFailure;
+      if (Result.DiceOutcomes.IsValidIndex(Index)) {
         Result.DiceOutcomes[Index]=Die;
         LionFlags|=SkaldClash::DisciplineSpent;
         ForceNetUpdate();
@@ -5041,8 +5061,8 @@ void AFighterPawn::ContinueClash() {
   if (!Victim) { ClearQueuedAttackState(true); return; }
   auto& Dice=PendingAttackDiceResult.DiceOutcomes;
   if (bDeclaredMelee && FighterId.ToString().StartsWith(TEXT("KIN-"))) {
-    const int32 Miss=ClashPool.Failure(Dice);
-    if (!bOfferedDiscipline && !(LionFlags & SkaldClash::DisciplineSpent) && Miss>=0) {
+    const int32 Miss=(LionFlags & SkaldClash::DisciplineSpent) ? INDEX_NONE : ClashPool.NextFailure(Dice);
+    if (Miss>=0) {
       OfferClash(SkaldClash::Choice::Discipline,Victim,
           FString::Printf(TEXT("Steadfast Discipline   /   Reroll missed %d?"),Dice[Miss].RollValue));
       return;

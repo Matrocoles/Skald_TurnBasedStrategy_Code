@@ -421,7 +421,7 @@ void ASkaldGameMode::Logout(AController *Exiting) {
   }
 
   if (bAbandoned) {
-    CheckVictoryConditions();
+    CheckVictoryConditionsAfterAbandonment();
     if (!CanAdvanceWorldInitialization()) {
       return;
     }
@@ -4601,6 +4601,36 @@ void ASkaldGameMode::FillSaveGame(USkaldSaveGame *SaveGameObject) const {
   }
 }
 
+void ASkaldGameMode::CheckVictoryConditionsAfterAbandonment() {
+  // The overworld may be unloaded while the tactical environment is active.
+  ASkaldGameState *State = GetGameState<ASkaldGameState>();
+  if (!CanAdvanceWorldInitialization() || !State || State->HasTerminalMatchResult() ||
+      !IsValid(TurnManager)) {
+    return;
+  }
+  const USkaldGameInstance *Game = GetGameInstance<USkaldGameInstance>();
+  if (State->BattlePhase == EBattlePhase::None && (!Game || !Game->bIsInBattleMap)) {
+    CheckVictoryConditions();
+    return;
+  }
+
+  ASkaldPlayerState *Winner = nullptr;
+  for (ASkaldPlayerController *Controller : TurnManager->GetControllers()) {
+    ASkaldPlayerState *Player =
+        IsValid(Controller) ? Controller->GetPlayerState<ASkaldPlayerState>() : nullptr;
+    if (!IsValid(Player) || Player->IsEliminated || Player->GetStablePlayerId() <= 0) {
+      continue;
+    }
+    if (Winner) {
+      return;
+    }
+    Winner = Player;
+  }
+  UE_LOG(LogSkald, Log, TEXT("[MatchAbandonment] Tactical result Winner=%d"),
+         Winner ? Winner->GetStablePlayerId() : 0);
+  FinishMatch(*State, Winner);
+}
+
 void ASkaldGameMode::CheckVictoryConditions() {
   ASkaldGameState *State = GetGameState<ASkaldGameState>();
   if (!HasAuthority() || !CanAdvanceWorldInitialization() || !IsValid(WorldMap) ||
@@ -4655,8 +4685,15 @@ void ASkaldGameMode::CheckVictoryConditions() {
     return;
   }
 
-  State->MatchWinnerId = Winner ? Winner->GetStablePlayerId() : 0;
-  State->ForceNetUpdate();
+  FinishMatch(*State, Winner);
+}
+
+void ASkaldGameMode::FinishMatch(ASkaldGameState &State, ASkaldPlayerState *Winner) {
+  if (State.HasTerminalMatchResult()) {
+    return;
+  }
+  State.MatchWinnerId = Winner ? Winner->GetStablePlayerId() : 0;
+  State.ForceNetUpdate();
   GetWorldTimerManager().ClearAllTimersForObject(this);
   GetWorldTimerManager().ClearAllTimersForObject(TurnManager);
   if (USkaldGameInstance *GI = GetGameInstance<USkaldGameInstance>()) {
@@ -4668,7 +4705,7 @@ void ASkaldGameMode::CheckVictoryConditions() {
     if (ASkaldPlayerController *PC = Cast<ASkaldPlayerController>(*It)) {
       if (const ASkaldPlayerState *Player = PC->GetPlayerState<ASkaldPlayerState>();
           Player && !Player->bIsAI) {
-        PC->ClientRecordTerminalMatchResult(State->MatchWinnerId, Player->GetStablePlayerId());
+        PC->ClientRecordTerminalMatchResult(State.MatchWinnerId, Player->GetStablePlayerId());
       }
     }
   }

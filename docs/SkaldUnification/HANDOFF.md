@@ -2,6 +2,12 @@
 
 Updated 26 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.4.3 Clash of Champions integration
+
+`codex/skald-u02843-clash-integrated` starts from verified `1e38119bfb0deb6541c89d5abfb302dada085dc4`. Both peers need the four existing Champions pilot flags and protocol version 3. The optional full Attack paths cover Volley Shot, Brutal Momentum, Steadfast Discipline, Battle Flow and Arcane Ward. A pass preserves later eligible dice. Keep the pilot opt-in and live Legendary Warrior elevation disabled. See the [validation report](U02-8-4-3-Validation.md) for authority, route telemetry and coverage boundaries.
+
+The host now completes the match if the guest leaves the last opposing seat during an open reaction. The reversed natural replay completed the capital revolt, populated neutral conquest and a third battle with withdrawals on both sides. Cold relaunch restored the withdrawal state and artifact custody. The remaining priorities are a controlled replay on the previously slow battlefield, production AI tracing in that fixture and live coverage for every new ability.
+
 ## Latest U02.8.4.2 Lion and Iron Fist integration
 
 `codex/skald-u02842-lion-iron-integrated` starts from `42e1602276eda6c5f1a62d80a965b85854d63fe9`. Both peers need the four existing Champions pilot flags. The Champions protocol is version 2. Nine Kingsworn and Ironfist effects operate on the supported full personal Attack and activation paths. The optional checked PNG stages as UFS when installed locally. Keep opt-in and leave Legendary Warrior elevation disabled. See the [validation report](U02-8-4-2-Validation.md) for rule boundaries and runtime evidence.

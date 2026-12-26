@@ -5280,8 +5280,20 @@ void ASkaldPlayerController::ClientClashOffer_Implementation(AFighterPawn* Sourc
 #if WITH_DEV_AUTOMATION_TESTS
   FString TestRole;
   if (FParse::Value(FCommandLine::Get(),TEXT("SkaldNetworkMatch="),TestRole)) {
-    ServerClashAnswer(Source,Token,!FParse::Param(FCommandLine::Get(),TEXT("SkaldDeclineClash")));
-    return;
+    FString DisconnectAt;
+    if (TestRole==TEXT("Client") && FParse::Value(FCommandLine::Get(),TEXT("SkaldNetworkDisconnect="),DisconnectAt) &&
+        DisconnectAt==TEXT("clash")) {
+      UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] DisconnectRequested Stage=clash"));
+      FPlatformMisc::RequestExit(false);
+      return;
+    }
+    if (FParse::Param(FCommandLine::Get(),TEXT("SkaldTimeoutClash"))) return;
+    if (!FParse::Param(FCommandLine::Get(),TEXT("SkaldCaptureClash"))) {
+      const bool bAccept = !FParse::Param(FCommandLine::Get(),TEXT("SkaldDeclineClash"));
+      ServerClashAnswer(Source,Token,bAccept);
+      ServerClashAnswer(Source,Token,!bAccept);
+      return;
+    }
   }
 #endif
   if (!BattleHUD || !BattleHUD->OfferClash(Source,Token,Prompt))

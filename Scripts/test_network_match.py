@@ -505,7 +505,7 @@ def main():
                         help="Run the isolated Skald automation fixtures without launching a network match.")
     parser.add_argument("--retreat-only", action="store_true",
                         help="Verify defender retreat through the ordinary network command path.")
-    parser.add_argument("--disconnect", choices=("preparation", "results"))
+    parser.add_argument("--disconnect", choices=("preparation", "results", "clash"))
     parser.add_argument("--placement-only", action="store_true",
                         help="Stop after both players confirm deployment.")
     parser.add_argument("--capture-overview", action="store_true",
@@ -521,6 +521,10 @@ def main():
     parser.add_argument("--runebound-omenwood", action="store_true",
                         help="Use Runebound host and Omenwood guest with --four-armies")
     parser.add_argument("--champions", action="store_true", help="Enable the battle feat pilot on both peers")
+    parser.add_argument("--clash-response", choices=("decline", "timeout", "capture"),
+                        help="Exercise optional decisions through a pass RPC, the real timeout, or rendered HUD acceptance.")
+    parser.add_argument("--clash-route-trace", action="store_true", help="Include production AI approach diagnostics.")
+    parser.add_argument("--clash-guest", action="store_true", help="Seat Kingsworn on the guest for Clash prompts.")
     parser.add_argument("--art-of-war", action="store_true", help="Opt into measured Four Armies combat on both peers")
     parser.add_argument("--four-armies", action="store_true",
                         help="Use the canonical roster and native miniature bindings on both peers.")
@@ -563,6 +567,12 @@ def main():
     args = parser.parse_args()
     if args.champions and not args.art_of_war:
         parser.error("--champions requires --art-of-war")
+    if args.clash_response and (not args.champions or not args.camera_check):
+        parser.error("--clash-response requires a Champions camera scenario")
+    if args.clash_guest and (not args.champions or (not args.clash_response and args.disconnect != "clash") or args.runebound_omenwood):
+        parser.error("--clash-guest requires a Kingsworn/Ironfist Clash response scenario")
+    if args.disconnect == "clash" and not (args.champions and args.clash_guest):
+        parser.error("--disconnect clash requires --champions --clash-guest")
     if args.art_of_war and (not args.four_armies or args.package_exe):
         parser.error("--art-of-war requires --four-armies in an editor scenario")
     if args.require_optimized and not (args.rules_only and args.four_armies):
@@ -665,7 +675,9 @@ def main():
         stages.append("BattlePreparation")
         if args.disconnect != "preparation":
             stages.extend(("FighterSelectionSubmitted", "BattleLoaded", "BattleRound",
-                           "TacticalAttackStarted", "BattleReturned", "DiceAgreement"))
+                           "TacticalAttackStarted"))
+            if args.disconnect != "clash":
+                stages.extend(("BattleReturned", "DiceAgreement"))
         stages.extend(("DisconnectRequested", "AbandonmentDefeat", "AbandonmentVictory", "MenuReturned") if args.disconnect else ("TurnResumed",))
     if args.complete:
         stages = ["LobbyReady", "MatchIdentity", "TerritoryIds", "PlacementEnded",
@@ -743,6 +755,11 @@ def main():
                     rendering.append("-SkaldArtOfWar")
                     if args.champions:
                         rendering.append("-SkaldChampions")
+                    if args.clash_response:
+                        rendering.append({"decline": "-SkaldDeclineClash", "timeout": "-SkaldTimeoutClash",
+                                          "capture": "-SkaldCaptureClash"}[args.clash_response])
+                    if args.clash_guest:
+                        rendering.append("-SkaldClashGuest")
                 if args.runebound_omenwood:
                     rendering.append("-SkaldRuneboundOmenwood")
             if args.capture_council:
@@ -773,7 +790,8 @@ def main():
                  *([f"-SkaldTestNextFate={4 if int(os.environ.get('SKALD_TEST_FATE', '30')) == 30 else 30}"] if args.campaign_turns and int(os.environ.get('SKALD_TEST_FATE', '30')) else []),
                  "-unattended", "-nop4", "-nosplash",
                  *([] if rendered else ["-ddc=NoZenLocalFallback"]),
-                 "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning",
+                 "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning" +
+                 (",LogTemp Verbose" if args.clash_route_trace else ""),
                  f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
                  *(["-SkaldCompleteMatch", "-SkaldHeadlessPresentation"] if args.complete else []),
                  *(["-SkaldAutoDeploy"] if args.auto_deploy else []),
@@ -978,6 +996,22 @@ def main():
                     host_log.read_text(encoding="utf-8", errors="replace"),
                     client_log.read_text(encoding="utf-8", errors="replace"),
                 )
+            if args.clash_response:
+                host_events = host_log.read_text(encoding="utf-8", errors="replace")
+                answers = re.findall(r"\[Clash\] Source=\S+ Victim=\S+ Choice=([1-5]) Accept=([01])", host_events)
+                expected = "1" if args.clash_response == "capture" else "0"
+                if not answers or any(answer != expected for _, answer in answers):
+                    raise RuntimeError(f"Missing or unexpected Clash answers: {answers}")
+                if "[Clash] Wrong side probe rejected=1" not in host_events:
+                    raise RuntimeError("No unauthorized Clash probe was rejected")
+                if args.clash_response == "timeout" and "[Clash] Expired Choice=" not in host_events:
+                    raise RuntimeError("No Clash offer reached the server timeout")
+                shots = sorted(path.name for path in report_dir.glob("*-Dice-Clash.png")) if args.clash_response == "capture" else []
+                if args.clash_response == "capture" and not shots:
+                    raise RuntimeError("No visible Clash prompt was captured")
+                if args.clash_guest and args.clash_response == "capture" and "Client-Dice-Clash.png" not in shots:
+                    raise RuntimeError("No visible guest Clash prompt was captured")
+                observation["clash"] = dict(answers=answers, screenshots=shots)
         if args.runebound_omenwood:
             for peer, expected in ((host_log, 3), (client_log, 4)):
                 validate_army_identity(peer.read_text(encoding="utf-8", errors="replace"), expected)

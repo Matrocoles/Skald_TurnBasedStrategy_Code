@@ -33,6 +33,9 @@
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "UnrealClient.h"
 #include "UI/W_DiceResolutionPanel.h"
 
 namespace SkaldCompact {
@@ -828,8 +831,19 @@ void UBattleHUDWidget::SyncCompactLayout() {
     const double Now=GetWorld()->GetTimeSeconds();
     const bool Busy=OwnerPC->IsRollOnScreen() || bDiceResolutionActive || OpenClash.IsValid();
     if (OpenClash.IsValid() && !ClashSource.IsValid()) DismissClash(OpenClash);
-    if (ClashPanel.IsValid() && OpenClash.IsValid())
+    if (ClashPanel.IsValid() && OpenClash.IsValid()) {
       ClashPanel->SetVisibility(OwnerPC->IsRollOnScreen() ? Gone : Children);
+#if WITH_DEV_AUTOMATION_TESTS
+      FString CapturePrefix;
+      if (!OwnerPC->IsRollOnScreen() && FParse::Param(FCommandLine::Get(),TEXT("SkaldCaptureClash")) &&
+          FParse::Value(FCommandLine::Get(),TEXT("SkaldDiceCapture="),CapturePrefix)) {
+        const FString Capture=CapturePrefix+TEXT("-Clash.png");
+        if (IFileManager::Get().FileExists(*Capture)) AcceptClash();
+        else if (!FScreenshotRequest::IsScreenshotRequested())
+          FScreenshotRequest::RequestScreenshot(Capture,true,false);
+      }
+#endif
+    }
     if (!Busy && Hint.IsEmpty()) {
       if (!UnlockQueue.IsEmpty() && Now>=ChampionNoticeUntil) {
         ChampionNotice=UnlockQueue[0];

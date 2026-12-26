@@ -218,6 +218,8 @@ protected:
   bool bWorldInitialized;
 
 private:
+  void CheckVictoryConditionsAfterAbandonment();
+  void FinishMatch(ASkaldGameState &State, ASkaldPlayerState *Winner);
   /** Attempt to resolve the world map actor, retrying until it becomes available. */
   bool CanAdvanceWorldInitialization() const;
   ATerritory *ValidateStrategicTerritoryCommand(ASkaldPlayerController *Requester,

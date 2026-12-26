@@ -1094,7 +1094,6 @@ private:
   bool bChampionSpell = false;
   bool bValiantHit = false;
   SkaldClash::Pool ClashPool;
-  bool bOfferedDiscipline=false;
   bool bGlovesChecked=false;
   void ApplyClashGloves();
   SkaldClash::Choice ClashChoice=SkaldClash::Choice::None;

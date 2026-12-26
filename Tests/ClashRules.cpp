@@ -44,7 +44,14 @@ int main() {
     }
     assert(!flow.NextCritical(dice));
     Pool passed;
-    passed.Passed=true;
-    assert(!passed.NextCritical(dice));
+    assert(passed.NextCritical(dice));
+    assert(passed.NextCritical(dice) && passed.Added==0);
+    std::vector<Face> misses(3,{false,false,0});
+    passed.Rerolled=1;
+    assert(passed.NextFailure(misses)==0);
+    assert(passed.NextFailure(misses)==2);
+    assert(passed.NextFailure(misses)==-1);
+    misses.push_back({false,false,0});
+    assert(passed.NextFailure(misses)==3);
     std::cout<<"Clash checks passed: 64 declaration states, 256 pools, recursive cap and pass\n";
 }

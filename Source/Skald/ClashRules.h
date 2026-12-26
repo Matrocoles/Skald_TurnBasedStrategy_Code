@@ -12,19 +12,25 @@ constexpr Choice Declare(int id,int flags,bool melee) {
 }
 struct Pool {
     int Added=0, Examined=0, Rerolled=-1;
-    bool Passed=false;
+    int FailureCursor=0, OfferedFailure=-1;
     template<class Dice>
     int Failure(const Dice& dice) const {
         int index=0;
         for (const auto& die:dice) {
-            if (!die.bHit && index!=Rerolled) return index;
+            if (index>=FailureCursor && !die.bHit && index!=Rerolled) return index;
             ++index;
         }
         return -1;
     }
     template<class Dice>
+    int NextFailure(const Dice& dice) {
+        OfferedFailure=Failure(dice);
+        if (OfferedFailure>=0) FailureCursor=OfferedFailure+1;
+        return OfferedFailure;
+    }
+    template<class Dice>
     bool NextCritical(const Dice& dice) {
-        if (Added>=2 || Passed) return false;
+        if (Added>=2) return false;
         int index=0;
         for (const auto& die:dice) {
             if (++index<=Examined) continue;
