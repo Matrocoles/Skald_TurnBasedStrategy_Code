@@ -1011,19 +1011,19 @@ void UBattleHUDWidget::BindToFighter(AFighterPawn *Fighter) {
   HideAbilityTriggeredText();
 
   if (BoundFighter && bBoundFighterIsFriendly) {
-    BoundFighter->OnHealthDisplayUpdated.AddDynamic(
+    BoundFighter->OnHealthDisplayUpdated.AddUniqueDynamic(
         this, &UBattleHUDWidget::HandleHealthChanged);
-    BoundFighter->OnActionsChanged.AddDynamic(
+    BoundFighter->OnActionsChanged.AddUniqueDynamic(
         this, &UBattleHUDWidget::HandleActionsChanged);
-    BoundFighter->OnEngagementChanged.AddDynamic(
+    BoundFighter->OnEngagementChanged.AddUniqueDynamic(
         this, &UBattleHUDWidget::HandleFighterEngagementChanged);
 
     if (USkaldAbilityComponent *AbilityComp =
             BoundFighter->GetAbilityComponent()) {
       BoundAbilityComponent = AbilityComp;
-      AbilityComp->OnAbilityStateChanged.AddDynamic(
+      AbilityComp->OnAbilityStateChanged.AddUniqueDynamic(
           this, &UBattleHUDWidget::HandleAbilityComponentUpdated);
-      AbilityComp->OnAbilityTriggered.AddDynamic(
+      AbilityComp->OnAbilityTriggered.AddUniqueDynamic(
           this, &UBattleHUDWidget::HandleAbilityTriggered);
     }
 

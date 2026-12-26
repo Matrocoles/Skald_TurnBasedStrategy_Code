@@ -230,7 +230,7 @@ static void Survey(FOrder& Order,const AFighterPawn* Source,const AFighterPawn* 
     const double Close=SkaldPrint::Gap(First,Last,((B-A)|Axes.X)/UnitsPerMM,((B-A)|Axes.Y)/UnitsPerMM,
         (FMath::Clamp(A.Z,B.Z,B.Z+H)-A.Z)/UnitsPerMM);
     const bool TryMelee=!Redirect && Elevated && (!Card.Primary.Near || Engaged || Close<=MeleeReach+SkaldPrint::Epsilon);
-    if (!TryMelee && !Order.Legal()) return;
+    if (!Redirect && !TryMelee && !Order.Legal()) return;
     if (TryMelee && Close>MeleeReach+SkaldPrint::Epsilon && !Card.Primary.Near)
     {
         Order.Inches=Close;
@@ -292,12 +292,13 @@ static void Survey(FOrder& Order,const AFighterPawn* Source,const AFighterPawn* 
     if (Sight==SkaldPrint::Sight::Hidden) Order.Weapon.Reason=SkaldPrint::Status::Blocked;
 }
 
-bool RedirectCover(const AFighterPawn* Source,const AFighterPawn* Ally)
+SkaldPrint::Sight RedirectSight(const AFighterPawn* Source,const AFighterPawn* Ally)
 {
     FOrder Actual;
     if (const auto* Card=CardFor(Source->GetFighterId()))
         Survey(Actual,Source,Ally,Source->GetCurrentCell(),*Card,false,true);
-    return Actual.Cover;
+    if (Actual.Weapon.Reason==SkaldPrint::Status::Blocked) return SkaldPrint::Sight::Hidden;
+    return Actual.Cover ? SkaldPrint::Sight::Cover : SkaldPrint::Sight::Open;
 }
 
 FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor, bool Engaged)

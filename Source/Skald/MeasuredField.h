@@ -51,9 +51,13 @@ inline int SelectionDie(int count)
 {
     return count<=1 ? 0 : count<=6 ? 6 : count<=10 ? 10 : count<=20 ? 20 : count;
 }
-struct Checks { int Index=-1, Friendly=0, Cover=0; };
-template<typename Roll,typename NeedsCover>
-Checks ResolveChecks(int count,Roll roll,NeedsCover cover)
+struct Checks {
+    int Index=-1, Friendly=0, Cover=0;
+    bool Concealed=false;
+    bool StopsAttack() const { return Concealed || (Cover && Cover<4); }
+};
+template<typename Roll,typename TargetSight>
+Checks ResolveChecks(int count,Roll roll,TargetSight sight)
 {
     Checks checks;
     if (count>0)
@@ -63,7 +67,9 @@ Checks ResolveChecks(int count,Roll roll,NeedsCover cover)
         checks.Friendly=roll(6);
         if (checks.Friendly<=3) checks.Index=chosen-1;
     }
-    if (cover(checks.Index)) checks.Cover=roll(6);
+    const Sight actual=sight(checks.Index);
+    checks.Concealed=actual==Sight::Hidden;
+    if (actual==Sight::Cover) checks.Cover=roll(6);
     return checks;
 }
 }

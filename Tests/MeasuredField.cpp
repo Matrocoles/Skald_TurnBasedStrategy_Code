@@ -48,10 +48,15 @@ int main()
             int f=faces.at(i++);
             assert(die==(i<=faces.size()-1-(count>0) ? sides:6) && f<=die);
             return f;
-        },[&](int actual){assert(actual==expected);return true;});
+        },[&](int actual){assert(actual==expected);return Sight::Cover;});
         assert(i==faces.size() && r.Index==expected && r.Cover==cover && r.Friendly==(count?friendly:0));
+        assert(r.StopsAttack()==(cover<4));
     }
-    auto no=ResolveChecks(0,[](int){assert(false);return 1;},[](int){return false;});
+    auto no=ResolveChecks(0,[](int){assert(false);return 1;},[](int){return Sight::Open;});
     assert(!no.Cover && !no.Friendly && no.Index==-1);
+    int rolled=0;
+    const auto concealed=ResolveChecks(1,[&](int sides){assert(sides==6);++rolled;return 1;},
+        [](int index){assert(index==0);return Sight::Hidden;});
+    assert(rolled==1 && concealed.StopsAttack() && !concealed.Cover);
     std::cout<<"1936 base pairs at two pitches and 324 action sequences passed\n";
 }

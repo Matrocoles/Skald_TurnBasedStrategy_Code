@@ -3741,7 +3741,10 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
     const auto Order=SkaldWar::Resolve(this,Target);
     const auto Checks=SkaldPrint::ResolveChecks(Order.Blockers.Num(),
         [RandomStream](int Sides){return RandomStream->RandRange(1,Sides);},
-        [&](int Index){return Index<0 ? Order.Cover : SkaldWar::RedirectCover(this,Order.Blockers[Index]);});
+        [&](int Index){
+          return Index<0 ? (Order.Cover ? SkaldPrint::Sight::Cover : SkaldPrint::Sight::Open)
+                         : SkaldWar::RedirectSight(this,Order.Blockers[Index]);
+        });
     PendingFriendlyFireFace=Checks.Friendly;
     PendingCoverFace=Checks.Cover;
     if (Checks.Index>=0) {
@@ -3757,13 +3760,14 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
           Checks.Index>=0 ? TEXT("Redirected to ally") : TEXT("On target"));
       if (Checks.Cover) Notice+=FString::Printf(TEXT("   Cover %d   %s"),Checks.Cover,
           Checks.Cover<4 ? TEXT("Blocked") : TEXT("Passed"));
+      if (Checks.Concealed) Notice+=TEXT("   Ally concealed");
       UE_LOG(LogTemp,Display,TEXT("[MeasuredField] %s target=%s"),*Notice,*Target->GetName());
       if (auto* BoardState=GetWorld()->GetGameState<ASkaldGameState>()) {
         BoardState->ArtifactNotice=Notice;
         BoardState->ForceNetUpdate();
       }
     }
-    if (Checks.Cover && Checks.Cover<4) {
+    if (Checks.StopsAttack()) {
       FDiceRollResult Blocked;
       Blocked.StartingHealth=Blocked.EndingHealth=Target->Stats.Health;
       Blocked.HighStakesFaction=Faction;

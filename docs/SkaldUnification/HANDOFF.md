@@ -2,6 +2,10 @@
 
 Updated 25 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.3.1 Measured Battlefield integration
+
+`codex/skald-u02831-measured-battlefield-integrated` is based on verified candidate `7ae9c10fc7ef07cee7098b49aa3ad4fb70375d47`. Run both peers with `-SkaldFourArmies -SkaldFourArmiesOptimized -SkaldArtOfWar`. Measured combat registers protocol version 2. Use disposable saves for this pilot revision. The rendered lobby matrix and natural revolt, neutral conquest and cold restoration passed. The 16-lane visibility proxy, terrain support and fixed board-axis oval orientation remain provisional. Live Legend elevation remains disabled. See [U02-8-3-1-Validation.md](U02-8-3-1-Validation.md).
+
 ## Latest U02.8.3 Art of War integration
 
 `codex/skald-u0283-art-of-war-integrated` is based on verified candidate `42a06a260965885c0601786f02ebc02e689133ef`. The combat pilot requires `-SkaldFourArmies -SkaldFourArmiesOptimized -SkaldArtOfWar` on both peers. Use fresh disposable saves throughout a test campaign. See [U02-8-3-Validation.md](U02-8-3-Validation.md) for the 52 printed weapon profiles, measured grid findings, multiplayer evidence and remaining tabletop discrepancies.

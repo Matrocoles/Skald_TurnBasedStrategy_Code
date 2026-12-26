@@ -37,7 +37,7 @@ namespace SkaldWar
     };
     FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor, bool Engaged);
     FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target);
-    bool RedirectCover(const AFighterPawn* Source,const AFighterPawn* Ally);
+    SkaldPrint::Sight RedirectSight(const AFighterPawn* Source,const AFighterPawn* Ally);
     bool InContact(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor);
     constexpr int32 Precision=10000;
     int32 Budget(int32 Inches);

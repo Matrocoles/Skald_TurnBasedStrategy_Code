@@ -761,6 +761,20 @@ struct FNetworkMatchDriver
                 (!Sides.Contains(ESkaldFaction::Dwarf) || !Sides.Contains(ESkaldFaction::Elf))) return;
             bMiniaturePreviewReady = true;
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Verified %d native tabletop bindings"), Seen);
+            if (SkaldWar::Enabled())
+            {
+                for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+                {
+                    const auto* Grid=It->GetGrid();
+                    const auto Cell=It->GetCurrentCell();
+                    if (!It->IsAlive() || !Grid || !Grid->IsCellInBounds(Cell)) continue;
+                    const FVector Center=SkaldWar::CenterOf(Grid,Cell,It->GetFighterId());
+                    const SkaldWar::FPlacement Placement(Grid,It->GetFighterId(),*It);
+                    UE_LOG(LogTemp, Display, TEXT("[MeasuredField] Deployed %s side=%d anchor=%s center=%s poseXYError=%.3f clear=%d"),
+                        *It->GetFighterId().ToString(), It->bIsAttacker, *Cell.ToString(), *Center.ToString(),
+                        FVector::Dist2D(Center,It->GetActorLocation()), Placement.Clear(Cell,Cell));
+                }
+            }
         }
         if (bMiniaturePreview && !bMiniaturePreviewReady)
         {

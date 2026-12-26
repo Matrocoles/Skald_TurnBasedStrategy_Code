@@ -70,10 +70,16 @@ bool FSkaldMeasuredFieldTest::RunTest(const FString&)
     const auto Result=SkaldPrint::ResolveChecks(2,[&](int Sides){
         TestEqual(TEXT("D6"),Sides,6);
         return Count<4 ? Faces[Count++] : 1;
-    },[](int Index){return Index==1;});
+    },[](int Index){return Index==1 ? SkaldPrint::Sight::Cover : SkaldPrint::Sight::Open;});
     TestEqual(TEXT("Unassigned face rerolled, redirect then cover"),Count,4);
     TestEqual(TEXT("Second ally"),Result.Index,1);
     TestEqual(TEXT("Passed cover"),Result.Cover,4);
+    TestFalse(TEXT("Passing cover permits hit dice"),Result.StopsAttack());
+    int32 HiddenRolls=0;
+    const auto Hidden=SkaldPrint::ResolveChecks(1,[&](int){++HiddenRolls;return 3;},
+        [](int){return SkaldPrint::Sight::Hidden;});
+    TestEqual(TEXT("Concealment only rolls friendly fire"),HiddenRolls,1);
+    TestTrue(TEXT("Concealed redirect prevents hit dice"),Hidden.StopsAttack());
     SkaldWar::FOrder Order;
     Order.Cover=true;
     TestEqual(TEXT("Whole pool cover probability"),Order.TargetChance(),.5);
