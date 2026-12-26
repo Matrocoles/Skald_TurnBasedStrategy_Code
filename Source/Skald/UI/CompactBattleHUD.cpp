@@ -475,12 +475,13 @@ void UBattleHUDWidget::BuildCompactLayout() {
     Close->OnClicked.AddDynamic(this, &UBattleHUDWidget::CloseCompactSheet);
     L.Place(Card, L.Text(bEnemy ? TEXT("OPPONENT") : TEXT("FIGHTER"), 16),
             58, 20, 200, 32);
-    L.Place(Card, bEnemy ? EnemyFighterImage : FighterImage, 34, 58, 256, 256);
+    const int32 Lift=SkaldChampions::Enabled() ? 110 : 0;
+    L.Place(Card, bEnemy ? EnemyFighterImage : FighterImage, 34+Lift/2, 58, 256-Lift, 256-Lift);
     auto *NameField = bEnemy ? EnemyFighterNameText : FighterNameText;
     L.StyleText(NameField, 21);
-    L.Fit(Card, NameField, 14, 316, 296, 42);
-    L.Rule(Card, 16, 359, 292, 1);
-    int32 Y = 364;
+    L.Fit(Card, NameField, 14, 316-Lift, 296, 42);
+    L.Rule(Card, 16, 359-Lift, 292, 1);
+    int32 Y = 364-Lift;
     auto Row = [&](const TCHAR *Caption, UTextBlock *Field, UImage *Icon) {
       if (!Field) return;
       if (Field == HealthText || Field == EnemyHealthText) {
@@ -510,12 +511,28 @@ void UBattleHUDWidget::BuildCompactLayout() {
         bEnemy ? EnemyDefenceImage : DefenceImage);
     Row(TEXT("Movement"), bEnemy ? EnemyMoveText : MoveText,
         bEnemy ? EnemyMovementImage : MovementImage);
-    L.Rule(Card, 16, 665, 292, 1);
-    L.Place(Card, bEnemy ? EnemyPassiveAbilityIcon : PassiveAbilityIcon, 18, 680, 48, 48);
-    if (bEnemy) {
+    L.Rule(Card, 16, 665-Lift, 292, 1);
+    if (SkaldChampions::Enabled()) {
+      const int32 Side=bEnemy ? 1 : 0;
+      ChampionName[Side]=L.Text(TEXT(""),16);
+      L.Fit(Card,ChampionName[Side].Get(),15,559,294,32);
+      auto* Scroll=L.Make<UScrollBox>();
+      Scroll->SetAllowRightClickDragScrolling(false);
+      L.Place(Card,Scroll,20,594,284,145);
+      auto* Copy=L.Text(TEXT(""),14);
+      Copy->SetJustification(ETextJustify::Left);
+      Copy->SetAutoWrapText(true);
+      Scroll->AddChild(Copy);
+      ChampionScroll[Side]=Scroll;
+      ChampionText[Side]=Copy;
+      ChampionMask[Side]=-1;
+    } else {
+      L.Place(Card, bEnemy ? EnemyPassiveAbilityIcon : PassiveAbilityIcon, 18, 680, 48, 48);
+    }
+    if (!SkaldChampions::Enabled() && bEnemy) {
       L.StyleText(EnemyAbilityText, 15);
       L.Fit(Card, EnemyAbilityText, 72, 673, 234, 64);
-    } else {
+    } else if (!SkaldChampions::Enabled()) {
       CompactAbilities = L.Text(TEXT(""), 15);
       CompactAbilities->SetAutoWrapText(true);
       auto *AbilityList = L.Make<UScrollBox>();
@@ -757,6 +774,10 @@ void UBattleHUDWidget::SyncCompactLayout() {
         else if (!bInspectEnemy && Visible(ActivateButton)) Detail = TEXT("Activate to give orders");
         else Detail = Unit->FateRange() > 1 ? TEXT("Ranged    /    Unengaged") : TEXT("Melee    /    Unengaged");
       }
+      if (SkaldChampions::Enabled() && !bMatch) {
+        if (const auto* Profile=SkaldChampions::Find(TCHAR_TO_UTF8(*Unit->GetFighterId().ToString())))
+          Title=FString::Printf(TEXT("%s   /   %s"),Unit->ChampionAwards ? TEXT("UNLOCKED") : TEXT("LOCKED"),UTF8_TO_TCHAR(Profile->Name));
+      }
       Write(TacticalTitle.Get(), Title);
       Write(TacticalDetail.Get(), Detail);
       Write(BadgeLabel.Get(), BadgeText);
@@ -775,6 +796,8 @@ void UBattleHUDWidget::SyncCompactLayout() {
       Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered());
     }
   }
+  if (Hint.IsEmpty() && GetWorld() && GetWorld()->GetTimeSeconds()<ChampionNoticeUntil)
+    Hint=ChampionNotice;
   if (Hint.IsEmpty() && GetWorld() && GetWorld()->GetTimeSeconds()<KitNoticeUntil)
     Hint = LastKitNotice;
   if (!ExitHint.IsEmpty() && (Hint.IsEmpty() || WithdrawCommand->IsHovered())) Hint=ExitHint;
@@ -796,7 +819,38 @@ void UBattleHUDWidget::SyncCompactLayout() {
   const int32 Remaining = Unit ? Unit->ActionsRemaining : 0;
   Write(CompactActions.Get(), !Unit ? FString() : Remaining == 1
       ? FString(TEXT("1 Action")) : FString::Printf(TEXT("%d Actions"), Remaining));
-  if (CompactFriendlySheet->IsVisible()) {
+  if (SkaldChampions::Enabled() && bSheet) {
+    const int32 Side=CompactEnemySheet->IsVisible() ? 1 : 0;
+    AFighterPawn* Subject=Side ? Opponent : Friendly;
+    if (!IsValid(Subject) || !ChampionName[Side].IsValid() || !ChampionText[Side].IsValid() ||
+        !ChampionScroll[Side].IsValid()) return;
+    const int32 Mask=Subject->ChampionAwards;
+    if (ChampionSubject[Side].Get()==Subject && ChampionMask[Side]==Mask) return;
+    ChampionSubject[Side]=Subject;
+    ChampionMask[Side]=Mask;
+    const FString Key=Subject->GetFighterId().ToString();
+    const auto* Profile=SkaldChampions::Find(TCHAR_TO_UTF8(*Key));
+    if (!Profile) {
+      ChampionMask[Side]=-1;
+      Write(ChampionName[Side].Get(),TEXT("Awaiting fighter"));
+      Write(ChampionText[Side].Get(),FString());
+      return;
+    }
+    auto* Header=ChampionName[Side].Get();
+    Header->SetColorAndOpacity(FSlateColor(Mask ? FLinearColor(.49f,1.f,.7f) : FLinearColor(1.f,.81f,.46f)));
+    Write(Header,FString::Printf(TEXT("%s   /   %s"),Mask ? TEXT("UNLOCKED") : TEXT("LOCKED"),UTF8_TO_TCHAR(Profile->Name)));
+    TArray<FString> Earned;
+    for (int32 I=0;I<9;++I)
+      if (Mask & (1<<I)) Earned.Add(UTF8_TO_TCHAR(SkaldChampions::Names[I]));
+    FString Body=Mask ? FString::Join(Earned,TEXT("  /  ")) : FString(TEXT("Complete any one eligible feat this battle."));
+    Body+=TEXT("\nEffect preview only in this build.\n\n");
+    Body+=UTF8_TO_TCHAR(Profile->Rules);
+    Body+=TEXT("\n\nBATTLE FEATS\nFirst Blood — Deal the first eligible enemy HP loss.\nKill Shot — Kill an enemy.\nCritical Strike — Roll a final natural six.\nSurvive the Blow — Take zero damage after enemy hit rolls.\nPrecision — Hit with every die of a full attack.\nHold the Line — Siege objectives only (pending).");
+    if (SkaldChampions::Mage(TCHAR_TO_UTF8(*Key)))
+      Body+=TEXT("\nArcane Focus — Hit an enemy with a spell at printed maximum range.");
+    Write(ChampionText[Side].Get(),Body);
+    ChampionScroll[Side]->ScrollToStart();
+  } else if (CompactFriendlySheet->IsVisible() && CompactAbilities.IsValid()) {
     TArray<FString> Names;
     if (!PassiveAbilityDefinition.AbilityName.IsEmpty()) {
       Names.Add(PassiveAbilityDefinition.AbilityName.ToString());
@@ -1071,4 +1125,11 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
       SlotCell->SetSize(FVector2D(bKitPlanning ? 102 : 204,39));
     }
   }
+}
+
+void UBattleHUDWidget::ShowChampionUnlock(AFighterPawn* Subject,const FString& AbilityName)
+{
+    if (!IsValid(Subject) || !GetWorld()) return;
+    ChampionNotice=FString::Printf(TEXT("%s    /    %s unlocked"),*SkaldArmies::Name(Subject->GetFighterId()).ToString(),*AbilityName);
+    ChampionNoticeUntil=GetWorld()->GetTimeSeconds()+3.5;
 }

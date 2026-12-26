@@ -295,6 +295,7 @@ void AFighterPawn::GetLifetimeReplicatedProps(
   DOREPLIFETIME(AFighterPawn, ReservedKit);
   DOREPLIFETIME(AFighterPawn, BattleSlot);
   DOREPLIFETIME(AFighterPawn, FighterId);
+  DOREPLIFETIME(AFighterPawn, ChampionAwards);
   DOREPLIFETIME(AFighterPawn, Faction);
   DOREPLIFETIME(AFighterPawn, FighterPortrait);
   DOREPLIFETIME(AFighterPawn, bIsAttacker);
@@ -1312,6 +1313,8 @@ void AFighterPawn::BeginActivation() {
     return;
   }
 
+  if (HasAuthority() && SkaldChampions::Enabled())
+    ChampionState.Refresh(SkaldChampions::Window::Activation);
   ActionsRemaining = ActionsPerActivation;
   bIsCurrentlyActive = true;
   bHasActivatedThisRound = true;
@@ -3739,6 +3742,11 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
   PendingFriendlyFireFace=PendingCoverFace=0;
   if (MeasuredBasic) {
     const auto Order=SkaldWar::Resolve(this,Target);
+    if (SkaldChampions::Enabled()) {
+      ChampionState.Refresh(SkaldChampions::Window::Action);
+      bChampionSpell=!Order.Melee() && SkaldChampions::Mage(TCHAR_TO_UTF8(*FighterId.ToString()));
+      ChampionRange=Order.Inches;
+    }
     const auto Checks=SkaldPrint::ResolveChecks(Order.Blockers.Num(),
         [RandomStream](int Sides){return RandomStream->RandRange(1,Sides);},
         [&](int Index){
@@ -4123,8 +4131,16 @@ void AFighterPawn::FinalizeQueuedAttack() {
         if (Target && Target->bIsAttacker!=bIsAttacker && !Target->IsAlive() && PendingAttackDiceResult.StartingHealth>0 &&
             PendingAttackDiceResult.EndingHealth==0 && PendingAttackDiceResult.TotalDamage>0)
           BattleManager->RecordPersonalKill(this,Target,SkaldLegend::Cause::Attack);
+        const bool Track=SkaldChampions::Enabled() && bKitFullAttack && HasAuthority() && IsValid(Target);
+        if (Track) BattleManager->StageChampionAttack(this,Target,PendingAttackDiceResult,bChampionSpell,ChampionRange);
         BattleManager->ReportAttackResolution(this, Target,
                                              PendingAttackDiceResult);
+        // Outcome delegates see only previously earned abilities. Commit before
+        // OnQueuedAttackFinalized can release the next activation.
+        if (Track) {
+          FinishChampionInteraction();
+          if (IsValid(Target)) Target->FinishChampionInteraction();
+        }
       }
     }
   }
@@ -4193,6 +4209,8 @@ void AFighterPawn::ClearQueuedAttackState(bool bBroadcastFinalized) {
   PendingAttackDefenderSnapshot = FFighterStats();
   bHasPendingAttackSnapshot = false;
   PendingFriendlyFireFace=PendingCoverFace=0;
+  bChampionSpell=false;
+  ChampionRange=0;
   bKitDamageReady = bKitFullAttack = false;
   PendingPhysicalRollValues.Reset();
   bPendingPhysicalRollValuesApplied = false;

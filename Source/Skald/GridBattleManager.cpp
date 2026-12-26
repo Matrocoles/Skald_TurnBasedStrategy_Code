@@ -183,6 +183,7 @@ void UGridBattleManager::SetRandomSeed(int32 Seed)
 
 void UGridBattleManager::InitBattle(const TArray<FFighter>& Attackers, const TArray<FFighter>& Defenders)
 {
+    ChampionBattle={};
     CreditedVictims.Reset();
     DefenceReport.Reset();
     AttackerTeam = Attackers;
@@ -363,6 +364,11 @@ void UGridBattleManager::RegisterFighter(AFighterPawn* Fighter, bool bAsAttacker
 
     if (!InitiativeOrder.Contains(Fighter))
     {
+        if (SkaldChampions::Enabled() && Fighter->HasAuthority())
+        {
+            Fighter->ChampionState={};
+            Fighter->ChampionAwards=0;
+        }
         InitiativeOrder.Add(Fighter);
     }
 }
@@ -936,6 +942,10 @@ void UGridBattleManager::StartRound()
     }
 
     ++CurrentRound;
+    if (SkaldChampions::Enabled())
+        for (AFighterPawn* Pawn : InitiativeOrder)
+            if (IsValid(Pawn) && Pawn->HasAuthority())
+                Pawn->ChampionState.Refresh(SkaldChampions::Window::Round);
     if (auto* State = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr)
         State->ArtifactSpent = SkaldKit::Refresh(State->ArtifactSpent);
     InitiativeWinnerFaction = ESkaldFaction::None;

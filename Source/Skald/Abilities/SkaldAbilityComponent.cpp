@@ -1,4 +1,5 @@
 #include "Abilities/SkaldAbilityComponent.h"
+#include "ChampionRules.h"
 
 #include "Algo/Sort.h"
 #include "Abilities/SkaldAbilityTypes.h"
@@ -265,7 +266,7 @@ void USkaldAbilityComponent::RefreshAbilityLoadout(const FFighterStats& InStats,
     RemoveModifiersByAbilityId(TacticalReservesAttackBuffId);
 
     FSkaldFactionAbilitySet AbilitySet;
-    const bool bFoundAbilitySet = TryResolveFactionAbilitySet(InFaction, AbilitySet);
+    const bool bFoundAbilitySet = !SkaldChampions::Enabled() && TryResolveFactionAbilitySet(InFaction, AbilitySet);
 
     PassiveAbility = bFoundAbilitySet ? AbilitySet.Passive : FSkaldAbilityDefinition();
 

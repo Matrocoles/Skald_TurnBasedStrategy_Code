@@ -609,6 +609,7 @@ public:
   void QueueDiceResolution(AFighterPawn *Attacker, AFighterPawn *Defender,
                            const FDiceRollResult &Result,
                            bool bManualReveal = false);
+  void ShowChampionUnlock(AFighterPawn* Subject,const FString& AbilityName);
   void PresentAttackRecap(const FDiceRollResult &Result, const FString &TargetName);
 
   /** Override the default layout values at runtime. */
@@ -650,6 +651,8 @@ private:
   TWeakObjectPtr<AFighterPawn> KitPlanningFocus;
   FString LastKitNotice;
   double KitNoticeUntil = 0;
+  double ChampionNoticeUntil = 0;
+  FString ChampionNotice;
   void SyncKit(AFighterPawn* Inspected);
   void SendKit(int32 Command);
   UPROPERTY()
@@ -711,6 +714,11 @@ private:
   TWeakObjectPtr<UTextBlock> CompactActions;
   TWeakObjectPtr<UImage> CompactHealthFill;
   TWeakObjectPtr<UTextBlock> CompactAbilities;
+  TWeakObjectPtr<UTextBlock> ChampionName[2];
+  TWeakObjectPtr<UTextBlock> ChampionText[2];
+  TWeakObjectPtr<class UScrollBox> ChampionScroll[2];
+  TWeakObjectPtr<AFighterPawn> ChampionSubject[2];
+  int32 ChampionMask[2]={-1,-1};
   float CompactRefreshTime = 0.f;
 
   void UpdateEnemyStatPanel(AFighterPawn *Fighter);

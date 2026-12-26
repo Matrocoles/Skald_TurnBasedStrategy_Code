@@ -1,4 +1,5 @@
 #include "FourArmies.h"
+#include "ChampionRules.h"
 #include "FighterPawn.h"
 #include "Engine/Texture2D.h"
 #include "Misc/CommandLine.h"
@@ -114,8 +115,11 @@ TArray<FFighterDefinition> Build(ESkaldFaction Side)
         Def.Stats.AttackDamage = Row.Wound;
         Def.Stats.CriticalBonusDamage = Row.Critical - Row.Wound;
         Def.AttackType = Row.Ranged ? EFighterAttackType::Ranged : EFighterAttackType::Melee;
-        Def.PassiveAbility = GetFactionPassive(Side);
-        Def.ActiveAbility = GetFactionActiveAbility(Side, Row.Cost);
+        if (!SkaldChampions::Enabled())
+        {
+            Def.PassiveAbility = GetFactionPassive(Side);
+            Def.ActiveAbility = GetFactionActiveAbility(Side, Row.Cost);
+        }
         const FString Portrait = TEXT("T_") + Key.Replace(TEXT("-"), TEXT("_"));
         Def.Portrait = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(
             FString::Printf(TEXT("/Game/Skald/Fighters/Portraits/%s.%s"), *Portrait, *Portrait)));

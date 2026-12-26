@@ -1,4 +1,5 @@
 #pragma once
+#include "ChampionRules.h"
 
 #include "CoreMinimal.h"
 #include "UObject/NoExportTypes.h"
@@ -425,6 +426,9 @@ public:
     TArray<FSkaldWarrior> DefenceReport;
     void RecordPersonalKill(AFighterPawn* Killer, AFighterPawn* Victim, SkaldLegend::Cause Source);
     TSet<TWeakObjectPtr<AFighterPawn>> CreditedVictims;
+    SkaldChampions::Battle ChampionBattle;
+    void StageChampionAttack(AFighterPawn* Source, AFighterPawn* Target,
+        const FDiceRollResult& Result,bool Spell,double Distance);
     FSkaldWithdrawals Withdrawals;
     bool TryWithdraw(AFighterPawn* Fighter);
 
