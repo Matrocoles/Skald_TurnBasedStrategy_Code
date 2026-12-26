@@ -1,5 +1,6 @@
 #pragma once
 #include "ClashRules.h"
+#include "ReactionRules.h"
 #include "BattleOrders.h"
 
 #include "Blueprint/UserWidget.h"
@@ -83,6 +84,7 @@ class SKALD_API AFighterPawn : public APawn {
 
   friend class UGridOverlayComponent;
   friend class FSkaldArtifactHitTest;
+  friend struct FSkaldReactionProbe;
 
 public:
   AFighterPawn();
@@ -744,7 +746,7 @@ protected:
                             const TArray<FIntPoint> &PreviousCells,
                             const TArray<FIntPoint> &TargetCells,
                             int32 Distance, bool bSpendAction,
-                            bool bNotifyAbilityComponent = true);
+                            bool bNotifyAbilityComponent = true, bool bVoluntaryBonus = false);
 
   /** Apply a new engagement flag and notify listeners. */
   void SetEngaged(bool bNewEngaged);
@@ -1115,6 +1117,23 @@ private:
   void ContinueClash();
   void StartDamagePlayback();
   void ClearClashOffer();
+  SkaldReact::Kind FollowKind=SkaldReact::Kind::Idle;
+  TArray<TWeakObjectPtr<AFighterPawn>> FollowCandidates;
+  TArray<TWeakObjectPtr<AFighterPawn>> FollowCasualties;
+  TWeakObjectPtr<AFighterPawn> FollowOther;
+  int32 FollowSkips=0;
+  int32 FollowFace=0;
+  int32 FollowDamage=0;
+  void CheckSpearEntry(FIntPoint From,FIntPoint To);
+  bool BeginFollow(AFighterPawn* Primary);
+  void NextFollow();
+  void AnswerFollow(SkaldClash::Choice Step,bool Accept);
+  void RollFollow(bool Retry);
+  void GuardFollow();
+  void ApplyFollow();
+  void CompletePrimary();
+  void SendBattlePulse(const FString& Label,int32 Face);
+  void ResetFollow();
   void ExpireClash();
   double ChampionRange = 0;
   int32 PendingFriendlyFireFace = 0;

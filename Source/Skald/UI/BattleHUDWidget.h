@@ -611,6 +611,7 @@ public:
   void QueueDiceResolution(AFighterPawn *Attacker, AFighterPawn *Defender,
                            const FDiceRollResult &Result,
                            bool bManualReveal = false);
+  void QueueBattlePulse(const FString& Label,int32 Face);
   bool OfferClash(AFighterPawn* Source, FGuid Token, const FString& Prompt);
   void DismissClash(FGuid Token);
   void ShowChampionUnlock(AFighterPawn* Subject,const FString& AbilityName);
@@ -662,6 +663,10 @@ private:
   TWeakObjectPtr<UTextBlock> ClashLine;
   TWeakObjectPtr<AFighterPawn> ClashSource;
   FGuid OpenClash;
+  TWeakObjectPtr<class UCanvasPanel> PulsePanel;
+  TWeakObjectPtr<class UTextBlock> PulseText;
+  TArray<TPair<FString,int32>> BattlePulses;
+  double PulseStart=-1.;
   FGuid ShownOrderStamp;
   bool bFuryOrder=false;
   int32 OrderFirst=0, OrderSecond=-1;

@@ -3458,6 +3458,10 @@ void ASkaldAIController::ProcessQueuedActivationIntent() {
 
   AFighterPawn *Fighter = PendingActivationFighter.Get();
 
+  if (Fighter && Fighter->IsResolvingQueuedAttack()) {
+    ScheduleMovementCompletionPoll();
+    return;
+  }
   if (bAwaitingMovementCompletion) {
     if (!Fighter || !Fighter->IsMoving()) {
       bAwaitingMovementCompletion = false;

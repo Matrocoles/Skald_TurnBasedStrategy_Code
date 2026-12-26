@@ -5971,6 +5971,13 @@ void ASkaldPlayerController::ClientCouncilRoll_Implementation(const FString& Hea
   if (IsLocalController() && MainHUD) MainHUD->QueueCouncilRoll(Heading,Detail,RollPairs,Discovery);
 }
 
+void ASkaldPlayerController::ClientBattlePulse_Implementation(const FString& BattleToken,const FString& Label,int32 Face) {
+  const auto* Game=GetGameInstance<USkaldGameInstance>();
+  if (!IsLocalController() || !Game || !Game->bIsInBattleMap || BattleToken.IsEmpty() ||
+      Game->GetTravelSessionToken()!=BattleToken || !BattleHUD) return;
+  BattleHUD->QueueBattlePulse(Label,Face);
+}
+
 void ASkaldPlayerController::ClientAttackRecap_Implementation(const FString& BattleToken,
     const FString& TargetName, const FDiceRollResult& Result) {
   const auto* Game = GetGameInstance<USkaldGameInstance>();

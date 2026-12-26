@@ -879,6 +879,9 @@ public:
   void ClientCouncilRoll(const FString& Heading,const FString& Detail,const TArray<int32>& RollPairs,int32 Discovery);
 
   UFUNCTION(Client, Reliable)
+  void ClientBattlePulse(const FString& BattleToken,const FString& Label,int32 Face);
+
+  UFUNCTION(Client, Reliable)
   void ClientAttackRecap(const FString& BattleToken, const FString& TargetName, const FDiceRollResult& Result);
 
   UFUNCTION(Server, Reliable)

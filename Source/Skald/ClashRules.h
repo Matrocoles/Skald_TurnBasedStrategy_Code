@@ -2,7 +2,7 @@
 #include "LionIron.h"
 
 namespace SkaldClash {
-enum class Choice { None, Volley, Momentum, Discipline, Flow, Ward };
+enum class Choice { None, Volley, Momentum, Discipline, Flow, Ward, OrderFirst, Trigger, Retry, Protect };
 constexpr int Moved=8, NormalMove=16, DisciplineSpent=32;
 constexpr Choice Declare(int id,int flags,bool melee) {
     if (flags & SkaldLion::Used) return Choice::None;

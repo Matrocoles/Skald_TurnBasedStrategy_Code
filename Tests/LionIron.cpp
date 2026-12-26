@@ -20,7 +20,7 @@ int main()
         assert(tiles.insert(id).second && id>0 && id<24 && id!=12);
         count+=Live(id);
     }
-    assert(tiles.size()==22 && count==18);
+    assert(tiles.size()==22 && count==22);
     assert(Tile("KIN-00")==-1 && Tile("IRN-12")==-1 && Tile("")==-1);
     assert(Tile("KIN-01")==1 && Tile("IRN-01")==13);
     for (int source:{-1,1,4,8,9,14,15,16,21})

@@ -18,10 +18,38 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldChampionFrameworkTest, "Skald.FourArmies.
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 #if WITH_EDITOR
+// Use the same authority fixture as support orders. Inject just the final die so
+// the Ward decision is deterministic without replacing the match random stream.
+struct FSkaldReactionProbe {
+    static void Check(FAutomationTestBase& Test,AFighterPawn* Mover,AFighterPawn* Spear) {
+        Mover->FighterId=FName(TEXT("KIN-07"));
+        Mover->ChampionAwards=SkaldChampions::FirstBlood;
+        Spear->FighterId=FName(TEXT("IRN-06"));
+        Spear->ChampionAwards=SkaldChampions::KillShot;
+        Mover->FollowKind=SkaldReact::Kind::Entry;
+        Mover->FollowOther=Spear;
+        const auto Actions=Mover->GetActionsRemaining();
+        Test.TestTrue(TEXT("Interrupt blocks new order"),Mover->IsResolvingQueuedAttack());
+        Mover->AnswerFollow(SkaldClash::Choice::Trigger,false);
+        Test.TestFalse(TEXT("Passing releases mover"),Mover->IsResolvingQueuedAttack());
+        Test.TestFalse(TEXT("Pass preserves Skwer"),bool(Spear->LionFlags&SkaldLion::Used));
+        Mover->FollowKind=SkaldReact::Kind::Entry;
+        Mover->FollowOther=Spear;
+        Mover->FollowFace=6;
+        Mover->FollowDamage=SkaldReact::Weapon(18,5).Wounds(6,4);
+        Mover->AnswerFollow(SkaldClash::Choice::Protect,true);
+        Test.TestEqual(TEXT("Ward absorbs one point from Skwer"),Mover->Stats.Health,6);
+        Test.TestTrue(TEXT("Ward spent"),bool(Mover->LionFlags&SkaldLion::Used));
+        Test.TestTrue(TEXT("Reaction critical credited to spear"),bool(Spear->ChampionAwards&SkaldChampions::CriticalStrike));
+        Test.TestEqual(TEXT("Reaction spends no mover action"),Mover->GetActionsRemaining(),Actions);
+        Test.TestFalse(TEXT("Reaction finished"),Mover->IsResolvingQueuedAttack());
+    }
+};
+
 static bool CheckBattleOrders(FAutomationTestBase& Test)
 {
     for (const auto* Profile : {TEXT("KIN-10"), TEXT("IRN-10"), TEXT("RUN-10"), TEXT("OME-10"),
-                               TEXT("KIN-11"), TEXT("IRN-11"), TEXT("RUN-11"), TEXT("OME-11"), TEXT("IRN-08")})
+                               TEXT("KIN-11"), TEXT("IRN-11"), TEXT("RUN-11"), TEXT("OME-11"), TEXT("IRN-08"), TEXT("KIN-07")})
     {
         using namespace SkaldOrders;
         Skald::Tests::FScopedAutomationTestWorld Fixture;
@@ -65,6 +93,11 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         Manager->ConfirmInitiativeRoll(6,1);
         Skald::Tests::TickAutomationTimers(*World,12,.25f);
         if (!Test.TestTrue(TEXT("Activate support fighter"),Manager->ActivateFighter(Source))) return false;
+        if (FName(Profile)==FName(TEXT("KIN-07"))) {
+            FSkaldReactionProbe::Check(Test,Source,Enemy);
+            Game->GridBattleManager=nullptr;
+            continue;
+        }
         const auto Stamp=Source->OrderStamp;
         const bool Healing=Role(TCHAR_TO_UTF8(Profile))==Kind::Mend;
         Source->ChampionAwards=SkaldChampions::FirstBlood;

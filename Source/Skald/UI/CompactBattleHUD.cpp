@@ -340,6 +340,13 @@ void UBattleHUDWidget::BuildCompactLayout() {
     OrderSpecial->OnClicked.AddDynamic(this,&UBattleHUDWidget::EnhanceOrder);
     L.Command(Orders,L.Make<UButton>(),TEXT("Cancel"),412,189,180,50)
        ->OnClicked.AddDynamic(this,&UBattleHUDWidget::CloseOrders);
+    auto* Pulse=L.Panel(Board,450,184,540,56,40);
+    PulsePanel=Pulse;
+    PulseText=L.Text(TEXT(""),18);
+    L.Fit(Pulse,PulseText.Get(),20,8,500,40);
+    Pulse->SetVisibility(Gone);
+    BattlePulses.Reset();
+    PulseStart=-1.;
     ClashPanel=ChoiceBox;
     ChoiceBox->SetVisibility(Gone);
     L.Fit(ChoiceBox,L.Text(TEXT("CHAMPION'S CHOICE"),16),20,14,480,26);
@@ -876,6 +883,23 @@ void UBattleHUDWidget::SyncCompactLayout() {
   if (const auto* OwnerPC=Cast<ASkaldPlayerController>(GetOwningPlayer()); OwnerPC && GetWorld()) {
     const double Now=GetWorld()->GetTimeSeconds();
     const bool Busy=OwnerPC->IsRollOnScreen() || bDiceResolutionActive || OpenClash.IsValid();
+    if (PulsePanel.IsValid() && PulseText.IsValid()) {
+      if (Busy) PulseStart=-1.;
+      if (PulseStart>=0. && Now-PulseStart>=2. && BattlePulses.Num()) {
+        BattlePulses.RemoveAt(0);
+        PulseStart=-1.;
+      }
+      const bool ShowPulse=!Busy && !BattlePulses.IsEmpty();
+      PulsePanel->SetVisibility(ShowPulse ? Passive : Gone);
+      if (ShowPulse) {
+        if (PulseStart<0.) PulseStart=Now;
+        const auto& Item=BattlePulses[0];
+        const double Age=Now-PulseStart;
+        if (Item.Value && Age<.32)
+          Write(PulseText.Get(),FString::Printf(TEXT("D6    %d"),1+int32(Age*26.)%6));
+        else Write(PulseText.Get(),Item.Value ? FString::Printf(TEXT("D6   %d     |     %s"),Item.Value,*Item.Key) : Item.Key);
+      }
+    }
     if (OpenClash.IsValid() && !ClashSource.IsValid()) DismissClash(OpenClash);
     if (ClashPanel.IsValid() && OpenClash.IsValid()) {
       ClashPanel->SetVisibility(OwnerPC->IsRollOnScreen() ? Gone : Children);
@@ -964,7 +988,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
     if (Flags & SkaldLion::Broken) Body+=TEXT("\nBreak Line   -1 ARM until round end");
     if (Tile>0 && Tile<=11) Body+=(Flags & SkaldClash::DisciplineSpent)
       ? TEXT("\nSteadfast Discipline   /   Spent") : TEXT("\nSteadfast Discipline   /   Ready");
-    const bool Optional=Tile==20 || Tile==11 || Tile==22 || Tile==23 || Tile==2 || Tile==3 || Tile==7 || Tile==17;
+    const bool Optional=Tile==5 || Tile==6 || Tile==18 || Tile==20 || Tile==11 || Tile==22 || Tile==23 || Tile==2 || Tile==3 || Tile==7 || Tile==17;
     if (Flags & SkaldOrders::Mended) Body+=TEXT("\nMend received this round");
     if (Flags & SkaldOrders::SupportSpent) Body+=TEXT("\nSupport action spent");
     else if (Key.EndsWith(TEXT("-10"))) Body+=TEXT("\nMend    /    1 action, 3 inches");
@@ -1270,6 +1294,11 @@ void UBattleHUDWidget::ShowChampionUnlock(AFighterPawn* Subject,const FString& A
 {
     if (!IsValid(Subject) || !GetWorld()) return;
     UnlockQueue.Add(FString::Printf(TEXT("%s    /    %s unlocked"),*SkaldArmies::Name(Subject->GetFighterId()).ToString(),*AbilityName));
+}
+
+void UBattleHUDWidget::QueueBattlePulse(const FString& Label,int32 Face) {
+  if (!PulsePanel.IsValid() || Label.IsEmpty() || Face<0 || Face>6) return;
+  BattlePulses.Emplace(Label,Face);
 }
 
 bool UBattleHUDWidget::OfferClash(AFighterPawn* Source,FGuid Token,const FString& Prompt) {
