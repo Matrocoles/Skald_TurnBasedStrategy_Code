@@ -292,6 +292,28 @@ static void Survey(FOrder& Order,const AFighterPawn* Source,const AFighterPawn* 
     if (Sight==SkaldPrint::Sight::Hidden) Order.Weapon.Reason=SkaldPrint::Status::Blocked;
 }
 
+SkaldLion::Attack Modifiers(const AFighterPawn* Source,const AFighterPawn* Target,bool Melee,FIntPoint Anchor)
+{
+    if (!SkaldChampions::Enabled()) return {};
+    const auto* A=CardFor(Source->GetFighterId());
+    const auto* B=CardFor(Target->GetFighterId());
+    auto* Board=Source->GetGrid();
+    if (!A || !B || !Board || Target->GetGrid()!=Board) return {};
+    const bool Spell=!Melee && SkaldChampions::Mage(TCHAR_TO_UTF8(*Source->GetFighterId().ToString()));
+    bool Support=false;
+    if (!Spell && Target->LionId()==1)
+    {
+        for (TActorIterator<AFighterPawn> It(Board->GetWorld());It;++It)
+        {
+            if (*It==Target || It->bIsAttacker!=Target->bIsAttacker || !It->IsAlive() ||
+                It->IsActorBeingDestroyed() || It->GetGrid()!=Board || It->GetFighterId()!=FName(TEXT("KIN-01"))) continue;
+            if (InContact(Target,*It,Target->GetCurrentCell())) { Support=true; break; }
+        }
+    }
+    return SkaldLion::Evaluate(Source->LionId(),Target->LionId(),Source->LionFlags,Target->LionFlags,
+        Melee,Spell,Source->bIsAttacker!=Target->bIsAttacker,Support,Separation(Board,Anchor,Target->GetCurrentCell(),*A,*B));
+}
+
 SkaldPrint::Sight RedirectSight(const AFighterPawn* Source,const AFighterPawn* Ally)
 {
     FOrder Actual;
@@ -314,6 +336,7 @@ FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIn
     Order.Measured=true;
     Order.Weapon=SkaldPrint::Choose(*A, Order.Inches,Engaged,true,Source->FateRange());
     Survey(Order,Source,Target,Anchor,*A,Engaged);
+    if (Order.Legal()) Order.Effects=Modifiers(Source,Target,Order.Melee(),Anchor);
     return Order;
 }
 
@@ -330,6 +353,9 @@ FFighterStats FOrder::Apply(FFighterStats Stats, FName Id) const
     if (!Card) return Stats;
     const auto& W=Weapon.Profile;
     Stats.AttackRange=W.Reach;
+    Stats.Strength=FMath::Max(0,Stats.Strength+Effects.Power);
+    Stats.AttackDice+=Effects.Dice;
+    Stats.CriticalBonusDamage+=Effects.CriticalBonus;
     if (Weapon.IsSidearm)
     {
         // Preserve ability and equipment deltas without changing persistent stats.

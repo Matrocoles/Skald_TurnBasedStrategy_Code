@@ -21,7 +21,7 @@ public:
                 if (SkaldChampions::Enabled())
                 {
                     FNetworkVersion::RegisterNetworkCustomVersion(
-                        FGuid(0xCB5E1A97,0x802B45EA,0x974B051B,0xB4C3F281),1,1,TEXT("SkaldChampions"));
+                        FGuid(0xCB5E1A97,0x802B45EA,0x974B051B,0xB4C3F282),1,1,TEXT("SkaldChampions"));
                     UE_LOG(LogTemp, Display, TEXT("[Champions] Battle feats enabled"));
                 }
                 UE_LOG(LogTemp, Display, TEXT("[ArtOfWar] Measured combat enabled"));

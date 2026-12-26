@@ -365,6 +365,11 @@ public:
   // Only the settled award mask replicates. Pending feats stay server-side.
   UPROPERTY(ReplicatedUsing=OnRep_ChampionAwards, BlueprintReadOnly, Category="Skald|Champions")
   int32 ChampionAwards = 0;
+  UPROPERTY(Replicated)
+  int32 LionFlags = 0;
+  double LionTravel = 0;
+  int32 LionId() const;
+  void RecordLionPath(const FSkaldMovePreview& Route);
   UFUNCTION()
   void OnRep_ChampionAwards(int32 Previous);
   SkaldChampions::Fighter ChampionState;
@@ -1085,6 +1090,7 @@ private:
   /** True when the pending attack stat snapshots contain valid data. */
   bool bHasPendingAttackSnapshot = false;
   bool bChampionSpell = false;
+  bool bValiantHit = false;
   double ChampionRange = 0;
   int32 PendingFriendlyFireFace = 0;
   int32 PendingCoverFace = 0;

@@ -1,6 +1,7 @@
 #pragma once
 #include "GridBattleManager.h"
 #include "MeasuredField.h"
+#include "LionIron.h"
 
 class AFighterPawn;
 class UGridOverlayComponent;
@@ -24,7 +25,13 @@ namespace SkaldWar
     };
     struct FOrder
     {
+        SkaldLion::Attack Effects{};
         bool Measured = false;
+        FFighterStats Guard(FFighterStats Stats) const
+        {
+            Stats.Defence=FMath::Max(0,Stats.Defence+Effects.Armour);
+            return Stats;
+        }
         bool Cover = false;
         TArray<AFighterPawn*> Blockers;
         double TargetChance() const { return (Cover ? .5 : 1.)*(Blockers.Num() ? .5 : 1.); }
@@ -37,6 +44,7 @@ namespace SkaldWar
     };
     FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor, bool Engaged);
     FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target);
+    SkaldLion::Attack Modifiers(const AFighterPawn* Source,const AFighterPawn* Target,bool Melee,FIntPoint Anchor);
     SkaldPrint::Sight RedirectSight(const AFighterPawn* Source,const AFighterPawn* Ally);
     bool InContact(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor);
     constexpr int32 Precision=10000;

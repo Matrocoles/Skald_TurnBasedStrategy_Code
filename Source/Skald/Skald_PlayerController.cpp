@@ -7514,7 +7514,7 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
       const auto Order=SkaldWar::Resolve(Source,Enemy);
       if (!Order.Legal()) return Order.Describe();
       const auto Attack=Order.Apply(Source->KitDisplayStats(),Source->GetFighterId());
-      const auto Defence=Enemy->KitDisplayStats(Order.Melee());
+      const auto Defence=Order.Guard(Enemy->KitDisplayStats(Order.Melee()));
       return FString::Printf(TEXT("%s    POW %d vs ARM %d    Hit %d+    Wound %d/%d"),
           *Order.Describe(),Attack.Strength,Defence.Defence,
           AFighterPawn::HitTarget(Attack,Defence,Source->GetCriticalHitThreshold()),

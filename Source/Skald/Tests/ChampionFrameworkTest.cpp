@@ -1,4 +1,5 @@
 #include "ChampionRules.h"
+#include "ArtOfWar.h"
 #include "FourArmies.h"
 #include "GridBattleManager.h"
 #include "Misc/AutomationTest.h"
@@ -9,6 +10,29 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldChampionFrameworkTest, "Skald.FourArmies.
 
 bool FSkaldChampionFrameworkTest::RunTest(const FString&)
 {
+    // Exercise the Unreal snapshot and actual outcome types alongside the portable model.
+    SkaldWar::FOrder Order;
+    Order.Measured=true;
+    Order.Effects=SkaldLion::Evaluate(9,13,SkaldLion::TravelReady,SkaldLion::Broken,true,false,true,false,1.);
+    FFighterStats Printed{};
+    Printed.AttackDice=4;
+    Printed.Strength=5;
+    Printed.Defence=4;
+    const auto Modified=Order.Apply(Printed,FName(TEXT("KIN-09")));
+    TestEqual(TEXT("Raking Dive adds a die"),Modified.AttackDice,5);
+    TestEqual(TEXT("Challenge applies once to pool"),Modified.Strength,4);
+    TestEqual(TEXT("Broken armour"),Order.Guard(Printed).Defence,3);
+    TestEqual(TEXT("Preview leaves original intact"),Printed.AttackDice,4);
+    TArray<FDiceRollOutcome> Faces;
+    Faces.AddDefaulted(2);
+    Faces[0].RollValue=5;
+    Faces[1].RollValue=4;
+    Faces[1].bHit=true;
+    Faces[1].Damage=1;
+    SkaldLion::FinalFaces(Faces,true,false,2);
+    TestTrue(TEXT("Savage five is critical"),Faces[0].bHit && Faces[0].bCritical);
+    TestEqual(TEXT("Five stays a five"),Faces[0].RollValue,5);
+    TestEqual(TEXT("Normal wound unchanged"),Faces[1].Damage,1);
     int32 Count=0;
     for (auto Side:{ESkaldFaction::Human,ESkaldFaction::Orc,ESkaldFaction::Dwarf,ESkaldFaction::Elf})
     {

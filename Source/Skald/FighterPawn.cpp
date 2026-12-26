@@ -296,6 +296,7 @@ void AFighterPawn::GetLifetimeReplicatedProps(
   DOREPLIFETIME(AFighterPawn, BattleSlot);
   DOREPLIFETIME(AFighterPawn, FighterId);
   DOREPLIFETIME(AFighterPawn, ChampionAwards);
+  DOREPLIFETIME(AFighterPawn, LionFlags);
   DOREPLIFETIME(AFighterPawn, Faction);
   DOREPLIFETIME(AFighterPawn, FighterPortrait);
   DOREPLIFETIME(AFighterPawn, bIsAttacker);
@@ -1308,13 +1309,38 @@ void AFighterPawn::MulticastPlayPreAttackFX_Implementation(AFighterPawn *Target)
   PlayPreAttackFX(Target);
 }
 
+int32 AFighterPawn::LionId() const {
+  return ChampionAwards && SkaldChampions::Enabled() ? SkaldLion::Tile(TCHAR_TO_UTF8(*FighterId.ToString())) : -1;
+}
+
+void AFighterPawn::RecordLionPath(const FSkaldMovePreview& Route) {
+  const int32 Id=LionId();
+  if (!HasAuthority() || (Id!=8 && Id!=9) || (LionFlags & SkaldLion::Used)) return;
+  for (int32 Index=1;Index<Route.Path.Num();++Index) {
+    const FVector Delta=SkaldWar::CenterOf(GetGrid(),Route.Path[Index],FighterId)
+                       -SkaldWar::CenterOf(GetGrid(),Route.Path[Index-1],FighterId);
+    LionTravel+=(Id==9 ? Delta.Size2D() : Delta.Size())/101.6;
+  }
+  if (SkaldLion::Ready(Id,LionTravel)) LionFlags|=SkaldLion::TravelReady;
+}
+
 void AFighterPawn::BeginActivation() {
   if (!IsAlive()) {
     return;
   }
 
-  if (HasAuthority() && SkaldChampions::Enabled())
+  if (HasAuthority() && SkaldChampions::Enabled()) {
     ChampionState.Refresh(SkaldChampions::Window::Activation);
+    LionTravel=0;
+    LionFlags&=~SkaldLion::TravelReady;
+    if (SkaldLion::Regenerate(LionId(),LionFlags,Stats.Health,MaxHealth)) {
+      const auto Previous=Stats;
+      LionFlags|=SkaldLion::Used;
+      ++Stats.Health;
+      OnRep_Stats(Previous);
+      ForceNetUpdate();
+    }
+  }
   ActionsRemaining = ActionsPerActivation;
   bIsCurrentlyActive = true;
   bHasActivatedThisRound = true;
@@ -1929,6 +1955,7 @@ bool AFighterPawn::CanIgnoreEngagementRestrictions() const {
 }
 
 int32 AFighterPawn::GetCriticalHitThreshold() const {
+  if (LionId()==14) return 5;
   if (const USkaldAbilityComponent *Abilities = GetAbilityComponent()) {
     return Abilities->GetCriticalHitThreshold();
   }
@@ -2612,14 +2639,16 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
   UGridOverlayComponent *Grid = nullptr;
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
+  FSkaldMovePreview Route;
+  auto* PathOut=(LionId()==8 || LionId()==9) ? &Route : nullptr;
   // Try the normal path first. Spend the pendant only when it makes
   // the requested move possible. Never relax a charge or disengage.
   if (!ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells,
-                                   TargetCells, Grid)) {
+                                   TargetCells, Grid, PathOut)) {
     if (!(ReadyKit() & SkaldKit::Pendant)) return;
     PreviousCells.Reset();
     TargetCells.Reset();
-    if (!ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells, TargetCells, Grid, nullptr, true)) return;
+    if (!ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells, TargetCells, Grid, PathOut, true)) return;
     SpendKit(SkaldKit::Pendant,TEXT("Difficult terrain ignored"));
   }
   if (!Grid) {
@@ -2631,6 +2660,7 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
       FMath::Abs(TargetCell.X - PreviousCell.X),
       FMath::Abs(TargetCell.Y - PreviousCell.Y));
 
+  if (PathOut) RecordLionPath(Route);
   CommitMovementToCell(PreviousCell, TargetCell, Grid, PreviousCells,
                        TargetCells, Distance, true);
   RecalculateBattleEngagement();
@@ -2656,8 +2686,9 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
   UGridOverlayComponent *Grid = nullptr;
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
+  FSkaldMovePreview Route;
   if (!ValidateMovementDestination(TargetCell, DisengageRange, PreviousCells,
-                                   TargetCells, Grid)) {
+                                   TargetCells, Grid, (LionId()==8 || LionId()==9) ? &Route : nullptr)) {
     return false;
   }
 
@@ -2705,6 +2736,7 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
       FMath::Abs(TargetCell.X - PreviousCell.X),
       FMath::Abs(TargetCell.Y - PreviousCell.Y));
 
+  RecordLionPath(Route);
   const bool bCompletedMovement =
       CommitMovementToCell(PreviousCell, TargetCell, Grid, PreviousCells,
                            TargetCells, Distance, true);
@@ -3556,7 +3588,7 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
   Odds.bAvailable = true;
   const auto Order=SkaldWar::Resolve(this,Target);
   const auto Offence = Order.Apply(KitDisplayStats(),FighterId);
-  const auto Guard = Target->KitDisplayStats(Order.Measured ? Order.Melee() : AttackType==EFighterAttackType::Melee);
+  const auto Guard = Order.Guard(Target->KitDisplayStats(Order.Measured ? Order.Melee() : AttackType==EFighterAttackType::Melee));
   Odds.DiceCount = Offence.AttackDice;
   Odds.HitThreshold = Order.Measured ? HitTarget(Offence,Guard,GetCriticalHitThreshold())
                                      : GetBaseHitThreshold(Offence, Guard);
@@ -3577,6 +3609,10 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
   Odds.DamagingCriticalChancePerDie = CriticalFaces / 6.0;
   Odds.ExpectedHits = Hit * Odds.DiceCount;
   Odds.ExpectedRawDamage = FaceDamageSum * Odds.DiceCount / 6.0;
+  if (Order.Effects.FirstNormal) {
+    const double NormalChance=(HitFaces-CriticalFaces)/6.;
+    Odds.ExpectedRawDamage+=1.-std::pow(1.-NormalChance,Odds.DiceCount);
+  }
   Odds.MaximumRawDamage = static_cast<int32>(FMath::Min<int64>(
       static_cast<int64>(PeakDamage) * Odds.DiceCount, MAX_int32));
   Odds.HitCountProbabilities.Init(0, Odds.DiceCount + 1);
@@ -3746,6 +3782,9 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
       ChampionState.Refresh(SkaldChampions::Window::Action);
       bChampionSpell=!Order.Melee() && SkaldChampions::Mage(TCHAR_TO_UTF8(*FighterId.ToString()));
       ChampionRange=Order.Inches;
+      bValiantHit=Order.Effects.FirstNormal;
+      if (Order.Effects.Travel) LionFlags|=SkaldLion::Used;
+      if (Order.Effects.Challenge) Target->LionFlags|=SkaldLion::Used;
     }
     const auto Checks=SkaldPrint::ResolveChecks(Order.Blockers.Num(),
         [RandomStream](int Sides){return RandomStream->RandRange(1,Sides);},
@@ -3760,6 +3799,9 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
       // Keep the declared weapon, offensive bonuses and once-only expenditure.
       PendingAttackDefenderSnapshot=Target->Stats;
       PendingAttackDefenderSnapshot.Defence+=SkaldKit::Defence(Target->EffectiveKit(),false);
+      const auto Actual=SkaldWar::Modifiers(this,Target,false,CurrentCell);
+      PendingAttackAttackerSnapshot.Strength+=Actual.Power-Order.Effects.Power;
+      PendingAttackDefenderSnapshot.Defence=FMath::Max(0,PendingAttackDefenderSnapshot.Defence+Actual.Armour);
       FaceTowardsLocation(Target->GetActorLocation());
     }
     if (Checks.Friendly || Checks.Cover) {
@@ -4132,7 +4174,15 @@ void AFighterPawn::FinalizeQueuedAttack() {
             PendingAttackDiceResult.EndingHealth==0 && PendingAttackDiceResult.TotalDamage>0)
           BattleManager->RecordPersonalKill(this,Target,SkaldLegend::Cause::Attack);
         const bool Track=SkaldChampions::Enabled() && bKitFullAttack && HasAuthority() && IsValid(Target);
-        if (Track) BattleManager->StageChampionAttack(this,Target,PendingAttackDiceResult,bChampionSpell,ChampionRange);
+        if (Track) {
+          BattleManager->StageChampionAttack(this,Target,PendingAttackDiceResult,bChampionSpell,ChampionRange);
+          int32 Hits=0;
+          for (const auto& Face:PendingAttackDiceResult.DiceOutcomes) Hits+=int32(Face.bHit);
+          if (SkaldLion::Breaks(LionId(),bDeclaredMelee,Target->bIsAttacker!=bIsAttacker,Hits,Target->Stats.Health)) {
+            Target->LionFlags|=SkaldLion::Broken;
+            Target->ForceNetUpdate();
+          }
+        }
         BattleManager->ReportAttackResolution(this, Target,
                                              PendingAttackDiceResult);
         // Outcome delegates see only previously earned abilities. Commit before
@@ -4210,6 +4260,7 @@ void AFighterPawn::ClearQueuedAttackState(bool bBroadcastFinalized) {
   bHasPendingAttackSnapshot = false;
   PendingFriendlyFireFace=PendingCoverFace=0;
   bChampionSpell=false;
+  bValiantHit=false;
   ChampionRange=0;
   bKitDamageReady = bKitFullAttack = false;
   PendingPhysicalRollValues.Reset();
@@ -4820,6 +4871,7 @@ void AFighterPawn::DeclareKitAttack(AFighterPawn* Target) {
   bHasPendingAttackSnapshot = true;
   PendingAttackAttackerSnapshot.Strength += SkaldKit::Strength(EffectiveKit());
   PendingAttackDefenderSnapshot.Defence += SkaldKit::Defence(Target->EffectiveKit(),bDeclaredMelee);
+  if (Order.Measured) PendingAttackDefenderSnapshot=Order.Guard(PendingAttackDefenderSnapshot);
   if (!bKitFullAttack) return;
   PendingAttackAttackerSnapshot.AttackDice += SkaldKit::Dice(EffectiveKit());
   if (EffectiveKit() & SkaldKit::Attack) return;
@@ -4839,9 +4891,13 @@ void AFighterPawn::DeclareKitAttack(AFighterPawn* Target) {
 void AFighterPawn::PrepareKitDamage() {
   auto* Victim = PendingAttackTarget.Get();
   if (bKitDamageReady || !HasAuthority() || !Victim || (Victim->bIsAttacker==bIsAttacker && !(SkaldWar::Enabled() && bKitFullAttack)) ||
-      !(EffectiveKit() | Victim->EffectiveKit())) return;
+      (!(EffectiveKit() | Victim->EffectiveKit()) && !bValiantHit && !(bKitFullAttack && LionId()==14))) return;
   auto& Result = PendingAttackDiceResult;
   const bool Melee = bDeclaredMelee;
+  const bool Savage=Melee && bKitFullAttack && LionId()==14;
+  if (Savage)
+    SkaldLion::FinalFaces(Result.DiceOutcomes,true,false,
+        PendingAttackAttackerSnapshot.AttackDamage+PendingAttackAttackerSnapshot.CriticalBonusDamage);
   if (Melee && (ReadyKit() & SkaldKit::Gloves)) {
     for (auto& Face : Result.DiceOutcomes) {
       if (Face.bHit) continue;
@@ -4853,6 +4909,7 @@ void AFighterPawn::PrepareKitDamage() {
       break;
     }
   }
+  if (bValiantHit) SkaldLion::FinalFaces(Result.DiceOutcomes,false,true,0);
   const int32 Used = SkaldKit::ResolveWounds(Result.DiceOutcomes,ReadyKit(),Victim->ReadyKit(),Melee,bKitFullAttack);
   if (Used & SkaldKit::Ring) SpendKit(SkaldKit::Ring,TEXT("+2 damage"));
   if (Used & SkaldKit::Heart) Victim->SpendKit(SkaldKit::Heart,TEXT("Unbreakable Heart"));

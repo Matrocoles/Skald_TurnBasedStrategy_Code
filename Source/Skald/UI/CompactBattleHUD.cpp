@@ -32,6 +32,7 @@
 #include "ImageUtils.h"
 #include "InputCoreTypes.h"
 #include "Misc/Paths.h"
+#include "HAL/FileManager.h"
 #include "UI/W_DiceResolutionPanel.h"
 
 namespace SkaldCompact {
@@ -233,6 +234,11 @@ void UBattleHUDWidget::BuildCompactLayout() {
   Frame.SetResourceObject(FrameTexture);
   Frame.DrawAs = ESlateBrushDrawType::Box;
   Frame.Margin = FMargin(.15f);
+  const FString AtlasPath=FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldLionIron.png");
+  if (SkaldChampions::Enabled() && !LionAtlas && IFileManager::Get().FileExists(*AtlasPath)) {
+    auto* Texture=FImageUtils::ImportFileAsTexture2D(AtlasPath);
+    if (Texture && Texture->GetSizeX()==1536 && Texture->GetSizeY()==1024) LionAtlas=Texture;
+  }
   auto *Symbols = FImageUtils::ImportFileAsTexture2D(
       FPaths::ProjectContentDir() / TEXT("SkaldHUD/Commands.jpg"));
   SkaldCompact::FLayout L{WidgetTree, Frame, HealthText->GetFont(), Symbols};
@@ -515,7 +521,13 @@ void UBattleHUDWidget::BuildCompactLayout() {
     if (SkaldChampions::Enabled()) {
       const int32 Side=bEnemy ? 1 : 0;
       ChampionName[Side]=L.Text(TEXT(""),16);
-      L.Fit(Card,ChampionName[Side].Get(),15,559,294,32);
+      if (LionAtlas) {
+        auto* Icon=L.Make<UImage>();
+        LionIcon[Side]=Icon;
+        L.Place(Card,Icon,16,557,34,34);
+        Icon->SetVisibility(ESlateVisibility::Hidden);
+      }
+      L.Fit(Card,ChampionName[Side].Get(),LionAtlas ? 54 : 15,559,LionAtlas ? 255 : 294,32);
       auto* Scroll=L.Make<UScrollBox>();
       Scroll->SetAllowRightClickDragScrolling(false);
       Scroll->SetAlwaysShowScrollbar(true);
@@ -747,7 +759,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
         const auto Order=SkaldWar::Resolve(Source,Unit);
         Detail=Order.Describe();
         const auto Attack=Order.Apply(Source->KitDisplayStats(),Source->GetFighterId());
-        const auto Guard=Unit->KitDisplayStats(Order.Melee());
+        const auto Guard=Order.Guard(Unit->KitDisplayStats(Order.Melee()));
         Title=FString::Printf(TEXT("POW %d   /   ARM %d   /   %d DICE"), Attack.Strength,Guard.Defence,Attack.AttackDice);
         BadgeText=Order.Legal() ? TEXT("TO HIT") : TEXT("ATTACK");
         Value=Order.Legal() ? FString::Printf(TEXT("%d+"), AFighterPawn::HitTarget(Attack,Guard,Source->GetCriticalHitThreshold())) : FString(TEXT("Blocked"));
@@ -826,11 +838,26 @@ void UBattleHUDWidget::SyncCompactLayout() {
     if (!IsValid(Subject) || !ChampionName[Side].IsValid() || !ChampionText[Side].IsValid() ||
         !ChampionScroll[Side].IsValid()) return;
     const int32 Mask=Subject->ChampionAwards;
-    if (ChampionSubject[Side].Get()==Subject && ChampionMask[Side]==Mask) return;
+    const bool Same=ChampionSubject[Side].Get()==Subject && ChampionMask[Side]==Mask;
+    if (Same && LionStatus[Side]==Subject->LionFlags) return;
+    LionStatus[Side]=Subject->LionFlags;
     ChampionSubject[Side]=Subject;
     ChampionMask[Side]=Mask;
     const FString Key=Subject->GetFighterId().ToString();
     const auto* Profile=SkaldChampions::Find(TCHAR_TO_UTF8(*Key));
+    const int32 Tile=SkaldLion::Tile(TCHAR_TO_UTF8(*Key));
+    if (auto* Icon=LionIcon[Side].Get()) {
+      Icon->SetVisibility(ESlateVisibility::Hidden);
+      if (LionAtlas && Tile>=0 && Profile) {
+        FSlateBrush ImageBrush;
+        ImageBrush.SetResourceObject(LionAtlas.Get());
+        const FVector2D UV((Tile%6)/6.,(Tile/6)/4.);
+        const FVector2D Inset(5./1536.,5./1024.);
+        ImageBrush.SetUVRegion(FBox2D(UV+Inset,UV+FVector2D(1./6.,.25)-Inset));
+        Icon->SetBrush(ImageBrush);
+        Icon->SetVisibility(ESlateVisibility::HitTestInvisible);
+      }
+    }
     if (!Profile) {
       ChampionMask[Side]=-1;
       Write(ChampionName[Side].Get(),TEXT("Awaiting fighter"));
@@ -844,13 +871,20 @@ void UBattleHUDWidget::SyncCompactLayout() {
     for (int32 I=0;I<9;++I)
       if (Mask & (1<<I)) Earned.Add(UTF8_TO_TCHAR(SkaldChampions::Names[I]));
     FString Body=Mask ? FString::Join(Earned,TEXT("  /  ")) : FString(TEXT("Earn one eligible feat this battle."));
-    Body+=TEXT("\nEffect preview only.\n\n");
+    const int32 Flags=Subject->LionFlags;
+    if (Flags & SkaldLion::Broken) Body+=TEXT("\nBreak Line   -1 ARM until round end");
+    if (!SkaldLion::Live(Tile)) Body+=TEXT("\nEffect preview only.\n\n");
+    else if (!Mask) Body+=TEXT("\nAutomatic after unlock.\n\n");
+    else if (Flags & SkaldLion::Used) Body+=TEXT("\nUsed this round.\n\n");
+    else if (Tile==8 || Tile==9) Body+=(Flags & SkaldLion::TravelReady)
+      ? TEXT("\nReady for the next melee attack.\n\n") : TEXT("\nMovement required this activation.\n\n");
+    else Body+=TEXT("\nAutomatic when eligible.\n\n");
     Body+=UTF8_TO_TCHAR(Profile->Rules);
     Body+=TEXT("\n\nBATTLE FEATS\nFirst Blood — Deal the first eligible enemy HP loss.\nKill Shot — Kill an enemy.\nCritical Strike — Roll a final natural six.\nSurvive the Blow — Take zero damage after enemy hit rolls.\nPrecision — Hit with every die of a full attack.\nHold the Line — Siege objectives only (pending).");
     if (SkaldChampions::Mage(TCHAR_TO_UTF8(*Key)))
       Body+=TEXT("\nArcane Focus — Hit an enemy with a spell at printed maximum range.");
     Write(ChampionText[Side].Get(),Body);
-    ChampionScroll[Side]->ScrollToStart();
+    if (!Same) ChampionScroll[Side]->ScrollToStart();
   } else if (CompactFriendlySheet->IsVisible() && CompactAbilities.IsValid()) {
     TArray<FString> Names;
     if (!PassiveAbilityDefinition.AbilityName.IsEmpty()) {

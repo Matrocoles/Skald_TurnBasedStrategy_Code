@@ -714,6 +714,10 @@ private:
   TWeakObjectPtr<UTextBlock> CompactActions;
   TWeakObjectPtr<UImage> CompactHealthFill;
   TWeakObjectPtr<UTextBlock> CompactAbilities;
+  UPROPERTY(Transient)
+  TObjectPtr<UTexture2D> LionAtlas;
+  TWeakObjectPtr<UImage> LionIcon[2];
+  int32 LionStatus[2]={-1,-1};
   TWeakObjectPtr<UTextBlock> ChampionName[2];
   TWeakObjectPtr<UTextBlock> ChampionText[2];
   TWeakObjectPtr<class UScrollBox> ChampionScroll[2];
