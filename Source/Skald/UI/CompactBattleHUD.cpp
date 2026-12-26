@@ -866,11 +866,12 @@ void UBattleHUDWidget::SyncCompactLayout() {
     }
     auto* Header=ChampionName[Side].Get();
     Header->SetColorAndOpacity(FSlateColor(Mask ? FLinearColor(.49f,1.f,.7f) : FLinearColor(1.f,.81f,.46f)));
-    Write(Header,FString::Printf(TEXT("%s   /   %s"),Mask ? TEXT("UNLOCKED") : TEXT("LOCKED"),UTF8_TO_TCHAR(Profile->Name)));
+    Write(Header,UTF8_TO_TCHAR(Profile->Name));
     TArray<FString> Earned;
     for (int32 I=0;I<9;++I)
       if (Mask & (1<<I)) Earned.Add(UTF8_TO_TCHAR(SkaldChampions::Names[I]));
-    FString Body=Mask ? FString::Join(Earned,TEXT("  /  ")) : FString(TEXT("Earn one eligible feat this battle."));
+    FString Body=Mask ? TEXT("Unlocked.") : TEXT("Locked. Earn one eligible feat.");
+    if (!Earned.IsEmpty()) Body+=TEXT("\n")+FString::Join(Earned,TEXT("  /  "));
     const int32 Flags=Subject->LionFlags;
     if (Flags & SkaldLion::Broken) Body+=TEXT("\nBreak Line   -1 ARM until round end");
     if (!SkaldLion::Live(Tile)) Body+=TEXT("\nEffect preview only.\n\n");

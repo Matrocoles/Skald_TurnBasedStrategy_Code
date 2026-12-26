@@ -15,6 +15,8 @@ public class Skald : ModuleRules
                     RuntimeDependencies.Add("$(ProjectDir)/Content/SkaldHUD/SkaldRelics.png", StagedFileType.UFS);
                 if (System.IO.File.Exists(System.IO.Path.Combine(ModuleDirectory, "../../Content/SkaldHUD/FateAtlas.png")))
                     RuntimeDependencies.Add("$(ProjectDir)/Content/SkaldHUD/FateAtlas.png", StagedFileType.UFS);
+                if (System.IO.File.Exists(System.IO.Path.Combine(ModuleDirectory, "../../Content/SkaldHUD/SkaldLionIron.png")))
+                    RuntimeDependencies.Add("$(ProjectDir)/Content/SkaldHUD/SkaldLionIron.png", StagedFileType.UFS);
 
                 PublicDependencyModuleNames.AddRange(new string[]
                 {

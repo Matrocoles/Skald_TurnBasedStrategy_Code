@@ -2,6 +2,12 @@
 
 Updated 26 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.4.2 Lion and Iron Fist integration
+
+`codex/skald-u02842-lion-iron-integrated` starts from `42e1602276eda6c5f1a62d80a965b85854d63fe9`. Both peers need the four existing Champions pilot flags. The Champions protocol is version 2. Nine Kingsworn and Ironfist effects operate on the supported full personal Attack and activation paths. The optional checked PNG stages as UFS when installed locally. Keep opt-in and leave Legendary Warrior elevation disabled. See the [validation report](U02-8-4-2-Validation.md) for rule boundaries and runtime evidence.
+
+The recorded natural replay covered capital revolt, neutral conquest, legal withdrawals by both sides and reconciliation after the third battle ended in a defender victory. The early approach to combat remained slow in that third battle. All four rendered faction and initiative cases passed after serial retries.
+
 ## Latest U02.8.4.1 Champions integration
 
 `codex/skald-u02841-champions-integrated` starts from `80e796f5d2bd43ce9a7c109694ee8e2183e3aa0e`. Add `-SkaldChampions` to the three Measured Battlefield pilot flags on both peers. Standard measured full attacks can publish earned feat masks and update ability inspection. Unique effects remain previews. Hold the Line and Fate unlocks still need live integration. Keep the pilot opt-in and live Legend elevation disabled. See [U02-8-4-1-Validation.md](U02-8-4-1-Validation.md).

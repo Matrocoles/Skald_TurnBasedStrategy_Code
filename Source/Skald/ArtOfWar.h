@@ -29,7 +29,7 @@ namespace SkaldWar
         bool Measured = false;
         FFighterStats Guard(FFighterStats Stats) const
         {
-            Stats.Defence=FMath::Max(0,Stats.Defence+Effects.Armour);
+            Stats.Defence=FMath::Max(Effects.Armour < 0 ? 1 : 0,Stats.Defence+Effects.Armour);
             return Stats;
         }
         bool Cover = false;

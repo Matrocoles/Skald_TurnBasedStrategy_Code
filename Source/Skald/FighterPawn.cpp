@@ -1371,6 +1371,11 @@ void AFighterPawn::ResetActivationState() {
 }
 
 void AFighterPawn::FinishActivation() {
+  if (HasAuthority() && (LionFlags & SkaldLion::TravelReady)) {
+    LionFlags &= ~SkaldLion::TravelReady;
+    LionTravel = 0;
+    ForceNetUpdate();
+  }
   ActionsRemaining = 0;
   bIsCurrentlyActive = false;
 
@@ -3587,7 +3592,8 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
 
   Odds.bAvailable = true;
   const auto Order=SkaldWar::Resolve(this,Target);
-  const auto Offence = Order.Apply(KitDisplayStats(),FighterId);
+  auto Offence = Order.Apply(KitDisplayStats(),FighterId);
+  if (Order.Effects.Power < 0) Offence.Strength = FMath::Max(1, Offence.Strength);
   const auto Guard = Order.Guard(Target->KitDisplayStats(Order.Measured ? Order.Melee() : AttackType==EFighterAttackType::Melee));
   Odds.DiceCount = Offence.AttackDice;
   Odds.HitThreshold = Order.Measured ? HitTarget(Offence,Guard,GetCriticalHitThreshold())
@@ -3596,6 +3602,7 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
   int32 CriticalFaces = 0;
   double FaceDamageSum = 0;
   int32 PeakDamage = 0;
+  int32 PeakNormalDamage = 0;
   for (int32 Face = 1; Face <= 6; ++Face) {
     const FDiceRollOutcome Outcome = InterpretAttackFace(Face, Odds.HitThreshold, Order.Measured ? GetCriticalHitThreshold() : 6,
         FMath::Max(0, Offence.AttackDamage), FMath::Max(0, Offence.CriticalBonusDamage));
@@ -3603,6 +3610,8 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
     CriticalFaces += Outcome.bCritical;
     FaceDamageSum += Outcome.Damage;
     PeakDamage = FMath::Max(PeakDamage, Outcome.Damage);
+    if (Outcome.bHit && !Outcome.bCritical)
+      PeakNormalDamage = FMath::Max(PeakNormalDamage, Outcome.Damage);
   }
 
   const double Hit = Odds.HitChancePerDie = HitFaces / 6.0;
@@ -3613,8 +3622,11 @@ FSkaldBaseAttackOdds AFighterPawn::PreviewBaseAttackOdds(AFighterPawn* Target) c
     const double NormalChance=(HitFaces-CriticalFaces)/6.;
     Odds.ExpectedRawDamage+=1.-std::pow(1.-NormalChance,Odds.DiceCount);
   }
-  Odds.MaximumRawDamage = static_cast<int32>(FMath::Min<int64>(
-      static_cast<int64>(PeakDamage) * Odds.DiceCount, MAX_int32));
+  int64 MaximumDamage = static_cast<int64>(PeakDamage) * Odds.DiceCount;
+  if (Order.Effects.FirstNormal && HitFaces > CriticalFaces && Odds.DiceCount > 0)
+    MaximumDamage = FMath::Max(MaximumDamage,
+        static_cast<int64>(PeakDamage) * (Odds.DiceCount - 1) + PeakNormalDamage + 1);
+  Odds.MaximumRawDamage = static_cast<int32>(FMath::Min<int64>(MaximumDamage, MAX_int32));
   Odds.HitCountProbabilities.Init(0, Odds.DiceCount + 1);
   Odds.HitCountProbabilities[0] = 1;
   for (int32 Die = 1; Die <= Odds.DiceCount; ++Die) {
@@ -3801,7 +3813,8 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
       PendingAttackDefenderSnapshot.Defence+=SkaldKit::Defence(Target->EffectiveKit(),false);
       const auto Actual=SkaldWar::Modifiers(this,Target,false,CurrentCell);
       PendingAttackAttackerSnapshot.Strength+=Actual.Power-Order.Effects.Power;
-      PendingAttackDefenderSnapshot.Defence=FMath::Max(0,PendingAttackDefenderSnapshot.Defence+Actual.Armour);
+      PendingAttackDefenderSnapshot.Defence=FMath::Max(Actual.Armour < 0 ? 1 : 0,
+          PendingAttackDefenderSnapshot.Defence+Actual.Armour);
       FaceTowardsLocation(Target->GetActorLocation());
     }
     if (Checks.Friendly || Checks.Cover) {
@@ -4870,6 +4883,8 @@ void AFighterPawn::DeclareKitAttack(AFighterPawn* Target) {
   PendingAttackDefenderSnapshot = Target->Stats;
   bHasPendingAttackSnapshot = true;
   PendingAttackAttackerSnapshot.Strength += SkaldKit::Strength(EffectiveKit());
+  if (Order.Effects.Power < 0)
+    PendingAttackAttackerSnapshot.Strength = FMath::Max(1, PendingAttackAttackerSnapshot.Strength);
   PendingAttackDefenderSnapshot.Defence += SkaldKit::Defence(Target->EffectiveKit(),bDeclaredMelee);
   if (Order.Measured) PendingAttackDefenderSnapshot=Order.Guard(PendingAttackDefenderSnapshot);
   if (!bKitFullAttack) return;
