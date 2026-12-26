@@ -1,4 +1,5 @@
 #include "ChampionRules.h"
+#include "ClashRules.h"
 #include "ArtOfWar.h"
 #include "FourArmies.h"
 #include "GridBattleManager.h"
@@ -33,6 +34,19 @@ bool FSkaldChampionFrameworkTest::RunTest(const FString&)
     TestTrue(TEXT("Savage five is critical"),Faces[0].bHit && Faces[0].bCritical);
     TestEqual(TEXT("Five stays a five"),Faces[0].RollValue,5);
     TestEqual(TEXT("Normal wound unchanged"),Faces[1].Damage,1);
+    SkaldClash::Pool Sequence;
+    TestTrue(TEXT("First critical offers Battle Flow"),Sequence.NextCritical(Faces));
+    TestFalse(TEXT("Critical examined once"),Sequence.NextCritical(Faces));
+    TestTrue(TEXT("Arcane Ward reduces one event"),SkaldClash::Ward(Faces));
+    TestEqual(TEXT("Reduction on first die"),Faces[0].Damage,1);
+    TestEqual(TEXT("Second die unchanged"),Faces[1].Damage,1);
+    Faces[1].bHit=false;
+    Sequence.Rerolled=1;
+    TestEqual(TEXT("No second reroll of the same die"),Sequence.Failure(Faces),INDEX_NONE);
+    TestTrue(TEXT("Volley blocked after movement"),
+        SkaldClash::Declare(3,SkaldClash::Moved,false)==SkaldClash::Choice::None);
+    TestTrue(TEXT("Momentum requires normal movement"),
+        SkaldClash::Declare(17,SkaldClash::NormalMove,true)==SkaldClash::Choice::Momentum);
     int32 Count=0;
     for (auto Side:{ESkaldFaction::Human,ESkaldFaction::Orc,ESkaldFaction::Dwarf,ESkaldFaction::Elf})
     {

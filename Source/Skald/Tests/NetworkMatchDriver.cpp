@@ -1,5 +1,6 @@
 #include "CoreMinimal.h"
 #include "ArtOfWar.h"
+#include "TacticalArtifacts.h"
 #include "FourArmies.h"
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
@@ -1362,7 +1363,7 @@ struct FNetworkMatchDriver
         {
             int32 BestScore = MAX_int32;
             const int32 Range = Fighter.Stats.AttackRange;
-            const int32 Budget = FMath::Max(0, Fighter.Stats.Movement);
+            const int32 Budget = FMath::Max(0, SkaldWar::Enabled() ? Fighter.FateMovement() : Fighter.Stats.Movement);
             const TArray<FIntPoint> CurrentFootprint = Fighter.GetOccupiedCells();
             TSet<FIntPoint> Walkable;
             TMap<FIntPoint, int32> RouteToAttack;
@@ -1404,6 +1405,9 @@ struct FNetworkMatchDriver
             const FIntPoint Directions[] = {FIntPoint(1, 0), FIntPoint(-1, 0),
                 FIntPoint(0, 1), FIntPoint(0, -1), FIntPoint(1, 1), FIntPoint(1, -1),
                 FIntPoint(-1, 1), FIntPoint(-1, -1)};
+            const bool IgnoreTerrain=bMeasured && !!(Fighter.ReadyKit() & SkaldKit::Pendant);
+            // Relax reverse edges using the cost of the forward step. An expensive
+            // diagonal or difficult tile can be reached more cheaply later.
             // Build the reverse route through plausible transitions. Validate
             // the actual move again using the fighter's full path rules below.
             for (int32 Index = 0; Index < Frontier.Num(); ++Index)
@@ -1413,20 +1417,25 @@ struct FNetworkMatchDriver
                 {
                     const FIntPoint Offset = Directions[Direction];
                     const FIntPoint Neighbor = From + Offset;
-                    if (Walkable.Contains(Neighbor) && !RouteToAttack.Contains(Neighbor))
+                    if (Walkable.Contains(Neighbor) && (bMeasured || !RouteToAttack.Contains(Neighbor)))
                     {
                         const bool bBlockedCorner = Offset.X && Offset.Y &&
                             (!Walkable.Contains(From + FIntPoint(Offset.X, 0)) ||
                              !Walkable.Contains(From + FIntPoint(0, Offset.Y)));
                         if (bMeasured && (bBlockedCorner || !Field.Clear(Neighbor,From,true) || !Grid->CanTraverseVertical(Neighbor, From)))
                             continue;
-                        RouteToAttack.Add(Neighbor, RouteToAttack.FindChecked(From) + 1);
+                        const int32 Cost=RouteToAttack.FindChecked(From)+(bMeasured ?
+                            SkaldWar::Step(&Fighter,Grid,Neighbor,From,IgnoreTerrain) : 1);
+                        if (const auto* Old=RouteToAttack.Find(Neighbor); Old && *Old<=Cost) continue;
+                        if (bMeasured && Fighter.StopsAtContact(Neighbor)) continue;
+                        RouteToAttack.Add(Neighbor,Cost);
                         Frontier.Add(Neighbor);
                     }
                 }
             }
             if (const int32* CurrentRoute = RouteToAttack.Find(Here); bMeasured && CurrentRoute)
                 BestScore = *CurrentRoute;
+            const int32 PriorScore=BestScore;
             for (int32 Y = -Budget; Y <= Budget; ++Y)
             {
                 for (int32 X = -Budget; X <= Budget; ++X)
@@ -1445,6 +1454,9 @@ struct FNetworkMatchDriver
                     }
                 }
             }
+            if (bMeasured)
+                UE_LOG(LogTemp,Display,TEXT("[ClashRoute] Unit=%s From=%s To=%s Before=%d After=%d Rejected=%d"),
+                    *Fighter.GetName(),*Here.ToString(),*Best.ToString(),PriorScore,BestScore,RejectedMoveTargets.Num());
         }
 
         if (Best != Here)

@@ -3066,6 +3066,8 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
           ? SkaldWar::Resolve(Fighter,Enemy,Next,Fighter->EngagedAt(Next)).Legal()
           : bWithinRange && HasLineOfSightFromAnchor(Next);
 
+      if (SkaldWar::Enabled() && Fighter->StopsAtContact(Next) && !bHasLineOfSight && CandidateDistance>=CurrentDistance)
+        continue;
       if (bHasLineOfSight &&
           (!bFoundAttackAnchor || CandidateDistance < BestAttackDistance ||
            (CandidateDistance == BestAttackDistance && StepCost < BestAttackCost))) {
@@ -3105,6 +3107,13 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
 
   const FIntPoint Destination =
       bFoundAttackAnchor ? BestAttackAnchor : PreferredAnchor;
+  if (SkaldWar::Enabled()) {
+    UE_LOG(LogTemp,Verbose,TEXT("[ClashHunt] Unit=%s Enemy=%s From=%s To=%s AttackAnchor=%d"),
+      *Fighter->GetName(),*Enemy->GetName(),*StartCell.ToString(),*Destination.ToString(),int32(bFoundAttackAnchor));
+    // Reachable does not imply a legal stopping place. Reject invalid
+    // destinations before handing off to the server movement operation.
+    if (Destination!=StartCell && Fighter->MeasureMove(Destination,nullptr).Block!=ESkaldTacticalBlock::None) return false;
+  }
 
   if (Destination == StartCell) {
     return false;

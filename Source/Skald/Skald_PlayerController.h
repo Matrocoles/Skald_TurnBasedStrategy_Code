@@ -1016,6 +1016,11 @@ public:
   void HandleOverviewTerritoryPress(ATerritory *Territory);
   void AcceptMapClick(ATerritory* Site);
   bool IsRollOnScreen() const;
+  bool ControlsClashSide(AFighterPawn* Unit);
+  UFUNCTION(Client, Reliable)
+  void ClientClashOffer(AFighterPawn* Source, FGuid Token, const FString& Prompt);
+  UFUNCTION(Server, Reliable)
+  void ServerClashAnswer(AFighterPawn* Source, FGuid Token, bool Accept);
 
   /** Request the local player's selection be sent to the server for validation. */
   UFUNCTION(BlueprintCallable, Category = "Skald|Selection")

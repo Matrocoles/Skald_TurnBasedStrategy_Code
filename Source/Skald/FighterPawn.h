@@ -1,4 +1,5 @@
 #pragma once
+#include "ClashRules.h"
 
 #include "Blueprint/UserWidget.h"
 #include "Components/WidgetComponent.h"
@@ -391,6 +392,7 @@ public:
   bool EngagedAt(const FIntPoint& Anchor) const { return HasAdjacentEnemyAtAnchor(Anchor); }
   bool bKitDamageReady = false;
   void PrepareKitDamage();
+  void AnswerClash(ASkaldPlayerController* Sender, FGuid Token, bool Accept);
   void DeclareKitAttack(AFighterPawn* Target);
 
   UPROPERTY(BlueprintReadOnly, Replicated, Category = "Fighter")
@@ -1091,6 +1093,21 @@ private:
   bool bHasPendingAttackSnapshot = false;
   bool bChampionSpell = false;
   bool bValiantHit = false;
+  SkaldClash::Pool ClashPool;
+  bool bOfferedDiscipline=false;
+  bool bGlovesChecked=false;
+  void ApplyClashGloves();
+  SkaldClash::Choice ClashChoice=SkaldClash::Choice::None;
+  FGuid ClashToken;
+  FTimerHandle ClashTimer;
+  TWeakObjectPtr<ASkaldPlayerController> ClashOwner;
+  TWeakObjectPtr<AFighterPawn> ClashVictim;
+  void OfferClash(SkaldClash::Choice Choice, AFighterPawn* Victim, const FString& Prompt);
+  void ResumeDeclaration(AFighterPawn* Target, bool MeasuredBasic);
+  void ContinueClash();
+  void StartDamagePlayback();
+  void ClearClashOffer();
+  void ExpireClash();
   double ChampionRange = 0;
   int32 PendingFriendlyFireFace = 0;
   int32 PendingCoverFace = 0;

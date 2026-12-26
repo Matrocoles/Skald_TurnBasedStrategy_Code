@@ -1332,7 +1332,7 @@ void AFighterPawn::BeginActivation() {
   if (HasAuthority() && SkaldChampions::Enabled()) {
     ChampionState.Refresh(SkaldChampions::Window::Activation);
     LionTravel=0;
-    LionFlags&=~SkaldLion::TravelReady;
+    LionFlags&=~(SkaldLion::TravelReady|SkaldClash::Moved|SkaldClash::NormalMove);
     if (SkaldLion::Regenerate(LionId(),LionFlags,Stats.Health,MaxHealth)) {
       const auto Previous=Stats;
       LionFlags|=SkaldLion::Used;
@@ -1371,8 +1371,9 @@ void AFighterPawn::ResetActivationState() {
 }
 
 void AFighterPawn::FinishActivation() {
-  if (HasAuthority() && (LionFlags & SkaldLion::TravelReady)) {
-    LionFlags &= ~SkaldLion::TravelReady;
+  constexpr int32 ActivationFlags=SkaldLion::TravelReady|SkaldClash::NormalMove|SkaldClash::Moved;
+  if (HasAuthority() && (LionFlags & ActivationFlags)) {
+    LionFlags &= ~ActivationFlags;
     LionTravel = 0;
     ForceNetUpdate();
   }
@@ -2631,6 +2632,8 @@ bool AFighterPawn::CanPreviewAutomationMove(FIntPoint TargetCell) const {
   UGridOverlayComponent* Grid = nullptr;
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
+  if (SkaldWar::Enabled() && (ReadyKit() & SkaldKit::Pendant))
+    return MeasureMove(TargetCell,nullptr).Block==ESkaldTacticalBlock::None;
   return ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells,
                                      TargetCells, Grid);
 }
@@ -2665,6 +2668,10 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
       FMath::Abs(TargetCell.X - PreviousCell.X),
       FMath::Abs(TargetCell.Y - PreviousCell.Y));
 
+  if (HasAuthority() && SkaldChampions::Enabled() && PreviousCell!=TargetCell) {
+    LionFlags|=SkaldClash::Moved;
+    if (LionId()==17) LionFlags|=SkaldClash::NormalMove;
+  }
   if (PathOut) RecordLionPath(Route);
   CommitMovementToCell(PreviousCell, TargetCell, Grid, PreviousCells,
                        TargetCells, Distance, true);
@@ -2741,6 +2748,7 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
       FMath::Abs(TargetCell.X - PreviousCell.X),
       FMath::Abs(TargetCell.Y - PreviousCell.Y));
 
+  if (SkaldChampions::Enabled()) LionFlags|=SkaldClash::Moved;
   RecordLionPath(Route);
   const bool bCompletedMovement =
       CommitMovementToCell(PreviousCell, TargetCell, Grid, PreviousCells,
@@ -3787,6 +3795,21 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
   bKitFullAttack = !bActionAlreadyPaid && RangeOverride==INDEX_NONE;
   bKitDamageReady = false;
   DeclareKitAttack(Target);
+  if (MeasuredBasic && SkaldChampions::Enabled()) {
+    const auto Choice=SkaldClash::Declare(LionId(),LionFlags,bDeclaredMelee);
+    if (Choice!=SkaldClash::Choice::None) {
+      OfferClash(Choice,Target,Choice==SkaldClash::Choice::Volley ?
+        TEXT("Volley Shot   /   Add one bow die?") : TEXT("Brutal Momentum   /   +1 damage on one normal hit?"));
+      return;
+    }
+  }
+  ResumeDeclaration(Target,MeasuredBasic);
+}
+
+void AFighterPawn::ResumeDeclaration(AFighterPawn* Target,bool MeasuredBasic) {
+  auto* Game=GetGameInstance<USkaldGameInstance>();
+  if (!Game || !IsValid(Target)) { ClearQueuedAttackState(true); return; }
+  FRandomStream* RandomStream=&Game->CombatRandomStream;
   PendingFriendlyFireFace=PendingCoverFace=0;
   if (MeasuredBasic) {
     const auto Order=SkaldWar::Resolve(this,Target);
@@ -3794,7 +3817,7 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
       ChampionState.Refresh(SkaldChampions::Window::Action);
       bChampionSpell=!Order.Melee() && SkaldChampions::Mage(TCHAR_TO_UTF8(*FighterId.ToString()));
       ChampionRange=Order.Inches;
-      bValiantHit=Order.Effects.FirstNormal;
+      bValiantHit|=Order.Effects.FirstNormal;
       if (Order.Effects.Travel) LionFlags|=SkaldLion::Used;
       if (Order.Effects.Challenge) Target->LionFlags|=SkaldLion::Used;
     }
@@ -3851,7 +3874,7 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
 }
 
 bool AFighterPawn::IsResolvingQueuedAttack() const {
-  return PendingAttackTarget.IsValid() || bHasPendingDiceResult ||
+  return ClashToken.IsValid() || PendingAttackTarget.IsValid() || bHasPendingDiceResult ||
          bAwaitingPhysicalAttackRoll;
 }
 
@@ -3881,11 +3904,18 @@ void AFighterPawn::StartQueuedAttack(AFighterPawn *Target,
 
   bPendingPhysicalRollValuesApplied = false;
   ApplyPendingPhysicalRollValues();
-  PrepareKitDamage();
-
-  if (AFighterPawn *TargetPawn = PendingAttackTarget.Get()) {
-    TargetPawn->HandleIncomingAttackStarted();
+  if (auto* Recipient=PendingAttackTarget.Get()) Recipient->HandleIncomingAttackStarted();
+  if (HasAuthority() && SkaldChampions::Enabled() && bKitFullAttack && !bKitDamageReady &&
+      !PendingAttackDiceResult.DiceOutcomes.IsEmpty()) {
+    ApplyClashGloves();
+    ContinueClash();
+    return;
   }
+  PrepareKitDamage();
+  StartDamagePlayback();
+}
+
+void AFighterPawn::StartDamagePlayback() {
 
   if (!PendingAttackDiceResult.DiceOutcomes.IsValidIndex(0)) {
     FinalizeQueuedAttack();
@@ -4254,6 +4284,10 @@ void AFighterPawn::CancelQueuedAttack() {
 }
 
 void AFighterPawn::ClearQueuedAttackState(bool bBroadcastFinalized) {
+  ClearClashOffer();
+  ClashPool={};
+  bOfferedDiscipline=false;
+  bGlovesChecked=false;
   if (AFighterPawn *TargetPawn = PendingAttackTarget.Get()) {
     TargetPawn->HandleIncomingAttackFinished();
   }
@@ -4903,27 +4937,138 @@ void AFighterPawn::DeclareKitAttack(AFighterPawn* Target) {
   }
 }
 
+void AFighterPawn::ClearClashOffer() {
+  if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(ClashTimer);
+  const FGuid Old=ClashToken;
+  auto* PC=ClashOwner.Get();
+  ClashToken.Invalidate();
+  ClashChoice=SkaldClash::Choice::None;
+  ClashOwner.Reset();
+  ClashVictim.Reset();
+  if (PC && Old.IsValid()) PC->ClientClashOffer(this,Old,FString());
+}
+
+void AFighterPawn::ExpireClash() {
+  AnswerClash(nullptr,ClashToken,false);
+}
+
+void AFighterPawn::OfferClash(SkaldClash::Choice Choice,AFighterPawn* Victim,const FString& Prompt) {
+  auto* Game=GetGameInstance<USkaldGameInstance>();
+  if (!HasAuthority() || !Game || !Game->GridBattleManager || !IsValid(Victim)) {
+    ClearQueuedAttackState(true);
+    return;
+  }
+  auto* Decider=Choice==SkaldClash::Choice::Ward ? Victim : this;
+  ClashToken=FGuid::NewGuid();
+  ClashChoice=Choice;
+  ClashVictim=Victim;
+  if (Game->GridBattleManager->IsSideControlledByAI(Decider->bIsAttacker)) {
+    AnswerClash(nullptr,ClashToken,true);
+    return;
+  }
+  for (FConstPlayerControllerIterator It=GetWorld()->GetPlayerControllerIterator();It;++It) {
+    auto* PC=Cast<ASkaldPlayerController>(It->Get());
+    if (!PC || !PC->ControlsClashSide(Decider)) continue;
+    ClashOwner=PC;
+    GetWorld()->GetTimerManager().SetTimer(ClashTimer,this,&AFighterPawn::ExpireClash,45.f,false);
+    PC->ClientClashOffer(this,ClashToken,Prompt);
+    return;
+  }
+  ExpireClash();
+}
+
+void AFighterPawn::AnswerClash(ASkaldPlayerController* Sender,FGuid Token,bool Accept) {
+  using SkaldClash::Choice;
+  if (!HasAuthority() || !Token.IsValid() || Token!=ClashToken || (Sender && Sender!=ClashOwner.Get())) return;
+  auto* Victim=ClashVictim.Get();
+  auto* Game=GetGameInstance<USkaldGameInstance>();
+  const auto ChoiceMade=ClashChoice;
+  if (!IsAlive() || !Victim || !Victim->IsAlive() || !Game || !Game->GridBattleManager ||
+      Game->GridBattleManager->HasBroadcastBattleConclusion() || Game->GridBattleManager->GetActiveFighter()!=this) {
+    ClearQueuedAttackState(true);
+    return;
+  }
+  if (Sender && !Sender->ControlsClashSide(ChoiceMade==Choice::Ward ? Victim : this)) return;
+  ClearClashOffer();
+  UE_LOG(LogTemp,Display,TEXT("[Clash] Source=%s Victim=%s Choice=%d Accept=%d"),
+      *GetName(),*Victim->GetName(),int32(ChoiceMade),int32(Accept));
+  if (ChoiceMade==Choice::Volley || ChoiceMade==Choice::Momentum) {
+    if (Accept) {
+      LionFlags|=SkaldLion::Used;
+      if (ChoiceMade==Choice::Volley) ++PendingAttackAttackerSnapshot.AttackDice;
+      else bValiantHit=true;
+      ForceNetUpdate();
+    }
+    ResumeDeclaration(Victim,true);
+    return;
+  }
+  auto& Result=PendingAttackDiceResult;
+  if (ChoiceMade==Choice::Ward) {
+    if (Accept && SkaldClash::Ward(Result.DiceOutcomes)) {
+      Victim->LionFlags|=SkaldLion::Used;
+      Victim->ForceNetUpdate();
+      --Result.TotalDamage;
+      Result.EndingHealth=FMath::Max(0,Result.StartingHealth-Result.TotalDamage);
+    }
+    StartDamagePlayback();
+    return;
+  }
+  if (ChoiceMade==Choice::Discipline) bOfferedDiscipline=true;
+  if (!Accept && ChoiceMade==Choice::Flow) ClashPool.Passed=true;
+  if (Accept) {
+    const auto& Attack=PendingAttackAttackerSnapshot;
+    const int32 Roll=Game->CombatRandomStream.RandRange(1,6);
+    const auto Die=InterpretAttackFace(Roll,GetBaseHitThreshold(Attack,PendingAttackDefenderSnapshot),
+        GetCriticalHitThreshold(),Attack.AttackDamage,Attack.CriticalBonusDamage);
+    if (ChoiceMade==Choice::Discipline) {
+      const int32 Index=ClashPool.Failure(Result.DiceOutcomes);
+      if (Index>=0) {
+        Result.DiceOutcomes[Index]=Die;
+        LionFlags|=SkaldClash::DisciplineSpent;
+        ForceNetUpdate();
+      }
+    } else if (ChoiceMade==Choice::Flow) {
+      Result.DiceOutcomes.Add(Die);
+      ++ClashPool.Added;
+    }
+    UE_LOG(LogTemp,Display,TEXT("[Clash] Bonus or replacement face=%d"),Roll);
+  }
+  ContinueClash();
+}
+
+void AFighterPawn::ContinueClash() {
+  auto* Victim=PendingAttackTarget.Get();
+  if (!Victim) { ClearQueuedAttackState(true); return; }
+  auto& Dice=PendingAttackDiceResult.DiceOutcomes;
+  if (bDeclaredMelee && FighterId.ToString().StartsWith(TEXT("KIN-"))) {
+    const int32 Miss=ClashPool.Failure(Dice);
+    if (!bOfferedDiscipline && !(LionFlags & SkaldClash::DisciplineSpent) && Miss>=0) {
+      OfferClash(SkaldClash::Choice::Discipline,Victim,
+          FString::Printf(TEXT("Steadfast Discipline   /   Reroll missed %d?"),Dice[Miss].RollValue));
+      return;
+    }
+    if (LionId()==2 && ClashPool.NextCritical(Dice)) {
+      OfferClash(SkaldClash::Choice::Flow,Victim,FString::Printf(
+          TEXT("Battle Flow   /   Roll bonus die %d of 2?"),ClashPool.Added+1));
+      return;
+    }
+  }
+  PrepareKitDamage();
+  if (Victim->LionId()==7 && !(Victim->LionFlags & SkaldLion::Used) && PendingAttackDiceResult.TotalDamage>0) {
+    OfferClash(SkaldClash::Choice::Ward,Victim,FString::Printf(
+        TEXT("Arcane Ward   /   Reduce %d damage by 1?"),PendingAttackDiceResult.TotalDamage));
+    return;
+  }
+  StartDamagePlayback();
+}
+
 void AFighterPawn::PrepareKitDamage() {
   auto* Victim = PendingAttackTarget.Get();
   if (bKitDamageReady || !HasAuthority() || !Victim || (Victim->bIsAttacker==bIsAttacker && !(SkaldWar::Enabled() && bKitFullAttack)) ||
-      (!(EffectiveKit() | Victim->EffectiveKit()) && !bValiantHit && !(bKitFullAttack && LionId()==14))) return;
+      (!SkaldChampions::Enabled() && !(EffectiveKit() | Victim->EffectiveKit()) && !bValiantHit && !(bKitFullAttack && LionId()==14))) return;
+  if (!bGlovesChecked) ApplyClashGloves();
   auto& Result = PendingAttackDiceResult;
   const bool Melee = bDeclaredMelee;
-  const bool Savage=Melee && bKitFullAttack && LionId()==14;
-  if (Savage)
-    SkaldLion::FinalFaces(Result.DiceOutcomes,true,false,
-        PendingAttackAttackerSnapshot.AttackDamage+PendingAttackAttackerSnapshot.CriticalBonusDamage);
-  if (Melee && (ReadyKit() & SkaldKit::Gloves)) {
-    for (auto& Face : Result.DiceOutcomes) {
-      if (Face.bHit) continue;
-      const int32 Roll = GetGameInstance<USkaldGameInstance>()->CombatRandomStream.RandRange(1,6);
-      const auto& Snapshot = PendingAttackAttackerSnapshot;
-      Face = InterpretAttackFace(Roll,GetBaseHitThreshold(Snapshot,PendingAttackDefenderSnapshot),
-          GetCriticalHitThreshold(),Snapshot.AttackDamage,Snapshot.CriticalBonusDamage);
-      SpendKit(SkaldKit::Gloves,FString::Printf(TEXT("Reroll   %d"),Roll));
-      break;
-    }
-  }
   if (bValiantHit) SkaldLion::FinalFaces(Result.DiceOutcomes,false,true,0);
   const int32 Used = SkaldKit::ResolveWounds(Result.DiceOutcomes,ReadyKit(),Victim->ReadyKit(),Melee,bKitFullAttack);
   if (Used & SkaldKit::Ring) SpendKit(SkaldKit::Ring,TEXT("+2 damage"));
@@ -4934,3 +5079,26 @@ void AFighterPawn::PrepareKitDamage() {
   Result.EndingHealth = FMath::Max(0,Result.StartingHealth-Result.TotalDamage);
   bKitDamageReady = true;
 }
+
+void AFighterPawn::ApplyClashGloves() {
+  bGlovesChecked=true;
+  auto& Result=PendingAttackDiceResult;
+  const bool Melee=bDeclaredMelee;
+
+  const bool Savage=Melee && bKitFullAttack && LionId()==14;
+  if (Savage)
+    SkaldLion::FinalFaces(Result.DiceOutcomes,true,false,
+        PendingAttackAttackerSnapshot.AttackDamage+PendingAttackAttackerSnapshot.CriticalBonusDamage);
+  if (Melee && (ReadyKit() & SkaldKit::Gloves)) {
+    for (auto& Face : Result.DiceOutcomes) {
+      if (Face.bHit) continue;
+      ClashPool.Rerolled=int32(&Face-Result.DiceOutcomes.GetData());
+      const int32 Roll = GetGameInstance<USkaldGameInstance>()->CombatRandomStream.RandRange(1,6);
+      const auto& Snapshot = PendingAttackAttackerSnapshot;
+      Face = InterpretAttackFace(Roll,GetBaseHitThreshold(Snapshot,PendingAttackDefenderSnapshot),
+          GetCriticalHitThreshold(),Snapshot.AttackDamage,Snapshot.CriticalBonusDamage);
+      SpendKit(SkaldKit::Gloves,FString::Printf(TEXT("Reroll   %d"),Roll));
+      break;
+    }
+  }
+ }

@@ -303,6 +303,21 @@ void UBattleHUDWidget::BuildCompactLayout() {
   MoveDice(DiceBoardImage, 2);
   MoveDice(DiceRollerImage, 3);
   MoveDice(DiceResolutionPanel, 4);
+  if (SkaldChampions::Enabled()) {
+    auto* ChoiceBox=L.Panel(Root,-260,-92,520,184,100);
+    CastChecked<UCanvasPanelSlot>(ChoiceBox->Slot)->SetAnchors(FAnchors(.5f,.5f));
+    ClashPanel=ChoiceBox;
+    ChoiceBox->SetVisibility(Gone);
+    L.Fit(ChoiceBox,L.Text(TEXT("CHAMPION'S CHOICE"),16),20,14,480,26);
+    L.Rule(ChoiceBox,40,45,440,1);
+    ClashLine=L.Text(TEXT(""),19);
+    L.Fit(ChoiceBox,ClashLine.Get(),18,50,484,40);
+    L.Command(ChoiceBox,L.Make<UButton>(),TEXT("Use ability"),60,96,190,51,true)
+        ->OnClicked.AddDynamic(this,&UBattleHUDWidget::AcceptClash);
+    L.Command(ChoiceBox,L.Make<UButton>(),TEXT("Pass"),270,96,190,51)
+        ->OnClicked.AddDynamic(this,&UBattleHUDWidget::DeclineClash);
+    L.Fit(ChoiceBox,L.Text(TEXT("Pass automatically after 45 seconds"),12),20,149,480,22);
+  }
 
   // Fill optional presentation slots before NativeConstruct initializes them.
   if (!RoundText) RoundText = L.Text(TEXT(""), 15);
@@ -809,8 +824,21 @@ void UBattleHUDWidget::SyncCompactLayout() {
       Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered());
     }
   }
-  if (Hint.IsEmpty() && GetWorld() && GetWorld()->GetTimeSeconds()<ChampionNoticeUntil)
-    Hint=ChampionNotice;
+  if (const auto* OwnerPC=Cast<ASkaldPlayerController>(GetOwningPlayer()); OwnerPC && GetWorld()) {
+    const double Now=GetWorld()->GetTimeSeconds();
+    const bool Busy=OwnerPC->IsRollOnScreen() || bDiceResolutionActive || OpenClash.IsValid();
+    if (OpenClash.IsValid() && !ClashSource.IsValid()) DismissClash(OpenClash);
+    if (ClashPanel.IsValid() && OpenClash.IsValid())
+      ClashPanel->SetVisibility(OwnerPC->IsRollOnScreen() ? Gone : Children);
+    if (!Busy && Hint.IsEmpty()) {
+      if (!UnlockQueue.IsEmpty() && Now>=ChampionNoticeUntil) {
+        ChampionNotice=UnlockQueue[0];
+        UnlockQueue.RemoveAt(0);
+        ChampionNoticeUntil=Now+3.5;
+      }
+      if (Now<ChampionNoticeUntil) Hint=ChampionNotice;
+    }
+  }
   if (Hint.IsEmpty() && GetWorld() && GetWorld()->GetTimeSeconds()<KitNoticeUntil)
     Hint = LastKitNotice;
   if (!ExitHint.IsEmpty() && (Hint.IsEmpty() || WithdrawCommand->IsHovered())) Hint=ExitHint;
@@ -874,8 +902,12 @@ void UBattleHUDWidget::SyncCompactLayout() {
     if (!Earned.IsEmpty()) Body+=TEXT("\n")+FString::Join(Earned,TEXT("  /  "));
     const int32 Flags=Subject->LionFlags;
     if (Flags & SkaldLion::Broken) Body+=TEXT("\nBreak Line   -1 ARM until round end");
+    if (Tile>0 && Tile<=11) Body+=(Flags & SkaldClash::DisciplineSpent)
+      ? TEXT("\nSteadfast Discipline   /   Spent") : TEXT("\nSteadfast Discipline   /   Ready");
+    const bool Optional=Tile==2 || Tile==3 || Tile==7 || Tile==17;
     if (!SkaldLion::Live(Tile)) Body+=TEXT("\nEffect preview only.\n\n");
-    else if (!Mask) Body+=TEXT("\nAutomatic after unlock.\n\n");
+    else if (!Mask) Body+=Optional ? TEXT("\nOptional after unlock.\n\n") : TEXT("\nAutomatic after unlock.\n\n");
+    else if (Optional && !(Flags & SkaldLion::Used)) Body+=TEXT("\nChoose when eligible.\n\n");
     else if (Flags & SkaldLion::Used) Body+=TEXT("\nUsed this round.\n\n");
     else if (Tile==8 || Tile==9) Body+=(Flags & SkaldLion::TravelReady)
       ? TEXT("\nReady for the next melee attack.\n\n") : TEXT("\nMovement required this activation.\n\n");
@@ -1166,6 +1198,33 @@ void UBattleHUDWidget::SyncKit(AFighterPawn* Inspected) {
 void UBattleHUDWidget::ShowChampionUnlock(AFighterPawn* Subject,const FString& AbilityName)
 {
     if (!IsValid(Subject) || !GetWorld()) return;
-    ChampionNotice=FString::Printf(TEXT("%s    /    %s unlocked"),*SkaldArmies::Name(Subject->GetFighterId()).ToString(),*AbilityName);
-    ChampionNoticeUntil=GetWorld()->GetTimeSeconds()+3.5;
+    UnlockQueue.Add(FString::Printf(TEXT("%s    /    %s unlocked"),*SkaldArmies::Name(Subject->GetFighterId()).ToString(),*AbilityName));
 }
+
+bool UBattleHUDWidget::OfferClash(AFighterPawn* Source,FGuid Token,const FString& Prompt) {
+  if (!IsValid(Source) || !Token.IsValid() || !ClashPanel.IsValid() || !ClashLine.IsValid() || !IsInViewport()) return false;
+  OpenClash=Token;
+  ClashSource=Source;
+  ClashLine->SetText(FText::FromString(Prompt));
+  auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer());
+  ClashPanel->SetVisibility(PC && PC->IsRollOnScreen() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible);
+  return true;
+}
+
+void UBattleHUDWidget::DismissClash(FGuid Token) {
+  if (OpenClash!=Token) return;
+  if (ClashPanel.IsValid()) ClashPanel->SetVisibility(ESlateVisibility::Collapsed);
+  OpenClash.Invalidate();
+  ClashSource.Reset();
+}
+
+void UBattleHUDWidget::ReplyClash(bool Accept) {
+  const auto Token=OpenClash;
+  auto* Source=ClashSource.Get();
+  DismissClash(Token);
+  auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer());
+  if (PC && Source && Token.IsValid()) PC->ServerClashAnswer(Source,Token,Accept);
+}
+
+void UBattleHUDWidget::AcceptClash() { ReplyClash(true); }
+void UBattleHUDWidget::DeclineClash() { ReplyClash(false); }

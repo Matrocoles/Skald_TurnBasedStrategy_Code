@@ -609,6 +609,8 @@ public:
   void QueueDiceResolution(AFighterPawn *Attacker, AFighterPawn *Defender,
                            const FDiceRollResult &Result,
                            bool bManualReveal = false);
+  bool OfferClash(AFighterPawn* Source, FGuid Token, const FString& Prompt);
+  void DismissClash(FGuid Token);
   void ShowChampionUnlock(AFighterPawn* Subject,const FString& AbilityName);
   void PresentAttackRecap(const FDiceRollResult &Result, const FString &TargetName);
 
@@ -653,6 +655,16 @@ private:
   double KitNoticeUntil = 0;
   double ChampionNoticeUntil = 0;
   FString ChampionNotice;
+  TArray<FString> UnlockQueue;
+  TWeakObjectPtr<class UCanvasPanel> ClashPanel;
+  TWeakObjectPtr<UTextBlock> ClashLine;
+  TWeakObjectPtr<AFighterPawn> ClashSource;
+  FGuid OpenClash;
+  UFUNCTION()
+  void AcceptClash();
+  UFUNCTION()
+  void DeclineClash();
+  void ReplyClash(bool Accept);
   void SyncKit(AFighterPawn* Inspected);
   void SendKit(int32 Command);
   UPROPERTY()

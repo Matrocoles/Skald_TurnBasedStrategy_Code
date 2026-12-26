@@ -54,6 +54,8 @@
 #include "SkaldDiceManager.h"
 #include "SkaldDiceModule.h"
 #include "SkaldDiceOverlayWidget.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "SkaldDiceResultWidget.h"
 #include "UI/BattleHUDWidget.h"
 #include "UI/BattleResultWidget.h"
@@ -5262,6 +5264,32 @@ void ASkaldPlayerController::HandleOverviewTerritoryPress(ATerritory *Territory)
     return;
   }
   AcceptMapClick(Territory);
+}
+
+bool ASkaldPlayerController::ControlsClashSide(AFighterPawn* Unit) {
+  if (!HasAuthority() || !IsValid(Unit) || Unit->GetWorld()!=GetWorld()) return false;
+  DetermineControlledBattleSide();
+  return bControlsAttackerSide!=bControlsDefenderSide && IsFriendlyFighter(Unit);
+}
+
+void ASkaldPlayerController::ClientClashOffer_Implementation(AFighterPawn* Source, FGuid Token, const FString& Prompt) {
+  if (Prompt.IsEmpty()) {
+    if (BattleHUD) BattleHUD->DismissClash(Token);
+    return;
+  }
+#if WITH_DEV_AUTOMATION_TESTS
+  FString TestRole;
+  if (FParse::Value(FCommandLine::Get(),TEXT("SkaldNetworkMatch="),TestRole)) {
+    ServerClashAnswer(Source,Token,!FParse::Param(FCommandLine::Get(),TEXT("SkaldDeclineClash")));
+    return;
+  }
+#endif
+  if (!BattleHUD || !BattleHUD->OfferClash(Source,Token,Prompt))
+    ServerClashAnswer(Source,Token,false);
+}
+
+void ASkaldPlayerController::ServerClashAnswer_Implementation(AFighterPawn* Source, FGuid Token, bool Accept) {
+  if (IsValid(Source) && Source->GetWorld()==GetWorld()) Source->AnswerClash(this,Token,Accept);
 }
 
 bool ASkaldPlayerController::IsRollOnScreen() const {
