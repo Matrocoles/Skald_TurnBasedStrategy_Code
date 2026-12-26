@@ -310,8 +310,38 @@ SkaldLion::Attack Modifiers(const AFighterPawn* Source,const AFighterPawn* Targe
             if (InContact(Target,*It,Target->GetCurrentCell())) { Support=true; break; }
         }
     }
-    return SkaldLion::Evaluate(Source->LionId(),Target->LionId(),Source->LionFlags,Target->LionFlags,
+    auto Effects=SkaldLion::Evaluate(Source->LionId(),Target->LionId(),Source->LionFlags,Target->LionFlags,
         Melee,Spell,Source->bIsAttacker!=Target->bIsAttacker,Support,Separation(Board,Anchor,Target->GetCurrentCell(),*A,*B));
+    if (Source->bIsAttacker!=Target->bIsAttacker) {
+        const int32 Bonus=SkaldOrders::Commit(Source->LionFlags,Melee);
+        if (Bonus & SkaldOrders::ExtraDie) ++Effects.Dice;
+        if (Bonus & SkaldOrders::Courage) ++Effects.Power;
+    }
+    return Effects;
+}
+
+bool SupportReach(const AFighterPawn* Source,const AFighterPawn* Target,SkaldOrders::Kind OrderKind)
+{
+    const auto* A=CardFor(Source->GetFighterId());
+    const auto* B=CardFor(Target->GetFighterId());
+    auto* Board=Source->GetGrid();
+    if (!A || !B || !Board || !Board->IsCellInBounds(Source->GetCurrentCell()) ||
+        !Board->IsCellInBounds(Target->GetCurrentCell())) return false;
+    const double Gap=Separation(Board,Source->GetCurrentCell(),Target->GetCurrentCell(),*A,*B);
+    const auto Other=SkaldOrders::Role(TCHAR_TO_UTF8(*Target->GetFighterId().ToString()));
+    if (!SkaldOrders::CanReceive(OrderKind,Other,Target->LionFlags,Gap,true)) return false;
+    if (OrderKind==SkaldOrders::Kind::Mend) return RedirectSight(Source,Target)!=SkaldPrint::Sight::Hidden;
+    // Inspire is blocked by solid terrain only. Use the same silhouette samples without bodies.
+    const FVector Start=CenterOf(Board,Source->GetCurrentCell(),Source->GetFighterId())+FVector(0,0,HeightOf(Source)*.8);
+    const FVector End=CenterOf(Board,Target->GetCurrentCell(),Target->GetFighterId());
+    const auto Across=FVector::CrossProduct(FVector::UpVector,(End-Start).GetSafeNormal2D());
+    const auto Base=Shape(Target->GetFighterId());
+    const double Width=FMath::Min(Base.X,Base.Y)*UnitsPerMM;
+    for (int32 Row=0;Row<4;++Row)
+        for (int32 Col=0;Col<4;++Col)
+            if (TerrainLane(Board,Start,End+Across*((Col-1.5)*Width*.5)+FVector(0,0,(Row+.5)*HeightOf(Target)*.25),
+                            Source->GetCurrentCell(),Target->GetCurrentCell())) return true;
+    return false;
 }
 
 SkaldPrint::Sight RedirectSight(const AFighterPawn* Source,const AFighterPawn* Ally)

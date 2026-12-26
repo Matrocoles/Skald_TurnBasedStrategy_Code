@@ -309,6 +309,37 @@ void UBattleHUDWidget::BuildCompactLayout() {
   if (SkaldChampions::Enabled()) {
     auto* ChoiceBox=L.Panel(Root,-260,-92,520,184,100);
     CastChecked<UCanvasPanelSlot>(ChoiceBox->Slot)->SetAnchors(FAnchors(.5f,.5f));
+    SupportKey=L.Command(Board,L.Make<UButton>(),TEXT("Support"),485,526,220,48);
+    FuryKey=L.Command(Board,L.Make<UButton>(),TEXT("Blood Fury"),735,526,220,48,true);
+    SupportKey->OnClicked.AddDynamic(this,&UBattleHUDWidget::OpenSupportOrders);
+    FuryKey->OnClicked.AddDynamic(this,&UBattleHUDWidget::OpenFuryOrders);
+    PursuitKey=L.Command(Board,L.Make<UButton>(),TEXT("Savage Pursuit"),485,526,220,48);
+    PursuitKey->OnClicked.AddDynamic(this,&UBattleHUDWidget::StartPursuit);
+    PursuitKey->SetVisibility(Gone);
+    SupportKey->SetVisibility(Gone);
+    FuryKey->SetVisibility(Gone);
+    auto* Orders=L.Panel(Board,412,260,616,260,60);
+    OrderWindow=Orders;
+    Orders->SetVisibility(Gone);
+    OrderTitle=L.Text(TEXT(""),18);
+    OrderPrimary=L.Text(TEXT(""),16);
+    OrderSecondary=L.Text(TEXT(""),16);
+    OrderDetail=L.Text(TEXT(""),15);
+    L.Fit(Orders,OrderTitle.Get(),22,14,572,28);
+    L.Rule(Orders,28,46,560,1);
+    L.Fit(Orders,OrderPrimary.Get(),24,53,404,44);
+    L.Fit(Orders,OrderSecondary.Get(),24,102,404,44);
+    L.Fit(Orders,OrderDetail.Get(),20,149,576,30);
+    OrderCycle=L.Command(Orders,L.Make<UButton>(),TEXT("Next target"),435,53,154,44);
+    OrderPair=L.Command(Orders,L.Make<UButton>(),TEXT("Cycle second"),435,102,154,44);
+    OrderApply=L.Command(Orders,L.Make<UButton>(),TEXT("Confirm"),24,189,180,50);
+    OrderSpecial=L.Command(Orders,L.Make<UButton>(),TEXT("Enhance"),218,189,180,50,true);
+    OrderCycle->OnClicked.AddDynamic(this,&UBattleHUDWidget::NextOrderFirst);
+    OrderPair->OnClicked.AddDynamic(this,&UBattleHUDWidget::NextOrderSecond);
+    OrderApply->OnClicked.AddDynamic(this,&UBattleHUDWidget::ConfirmOrder);
+    OrderSpecial->OnClicked.AddDynamic(this,&UBattleHUDWidget::EnhanceOrder);
+    L.Command(Orders,L.Make<UButton>(),TEXT("Cancel"),412,189,180,50)
+       ->OnClicked.AddDynamic(this,&UBattleHUDWidget::CloseOrders);
     ClashPanel=ChoiceBox;
     ChoiceBox->SetVisibility(Gone);
     L.Fit(ChoiceBox,L.Text(TEXT("CHAMPION'S CHOICE"),16),20,14,480,26);
@@ -667,6 +698,21 @@ void UBattleHUDWidget::SyncCompactLayout() {
   const bool bInspectEnemy = Opponent && Opponent == BoundFighter &&
                              !bBoundFighterIsFriendly && Opponent->IsAlive();
   AFighterPawn *Unit = bInspectEnemy ? Opponent : Friendly;
+  if (SupportKey.IsValid() && FuryKey.IsValid()) {
+    auto* ActorUnit=ActiveLockedInFighter.Get();
+    const auto* LocalPC=Cast<ASkaldPlayerController>(GetOwningPlayer());
+    const bool Ready=ActorUnit && ActorUnit->IsAlive() && ActorUnit->IsCurrentlyActive() &&
+        ActorUnit->OrderStamp.IsValid() && LocalPC && LocalPC->IsFriendlyFighter(ActorUnit) &&
+        !OpenClash.IsValid() && !LocalPC->IsRollOnScreen() && !ActorUnit->IsResolvingQueuedAttack();
+    const bool Viewing=Ready && OrderSource.Get()==ActorUnit && ShownOrderStamp==ActorUnit->OrderStamp;
+    if (!Viewing && ShownOrderStamp.IsValid()) CloseOrders();
+    SupportKey->SetVisibility(Ready && !Viewing && ActorUnit->SupportOrder()!=SkaldOrders::Kind::None ?
+        ESlateVisibility::Visible : Gone);
+    PursuitKey->SetVisibility(Ready && !Viewing && !ActorUnit->IsEngaged() &&
+        (ActorUnit->LionFlags & SkaldOrders::Pursuit) ? ESlateVisibility::Visible : Gone);
+    FuryKey->SetVisibility(Ready && !Viewing && (ActorUnit->LionFlags & SkaldOrders::FuryReady) ?
+        ESlateVisibility::Visible : Gone);
+  }
   FString ExitHint;
   if (WithdrawCommand) {
     auto* State=GetWorld()?GetWorld()->GetGameState<ASkaldGameState>():nullptr;
@@ -918,10 +964,21 @@ void UBattleHUDWidget::SyncCompactLayout() {
     if (Flags & SkaldLion::Broken) Body+=TEXT("\nBreak Line   -1 ARM until round end");
     if (Tile>0 && Tile<=11) Body+=(Flags & SkaldClash::DisciplineSpent)
       ? TEXT("\nSteadfast Discipline   /   Spent") : TEXT("\nSteadfast Discipline   /   Ready");
-    const bool Optional=Tile==2 || Tile==3 || Tile==7 || Tile==17;
+    const bool Optional=Tile==20 || Tile==11 || Tile==22 || Tile==23 || Tile==2 || Tile==3 || Tile==7 || Tile==17;
+    if (Flags & SkaldOrders::Mended) Body+=TEXT("\nMend received this round");
+    if (Flags & SkaldOrders::SupportSpent) Body+=TEXT("\nSupport action spent");
+    else if (Key.EndsWith(TEXT("-10"))) Body+=TEXT("\nMend    /    1 action, 3 inches");
+    else if (Key.EndsWith(TEXT("-11"))) Body+=TEXT("\nInspire    /    1 action, 3 inches");
+    if (Flags & SkaldOrders::Inspired) Body+=(Flags & SkaldOrders::ExtraDie) ?
+        TEXT("\nInspired    +1 attack die") : TEXT("\nInspire die spent");
+    if (Flags & SkaldOrders::Courage) Body+=TEXT("\nCourage    +1 melee POW");
+    if (Flags & SkaldOrders::Rhythm) Body+=TEXT("\nRhythm    next melee attack");
+    if (Flags & SkaldOrders::Pursuit) Body+=TEXT("\nSavage Pursuit    free move earned");
+    if (Flags & SkaldOrders::FuryReady) Body+=TEXT("\nBlood Fury    free attack ready");
     if (!SkaldLion::Live(Tile)) Body+=TEXT("\nEffect preview only.\n\n");
     else if (!Mask) Body+=Optional ? TEXT("\nOptional after unlock.\n\n") : TEXT("\nAutomatic after unlock.\n\n");
     else if (Optional && !(Flags & SkaldLion::Used)) Body+=TEXT("\nChoose when eligible.\n\n");
+    else if (Flags & SkaldOrders::Pursuit) Body+=TEXT("\nUse when unengaged this activation.\n\n");
     else if (Flags & SkaldLion::Used) Body+=TEXT("\nUsed this round.\n\n");
     else if (Tile==8 || Tile==9) Body+=(Flags & SkaldLion::TravelReady)
       ? TEXT("\nReady for the next melee attack.\n\n") : TEXT("\nMovement required this activation.\n\n");
@@ -1242,3 +1299,90 @@ void UBattleHUDWidget::ReplyClash(bool Accept) {
 
 void UBattleHUDWidget::AcceptClash() { ReplyClash(true); }
 void UBattleHUDWidget::DeclineClash() { ReplyClash(false); }
+
+void UBattleHUDWidget::StartPursuit() {
+  if (auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer())) PC->BeginPursuit();
+}
+
+void UBattleHUDWidget::OpenSupportOrders() { OpenOrders(false); }
+void UBattleHUDWidget::OpenFuryOrders() { OpenOrders(true); }
+void UBattleHUDWidget::CloseOrders() {
+  if (OrderWindow.IsValid()) OrderWindow->SetVisibility(ESlateVisibility::Collapsed);
+  OrderUnits.Reset();
+  OrderSource.Reset();
+  ShownOrderStamp.Invalidate();
+}
+
+void UBattleHUDWidget::OpenOrders(bool Fury) {
+  CloseOrders();
+  auto* Unit=ActiveLockedInFighter.Get();
+  if (auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer())) PC->ClearOrderInput();
+  if (!Unit || !OrderWindow.IsValid() || !GetWorld()) return;
+  OrderSource=Unit;
+  ShownOrderStamp=Unit->OrderStamp;
+  bFuryOrder=Fury;
+  for (TActorIterator<AFighterPawn> It(GetWorld());It;++It)
+    if (Unit->CanOrder(*It,Fury)) OrderUnits.Add(*It);
+  OrderFirst=0;
+  OrderSecond=-1;
+  OrderWindow->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
+  RefreshOrders();
+}
+
+void UBattleHUDWidget::NextOrderFirst() {
+  if (OrderUnits.Num()) OrderFirst=(OrderFirst+1)%OrderUnits.Num();
+  OrderSecond=-1;
+  RefreshOrders();
+}
+
+void UBattleHUDWidget::NextOrderSecond() {
+  if (OrderUnits.Num()>1) {
+    do {
+      ++OrderSecond;
+      if (OrderSecond>=OrderUnits.Num()) OrderSecond=-1;
+    } while (OrderSecond==OrderFirst);
+  }
+  RefreshOrders();
+}
+
+void UBattleHUDWidget::RefreshOrders() {
+  using namespace SkaldOrders;
+  auto* Unit=OrderSource.Get();
+  if (!Unit || !OrderWindow.IsValid()) { CloseOrders(); return; }
+  const bool Morale=!bFuryOrder && Unit->SupportOrder()==Kind::Inspire;
+  const bool Any=OrderUnits.Num()>0;
+  auto Label=[&](int32 Index) -> FString {
+    if (!OrderUnits.IsValidIndex(Index)) return TEXT("No second recipient");
+    auto* Target=OrderUnits[Index].Get();
+    if (!Target) return TEXT("Unavailable");
+    const auto Cell=Target->GetCurrentCell();
+    return FString::Printf(TEXT("%s   /   %d of %d HP   /   grid %d, %d"),
+        *SkaldArmies::Name(Target->GetFighterId()).ToString(),Target->Stats.Health,Target->GetMaxHealth(),Cell.X,Cell.Y);
+  };
+  OrderTitle->SetText(FText::FromString(bFuryOrder ? TEXT("BLOOD FURY    /    FREE ATTACK") :
+      Morale ? TEXT("INSPIRE    /    ONE OR TWO ALLIES") : TEXT("MEND    /    RESTORE 1D6 HP")));
+  OrderPrimary->SetText(FText::FromString(Any ? Label(OrderFirst) :
+      FString(bFuryOrder ? TEXT("No legal enemy in weapon range") : TEXT("No eligible ally within 3 inches"))));
+  OrderSecondary->SetText(FText::FromString(Morale && Any ? Label(OrderSecond) : FString()));
+  OrderCycle->SetIsEnabled(OrderUnits.Num()>1);
+  OrderPair->SetVisibility(Morale && OrderUnits.Num()>1 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+  OrderApply->SetIsEnabled(Any);
+  const bool Special=Any && !bFuryOrder && Enhancement(Unit->LionId(),Unit->Stats.Health)!=0;
+  OrderSpecial->SetVisibility(Special ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+  OrderDetail->SetText(FText::FromString(!Special ? TEXT("") :
+      Morale ? (Unit->LionId()==11 ? TEXT("Enhance first ally   /   +1 melee POW") :
+      TEXT("Enhance first ally   /   +1 damage on two normal melee hits")) :
+      TEXT("Blood Covenant   /   Pay 2 HP for +3 healing")));
+}
+
+void UBattleHUDWidget::ConfirmOrder() { SendOrder(false); }
+void UBattleHUDWidget::EnhanceOrder() { SendOrder(true); }
+void UBattleHUDWidget::SendOrder(bool Enhanced) {
+  auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer());
+  if (PC && OrderSource.IsValid() && OrderUnits.IsValidIndex(OrderFirst) && OrderUnits[OrderFirst].IsValid() &&
+      (OrderSecond<0 || (OrderUnits.IsValidIndex(OrderSecond) && OrderUnits[OrderSecond].IsValid()))) {
+    PC->ServerBattleOrder(OrderSource.Get(),ShownOrderStamp,OrderUnits[OrderFirst].Get(),
+        OrderSecond<0 ? nullptr : OrderUnits[OrderSecond].Get(),Enhanced,bFuryOrder);
+  }
+  CloseOrders();
+}

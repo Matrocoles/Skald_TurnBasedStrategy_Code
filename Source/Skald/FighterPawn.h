@@ -1,5 +1,6 @@
 #pragma once
 #include "ClashRules.h"
+#include "BattleOrders.h"
 
 #include "Blueprint/UserWidget.h"
 #include "Components/WidgetComponent.h"
@@ -368,6 +369,12 @@ public:
   int32 ChampionAwards = 0;
   UPROPERTY(Replicated)
   int32 LionFlags = 0;
+  UPROPERTY(Replicated)
+  FGuid OrderStamp;
+  SkaldOrders::Kind SupportOrder() const;
+  bool TryPursuit(FIntPoint Cell,bool Execute);
+  bool CanOrder(AFighterPawn* Recipient,bool Fury) const;
+  bool IssueOrder(FGuid Stamp,AFighterPawn* First,AFighterPawn* Second,bool Enhance,bool Fury);
   double LionTravel = 0;
   int32 LionId() const;
   void RecordLionPath(const FSkaldMovePreview& Route);
@@ -1093,6 +1100,8 @@ private:
   bool bHasPendingAttackSnapshot = false;
   bool bChampionSpell = false;
   bool bValiantHit = false;
+  bool bOrderingFury=false;
+  bool bRhythmAttack=false;
   SkaldClash::Pool ClashPool;
   bool bGlovesChecked=false;
   void ApplyClashGloves();

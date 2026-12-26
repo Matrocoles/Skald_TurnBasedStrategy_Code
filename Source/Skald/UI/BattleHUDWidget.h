@@ -660,6 +660,35 @@ private:
   TWeakObjectPtr<UTextBlock> ClashLine;
   TWeakObjectPtr<AFighterPawn> ClashSource;
   FGuid OpenClash;
+  FGuid ShownOrderStamp;
+  bool bFuryOrder=false;
+  int32 OrderFirst=0, OrderSecond=-1;
+  TWeakObjectPtr<AFighterPawn> OrderSource;
+  TArray<TWeakObjectPtr<AFighterPawn>> OrderUnits;
+  TWeakObjectPtr<UCanvasPanel> OrderWindow;
+  TWeakObjectPtr<UButton> SupportKey,FuryKey,OrderCycle,OrderPair,OrderSpecial,OrderApply;
+  TWeakObjectPtr<UTextBlock> OrderTitle,OrderPrimary,OrderSecondary,OrderDetail;
+  TWeakObjectPtr<UButton> PursuitKey;
+  UFUNCTION()
+  void StartPursuit();
+  void OpenOrders(bool Fury);
+  void RefreshOrders();
+  void SendOrder(bool Enhanced);
+  UFUNCTION()
+  void OpenSupportOrders();
+  UFUNCTION()
+  void OpenFuryOrders();
+  UFUNCTION()
+  void NextOrderFirst();
+  UFUNCTION()
+  void NextOrderSecond();
+  UFUNCTION()
+  void CloseOrders();
+  UFUNCTION()
+  void ConfirmOrder();
+  UFUNCTION()
+  void EnhanceOrder();
+
   UFUNCTION()
   void AcceptClash();
   UFUNCTION()

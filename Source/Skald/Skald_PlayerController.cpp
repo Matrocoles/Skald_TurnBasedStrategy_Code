@@ -5266,6 +5266,12 @@ void ASkaldPlayerController::HandleOverviewTerritoryPress(ATerritory *Territory)
   AcceptMapClick(Territory);
 }
 
+void ASkaldPlayerController::ServerBattleOrder_Implementation(AFighterPawn* Unit,FGuid Stamp,
+    AFighterPawn* First,AFighterPawn* Second,bool Enhance,bool Fury) {
+  if (!ControlsClashSide(Unit) || !Unit->IssueOrder(Stamp,First,Second,Enhance,Fury))
+    ClientEngineeringMessage(TEXT("Order unavailable. Check the active fighter, target and range."));
+}
+
 bool ASkaldPlayerController::ControlsClashSide(AFighterPawn* Unit) {
   if (!HasAuthority() || !IsValid(Unit) || Unit->GetWorld()!=GetWorld()) return false;
   DetermineControlledBattleSide();
@@ -7297,7 +7303,24 @@ void ASkaldPlayerController::SetupInputComponent() {
   }
 }
 
+void ASkaldPlayerController::BeginPursuit() {
+  CancelCommandMode();
+  if (!LockedActiveFighter || !(LockedActiveFighter->LionFlags & SkaldOrders::Pursuit) ||
+      !IsFriendlyFighter(LockedActiveFighter) || LockedActiveFighter->IsEngaged()) return;
+  PursuitStamp=LockedActiveFighter->OrderStamp;
+  CurrentCommandMode=EBattleCommandMode::Move;
+}
+
+void ASkaldPlayerController::ServerPursue_Implementation(AFighterPawn* Unit,FGuid Stamp,FIntPoint Cell) {
+  auto* Battle=GetBattleManager();
+  if (!Battle || !ControlsClashSide(Unit) || !Stamp.IsValid() || Stamp!=Unit->OrderStamp ||
+      Battle->GetActiveFighter()!=Unit || Battle->HasBroadcastBattleConclusion() ||
+      Battle->IsAwaitingAttackPresentation() || !Unit->TryPursuit(Cell,true))
+    ClientEngineeringMessage(TEXT("Pursuit unavailable. Check engagement and distance."));
+}
+
 void ASkaldPlayerController::BeginMoveMode() {
+  PursuitStamp.Invalidate();
   ReconcileBattleInputStateAfterHudCommand(TEXT("BeginMoveMode"));
 
   if (!LockedActiveFighter || !IsFriendlyFighter(LockedActiveFighter))
@@ -7516,6 +7539,8 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     FIntPoint Cell;
     AFighterPawn* Candidate=nullptr;
     if (!Grid || !IsValid(Source) || !PickBattleCell(Grid,Hit,Cell,Candidate)) return {};
+    if (PursuitStamp.IsValid()) return Source->TryPursuit(Cell,false) ?
+        TEXT("Savage Pursuit   /   Free move here") : TEXT("Savage Pursuit   /   Choose a legal cell within 3 inches");
     if (Cell==Source->GetCurrentCell()) return TEXT("Choose a destination");
     const double Now=FPlatformTime::Seconds();
     if (MeasuredHoverPawn.Get()==Source && MeasuredHoverCell==Cell && Now-MeasuredHoverTime<.15)
@@ -7652,6 +7677,12 @@ void ASkaldPlayerController::HandleGridClick() {
 
   switch (CurrentCommandMode) {
   case EBattleCommandMode::Move: {
+    if (PursuitStamp.IsValid()) {
+      if (LockedActiveFighter && LockedActiveFighter->OrderStamp==PursuitStamp)
+        ServerPursue(LockedActiveFighter,PursuitStamp,Cell);
+      CancelCommandMode();
+      break;
+    }
     if (!LockedActiveFighter) {
       CancelCommandMode();
       break;
@@ -9049,6 +9080,7 @@ void ASkaldPlayerController::ClientHidePrepareForBattle_Implementation() {
 }
 
 void ASkaldPlayerController::CancelCommandMode() {
+  PursuitStamp.Invalidate();
   CurrentCommandMode = EBattleCommandMode::None;
   PendingVeilStepSlot.Reset();
   PendingVeilStepFighter.Reset();

@@ -15,7 +15,7 @@ constexpr int Tile(std::string_view key)
 }
 constexpr bool Live(int id)
 {
-    return id==1 || id==2 || id==3 || id==7 || id==17 || id==4 || id==8 || id==9 || (id>=13 && id<=16) || id==21;
+    return id==20 || id==10 || id==11 || id==22 || id==23 || id==1 || id==2 || id==3 || id==7 || id==17 || id==4 || id==8 || id==9 || (id>=13 && id<=16) || id==21;
 }
 constexpr bool Ready(int id,double inches)
 {

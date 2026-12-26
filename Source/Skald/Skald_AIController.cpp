@@ -3420,7 +3420,8 @@ void ASkaldAIController::QueueActivationIntent(
 bool ASkaldAIController::ShouldContinueActivation(
     const AFighterPawn *Fighter) const {
   return Fighter && Fighter->IsAlive() && Fighter->bIsCurrentlyActive &&
-         Fighter->ActionsRemaining > 0 && ActivationIntentIterationCount < 8;
+         (Fighter->ActionsRemaining > 0 || (Fighter->LionFlags & SkaldOrders::FuryReady)) &&
+         ActivationIntentIterationCount < 8;
 }
 
 void ASkaldAIController::ScheduleNextActivationAttempt() {
@@ -3481,6 +3482,17 @@ void ASkaldAIController::ProcessQueuedActivationIntent() {
     return;
   }
 
+  if (Fighter->LionFlags & SkaldOrders::FuryReady) {
+    if (auto* Enemy=FindBestAttackTarget(Fighter);
+        Enemy && Fighter->IssueOrder(Fighter->OrderStamp,Enemy,nullptr,false,true)) {
+      ++ActivationIntentIterationCount;
+      if (Fighter->IsResolvingQueuedAttack()) bAwaitingQueuedAttackResolution=true;
+      else ScheduleNextActivationAttempt();
+      return;
+    }
+    if (Fighter->ActionsRemaining<=0) { CompleteFighterActivation(); return; }
+  }
+
   // Preserve a critically injured carrier only when another ally can keep fighting.
   if (CachedBattleManager.IsValid() && Fighter->CarriedKit &&
       int64(Fighter->Stats.Health)*4 <= Fighter->GetMaxHealth() && Fighter->AtBattleEdge()) {
@@ -3494,6 +3506,31 @@ void ASkaldAIController::ProcessQueuedActivationIntent() {
         // Unregister broadcasts while this activation is still processing.
         // A same-side handoff therefore needs an explicit new activation poll.
         ScheduleTryActivateNextFighter();
+        return;
+      }
+    }
+  }
+
+  const auto OrderKind=Fighter->SupportOrder();
+  if (CachedBattleManager.IsValid() && OrderKind!=SkaldOrders::Kind::None) {
+    const bool Healing=OrderKind==SkaldOrders::Kind::Mend;
+    TArray<AFighterPawn*> Options;
+    for (auto* Other:CachedBattleManager->GetInitiativeOrderSnapshot()) {
+      if (!Fighter->CanOrder(Other,false)) continue;
+      if (Healing ? Other->Stats.Health<Other->GetMaxHealth() : !Other->HasActivatedThisRound())
+        Options.Add(Other);
+    }
+    Options.Sort([Healing](const AFighterPawn& A,const AFighterPawn& B) {
+      if (Healing) return A.GetMaxHealth()-A.Stats.Health>B.GetMaxHealth()-B.Stats.Health;
+      return A.Stats.AttackDamage>B.Stats.AttackDamage;
+    });
+    if (!Options.IsEmpty()) {
+      const bool Enhance=SkaldOrders::Enhancement(Fighter->LionId(),Fighter->Stats.Health)!=0 &&
+          (!Healing || (Fighter->Stats.Health>4 && Options[0]->GetMaxHealth()-Options[0]->Stats.Health>=5));
+      if (Fighter->IssueOrder(Fighter->OrderStamp,Options[0],!Healing && Options.Num()>1 ? Options[1]:nullptr,Enhance,false)) {
+        ++ActivationIntentIterationCount;
+        if (ShouldContinueActivation(Fighter)) ScheduleNextActivationAttempt();
+        else CompleteFighterActivation();
         return;
       }
     }

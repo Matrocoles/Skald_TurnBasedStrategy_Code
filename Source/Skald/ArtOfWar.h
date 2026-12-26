@@ -1,4 +1,5 @@
 #pragma once
+#include "BattleOrders.h"
 #include "GridBattleManager.h"
 #include "MeasuredField.h"
 #include "LionIron.h"
@@ -8,6 +9,7 @@ class UGridOverlayComponent;
 namespace SkaldWar
 {
     bool Enabled();
+    bool SupportReach(const AFighterPawn* Source,const AFighterPawn* Target,SkaldOrders::Kind OrderKind);
     FVector CenterOf(const UGridOverlayComponent* Grid,FIntPoint Cell,FName Id);
     bool AtEdge(const UGridOverlayComponent* Grid,FName Id,FIntPoint Cell);
     struct FPlacement

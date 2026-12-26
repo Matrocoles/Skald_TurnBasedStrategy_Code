@@ -47,6 +47,16 @@ bool FSkaldChampionFrameworkTest::RunTest(const FString&)
         SkaldClash::Declare(3,SkaldClash::Moved,false)==SkaldClash::Choice::None);
     TestTrue(TEXT("Momentum requires normal movement"),
         SkaldClash::Declare(17,SkaldClash::NormalMove,true)==SkaldClash::Choice::Momentum);
+    const int32 Buffs=SkaldOrders::ExtraDie|SkaldOrders::Inspired|SkaldOrders::Courage;
+    const int32 AfterBow=Buffs & ~SkaldOrders::Commit(Buffs,false);
+    TestTrue(TEXT("Bow uses Inspire and preserves Courage"),AfterBow==(SkaldOrders::Inspired|SkaldOrders::Courage));
+    TestFalse(TEXT("Cannot inspire recipient twice"),SkaldOrders::CanReceive(SkaldOrders::Kind::Inspire,SkaldOrders::Kind::Mend,AfterBow,3.,true));
+    TestEqual(TEXT("Half HP Sanctuary"),SkaldOrders::Heal(10,false,1,10,20),3);
+    TestEqual(TEXT("No chained Blood Fury"),SkaldOrders::EarnFury(SkaldOrders::FurySpent,true,true,true),int32(SkaldOrders::FurySpent));
+    Faces[1].bHit=true;
+    SkaldOrders::EnhanceHits(Faces,true,true);
+    TestEqual(TEXT("Rhythm excludes criticals"),Faces[0].Damage,1);
+    TestEqual(TEXT("Rhythm combines with momentum"),Faces[1].Damage,3);
     int32 Count=0;
     for (auto Side:{ESkaldFaction::Human,ESkaldFaction::Orc,ESkaldFaction::Dwarf,ESkaldFaction::Elf})
     {

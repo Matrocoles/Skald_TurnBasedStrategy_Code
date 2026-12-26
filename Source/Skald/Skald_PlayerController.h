@@ -1016,7 +1016,14 @@ public:
   void HandleOverviewTerritoryPress(ATerritory *Territory);
   void AcceptMapClick(ATerritory* Site);
   bool IsRollOnScreen() const;
+  void BeginPursuit();
+  void ClearOrderInput() { CancelCommandMode(); }
+  FGuid PursuitStamp;
+  UFUNCTION(Server, Reliable)
+  void ServerPursue(AFighterPawn* Unit, FGuid Stamp, FIntPoint Cell);
   bool ControlsClashSide(AFighterPawn* Unit);
+  UFUNCTION(Server, Reliable)
+  void ServerBattleOrder(AFighterPawn* Unit,FGuid Stamp,AFighterPawn* First,AFighterPawn* Second,bool Enhance,bool Fury);
   UFUNCTION(Client, Reliable)
   void ClientClashOffer(AFighterPawn* Source, FGuid Token, const FString& Prompt);
   UFUNCTION(Server, Reliable)
