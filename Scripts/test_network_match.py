@@ -566,7 +566,11 @@ def main():
     parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
     parser.add_argument("--support-hud", choices=("mend", "inspire"),
                         help="Field support units and exercise the rendered order picker on both peers.")
+    parser.add_argument("--omenwood-support", action="store_true",
+                        help="Seed an editor-only support unlock and require Lifewind or Song on one recipient per peer.")
     args = parser.parse_args()
+    if args.omenwood_support and not args.support_hud:
+        parser.error("--omenwood-support requires --support-hud mend or inspire")
     if args.support_hud and not (args.tabletop and args.champions and args.capture_dice
                                 and args.runebound_omenwood and not args.camera_check):
         parser.error("--support-hud requires --tabletop --champions --capture-dice --runebound-omenwood")
@@ -821,6 +825,7 @@ def main():
                     else "-ExecCmds=t.MaxFPS 60"] if args.revolts else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
                  *(["-SkaldObserveSync"] if args.observe_sync else []),
+                 *(["-SkaldOmenwoodSupport"] if args.omenwood_support else []),
                  *([f"-SkaldSupportHUD={args.support_hud}"] if args.support_hud else []),
                  *(["-SkaldDiceFairness"] if args.dice_fairness and role == "Host" else []),
                  f"-PktLag={args.pkt_lag}", f"-PktLoss={args.pkt_loss}", f"-PktJitter={args.pkt_jitter}",
@@ -1201,6 +1206,11 @@ def main():
             captures = [report_dir / f"{role}-Dice-Support.png" for role in ("Host", "Client")]
             if not all(path.is_file() for path in captures):
                 raise RuntimeError("Both peers must capture the support order picker")
+            if args.omenwood_support:
+                for peer in (host_log, client_log):
+                    if not find_marker(peer, rf"\[NetworkMatch\] OmenwoodSupport Mode={args.support_hud} Recipients=1"):
+                        raise RuntimeError(f"Missing Omenwood recipient evidence in {peer.name}")
+                observation["omenwood_support"] = args.support_hud
             observation["support_captures"] = [path.name for path in captures]
         elif args.capture_dice:
             captures = [report_dir / f"{role}-Dice-{kind}.png" for role in ("Host", "Client") for kind in ("Initiative", "Attack")]

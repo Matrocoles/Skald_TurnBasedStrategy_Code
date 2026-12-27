@@ -1,5 +1,5 @@
 #pragma once
-#include "Runebound.h"
+#include "Omenwood.h"
 
 namespace SkaldOrders {
 enum class Kind { None, Mend, Inspire, Fury };
@@ -22,7 +22,7 @@ constexpr bool CanReceive(Kind kind, Kind target,int flags,double gap,bool clear
     return kind==Kind::Inspire && target!=Kind::Inspire && !(flags&Inspired);
 }
 constexpr int Enhancement(int id, int hp) {
-    return id==35 ? int(SkaldRune::Call) : id==11 ? Courage : id==23 ? Rhythm : id==22 && hp>=3 ? Mended : 0;
+    return id==47 ? int(SkaldWood::Song) : id==35 ? int(SkaldRune::Call) : id==11 ? Courage : id==23 ? Rhythm : id==22 && hp>=3 ? Mended : 0;
 }
 constexpr int Heal(int id,bool enhanced,int die,int hp,int maximum) {
     if (die<1 || die>6 || hp<=0 || maximum<=hp) return 0;

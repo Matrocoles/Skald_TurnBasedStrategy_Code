@@ -328,6 +328,9 @@ SkaldLion::Attack Modifiers(const AFighterPawn* Source,const AFighterPawn* Targe
     }
     Effects.Armour+=SkaldRune::Defence(Target->LionFlags,Source->bIsAttacker!=Target->bIsAttacker)
         -int(bool(Target->LionFlags&SkaldRune::Tusk));
+    if (Melee && (Target->LionFlags&SkaldWood::Guard)) ++Effects.Armour;
+    if (Melee && Source->bIsAttacker!=Target->bIsAttacker)
+        Effects.Dice+=SkaldWood::Dice(Source->LionId(),Source->LionFlags);
     if (Source->LionFlags&SkaldRune::Hammer) --Effects.Power;
     return Effects;
 }
@@ -362,7 +365,7 @@ SkaldPrint::Sight RedirectSight(const AFighterPawn* Source,const AFighterPawn* A
     if (const auto* Card=CardFor(Source->GetFighterId()))
         Survey(Actual,Source,Ally,Source->GetCurrentCell(),*Card,false,true);
     if (Actual.Weapon.Reason==SkaldPrint::Status::Blocked) return SkaldPrint::Sight::Hidden;
-    return Actual.Cover ? SkaldPrint::Sight::Cover : SkaldPrint::Sight::Open;
+    return (Actual.Cover || (Ally->LionFlags&SkaldWood::Veil)) ? SkaldPrint::Sight::Cover : SkaldPrint::Sight::Open;
 }
 
 FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor, bool Engaged)
@@ -378,6 +381,7 @@ FOrder Resolve(const AFighterPawn* Source, const AFighterPawn* Target, const FIn
     Order.Measured=true;
     Order.Weapon=SkaldPrint::Choose(*A, Order.Inches,Engaged,true,Source->FateRange());
     Survey(Order,Source,Target,Anchor,*A,Engaged);
+    if (Order.Legal() && !Order.Melee() && (Target->LionFlags&SkaldWood::Veil)) Order.Cover=true;
     if (Order.Legal()) Order.Effects=Modifiers(Source,Target,Order.Melee(),Anchor);
     return Order;
 }

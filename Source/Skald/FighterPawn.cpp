@@ -738,7 +738,7 @@ void AFighterPawn::RebuildVisualMovementPath(const FVector &Destination) {
           FMath::Max(FMath::Abs(TargetAnchor.X - StartAnchor.X),
                      FMath::Abs(TargetAnchor.Y - StartAnchor.Y));
       const int32 SearchCostLimit =
-          SkaldWar::Budget(FMath::Max3(FateMovement(), EstimatedDistance * 4, 32));
+          SkaldWar::Budget(FMath::Max3(NormalAllowance(), EstimatedDistance * 4, 32));
 
       TArray<FVisualPathNode> Frontier;
       Frontier.Reserve(32);
@@ -1314,18 +1314,32 @@ void AFighterPawn::MulticastPlayPreAttackFX_Implementation(AFighterPawn *Target)
 }
 
 int32 AFighterPawn::LionId() const {
-  return ChampionAwards && SkaldChampions::Enabled() ? SkaldRune::Profile(TCHAR_TO_UTF8(*FighterId.ToString())) : -1;
+  return ChampionAwards && SkaldChampions::Enabled() ? SkaldWood::Profile(TCHAR_TO_UTF8(*FighterId.ToString())) : -1;
 }
 
-void AFighterPawn::RecordLionPath(const FSkaldMovePreview& Route) {
+int32 AFighterPawn::WoodProfile() const {
+  return SkaldChampions::Enabled() ? SkaldWood::Id(TCHAR_TO_UTF8(*FighterId.ToString())) : -1;
+}
+
+int32 AFighterPawn::NormalAllowance() const {
+  return SkaldWood::Allowance(FateMovement(),LionFlags,true);
+}
+
+void AFighterPawn::RecordLionPath(const FSkaldMovePreview& Route,bool Normal) {
+  if (!HasAuthority() || !SkaldChampions::Enabled() || Route.Path.Num()<2 || !GetGrid()) return;
   const int32 Id=LionId();
-  if (!HasAuthority() || (Id!=8 && Id!=9 && Id!=32 && Id!=33) || (LionFlags & SkaldLion::Used)) return;
+  double Inches=0.;
   for (int32 Index=1;Index<Route.Path.Num();++Index) {
     const FVector Delta=SkaldWar::CenterOf(GetGrid(),Route.Path[Index],FighterId)
                        -SkaldWar::CenterOf(GetGrid(),Route.Path[Index-1],FighterId);
-    LionTravel+=(Id==9 ? Delta.Size2D() : Delta.Size())/101.6;
+    Inches+=(Id==9 ? Delta.Size2D() : Delta.Size())/101.6;
   }
+  if (Id>0 && !(LionFlags&SkaldLion::Used)) LionTravel+=Inches;
   if (SkaldLion::Ready(Id,LionTravel) || ((Id==32 || Id==33) && LionTravel>=3.-1.e-6)) LionFlags|=SkaldLion::TravelReady;
+  const int32 ProfileId=SkaldWood::Profile(TCHAR_TO_UTF8(*FighterId.ToString()));
+  const bool Cavalry=ProfileId==8 || ProfileId==20 || ProfileId==32 || ProfileId==44;
+  LionFlags=SkaldWood::Travel(Id,LionFlags,Normal,Inches,LionTravel,Cavalry);
+  ForceNetUpdate();
 }
 
 void AFighterPawn::BeginActivation() {
@@ -1335,6 +1349,7 @@ void AFighterPawn::BeginActivation() {
 
   if (HasAuthority() && SkaldChampions::Enabled()) {
     ExpireRunes();
+    LionFlags=SkaldWood::Start(LionFlags);
     OrderStamp=FGuid::NewGuid();
     LionFlags&=~SkaldOrders::Activation;
     ChampionState.Refresh(SkaldChampions::Window::Activation);
@@ -1380,7 +1395,7 @@ void AFighterPawn::ResetActivationState() {
 void AFighterPawn::FinishActivation() {
   if (HasAuthority()) {
     if ((LionFlags&SkaldRune::Stationary) && !(LionFlags&SkaldClash::Moved) && IsAlive()) LionFlags|=SkaldRune::Stance;
-    LionFlags&=~SkaldRune::Stationary;
+    LionFlags=SkaldWood::Finish(LionFlags&~SkaldRune::Stationary);
     OrderStamp.Invalidate();
     LionFlags&=~SkaldOrders::Activation;
   }
@@ -2252,7 +2267,7 @@ void AFighterPawn::AlignToCurrentCell() {
 }
 
 int32 AFighterPawn::GetDisengageRange() const {
-  return FMath::Max(0, FateMovement());
+  return SkaldWood::Allowance(FateMovement(),LionFlags,false);
 }
 
 bool AFighterPawn::ValidateMovementDestination(
@@ -2612,7 +2627,7 @@ ESkaldTacticalBlock AFighterPawn::GetMoveRestriction() const {
   if (bIsEngaged && !CanIgnoreEngagementRestrictions()) {
     return ESkaldTacticalBlock::Engaged;
   }
-  return FateMovement() > 0 ? ESkaldTacticalBlock::None : ESkaldTacticalBlock::NoMovement;
+  return NormalAllowance() > 0 ? ESkaldTacticalBlock::None : ESkaldTacticalBlock::NoMovement;
 }
 
 FSkaldMovePreview AFighterPawn::PreviewMove(FIntPoint TargetCell) const {
@@ -2622,7 +2637,7 @@ FSkaldMovePreview AFighterPawn::PreviewMove(FIntPoint TargetCell) const {
 FSkaldMovePreview AFighterPawn::MeasureMove(FIntPoint TargetCell,bool* UsedPendant) const {
   if (UsedPendant) *UsedPendant=false;
   FSkaldMovePreview Result;
-  Result.MovementBudget = FateMovement();
+  Result.MovementBudget = NormalAllowance();
   Result.Block = GetMoveRestriction();
   if (Result.Block != ESkaldTacticalBlock::None) {
     return Result;
@@ -2635,10 +2650,10 @@ FSkaldMovePreview AFighterPawn::MeasureMove(FIntPoint TargetCell,bool* UsedPenda
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
   const bool Pendant=!!(ReadyKit() & SkaldKit::Pendant);
-  if (ValidateMovementDestination(TargetCell,FateMovement(),PreviousCells,TargetCells,Grid,&Result,!SkaldWar::Enabled() && Pendant))
+  if (ValidateMovementDestination(TargetCell,NormalAllowance(),PreviousCells,TargetCells,Grid,&Result,!SkaldWar::Enabled() && Pendant))
     return Result;
   if (SkaldWar::Enabled() && Pendant &&
-      ValidateMovementDestination(TargetCell,FateMovement(),PreviousCells,TargetCells,Grid,&Result,true)) {
+      ValidateMovementDestination(TargetCell,NormalAllowance(),PreviousCells,TargetCells,Grid,&Result,true)) {
     if (UsedPendant) *UsedPendant=true;
     return Result;
   }
@@ -2656,7 +2671,7 @@ bool AFighterPawn::CanPreviewAutomationMove(FIntPoint TargetCell) const {
   TArray<FIntPoint> TargetCells;
   if (SkaldWar::Enabled() && (ReadyKit() & SkaldKit::Pendant))
     return MeasureMove(TargetCell,nullptr).Block==ESkaldTacticalBlock::None;
-  return ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells,
+  return ValidateMovementDestination(TargetCell, NormalAllowance(), PreviousCells,
                                      TargetCells, Grid);
 }
 #endif
@@ -2673,12 +2688,12 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
   auto* PathOut=SkaldChampions::Enabled() ? &Route : nullptr;
   // Try the normal path first. Spend the pendant only when it makes
   // the requested move possible. Never relax a charge or disengage.
-  if (!ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells,
+  if (!ValidateMovementDestination(TargetCell, NormalAllowance(), PreviousCells,
                                    TargetCells, Grid, PathOut)) {
     if (!(ReadyKit() & SkaldKit::Pendant)) return;
     PreviousCells.Reset();
     TargetCells.Reset();
-    if (!ValidateMovementDestination(TargetCell, FateMovement(), PreviousCells, TargetCells, Grid, PathOut, true)) return;
+    if (!ValidateMovementDestination(TargetCell, NormalAllowance(), PreviousCells, TargetCells, Grid, PathOut, true)) return;
     SpendKit(SkaldKit::Pendant,TEXT("Difficult terrain ignored"));
   }
   if (!Grid) {
@@ -2694,8 +2709,9 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
     LionFlags|=SkaldClash::Moved;
     if (LionId()==17) LionFlags|=SkaldClash::NormalMove;
   }
+  bHedgeNormal=true;
   if (PathOut && TryHedge(Route,false)) return;
-  if (PathOut) RecordLionPath(Route);
+  if (PathOut) RecordLionPath(Route,true);
   CommitMovementToCell(PreviousCell, TargetCell, Grid, PreviousCells,
                        TargetCells, Distance, true);
   RecalculateBattleEngagement();
@@ -2748,7 +2764,8 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
   auto* Game = GetGameInstance<USkaldGameInstance>();
   if (!Game || !Checks) return false;
   const FString Key = FighterId.ToString();
-  const bool Agile = Faction == ESkaldFaction::Elf && Key != TEXT("OME-09") && !Key.EndsWith(TEXT("Ent"),ESearchCase::IgnoreCase);
+  const bool Agile = SkaldChampions::Enabled() ? SkaldWood::Agile(WoodProfile()) :
+      Faction == ESkaldFaction::Elf && Key != TEXT("OME-09") && !Key.EndsWith(TEXT("Ent"),ESearchCase::IgnoreCase);
   bool UsedBoots = false;
   const bool Passed = SkaldKit::CheckExit(Checks,Agile ? 3 : 4,!!(ReadyKit() & SkaldKit::Boots),
       UsedBoots,[Game]() { return Game->CombatRandomStream.RandRange(1,6); });
@@ -2772,6 +2789,7 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
       FMath::Abs(TargetCell.Y - PreviousCell.Y));
 
   if (SkaldChampions::Enabled()) LionFlags|=SkaldClash::Moved;
+  bHedgeNormal=false;
   if (TryHedge(Route,false)) return true;
   RecordLionPath(Route);
   const bool bCompletedMovement =
@@ -3829,6 +3847,10 @@ void AFighterPawn::PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverrid
   bKitDamageReady = false;
   DeclareKitAttack(Target);
   if (MeasuredBasic && SkaldChampions::Enabled()) {
+    if (SkaldWood::Aim(LionId(),LionFlags,bDeclaredMelee)) {
+      OfferClash(SkaldClash::Choice::Aim,Target,TEXT("Patient Aim   /   Add 1 POW to this shot?"));
+      return;
+    }
     if (SkaldRune::Anchor(LionId(),LionFlags,bDeclaredMelee)) {
       OfferClash(SkaldClash::Choice::Anchor,Target,TEXT("Anchored Shot   /   +1 damage on one normal hit"));
       return;
@@ -3859,6 +3881,18 @@ void AFighterPawn::ResumeDeclaration(AFighterPawn* Target,bool MeasuredBasic) {
       ChampionState.Refresh(SkaldChampions::Window::Action);
       bChampionSpell=!Order.Melee() && SkaldChampions::Mage(TCHAR_TO_UTF8(*FighterId.ToString()));
       ChampionRange=Order.Inches;
+      if (bKitFullAttack && Target->bIsAttacker!=bIsAttacker) {
+        bSongAttack=!!(LionFlags&SkaldWood::Song);
+        LionFlags&=~SkaldWood::Song;
+        if (Order.Melee()) {
+          LionFlags&=~SkaldWood::Momentum;
+          if (SkaldWood::Ready(LionId(),LionFlags)) {
+            if (LionId()==41) RuneDamage=1;
+            LionFlags|=SkaldLion::Used;
+          }
+        }
+        ForceNetUpdate();
+      }
       const int32 Committed=SkaldOrders::Commit(LionFlags,Order.Melee());
       bRhythmAttack=!!(Committed & SkaldOrders::Rhythm);
       LionFlags&=~Committed;
@@ -3887,6 +3921,7 @@ void AFighterPawn::ResumeDeclaration(AFighterPawn* Target,bool MeasuredBasic) {
       FaceTowardsLocation(Target->GetActorLocation());
     }
     if (SkaldChampions::Enabled() && bKitFullAttack) {
+      Target->LionFlags&=~(bDeclaredMelee ? SkaldWood::Guard : SkaldWood::Veil);
       Target->LionFlags=SkaldRune::Spend(Target->LionFlags,bIsAttacker!=Target->bIsAttacker);
       Target->ForceNetUpdate();
     }
@@ -4289,7 +4324,7 @@ void AFighterPawn::FinalizeQueuedAttack() {
             Target->ForceNetUpdate();
           }
         }
-        if (Track && BeginFollow(Target)) return;
+        if (Track && (BeginFollow(Target) || TryCounter(Target))) return;
       }
     }
   }
@@ -4365,6 +4400,8 @@ void AFighterPawn::CancelQueuedAttack() {
 
 void AFighterPawn::ClearQueuedAttackState(bool bBroadcastFinalized) {
   RuneDamage=0;
+  bSongAttack=false;
+  SongPool={};
   HedgeRoute.Reset();
   HedgePassed.Reset();
   ResetFollow();
@@ -5107,6 +5144,26 @@ void AFighterPawn::AnswerClash(ASkaldPlayerController* Sender,FGuid Token,bool A
     OnQueuedAttackFinalized.Broadcast();
     return;
   }
+  if (ChoiceMade==Choice::Aim) {
+    if (Accept) {
+      ++PendingAttackAttackerSnapshot.Strength;
+      LionFlags|=SkaldLion::Used;
+      ForceNetUpdate();
+    }
+    ResumeDeclaration(Victim,true);
+    return;
+  }
+  if (ChoiceMade==Choice::Roots) {
+    if (Accept && Victim->bIsAttacker!=bIsAttacker && LionId()==45 && !(LionFlags&SkaldLion::Used)) {
+      Victim->LionFlags=(Victim->LionFlags&~SkaldWood::ExpireRoots)|SkaldWood::Roots;
+      LionFlags|=SkaldLion::Used;
+      Victim->ForceNetUpdate();
+      ForceNetUpdate();
+      SendBattlePulse(TEXT("Grasping Roots   /   -2 MOV"),0);
+    }
+    CompletePrimary();
+    return;
+  }
   if (ChoiceMade==Choice::Anchor) {
     if (Accept) { RuneDamage=1; LionFlags|=SkaldLion::Used; ForceNetUpdate(); }
     ResumeDeclaration(Victim,true);
@@ -5138,11 +5195,17 @@ void AFighterPawn::AnswerClash(ASkaldPlayerController* Sender,FGuid Token,bool A
     const int32 Roll=Game->CombatRandomStream.RandRange(1,6);
     const auto Die=InterpretAttackFace(Roll,GetBaseHitThreshold(Attack,PendingAttackDefenderSnapshot),
         GetCriticalHitThreshold(),Attack.AttackDamage,Attack.CriticalBonusDamage);
-    if (ChoiceMade==Choice::Discipline) {
-      const int32 Index=ClashPool.OfferedFailure;
+    if (ChoiceMade==Choice::Discipline || ChoiceMade==Choice::Song) {
+      const int32 Index=ChoiceMade==Choice::Song ? SongPool.OfferedFailure : ClashPool.OfferedFailure;
       if (Result.DiceOutcomes.IsValidIndex(Index)) {
         Result.DiceOutcomes[Index]=Die;
-        LionFlags|=SkaldClash::DisciplineSpent;
+        if (ChoiceMade==Choice::Song) {
+          bSongAttack=false;
+          ClashPool.SecondReroll=Index;
+        } else {
+          LionFlags|=SkaldClash::DisciplineSpent;
+          SongPool.SecondReroll=Index;
+        }
         ForceNetUpdate();
       }
     } else if (ChoiceMade==Choice::Flow) {
@@ -5158,6 +5221,23 @@ void AFighterPawn::ContinueClash() {
   auto* Victim=PendingAttackTarget.Get();
   if (!Victim) { ClearQueuedAttackState(true); return; }
   auto& Dice=PendingAttackDiceResult.DiceOutcomes;
+  if (WoodProfile()>0 && !(LionFlags&SkaldClash::DisciplineSpent)) {
+    const int32 Fail=ClashPool.NextFailure(Dice);
+    if (Fail>=0) {
+      OfferClash(SkaldClash::Choice::Discipline,Victim,FString::Printf(
+          TEXT("Elven Precision   /   Reroll missed %d?"),Dice[Fail].RollValue));
+      return;
+    }
+  }
+  if (bSongAttack) {
+    SongPool.Rerolled=ClashPool.Rerolled;
+    const int32 Fail=SongPool.NextFailure(Dice);
+    if (Fail>=0) {
+      OfferClash(SkaldClash::Choice::Song,Victim,FString::Printf(
+          TEXT("Song of the Hunt   /   Reroll missed %d?"),Dice[Fail].RollValue));
+      return;
+    }
+  }
   if (bDeclaredMelee && FighterId.ToString().StartsWith(TEXT("KIN-"))) {
     const int32 Miss=(LionFlags & SkaldClash::DisciplineSpent) ? INDEX_NONE : ClashPool.NextFailure(Dice);
     if (Miss>=0) {
@@ -5300,6 +5380,11 @@ bool AFighterPawn::IssueOrder(FGuid Stamp, AFighterPawn* First, AFighterPawn* Se
     }
     Note=FString::Printf(TEXT("Inspire   /   %d recipient%s   /   +1 attack die"),Second?2:1,Second?TEXT("s"):TEXT(""));
   }
+  if (Id==46 && !(LionFlags&SkaldLion::Used)) {
+    First->LionFlags=(First->LionFlags&~SkaldWood::ExpireWind)|SkaldWood::Wind;
+    LionFlags|=SkaldLion::Used;
+    SendBattlePulse(TEXT("Lifewind   /   +2 MOV on next normal Move"),0);
+  }
   if (Id==34 && !(LionFlags&SkaldLion::Used))
     OfferClash(SkaldClash::Choice::Stone,First,TEXT("Wardstone   /   Protect this ally's next weapon hit?"));
   if (Enhance) LionFlags|=SkaldLion::Used;
@@ -5322,11 +5407,11 @@ bool AFighterPawn::TryPursuit(FIntPoint Cell,bool Execute) {
   TArray<FIntPoint> From,To;
   bool Pendant=false;
   FSkaldMovePreview Route;
-  if (!ValidateMovementDestination(Cell,3,From,To,Board,&Route)) {
+  if (!ValidateMovementDestination(Cell,SkaldWood::Allowance(3,LionFlags,false),From,To,Board,&Route)) {
     if (!(ReadyKit() & SkaldKit::Pendant)) return false;
     From.Reset();
     To.Reset();
-    if (!ValidateMovementDestination(Cell,3,From,To,Board,&Route,true)) return false;
+    if (!ValidateMovementDestination(Cell,SkaldWood::Allowance(3,LionFlags,false),From,To,Board,&Route,true)) return false;
     Pendant=true;
   }
   if (!Execute) return true;
@@ -5334,7 +5419,9 @@ bool AFighterPawn::TryPursuit(FIntPoint Cell,bool Execute) {
   LionFlags=(LionFlags & ~SkaldOrders::Pursuit)|SkaldClash::Moved;
   if (Pendant) SpendKit(SkaldKit::Pendant,TEXT("Difficult terrain ignored"));
   const FIntPoint Start=CurrentCell;
+  bHedgeNormal=false;
   if (TryHedge(Route,true)) return true;
+  RecordLionPath(Route);
   CommitMovementToCell(Start,Cell,Board,From,To,FMath::Max(FMath::Abs(Start.X-Cell.X),FMath::Abs(Start.Y-Cell.Y)),false,true,true);
   RecalculateBattleEngagement();
   ForceNetUpdate();
@@ -5365,6 +5452,21 @@ void AFighterPawn::CheckSpearEntry(FIntPoint From,FIntPoint To) {
   if (FollowCandidates.Num()) FollowKind=SkaldReact::Kind::Entry;
 }
 
+bool AFighterPawn::TryCounter(AFighterPawn* Defender) {
+  if (!bKitFullAttack || !IsAlive() || !IsValid(Defender) || !Defender->IsAlive() ||
+      Defender->bIsAttacker==bIsAttacker || !SkaldWood::Counter(Defender->LionId(),Defender->LionFlags,
+      bDeclaredMelee,PendingAttackDiceResult.DiceOutcomes.Num(),PendingAttackDiceResult.HitCount,
+      !Defender->ActorHasTag(TEXT("KnockedDown")))) return false;
+  const auto Order=SkaldWar::Resolve(Defender,this);
+  if (!Order.Legal() || !Order.Melee()) return false;
+  FollowKind=SkaldReact::Kind::Counter;
+  FollowOther=Defender;
+  FollowCandidates.Reset();
+  OfferClash(SkaldClash::Choice::Trigger,Defender,FString::Printf(
+      TEXT("Counterthrust   /   Strike %s?"),*SkaldArmies::Name(FighterId).ToString()));
+  return true;
+}
+
 bool AFighterPawn::BeginFollow(AFighterPawn* Primary) {
   using SkaldReact::Kind;
   auto Effect=SkaldReact::Follow(LionId(),bDeclaredMelee,Primary->bIsAttacker!=bIsAttacker,
@@ -5373,8 +5475,18 @@ bool AFighterPawn::BeginFollow(AFighterPawn* Primary) {
     Effect=Kind::Sweep;
   if (LionId()==31 && bChampionSpell && PendingAttackDiceResult.HitCount>0 && !(LionFlags&SkaldLion::Used))
     Effect=Kind::Aegis;
+  if (!(LionFlags&SkaldLion::Used)) {
+    if (LionId()==42 && bDeclaredMelee && bIsAttacker!=Primary->bIsAttacker) Effect=Kind::Sweep;
+    if (LionId()==43 && bChampionSpell && PendingAttackDiceResult.HitCount>0) Effect=Kind::Aegis;
+    if (LionId()==45 && bDeclaredMelee && bIsAttacker!=Primary->bIsAttacker &&
+        PendingAttackDiceResult.HitCount>0 && Primary->IsAlive()) {
+      OfferClash(SkaldClash::Choice::Roots,Primary,TEXT("Grasping Roots   /   Slow this enemy's next move?"));
+      return true;
+    }
+  }
   if (Effect==Kind::Idle) return false;
-  auto* Center=(Effect==Kind::Splash || LionId()==29) ? Primary : this;
+  auto* Center=(Effect==Kind::Splash || LionId()==29 || LionId()==42) ? Primary : this;
+  const int32 WardFlag=LionId()==43 ? int(SkaldWood::Veil) : int(SkaldRune::Aegis);
   for (auto* Other:GetGameInstance<USkaldGameInstance>()->GridBattleManager->GetInitiativeOrderSnapshot()) {
     if (Effect==Kind::Aegis) {
       if (IsValid(Other) && Other!=this && Other->IsAlive() && Other->bIsAttacker==bIsAttacker) {
@@ -5383,8 +5495,11 @@ bool AFighterPawn::BeginFollow(AFighterPawn* Primary) {
       }
       continue;
     }
-    if (!IsValid(Other) || !SkaldReact::Recipient(Other->IsAlive(),Other->bIsAttacker!=bIsAttacker,
-        Other==Primary,SkaldWar::InContact(Center,Other,Center->CurrentCell))) continue;
+    if (!IsValid(Other) || Other==Primary || !Other->IsAlive() || Other->bIsAttacker==bIsAttacker) continue;
+    if (LionId()==42) {
+      const double Gap=SkaldWar::RuneGap(Primary,Other,Primary->CurrentCell);
+      if (Gap<0 || Gap>2.000001) continue;
+    } else if (!SkaldWar::InContact(Center,Other,Center->CurrentCell)) continue;
     if (Effect==Kind::Sweep) {
       const auto Order=SkaldWar::Resolve(this,Other);
       if (!Order.Legal() || !Order.Melee()) continue;
@@ -5393,9 +5508,9 @@ bool AFighterPawn::BeginFollow(AFighterPawn* Primary) {
   }
   if (!FollowCandidates.Num()) return false;
   if (Effect==Kind::Aegis && GetGameInstance<USkaldGameInstance>()->GridBattleManager->IsSideControlledByAI(bIsAttacker)) {
-    FollowCandidates.StableSort([](const TWeakObjectPtr<AFighterPawn>& Left,const TWeakObjectPtr<AFighterPawn>& Right) {
-      if (bool(Left->LionFlags&SkaldRune::Aegis)!=bool(Right->LionFlags&SkaldRune::Aegis))
-        return !(Left->LionFlags&SkaldRune::Aegis);
+    FollowCandidates.StableSort([WardFlag](const TWeakObjectPtr<AFighterPawn>& Left,const TWeakObjectPtr<AFighterPawn>& Right) {
+      if (bool(Left->LionFlags&WardFlag)!=bool(Right->LionFlags&WardFlag))
+        return !(Left->LionFlags&WardFlag);
       if (Left->IsEngaged()!=Right->IsEngaged()) return Left->IsEngaged();
       return Left->Stats.Health<Right->Stats.Health;
     });
@@ -5429,11 +5544,17 @@ void AFighterPawn::NextFollow() {
       return;
     }
     FollowSkips=0;
-    const FString Title=Entry ? (Other->LionId()==6 ? TEXT("Brace") : TEXT("Skwer")) : FollowKind==Kind::Aegis ? TEXT("Rune of Aegis") : LionId()==29 ? TEXT("Cleave the Line") : TEXT("Sweeping Cut");
+    const FString Title=Entry ? (Other->LionId()==6 ? TEXT("Brace") : TEXT("Skwer")) : FollowKind==Kind::Aegis ?
+        (LionId()==43 ? TEXT("Veil of Stars") : TEXT("Rune of Aegis")) :
+        LionId()==42 ? TEXT("Reaping Arc") : LionId()==29 ? TEXT("Cleave the Line") : TEXT("Sweeping Cut");
     OfferClash(Choice::Trigger,Entry ? Other : this,Title+TEXT("   /   ")+Who);
     return;
   }
-  if (!Entry) { CompletePrimary(); return; }
+  if (!Entry) {
+    if (FollowKind!=Kind::Counter && TryCounter(PendingAttackTarget.Get())) return;
+    CompletePrimary();
+    return;
+  }
   ResetFollow();
   if (!IsAlive()) {
     SetIsMoving(false);
@@ -5445,7 +5566,7 @@ void AFighterPawn::NextFollow() {
 
 void AFighterPawn::AnswerFollow(SkaldClash::Choice Step,bool Accept) {
   using SkaldClash::Choice;
-  const bool Entry=FollowKind==SkaldReact::Kind::Entry;
+  const bool Entry=FollowKind==SkaldReact::Kind::Entry || FollowKind==SkaldReact::Kind::Counter;
   auto* Other=FollowOther.Get();
   if (!Other || !Other->IsAlive()) { NextFollow(); return; }
   auto* Source=Entry ? Other : this;
@@ -5459,11 +5580,11 @@ void AFighterPawn::AnswerFollow(SkaldClash::Choice Step,bool Accept) {
   }
   if (FollowKind==SkaldReact::Kind::Aegis) {
     if (Accept && Other!=this && Other->bIsAttacker==bIsAttacker && !(LionFlags&SkaldLion::Used)) {
-      Other->GrantRune(this,SkaldRune::Aegis);
+      Other->GrantRune(this,LionId()==43 ? int(SkaldWood::Veil) : int(SkaldRune::Aegis));
       LionFlags|=SkaldLion::Used;
       ForceNetUpdate();
       FollowCandidates.Reset();
-      SendBattlePulse(FString::Printf(TEXT("Rune of Aegis   /   %s   +1 ARM"),*SkaldArmies::Name(Other->FighterId).ToString()),0);
+      SendBattlePulse(FString::Printf(TEXT("%s   /   %s"),LionId()==43 ? TEXT("Veil of Stars") : TEXT("Rune of Aegis   +1 ARM"),*SkaldArmies::Name(Other->FighterId).ToString()),0);
     }
     NextFollow();
     return;
@@ -5491,7 +5612,21 @@ void AFighterPawn::AnswerFollow(SkaldClash::Choice Step,bool Accept) {
     RollFollow(true);
     return;
   }
-  if (!Accept || (LionId()!=29 && !SkaldWar::InContact(this,Other,CurrentCell))) { NextFollow(); return; }
+  if (FollowKind==SkaldReact::Kind::Counter) {
+    const auto Order=SkaldWar::Resolve(Source,this);
+    if (!Accept || !Order.Legal() || !Order.Melee() || Source->ActorHasTag(TEXT("KnockedDown")) ||
+        (Source->LionFlags&SkaldLion::Used)) { NextFollow(); return; }
+    Source->LionFlags|=SkaldLion::Used;
+    Source->ForceNetUpdate();
+    if (Order.Cover) {
+      const int32 Check=GetGameInstance<USkaldGameInstance>()->CombatRandomStream.RandRange(1,6);
+      SendBattlePulse(Check<4 ? TEXT("Counterthrust blocked") : TEXT("Counterthrust passed cover"),Check);
+      if (Check<4) { NextFollow(); return; }
+    }
+    RollFollow(false);
+    return;
+  }
+  if (!Accept || (LionId()!=29 && LionId()!=42 && !SkaldWar::InContact(this,Other,CurrentCell))) { NextFollow(); return; }
   if (Entry) {
     if ((Source->LionFlags&SkaldLion::Used) || Source->ActorHasTag(TEXT("KnockedDown"))) { NextFollow(); return; }
     Source->LionFlags|=SkaldLion::Used;
@@ -5500,6 +5635,7 @@ void AFighterPawn::AnswerFollow(SkaldClash::Choice Step,bool Accept) {
     const auto Order=SkaldWar::Resolve(this,Other);
     if (!Order.Legal() || !Order.Melee()) { NextFollow(); return; }
     FollowCandidates.Reset();
+    if (LionId()==42) { LionFlags|=SkaldLion::Used; ForceNetUpdate(); }
     if (Order.Cover) {
       const int32 CoverFace=GetGameInstance<USkaldGameInstance>()->CombatRandomStream.RandRange(1,6);
       SendBattlePulse(CoverFace<4 ? TEXT("Secondary attack   /   Blocked by cover") : TEXT("Secondary attack   /   Cover passed"),CoverFace);
@@ -5510,11 +5646,11 @@ void AFighterPawn::AnswerFollow(SkaldClash::Choice Step,bool Accept) {
 }
 
 void AFighterPawn::RollFollow(bool Retry) {
-  const bool Entry=FollowKind==SkaldReact::Kind::Entry;
+  const bool Entry=FollowKind==SkaldReact::Kind::Entry || FollowKind==SkaldReact::Kind::Counter;
   auto* Source=Entry ? FollowOther.Get() : this;
   auto* Victim=Entry ? this : FollowOther.Get();
   const auto Weapon=SkaldReact::Weapon(Source->LionId(),FMath::Max(1,Source->Stats.Strength+SkaldKit::Strength(Source->EffectiveKit())-int32(bool(Source->LionFlags&SkaldRune::Hammer))));
-  const int32 Bonus=SkaldWar::Modifiers(Source,Victim,true,Source->CurrentCell).Armour-SkaldRune::Defence(Victim->LionFlags,true);
+  const int32 Bonus=SkaldWar::Modifiers(Source,Victim,true,Source->CurrentCell).Armour-SkaldRune::Defence(Victim->LionFlags,true)-int32(bool(Victim->LionFlags&SkaldWood::Guard));
   const int32 Armour=FMath::Max(Bonus<0 ? 1 : 0,Victim->Stats.Defence+SkaldKit::Defence(Victim->EffectiveKit(),true)+Bonus);
   FollowFace=GetGameInstance<USkaldGameInstance>()->CombatRandomStream.RandRange(1,6);
   FollowDamage=Weapon.Wounds(FollowFace,Armour);
@@ -5524,9 +5660,9 @@ void AFighterPawn::RollFollow(bool Retry) {
       RollFollow(true);
       return;
     }
-    if ((Source->LionId()==5 || Source->LionId()==6) && !(Source->LionFlags&SkaldClash::DisciplineSpent)) {
+    if ((Source->LionId()==5 || Source->LionId()==6 || Source->WoodProfile()>0) && !(Source->LionFlags&SkaldClash::DisciplineSpent)) {
       OfferClash(SkaldClash::Choice::Retry,Source,FString::Printf(
-          TEXT("Steadfast Discipline   /   Reroll %d?   Need %d+"),FollowFace,Weapon.Required(Armour)));
+          TEXT("%s   /   Reroll %d?   Need %d+"),Source->WoodProfile()>0 ? TEXT("Elven Precision") : TEXT("Steadfast Discipline"),FollowFace,Weapon.Required(Armour)));
       return;
     }
   }
@@ -5534,7 +5670,7 @@ void AFighterPawn::RollFollow(bool Retry) {
 }
 
 void AFighterPawn::GuardFollow() {
-  auto* Victim=FollowKind==SkaldReact::Kind::Entry ? this : FollowOther.Get();
+  auto* Victim=(FollowKind==SkaldReact::Kind::Entry || FollowKind==SkaldReact::Kind::Counter) ? this : FollowOther.Get();
   if (FollowKind!=SkaldReact::Kind::Splash && FollowDamage && (Victim->LionFlags&SkaldRune::Stone)) {
     Victim->LionFlags&=~SkaldRune::Stone;
     FollowDamage=FMath::Max(1,FollowDamage-1);
@@ -5557,7 +5693,8 @@ void AFighterPawn::GuardFollow() {
 
 void AFighterPawn::ApplyFollow() {
   using SkaldReact::Kind;
-  const bool Entry=FollowKind==Kind::Entry, Splash=FollowKind==Kind::Splash;
+  const bool Counter=FollowKind==Kind::Counter;
+  const bool Entry=FollowKind==Kind::Entry || Counter, Splash=FollowKind==Kind::Splash;
   auto* Source=Entry ? FollowOther.Get() : this;
   auto* Victim=Entry ? this : FollowOther.Get();
   UGridBattleManager* Manager=GetGameInstance<USkaldGameInstance>()->GridBattleManager;
@@ -5579,16 +5716,16 @@ void AFighterPawn::ApplyFollow() {
       LionFlags=SkaldOrders::EarnFury(LionFlags,true,true,IsCurrentlyActive() && IsAlive());
       ForceNetUpdate();
     }
-    if (!Entry) FollowCasualties.Add(Victim);
+    if (!Entry || Counter) FollowCasualties.Add(Victim);
   }
-  const TCHAR* Title=Splash ? TEXT("Wild Magic") : !Entry ? (LionId()==29 ? TEXT("Cleave the Line") : TEXT("Sweeping Cut")) :
+  const TCHAR* Title=Counter ? TEXT("Counterthrust") : (!Entry && LionId()==42) ? TEXT("Reaping Arc") : Splash ? TEXT("Wild Magic") : !Entry ? (LionId()==29 ? TEXT("Cleave the Line") : TEXT("Sweeping Cut")) :
       Source->LionId()==6 ? TEXT("Brace") : TEXT("Skwer");
   SendBattlePulse(FString::Printf(TEXT("%s   /   %s   /   %s%d HP"),Title,
       *SkaldArmies::Name(Victim->FighterId).ToString(),FollowFace==6 ? TEXT("Critical  -") :
       FollowDamage ? TEXT("-") : TEXT("No damage  "),Hit.Before-Hit.After),FollowFace);
   Victim->OnRep_Stats(Previous);
   Victim->ForceNetUpdate();
-  if (Entry) {
+  if (Entry && !Counter) {
     Source->FinishChampionInteraction();
     Victim->FinishChampionInteraction();
   } else {
@@ -5608,7 +5745,7 @@ int32 AFighterPawn::RuneProfile() const {
 }
 
 void AFighterPawn::GrantRune(AFighterPawn* Source,int32 Bit) {
-  const int32 Index=Bit==SkaldRune::Aegis ? 0 : 1;
+  const int32 Index=Bit==SkaldWood::Veil ? 2 : Bit==SkaldRune::Aegis ? 0 : 1;
   RuneSources[Index]=Source;
   RuneOrphan[Index]=false;
   LionFlags|=Bit;
@@ -5616,9 +5753,9 @@ void AFighterPawn::GrantRune(AFighterPawn* Source,int32 Bit) {
 }
 
 void AFighterPawn::RefreshRuneRound(bool Fresh) {
-  LionFlags=Fresh ? 0 : LionFlags&SkaldRune::Persistent;
-  for (int32 I=0;I<2;++I) {
-    const int32 Bit=I ? SkaldRune::Stone : SkaldRune::Aegis;
+  LionFlags=Fresh ? 0 : LionFlags&(SkaldRune::Persistent|SkaldWood::Persistent);
+  for (int32 I=0;I<3;++I) {
+    const int32 Bit=I==2 ? int(SkaldWood::Veil) : int(I ? SkaldRune::Stone : SkaldRune::Aegis);
     if (RuneOrphan[I]) LionFlags&=~Bit;
     if (!(LionFlags&Bit)) RuneSources[I].Reset();
     RuneOrphan[I]=(LionFlags&Bit) && (!RuneSources[I].IsValid() || !RuneSources[I]->IsAlive());
@@ -5633,8 +5770,8 @@ void AFighterPawn::ExpireRunes() {
   if (!Game || !Game->GridBattleManager) return;
   for (auto* Ally:Game->GridBattleManager->GetInitiativeOrderSnapshot()) {
     if (!IsValid(Ally)) continue;
-    for (int32 I=0;I<2;++I) if (Ally->RuneSources[I].Get()==this) {
-      Ally->LionFlags&=~(I ? SkaldRune::Stone : SkaldRune::Aegis);
+    for (int32 I=0;I<3;++I) if (Ally->RuneSources[I].Get()==this) {
+      Ally->LionFlags&=~(I==2 ? int(SkaldWood::Veil) : int(I ? SkaldRune::Stone : SkaldRune::Aegis));
       Ally->RuneSources[I].Reset();
       Ally->ForceNetUpdate();
     }
@@ -5689,7 +5826,7 @@ void AFighterPawn::ResumeHedge(bool Accept,AFighterPawn* Spear) {
   Route.Path=MoveTemp(HedgeRoute);
   HedgePassed.Reset();
   const FIntPoint From=CurrentCell,To=Route.Path.Last();
-  RecordLionPath(Route);
+  RecordLionPath(Route,bHedgeNormal);
   bool bEntryStarted=false;
   {
     CommitMovementToCell(From,To,GetGrid(),GetOccupiedCells(From),GetOccupiedCells(To),

@@ -922,10 +922,24 @@ struct FNetworkMatchDriver
         {
             const bool bInspire=SupportMode==TEXT("inspire");
             AFighterPawn* Source=nullptr;
+            // Explicit editor-only fixture. Seed the unlock on authority, then require
+            // the real recipient flags to replicate before either seat can report success.
+            const bool bWood=FParse::Param(FCommandLine::Get(),TEXT("SkaldOmenwoodSupport"));
+            int32 WoodRecipients=0;
             int32 UsedSupport=0;
             int32 Recipients[2]={};
             for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
             {
+                if (bWood && It->WoodProfile()>0) {
+                    const int32 Blessing=bInspire ? SkaldWood::Song : SkaldWood::Wind;
+                    const int32 Received=bInspire ? SkaldOrders::Inspired : SkaldOrders::Mended;
+                    if ((It->LionFlags&Blessing) && (It->LionFlags&Received)) ++WoodRecipients;
+                    if (It->HasAuthority() && It->WoodProfile()==(bInspire ? 47 : 46) && !It->ChampionAwards) {
+                        It->ChampionState.Earned|=SkaldChampions::FirstBlood;
+                        It->ChampionAwards=It->ChampionState.Earned;
+                        It->ForceNetUpdate();
+                    }
+                }
                 if (It->LionFlags & (bInspire ? SkaldOrders::Inspired : SkaldOrders::Mended))
                     ++Recipients[It->bIsAttacker ? 1 : 0];
                 if (SkaldOrders::Role(TCHAR_TO_UTF8(*It->GetFighterId().ToString()))!=
@@ -933,12 +947,15 @@ struct FNetworkMatchDriver
                 if (It->bIsAttacker==bAttacks) Source=*It;
                 UsedSupport+=int32(bool(It->LionFlags&SkaldOrders::SupportSpent));
             }
-            if (UsedSupport==2 && Recipients[0]==(bInspire ? 2 : 1) &&
+            if ((!bWood || WoodRecipients==1) && UsedSupport==2 && Recipients[0]==(bInspire ? 2 : 1) &&
                 Recipients[1]==(bInspire ? 2 : 1) && !bSupportAgreement)
             {
                 bSupportAgreement=true;
+                if (bWood) UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] OmenwoodSupport Mode=%s Recipients=%d"),*SupportMode,WoodRecipients);
                 UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] SupportHUDReplicated Mode=%s"),*SupportMode);
             }
+            const bool bWoodSource=bWood && Source && Source->WoodProfile()>0;
+            if (bWoodSource && !Source->ChampionAwards) return;
             if (!Source || bSupportConfirmed || State.IsBattleAttackerTurn()!=bAttacks ||
                 FPlatformTime::Seconds()<NextTacticalRequest) return;
             NextTacticalRequest=FPlatformTime::Seconds()+.35;
@@ -974,7 +991,8 @@ struct FNetworkMatchDriver
                     FScreenshotRequest::RequestScreenshot(Screenshot,true,false);
                 return;
             }
-            if (auto* Confirm=HUD->FindFunction(FName(TEXT("ConfirmOrder"))))
+            const FName Submit(bWoodSource && bInspire ? TEXT("EnhanceOrder") : TEXT("ConfirmOrder"));
+            if (auto* Confirm=HUD->FindFunction(Submit))
             {
                 HUD->ProcessEvent(Confirm,nullptr);
                 bSupportSubmitted=true;

@@ -242,6 +242,11 @@ void UBattleHUDWidget::BuildCompactLayout() {
     auto* Texture=FImageUtils::ImportFileAsTexture2D(AtlasPath);
     if (Texture && Texture->GetSizeX()==1536 && Texture->GetSizeY()==1024) LionAtlas=Texture;
   }
+  const FString WoodPath=FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldOmenwood.png");
+  if (SkaldChampions::Enabled() && !WoodAtlas && IFileManager::Get().FileExists(*WoodPath)) {
+    auto* Texture=FImageUtils::ImportFileAsTexture2D(WoodPath);
+    if (Texture && Texture->GetSizeX()==Texture->GetSizeY()) WoodAtlas=Texture;
+  }
   const FString RunePath=FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldRunebound.png");
   if (SkaldChampions::Enabled() && !RuneAtlas && IFileManager::Get().FileExists(*RunePath)) {
     auto* Texture=FImageUtils::ImportFileAsTexture2D(RunePath);
@@ -582,13 +587,13 @@ void UBattleHUDWidget::BuildCompactLayout() {
     if (SkaldChampions::Enabled()) {
       const int32 Side=bEnemy ? 1 : 0;
       ChampionName[Side]=L.Text(TEXT(""),16);
-      if (LionAtlas || RuneAtlas) {
+      if (LionAtlas || RuneAtlas || WoodAtlas) {
         auto* Icon=L.Make<UImage>();
         LionIcon[Side]=Icon;
         L.Place(Card,Icon,16,557,34,34);
         Icon->SetVisibility(ESlateVisibility::Hidden);
       }
-      L.Fit(Card,ChampionName[Side].Get(),(LionAtlas || RuneAtlas) ? 54 : 15,559,(LionAtlas || RuneAtlas) ? 255 : 294,32);
+      L.Fit(Card,ChampionName[Side].Get(),(LionAtlas || RuneAtlas || WoodAtlas) ? 54 : 15,559,(LionAtlas || RuneAtlas || WoodAtlas) ? 255 : 294,32);
       auto* Scroll=L.Make<UScrollBox>();
       Scroll->SetAllowRightClickDragScrolling(false);
       Scroll->SetAlwaysShowScrollbar(true);
@@ -874,7 +879,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
       Write(BadgeValue.Get(), Value);
     }
     const auto Values = Unit->KitDisplayStats();
-    const int32 Stats[] = {int32(Values.Strength), int32(Values.Defence), int32(Values.Movement),
+    const int32 Stats[] = {int32(Values.Strength), int32(Values.Defence), SkaldChampions::Enabled() ? Unit->NormalAllowance() : int32(Values.Movement),
                            int32(Values.AttackRange), int32(Values.AttackDice), int32(Values.AttackDamage),
                            int32(Values.AttackDamage + Values.CriticalBonusDamage)};
     for (int32 I = 0; I < QuickStatValues.Num(); ++I)
@@ -964,13 +969,14 @@ void UBattleHUDWidget::SyncCompactLayout() {
     ChampionMask[Side]=Mask;
     const FString Key=Subject->GetFighterId().ToString();
     const auto* Profile=SkaldChampions::Find(TCHAR_TO_UTF8(*Key));
-    const int32 Tile=SkaldRune::Profile(TCHAR_TO_UTF8(*Key));
+    const int32 Tile=SkaldWood::Profile(TCHAR_TO_UTF8(*Key));
     if (auto* Icon=LionIcon[Side].Get()) {
       Icon->SetVisibility(ESlateVisibility::Hidden);
-      if (RuneAtlas && Tile>=25 && Profile) {
-        const int32 Index=Tile-25;
+      auto* SquareAtlas=Tile>=37 ? WoodAtlas.Get() : RuneAtlas.Get();
+      if (SquareAtlas && Tile>=25 && Profile) {
+        const int32 Index=Tile-(Tile>=37 ? 37 : 25);
         FSlateBrush IconBrush;
-        IconBrush.SetResourceObject(RuneAtlas.Get());
+        IconBrush.SetResourceObject(SquareAtlas);
         const FVector2D UV((Index%4)*.25,(Index/4)*.25);
         IconBrush.SetUVRegion(FBox2D(UV+FVector2D(.003,.003),UV+FVector2D(.247,.247)));
         Icon->SetBrush(IconBrush);
@@ -1003,14 +1009,24 @@ void UBattleHUDWidget::SyncCompactLayout() {
     if (Flags & SkaldLion::Broken) Body+=TEXT("\nBreak Line   -1 ARM until round end");
     if (Tile>0 && Tile<=11) Body+=(Flags & SkaldClash::DisciplineSpent)
       ? TEXT("\nSteadfast Discipline   /   Spent") : TEXT("\nSteadfast Discipline   /   Ready");
-    if (Tile>=25) Body+=(Flags&SkaldRune::Fortitude) ? TEXT("\nAncestral Fortitude   /   Spent") : TEXT("\nAncestral Fortitude   /   Ready");
+    if (Tile>=37) {
+      Body+=(Flags&SkaldClash::DisciplineSpent) ? TEXT("\nElven Precision   /   Spent") : TEXT("\nElven Precision   /   Ready");
+      if (SkaldWood::Agile(Tile)) Body+=TEXT("\nElven Agility   /   Disengage 3+");
+    }
+    if (Flags&SkaldWood::Guard) Body+=TEXT("\nFlowing Guard   +1 melee ARM");
+    if (Flags&SkaldWood::Veil) Body+=TEXT("\nVeil of Stars   ranged cover");
+    if (Flags&SkaldWood::Roots) Body+=TEXT("\nGrasping Roots   -2 MOV");
+    if (Flags&SkaldWood::Wind) Body+=TEXT("\nLifewind   +2 normal Move");
+    if (Flags&SkaldWood::Momentum) Body+=TEXT("\nMounted Momentum   +1 melee die");
+    if (Flags&SkaldWood::Song) Body+=TEXT("\nSong of the Hunt   reroll ready");
+    if (Tile>=25 && Tile<37) Body+=(Flags&SkaldRune::Fortitude) ? TEXT("\nAncestral Fortitude   /   Spent") : TEXT("\nAncestral Fortitude   /   Ready");
     if (Flags&SkaldRune::Stance) Body+=TEXT("\nIron Stance   +1 ARM");
     if (Flags&SkaldRune::Aegis) Body+=TEXT("\nRune of Aegis   +1 ARM");
     if (Flags&SkaldRune::Stone) Body+=TEXT("\nWardstone   next hit reduced");
     if (Flags&SkaldRune::Call) Body+=TEXT("\nAncestors   +1 ARM vs enemy");
     if (Flags&SkaldRune::Hammer) Body+=TEXT("\nHammerfall   -1 POW");
     if (Flags&SkaldRune::Tusk) Body+=TEXT("\nTusked Impact   -1 ARM");
-    const bool Optional=Tile==27 || Tile==28 || Tile==29 || Tile==31 || Tile==34 || Tile==35 || Tile==5 || Tile==6 || Tile==18 || Tile==20 || Tile==11 || Tile==22 || Tile==23 || Tile==2 || Tile==3 || Tile==7 || Tile==17;
+    const bool Optional=Tile==39 || Tile==40 || Tile==42 || Tile==43 || Tile==45 || Tile==47 || Tile==27 || Tile==28 || Tile==29 || Tile==31 || Tile==34 || Tile==35 || Tile==5 || Tile==6 || Tile==18 || Tile==20 || Tile==11 || Tile==22 || Tile==23 || Tile==2 || Tile==3 || Tile==7 || Tile==17;
     if (Flags & SkaldOrders::Mended) Body+=TEXT("\nMend received this round");
     if (Flags & SkaldOrders::SupportSpent) Body+=TEXT("\nSupport action spent");
     else if (Key.EndsWith(TEXT("-10"))) Body+=TEXT("\nMend    /    1 action, 3 inches");
@@ -1026,7 +1042,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
     else if (Optional && !(Flags & SkaldLion::Used)) Body+=TEXT("\nChoose when eligible.\n\n");
     else if (Flags & SkaldOrders::Pursuit) Body+=TEXT("\nUse when unengaged this activation.\n\n");
     else if (Flags & SkaldLion::Used) Body+=TEXT("\nUsed this round.\n\n");
-    else if (Tile==8 || Tile==9 || Tile==32 || Tile==33) Body+=(Flags & SkaldLion::TravelReady)
+    else if (Tile==8 || Tile==9 || Tile==32 || Tile==33 || Tile==38 || Tile==41 || Tile==44) Body+=(Flags & SkaldLion::TravelReady)
       ? TEXT("\nReady for the next melee attack.\n\n") : TEXT("\nMovement required this activation.\n\n");
     else Body+=TEXT("\nAutomatic when eligible.\n\n");
     Body+=UTF8_TO_TCHAR(Profile->Rules);
@@ -1421,6 +1437,7 @@ void UBattleHUDWidget::RefreshOrders() {
   const bool Special=Any && !bFuryOrder && Enhancement(Unit->LionId(),Unit->Stats.Health)!=0;
   OrderSpecial->SetVisibility(Special ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
   OrderDetail->SetText(FText::FromString(!Special ? TEXT("") :
+      Unit->LionId()==47 ? TEXT("First ally   /   Reroll one miss on next attack") :
       Unit->LionId()==35 ? TEXT("First ally   /   +1 ARM against next enemy attack") :
       Morale ? (Unit->LionId()==11 ? TEXT("Enhance first ally   /   +1 melee POW") :
       TEXT("Enhance first ally   /   +1 damage on two normal melee hits")) :

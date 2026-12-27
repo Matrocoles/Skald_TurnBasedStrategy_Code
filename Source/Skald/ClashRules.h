@@ -2,7 +2,7 @@
 #include "LionIron.h"
 
 namespace SkaldClash {
-enum class Choice { None, Volley, Momentum, Discipline, Flow, Ward, OrderFirst, Trigger, Retry, Protect, Anchor, Reduce, Stone, Hedge };
+enum class Choice { None, Volley, Momentum, Discipline, Flow, Ward, OrderFirst, Trigger, Retry, Protect, Anchor, Reduce, Stone, Hedge, Aim, Song, Roots };
 constexpr int Moved=8, NormalMove=16, DisciplineSpent=32;
 constexpr Choice Declare(int id,int flags,bool melee) {
     if (flags & SkaldLion::Used) return Choice::None;
@@ -12,12 +12,13 @@ constexpr Choice Declare(int id,int flags,bool melee) {
 }
 struct Pool {
     int Added=0, Examined=0, Rerolled=-1;
+    int SecondReroll=-1;
     int FailureCursor=0, OfferedFailure=-1;
     template<class Dice>
     int Failure(const Dice& dice) const {
         int index=0;
         for (const auto& die:dice) {
-            if (index>=FailureCursor && !die.bHit && index!=Rerolled) return index;
+            if (index>=FailureCursor && !die.bHit && index!=Rerolled && index!=SecondReroll) return index;
             ++index;
         }
         return -1;

@@ -36,6 +36,69 @@ struct FSkaldReactionProbe {
         Test.TestFalse(TEXT("Fortitude releases the attack continuation"),Mover->IsResolvingQueuedAttack());
     }
 
+    static void CheckWood(FAutomationTestBase& Test,AFighterPawn* Source,AFighterPawn* Enemy,
+                          AFighterPawn* Ally,AFighterPawn* Other) {
+        auto& Game=*Source->GetGameInstance<USkaldGameInstance>();
+        Game.PendingBattle.bAttackerIsAI=true;
+        Game.PendingBattle.bDefenderIsAI=true;
+        Source->ChampionAwards=SkaldChampions::FirstBlood;
+        const int32 Id=Source->LionId();
+        const auto Here=Source->GetCurrentCell();
+        if (Id==37 || Id==38 || Id==41 || Id==44) {
+            FSkaldMovePreview Route;
+            Route.Path={Here,Here+FIntPoint(0,-1)};
+            Source->RecordLionPath(Route,true);
+            if (Id==37) Test.TestTrue(TEXT("Flowing Guard from normal movement"),bool(Source->LionFlags&SkaldWood::Guard));
+            if (Id==44) {
+                Route.Path={Here,Here+FIntPoint(-1,0),Here+FIntPoint(-2,0),Here+FIntPoint(-3,0),Here+FIntPoint(-4,0),Here+FIntPoint(-5,0)};
+                Source->RecordLionPath(Route,true);
+            }
+            if (Id==38 || Id==44)
+                Test.TestEqual(TEXT("Dancing Blades or Dance and Momentum"),SkaldWar::Modifiers(Source,Enemy,true,Here).Dice,Id==44 ? 2 : 1);
+            if (Id==41) {
+                Source->PerformAttack(Enemy);
+                Test.TestTrue(TEXT("Swift Cut committed on melee declaration"),bool(Source->LionFlags&SkaldLion::Used));
+                Source->CancelQueuedAttack();
+            }
+            return;
+        }
+        if (Id==39) {
+            Source->Stats.AttackRange=15;
+            Source->SetAttackType(EFighterAttackType::Ranged);
+            Source->PerformAttack(Enemy);
+            Test.TestTrue(TEXT("Patient Aim declared"),bool(Source->LionFlags&SkaldLion::Used));
+            Source->CancelQueuedAttack();
+            return;
+        }
+        if (Id==40) {
+            // Let the defender hold the spear and give the active fighter a missed attack.
+            Enemy->FighterId=TEXT("OME-04");
+            Enemy->ChampionAwards=SkaldChampions::FirstBlood;
+        }
+        Source->PendingAttackTarget=Enemy;
+        Source->bHasPendingDiceResult=true;
+        Source->bKitFullAttack=true;
+        Source->bDeclaredMelee=Id!=43;
+        Source->bChampionSpell=Id==43;
+        auto& Result=Source->PendingAttackDiceResult;
+        Result.StartingHealth=Enemy->Stats.Health;
+        Result.DiceOutcomes.AddDefaulted();
+        auto& Die=Result.DiceOutcomes[0];
+        Die.RollValue=Id==40 ? 1 : 5;
+        Die.bHit=Id!=40;
+        Die.Damage=0;
+        SeedSix(Game);
+        Source->FinalizeQueuedAttack();
+        if (Id==40) {
+            Test.TestEqual(TEXT("Counterthrust damages attacker once"),Source->Stats.Health,6);
+            Test.TestTrue(TEXT("Spear spends reaction"),bool(Enemy->LionFlags&SkaldLion::Used));
+        }
+        if (Id==42 && Other) Test.TestEqual(TEXT("Reaping Arc hits the other enemy"),Other->Stats.Health,5);
+        if (Id==43) Test.TestTrue(TEXT("Veil on allied recipient"),bool(Ally->LionFlags&SkaldWood::Veil));
+        if (Id==45) Test.TestTrue(TEXT("Roots after zero damage hit"),bool(Enemy->LionFlags&SkaldWood::Roots));
+        Test.TestFalse(TEXT("Wood follow-up releases attack"),Source->IsResolvingQueuedAttack());
+    }
+
     static void CheckRuneAttack(FAutomationTestBase& Test, AFighterPawn* Source,
                                 AFighterPawn* Primary, AFighterPawn* Ally, AFighterPawn* Secondary) {
         auto& Game=*Source->GetGameInstance<USkaldGameInstance>();
@@ -200,6 +263,8 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
     bool bPassHedge=true;
     for (const auto* Profile : {TEXT("KIN-10"), TEXT("IRN-10"), TEXT("RUN-10"), TEXT("OME-10"),
                                TEXT("KIN-11"), TEXT("IRN-11"), TEXT("RUN-11"), TEXT("OME-11"),
+                               TEXT("OME-01"), TEXT("OME-02"), TEXT("OME-03"), TEXT("OME-04"), TEXT("OME-05"),
+                               TEXT("OME-06"), TEXT("OME-07"), TEXT("OME-08"), TEXT("OME-09"),
                                TEXT("RUN-01"), TEXT("RUN-02"), TEXT("RUN-03"), TEXT("RUN-04"), TEXT("RUN-04"), TEXT("RUN-05"),
                                TEXT("RUN-06"), TEXT("RUN-07"), TEXT("RUN-08"), TEXT("RUN-09"),
                                TEXT("IRN-08"), TEXT("KIN-07"), TEXT("KIN-01"), TEXT("IRN-01"), TEXT("KIN-05"), TEXT("IRN-07")})
@@ -243,15 +308,22 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         auto* Second=Add(TEXT("KIN-01"),{0,2},true);
         const FName TestId(Profile);
         const int32 RuneId=SkaldRune::Id(TCHAR_TO_UTF8(Profile));
-        auto* Enemy=Add(TEXT("IRN-01"),RuneId==29 ? FIntPoint(-2,-2) :
+        const int32 WoodId=SkaldWood::Id(TCHAR_TO_UTF8(Profile));
+        auto* Enemy=Add(TEXT("IRN-01"),WoodId==42 ? FIntPoint(-2,-2) :
+            WoodId==40 || WoodId==41 || WoodId==45 ? FIntPoint(-2,0) : RuneId==29 ? FIntPoint(-2,-2) :
             RuneId==33 ? FIntPoint(-2,0) : FIntPoint(-5,0),false);
-        auto* CleaveTarget=RuneId==29 ? Add(TEXT("IRN-02"),{-2,0},false) : nullptr;
+        auto* CleaveTarget=(RuneId==29 || WoodId==42) ? Add(TEXT("IRN-02"),{-2,0},false) : nullptr;
         const bool Follow=TestId==TEXT("KIN-05") || TestId==TEXT("IRN-07");
         auto* SecondaryEnemy=Follow ? Add(TEXT("IRN-02"),TestId==TEXT("KIN-05") ? FIntPoint(-1,0) : FIntPoint(-4,0),false) : nullptr;
         Manager->StartRound();
         Manager->ConfirmInitiativeRoll(6,1);
         Skald::Tests::TickAutomationTimers(*World,12,.25f);
         if (!Test.TestTrue(TEXT("Activate support fighter"),Manager->ActivateFighter(Source))) return false;
+        if (WoodId>=37 && WoodId<=45) {
+            FSkaldReactionProbe::CheckWood(Test,Source,Enemy,First,CleaveTarget);
+            Game->GridBattleManager=nullptr;
+            continue;
+        }
         if (TestId==TEXT("RUN-04")) {
             Enemy->FighterId=FName(TEXT("RUN-04"));
             Enemy->ChampionAwards=SkaldChampions::FirstBlood;
@@ -350,6 +422,11 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         Test.TestTrue(TEXT("First recipient records support"),(First->LionFlags & (Healing ? Mended : Inspired))!=0);
         Test.TestTrue(TEXT("Only Inspire grants the second recipient a die"),
                       bool(Second->LionFlags & ExtraDie)==!Healing);
+        if (WoodId==46) Test.TestTrue(TEXT("Mend grants Lifewind"),bool(First->LionFlags&SkaldWood::Wind));
+        if (WoodId==47) {
+            Test.TestTrue(TEXT("First recipient gets Song"),bool(First->LionFlags&SkaldWood::Song));
+            Test.TestFalse(TEXT("Second recipient gets ordinary Inspire"),bool(Second->LionFlags&SkaldWood::Song));
+        }
         if (TestId==TEXT("RUN-11")) {
             Test.TestTrue(TEXT("First ally gains Ancestors"),bool(First->LionFlags&SkaldRune::Call));
             Test.TestFalse(TEXT("Second ally only gains Inspire"),bool(Second->LionFlags&SkaldRune::Call));

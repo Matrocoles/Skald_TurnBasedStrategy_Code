@@ -383,9 +383,15 @@ public:
   void RefreshRuneRound(bool Fresh);
   void GrantRune(AFighterPawn* Source,int32 Bit);
   void ExpireRunes();
-  TWeakObjectPtr<AFighterPawn> RuneSources[2];
-  bool RuneOrphan[2]={false,false};
+  TWeakObjectPtr<AFighterPawn> RuneSources[3];
+  bool RuneOrphan[3]={};
   int32 RuneDamage=0;
+  bool bSongAttack=false;
+  SkaldClash::Pool SongPool;
+  bool bHedgeNormal=false;
+  int32 NormalAllowance() const;
+  int32 WoodProfile() const;
+  bool TryCounter(AFighterPawn* Defender);
   TArray<FIntPoint> HedgeRoute;
   TSet<AFighterPawn*> HedgePassed;
   int32 HedgeIndex=0;
@@ -393,7 +399,7 @@ public:
   bool TryHedge(const FSkaldMovePreview& Route,bool FreeMove);
   bool OfferHedge();
   void ResumeHedge(bool Accept,AFighterPawn* Spear);
-  void RecordLionPath(const FSkaldMovePreview& Route);
+  void RecordLionPath(const FSkaldMovePreview& Route,bool Normal=false);
   UFUNCTION()
   void OnRep_ChampionAwards(int32 Previous);
   SkaldChampions::Fighter ChampionState;

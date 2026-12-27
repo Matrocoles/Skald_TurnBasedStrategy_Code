@@ -2309,7 +2309,7 @@ float ASkaldAIController::ComputeAbilityActivationBonus(
   case EAIFactionAbilityCategory::AoEAttack:
     return 55.f + Fighter->Stats.AttackDamage * 1.5f;
   case EAIFactionAbilityCategory::MovementBuff:
-    return 35.f + Fighter->FateMovement() * 3.f;
+    return 35.f + Fighter->NormalAllowance() * 3.f;
   default:
     break;
   }
@@ -2354,7 +2354,7 @@ float ASkaldAIController::ComputeAbilityAttackScoreBonus(
   case EAIFactionAbilityCategory::AttackDebuffEnemy: {
     const float ThreatScore = static_cast<float>(Target->Stats.AttackDamage) *
                                   4.f +
-                              Target->FateMovement() * 3.f +
+                              Target->NormalAllowance() * 3.f +
                               Target->Stats.Strength * 2.f;
     Bonus = 20.f + ThreatScore;
 
@@ -2558,11 +2558,11 @@ bool ASkaldAIController::TryUseMovementAbility(AFighterPawn *Fighter,
     return false;
   }
 
-  if (Distance <= Fighter->FateMovement()) {
+  if (Distance <= Fighter->NormalAllowance()) {
     return false;
   }
 
-  if (Distance <= Fighter->FateMovement() + AttackRange) {
+  if (Distance <= Fighter->NormalAllowance() + AttackRange) {
     return false;
   }
 
@@ -2572,7 +2572,7 @@ bool ASkaldAIController::TryUseMovementAbility(AFighterPawn *Fighter,
     ExpectedBonus = 2;
   }
 
-  if (Distance > Fighter->FateMovement() + ExpectedBonus + AttackRange) {
+  if (Distance > Fighter->NormalAllowance() + ExpectedBonus + AttackRange) {
     return false;
   }
 
@@ -2777,7 +2777,7 @@ float ASkaldAIController::EvaluateFighterActivationPriority(
   }
 
   Score += Fighter->Stats.AttackDamage * 2.f;
-  Score += Fighter->FateMovement() * 5.f;
+  Score += Fighter->NormalAllowance() * 5.f;
   Score += Fighter->Stats.Health;
 
   if (USkaldAbilityComponent *AbilityComponent =
@@ -2860,7 +2860,7 @@ bool ASkaldAIController::TryAttackNearestEnemy(AFighterPawn *Fighter) {
 }
 
 bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
-  if (!Fighter || Fighter->ActionsRemaining <= 0 || Fighter->FateMovement() <= 0) {
+  if (!Fighter || Fighter->ActionsRemaining <= 0 || Fighter->NormalAllowance() <= 0) {
     return false;
   }
 
@@ -2927,7 +2927,7 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
 
   const int32 CurrentDistance = ComputeDistanceFromAnchor(StartCell);
   const SkaldWar::FPlacement Field(Grid,Fighter->GetFighterId(),Fighter);
-  const int32 MaxSteps = SkaldWar::Budget(Fighter->FateMovement());
+  const int32 MaxSteps = SkaldWar::Budget(Fighter->NormalAllowance());
 
   TSet<FIntPoint> IgnoredCells;
   const TArray<FIntPoint> CurrentFootprint = Fighter->GetOccupiedCells();
@@ -3191,7 +3191,7 @@ AFighterPawn *ASkaldAIController::FindAllyToSupport(
 }
 
 bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
-  if (!Fighter || Fighter->ActionsRemaining <= 0 || Fighter->FateMovement() <= 0) {
+  if (!Fighter || Fighter->ActionsRemaining <= 0 || Fighter->NormalAllowance() <= 0) {
     return false;
   }
 
@@ -3237,7 +3237,7 @@ bool ASkaldAIController::TryMoveTowardsSupportAlly(AFighterPawn *Fighter) {
 
   const int32 CurrentDistance = ComputeDistanceFromAnchor(StartCell);
   const SkaldWar::FPlacement Field(Grid,Fighter->GetFighterId(),Fighter);
-  const int32 MaxSteps = SkaldWar::Budget(Fighter->FateMovement());
+  const int32 MaxSteps = SkaldWar::Budget(Fighter->NormalAllowance());
 
   TSet<FIntPoint> IgnoredCells;
   const TArray<FIntPoint> CurrentFootprint = Fighter->GetOccupiedCells();
@@ -3518,16 +3518,20 @@ void ASkaldAIController::ProcessQueuedActivationIntent() {
   const auto OrderKind=Fighter->SupportOrder();
   if (CachedBattleManager.IsValid() && OrderKind!=SkaldOrders::Kind::None) {
     const bool Healing=OrderKind==SkaldOrders::Kind::Mend;
+    const bool CanWind=Fighter->LionId()==46 && !(Fighter->LionFlags&SkaldLion::Used);
     const bool CanWard=Fighter->LionId()==34 && !(Fighter->LionFlags&SkaldLion::Used);
     TArray<AFighterPawn*> Options;
     for (auto* Other:CachedBattleManager->GetInitiativeOrderSnapshot()) {
       if (!Fighter->CanOrder(Other,false)) continue;
       if (Healing ? (Other->Stats.Health<Other->GetMaxHealth() ||
+          (CanWind && !Other->HasActivatedThisRound() && !Other->IsEngaged() && !(Other->LionFlags&SkaldWood::Wind)) ||
           (CanWard && Other->IsEngaged() && !(Other->LionFlags&SkaldRune::Stone))) : !Other->HasActivatedThisRound())
         Options.Add(Other);
     }
     const bool Ancestors=Fighter->LionId()==35;
-    Options.Sort([Healing,Ancestors](const AFighterPawn& A,const AFighterPawn& B) {
+    const bool Hunt=Fighter->LionId()==47;
+    Options.Sort([Healing,Ancestors,Hunt](const AFighterPawn& A,const AFighterPawn& B) {
+      if (Hunt && A.Stats.AttackDice!=B.Stats.AttackDice) return A.Stats.AttackDice>B.Stats.AttackDice;
       if (Ancestors && A.IsEngaged()!=B.IsEngaged()) return A.IsEngaged();
       if (Healing) return A.GetMaxHealth()-A.Stats.Health>B.GetMaxHealth()-B.Stats.Health;
       return A.Stats.AttackDamage>B.Stats.AttackDamage;

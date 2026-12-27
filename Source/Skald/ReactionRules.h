@@ -2,7 +2,7 @@
 #include "LionIron.h"
 
 namespace SkaldReact {
-enum class Kind { Idle, Entry, Sweep, Splash, Aegis };
+enum class Kind { Idle, Entry, Sweep, Splash, Aegis, Counter };
 constexpr bool Entry(int id,int flags,bool standing,bool freeBefore,bool oldContact,bool newContact) {
     return (id==6 || id==18) && !(flags&SkaldLion::Used) && standing && freeBefore && !oldContact && newContact;
 }
@@ -22,7 +22,7 @@ struct Strike {
     }
 };
 constexpr Strike Weapon(int id,int power) {
-    return id==29 ? Strike{power,2,5} : id==18 ? Strike{power,3,5} : (id==5 || id==6) ? Strike{power,2,4} : Strike{};
+    return id==40 ? Strike{power,2,4} : id==42 ? Strike{power,2,5} : id==29 ? Strike{power,2,5} : id==18 ? Strike{power,3,5} : (id==5 || id==6) ? Strike{power,2,4} : Strike{};
 }
 constexpr int Mitigate(int damage,bool ward) {
     return damage>0 ? damage-int(ward) : 0;

@@ -7551,7 +7551,7 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     AFighterPawn* Candidate=nullptr;
     if (!Grid || !IsValid(Source) || !PickBattleCell(Grid,Hit,Cell,Candidate)) return {};
     if (PursuitStamp.IsValid()) return Source->TryPursuit(Cell,false) ?
-        TEXT("Savage Pursuit   /   Free move here") : TEXT("Savage Pursuit   /   Choose a legal cell within 3 inches");
+        TEXT("Savage Pursuit   /   Free move here") : FString::Printf(TEXT("Savage Pursuit   /   Move up to %d in"),SkaldWood::Allowance(3,Source->LionFlags,false));
     if (Cell==Source->GetCurrentCell()) return TEXT("Choose a destination");
     const double Now=FPlatformTime::Seconds();
     if (MeasuredHoverPawn.Get()==Source && MeasuredHoverCell==Cell && Now-MeasuredHoverTime<.15)
@@ -7572,7 +7572,7 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
       Spent+=SkaldWar::Step(Source,Grid,A,B,UsedPendant);
     }
     MeasuredHoverText=FString::Printf(TEXT("Move %.2f in    Cost %.2f / %d%s"),Travel/SkaldWar::Precision,
-        Spent/SkaldWar::Precision,Source->FateMovement(),Source->StopsAtContact(Cell) ? TEXT("    Engage") : TEXT(""));
+        Spent/SkaldWar::Precision,Source->NormalAllowance(),Source->StopsAtContact(Cell) ? TEXT("    Engage") : TEXT(""));
     if (UsedPendant) MeasuredHoverText+=TEXT("    Pendant");
     return MeasuredHoverText;
   }
@@ -7709,7 +7709,7 @@ void ASkaldPlayerController::HandleGridClick() {
     if (Grid) {
       const int32 FootprintSize = LockedActiveFighter->GetFootprintSideLength();
       const FIntPoint StartCell = LockedActiveFighter->GetCurrentCell();
-      const int32 MovementRange = LockedActiveFighter->FateMovement();
+      const int32 MovementRange = LockedActiveFighter->NormalAllowance();
       const TArray<FIntPoint> PreviousCells = LockedActiveFighter->GetOccupiedCells();
 
       int32 BestDistanceToStart = MAX_int32;
