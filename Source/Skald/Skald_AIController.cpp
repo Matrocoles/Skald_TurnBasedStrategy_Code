@@ -2882,6 +2882,14 @@ bool ASkaldAIController::TryMoveTowardsNearestEnemy(AFighterPawn *Fighter) {
     return false;
   }
 
+  if (SkaldWar::Enabled() && SkaldChampions::Enabled()) {
+    const FIntPoint TrialCell = SkaldWar::Approach(*Fighter, nullptr);
+    if (TrialCell == StartCell) return false;
+    const int32 PreviousActions = Fighter->GetActionsRemaining();
+    Fighter->MoveToCell(TrialCell);
+    return Fighter->GetActionsRemaining() < PreviousActions || Fighter->IsMoving();
+  }
+
   const int32 AttackRange = FMath::Max(1, Fighter->FateRange());
   const TArray<FIntPoint> EnemyFootprint = Enemy->GetOccupiedCells();
 

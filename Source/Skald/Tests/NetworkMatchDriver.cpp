@@ -84,12 +84,24 @@ struct FNetworkMatchDriver
 
     ESkaldFaction ExpectedFaction() const
     {
+        int32 Seat = 0;
+        if (SkaldChampions::Enabled() && FParse::Value(FCommandLine::Get(),
+            bHost ? TEXT("SkaldTrialHost=") : TEXT("SkaldTrialGuest="), Seat)
+            && Seat>=1 && Seat<=4) return static_cast<ESkaldFaction>(Seat);
         if (SkaldArmies::Enabled() && FParse::Param(FCommandLine::Get(), TEXT("SkaldRuneboundOmenwood")))
             return bHost ? ESkaldFaction::Dwarf : ESkaldFaction::Elf;
         if (SkaldChampions::Enabled() && FParse::Param(FCommandLine::Get(), TEXT("SkaldClashGuest")))
             return bHost ? ESkaldFaction::Orc : ESkaldFaction::Human;
         return bHost ? ESkaldFaction::Human : ESkaldFaction::Orc;
     }
+    FString TrialProfile(bool HostSeat) const
+    {
+        FString Profile;
+        if (bCameraCheck && SkaldChampions::Enabled())
+            FParse::Value(FCommandLine::Get(),HostSeat ? TEXT("SkaldTrialA=") : TEXT("SkaldTrialB="),Profile);
+        return Profile;
+    }
+
     bool bComplete = false;
     bool bRetreatOnly = false;
     bool bObserveSync = false;
@@ -768,6 +780,10 @@ struct FNetworkMatchDriver
             if (Seen < 2 || Sides.Num() != 2 || !Sides.Contains(ExpectedFaction())) return;
             if (FParse::Param(FCommandLine::Get(), TEXT("SkaldRuneboundOmenwood")) &&
                 (!Sides.Contains(ESkaldFaction::Dwarf) || !Sides.Contains(ESkaldFaction::Elf))) return;
+            int32 OtherSeat=0;
+            if (SkaldChampions::Enabled() && FParse::Value(FCommandLine::Get(),
+                bHost ? TEXT("SkaldTrialGuest=") : TEXT("SkaldTrialHost="), OtherSeat) &&
+                !Sides.Contains(static_cast<ESkaldFaction>(OtherSeat))) return;
             bMiniaturePreviewReady = true;
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] Verified %d native tabletop bindings"), Seen);
             if (SkaldWar::Enabled())
@@ -877,6 +893,11 @@ struct FNetworkMatchDriver
                     for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
                     {
                         if (!It->IsAlive() || PC.IsFriendlyFighter(*It) != bFriendlySheet) continue;
+                        const FString Expected=TrialProfile(bFriendlySheet ? bHost : !bHost);
+                        if (!Expected.IsEmpty()) {
+                            if (It->GetFighterId().ToString()!=Expected) continue;
+                            UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] TrialPawn Friendly=%d Profile=%s"),int32(bFriendlySheet),*Expected);
+                        }
                         if (bFriendlySheet) PC.RequestLockedInEntrySelection(*It);
                         else PC.RequestEnemyLockedInEntrySelection(*It);
                         const FName Toggle(bFriendlySheet ? TEXT("ToggleFriendlySheet") : TEXT("ToggleEnemySheet"));
@@ -1226,6 +1247,9 @@ struct FNetworkMatchDriver
         }
         const int32 Round = State.GetReplicatedBattleRound();
         if (Round != LastObservedTacticalRound) {
+            // A refusal only describes the last board state.
+            RejectedMoveTargets.Reset();
+            LastMoveTarget.Reset();
             LastObservedTacticalRound = Round;
             LastTacticalProgress = Now;
         }
@@ -1363,7 +1387,7 @@ struct FNetworkMatchDriver
         };
         FIntPoint Best=Here;
         int32 BestScore=Score(Here);
-        const int32 Move=Fighter.Stats.Movement;
+        const int32 Move=SkaldWar::Enabled() ? Fighter.NormalAllowance() : Fighter.Stats.Movement;
         for (int Y=-Move; Y<=Move; ++Y) for (int X=-Move; X<=Move; ++X) {
             const FIntPoint Candidate=Here+FIntPoint(X,Y);
             if (!RejectedMoveTargets.Contains(Candidate) && Score(Candidate)<BestScore && Fighter.CanPreviewAutomationMove(Candidate)) {
@@ -1464,7 +1488,11 @@ struct FNetworkMatchDriver
         }
 
         FIntPoint Best = Here;
-        if (UGridOverlayComponent* Grid = Fighter.GetGrid(); Grid && !Enemies.IsEmpty())
+        if (SkaldWar::Enabled() && SkaldChampions::Enabled())
+        {
+            Best = SkaldWar::Approach(Fighter, &RejectedMoveTargets);
+        }
+        else if (UGridOverlayComponent* Grid = Fighter.GetGrid(); Grid && !Enemies.IsEmpty())
         {
             int32 BestScore = MAX_int32;
             const int32 Range = Fighter.Stats.AttackRange;
@@ -1572,7 +1600,7 @@ struct FNetworkMatchDriver
             PC.ServerExecuteTacticalCommand(&Fighter, EBattleCommandMode::Move, Best, nullptr);
             return;
         }
-        TacticalDecision = Fighter.GetGrid() ? TEXT("no legal approach or attack; finish activation")
+        TacticalDecision = Fighter.GetGrid() ? TEXT("no verified approach or attack; finish activation")
                                              : TEXT("no visible tactical grid; finish activation");
         PC.ServerSetTacticalActivation(&Fighter, false);
     }
@@ -3870,6 +3898,17 @@ struct FNetworkMatchDriver
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] FighterSelectionSubmitted NeutralCommand"));
                 return;
             }
+            const FString Requested=TrialProfile(bHost);
+            if (!Requested.IsEmpty()) {
+                const auto* Selected=Available.FindByPredicate([&](const FFighterDefinition& C) {
+                    return C.Id.ToString()==Requested;
+                });
+                if (!Selected) return;
+                bLockedFighters=true;
+                PC.Server_LockInSelection({*Selected});
+                UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] FighterSelectionSubmitted Trial=%s"),*Requested);
+                return;
+            }
             const FFighterDefinition* Choice = Available.FindByPredicate(
                 [](const FFighterDefinition& Candidate) { return Candidate.Stats.ArmyCost == 1; });
             FString SupportMode;
@@ -3953,6 +3992,14 @@ struct FNetworkMatchDriver
                     if (Site && Site->TerritoryID == 7) Target = Site;
                 }
                 if (!Origin || !Target || !Active || Origin->bIsCapital || Target->bIsCapital) return;
+                auto CostFor=[&](ATerritory* Site) -> int32 {
+                    if (!Site->OwningPlayer) return 0;
+                    const FString Id=TrialProfile(Site->OwningPlayer==Player);
+                    const auto Profiles=UFighterDataLibrary::GetFightersForFaction(&PC, Site->OwningPlayer->Faction);
+                    for (const auto& C:Profiles)
+                        if (C.Id.ToString()==Id) return C.Stats.ArmyCost;
+                    return 0;
+                };
                 if (bHost)
                 {
                     // Reproduce the exact streamed forest level from the original
@@ -4003,6 +4050,16 @@ struct FNetworkMatchDriver
                     };
                     Exchange(Origin, true);
                     Exchange(Target, false);
+                    // Disposable Argoth fixture only. Match each army budget to
+                    // the selected profile after exchanging territory ownership.
+                    if (!TrialProfile(true).IsEmpty()) {
+                        const int32 OriginCost=CostFor(Origin), TargetCost=CostFor(Target);
+                        if (OriginCost<=0 || TargetCost<=0) return;
+                        Origin->ArmyUnits=OriginCost;
+                        Target->ArmyUnits=TargetCost;
+                        Origin->RefreshAppearance(); Target->RefreshAppearance();
+                        Origin->ForceNetUpdate(); Target->ForceNetUpdate();
+                    }
                     if (Origin->MobilePoints() <= 0)
                         for (ATerritory* Other : Map->Territories)
                             if (Other && Other != Origin && !Other->bIsCapital && Other->OwningPlayer == Active && Other->MobilePoints() > 0)
@@ -4014,6 +4071,8 @@ struct FNetworkMatchDriver
                             }
                 }
                 bCameraFixtureReady = Origin->OwningPlayer == Active && Target->OwningPlayer && Target->OwningPlayer != Active && Origin->MobilePoints() > 0;
+                if (bCameraFixtureReady && !TrialProfile(true).IsEmpty())
+                    bCameraFixtureReady=Origin->MobilePoints()==CostFor(Origin) && Target->ArmyUnits==CostFor(Target);
                 if (bCameraFixtureReady) UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] CameraArgothFixture From=6 To=7 Active=%d"), State->ActivePlayerId);
                 break;
             }

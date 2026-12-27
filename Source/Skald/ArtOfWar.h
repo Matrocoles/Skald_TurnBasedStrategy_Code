@@ -9,6 +9,7 @@ class UGridOverlayComponent;
 namespace SkaldWar
 {
     bool Enabled();
+    FIntPoint Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected);
     double RuneGap(const AFighterPawn* Source,const AFighterPawn* Target,FIntPoint Anchor);
     bool SupportReach(const AFighterPawn* Source,const AFighterPawn* Target,SkaldOrders::Kind OrderKind);
     FVector CenterOf(const UGridOverlayComponent* Grid,FIntPoint Cell,FName Id);

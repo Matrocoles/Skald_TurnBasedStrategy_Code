@@ -474,6 +474,60 @@ def compare_champion_awards(host, guest):
     ]
 
 
+TRIAL_SEATS = {"kingsworn": 1, "ironfist": 2, "runebound": 3, "omenwood": 4}
+TRIAL_PAIRS = {a + "-" + b: (x, y) for a, x in TRIAL_SEATS.items()
+               for b, y in TRIAL_SEATS.items() if x != y}
+
+
+def trial_switches(pair):
+    host, guest = TRIAL_PAIRS[pair]
+    return [f"-SkaldTrialHost={host}", f"-SkaldTrialGuest={guest}"]
+
+
+def trial_profiles(pair, profiles):
+    prefixes = {1: "KIN", 2: "IRN", 3: "RUN", 4: "OME"}
+    if pair not in TRIAL_PAIRS or len(profiles) != 2:
+        raise ValueError("Specify a trial pair and two fighter IDs")
+    for profile, seat in zip(profiles, TRIAL_PAIRS[pair]):
+        if not re.fullmatch(prefixes[seat] + r"-(0[1-9]|1[01])", profile):
+            raise ValueError(f"Invalid fighter {profile} for seat {seat}")
+    return [f"-SkaldTrialA={profiles[0]}", f"-SkaldTrialB={profiles[1]}"]
+
+
+def verify_trial_pawns(log, friendly, enemy):
+    seen = set(re.findall(r"\[NetworkMatch\] TrialPawn Friendly=([01]) Profile=(\S+)", log))
+    if seen != {("1", friendly), ("0", enemy)}:
+        raise RuntimeError(f"Trial fighter mismatch for {friendly} vs {enemy}, observed {sorted(seen)}")
+
+
+def route_evidence(log):
+    """Retain the last decisions even when a watchdog stops the battle."""
+    decisions = []
+    for row in log.splitlines():
+        if "[TrialRoute] " not in row:
+            continue
+        raw = row.split("[TrialRoute] ", 1)[1]
+        values = {k: int(v) for k, v in re.findall(r"\b(\w+)=(-?\d+)(?=\s|$)", raw)}
+        if not {"Driver", "Goals", "Before", "After", "Accessible", "Checked"} <= values.keys():
+            continue
+        if values["After"] >= 0:
+            reason = "destination selected"
+        elif not values["Goals"]:
+            reason = "no attack anchor"
+        elif values["Before"] < 0:
+            reason = "no connected route within step limit"
+        elif not values["Before"]:
+            reason = "attack anchor here"
+        elif not values["Accessible"]:
+            reason = "no stopping point in budget"
+        elif not values["Checked"]:
+            reason = "no improving destination"
+        else:
+            reason = "all improving destinations rejected"
+        decisions.append(dict(actor="driver" if values["Driver"] else "AI", reason=reason, raw=raw))
+    return dict(count=len(decisions), recent=decisions[-32:])
+
+
 def validate_army_identity(log, expected):
     found = re.findall(r"\[NetworkMatch\] MatchIdentity PlayerId=\d+ Faction=(\d+)\b", log)
     if not found or any(int(value) != expected for value in found):
@@ -518,6 +572,10 @@ def main():
                         help="Open and capture the campaign Hall of Legends on both peers after camera restoration.")
     parser.add_argument("--require-optimized", action="store_true",
                         help="Reject original meshes, missing portraits and invalid LOD budgets in flagged fixtures")
+    parser.add_argument("--trial-fighters", nargs=2, metavar=("HOST", "GUEST"),
+                        help="Argoth only. Choose profiles in seat order, e.g. RUN-01 OME-04.")
+    parser.add_argument("--trial-pair", choices=sorted(TRIAL_PAIRS),
+                        help="Select distinct Champions factions in host-guest order.")
     parser.add_argument("--runebound-omenwood", action="store_true",
                         help="Use Runebound host and Omenwood guest with --four-armies")
     parser.add_argument("--champions", action="store_true", help="Enable the battle feat pilot on both peers")
@@ -569,6 +627,17 @@ def main():
     parser.add_argument("--omenwood-support", action="store_true",
                         help="Seed an editor-only support unlock and require Lifewind or Song on one recipient per peer.")
     args = parser.parse_args()
+    if args.trial_fighters:
+        if not args.camera_check or args.legend_hall_check:
+            parser.error("--trial-fighters needs the isolated Argoth camera scenario")
+        try:
+            trial_profiles(args.trial_pair, args.trial_fighters)
+        except ValueError as err:
+            parser.error(str(err))
+    if args.trial_pair and (not args.champions or args.runebound_omenwood or args.clash_guest
+                            or args.clash_response or args.rules_only or args.support_hud
+                            or args.placement_only or args.retreat_only or args.disconnect):
+        parser.error("--trial-pair needs Champions combat without preset factions or reaction fixtures")
     if args.omenwood_support and not args.support_hud:
         parser.error("--omenwood-support requires --support-hud mend or inspire")
     if args.support_hud and not (args.tabletop and args.champions and args.capture_dice
@@ -773,6 +842,10 @@ def main():
                                           "capture": "-SkaldCaptureClash"}[args.clash_response])
                     if args.clash_guest:
                         rendering.append("-SkaldClashGuest")
+                if args.trial_pair:
+                    rendering.extend(trial_switches(args.trial_pair))
+                    if args.trial_fighters:
+                        rendering.extend(trial_profiles(args.trial_pair, args.trial_fighters))
                 if args.runebound_omenwood:
                     rendering.append("-SkaldRuneboundOmenwood")
             if args.capture_council:
@@ -1027,6 +1100,14 @@ def main():
                 if args.clash_guest and args.clash_response == "capture" and "Client-Dice-Clash.png" not in shots:
                     raise RuntimeError("No visible guest Clash prompt was captured")
                 observation["clash"] = dict(answers=answers, screenshots=shots)
+        if args.trial_pair:
+            for peer, expected in zip((host_log, client_log), TRIAL_PAIRS[args.trial_pair]):
+                validate_army_identity(peer.read_text(encoding="utf-8", errors="replace"), expected)
+            observation["trial_pair"] = args.trial_pair
+            if args.trial_fighters:
+                for peer, order in ((host_log, args.trial_fighters), (client_log, args.trial_fighters[::-1])):
+                    verify_trial_pawns(peer.read_text(encoding="utf-8", errors="replace"), *order)
+                observation["trial_fighters"] = args.trial_fighters
         if args.runebound_omenwood:
             for peer, expected in ((host_log, 3), (client_log, 4)):
                 validate_army_identity(peer.read_text(encoding="utf-8", errors="replace"), expected)
@@ -1308,6 +1389,11 @@ def main():
                 "records": records, "physical_face_counts": counts,
                 "recovery_rolls": sum(" Mode=Recovery " in record for record in records),
                 "numeric_rolls": sum(" Mode=Numeric " in record for record in records)
+            }
+        if args.champions:
+            observation["routes"] = {
+                role: route_evidence(path.read_text(encoding="utf-8", errors="replace"))
+                for role in ("Host", "Client") if (path := report_dir / (role + ".log")).is_file()
             }
         report = {"passed": failure is None, "execution": ("packaged DirectX 12 offscreen" if args.package_exe
                                                             else "same-machine DirectX 12 offscreen Development Editor" if args.capture_overview or args.capture_dice or args.capture_council or args.capture_tactical

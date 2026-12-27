@@ -1,4 +1,6 @@
 #include "ArtOfWar.h"
+#include "TrialRoute.h"
+#include "TacticalArtifacts.h"
 #include "FighterPawn.h"
 #include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
@@ -450,4 +452,76 @@ int32 Step(const AFighterPawn* Unit, const UGridOverlayComponent* Grid, FIntPoin
         Grid->IsDifficultTerrain(To),Pendant || Legacy<=1);
     return FMath::Max(1,FMath::RoundToInt(Cost*Precision));
 }
+}
+
+FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
+{
+    const FIntPoint Start=Unit.GetCurrentCell();
+    auto* Grid=Unit.GetGrid();
+    if (!Grid || !Grid->IsCellInBounds(Start) || !Enabled()) return Start;
+    const int32 Width=Grid->GetWidth(), Count=Width*Grid->GetLength();
+    const auto At=[Width](int32 I){return FIntPoint(I%Width,I/Width);};
+    const int32 Origin=Start.Y*Width+Start.X;
+    const int32 Limit=Budget(Unit.NormalAllowance());
+    const bool Pendant=!!(Unit.ReadyKit() & SkaldKit::Pendant);
+    TArray<AFighterPawn*> Enemies;
+    for (TActorIterator<AFighterPawn> It(Unit.GetWorld());It;++It)
+        if (It->IsAlive() && !It->IsActorBeingDestroyed() && It->bIsAttacker!=Unit.bIsAttacker &&
+            It->GetGrid()==Grid && Grid->IsCellInBounds(It->GetCurrentCell())) Enemies.Add(*It);
+
+    const auto Own=Unit.GetOccupiedCells();
+    const FPlacement Field(Grid,Unit.GetFighterId(),&Unit);
+    std::vector<SkaldTrial::Node> Nodes(Count);
+    int32 PassOnly=0, Stops=0, Contacts=0, Refused=0, LastBlock=-1;
+    for (int32 I=0;I<Count;++I) {
+        const FIntPoint P=At(I);
+        const auto Cells=Unit.GetOccupiedCells(P);
+        bool Free=true, Pass=!Cells.IsEmpty();
+        for (const auto& C:Cells) {
+            if (!Grid->IsCellInBounds(C) || Grid->IsObscured(C)) { Pass=false; break; }
+            if (Grid->IsOccupied(C) && !Own.Contains(C)) {
+                Free=false;
+                if (!Field.Friendly(C)) { Pass=false; break; }
+            }
+        }
+        if (!Pass && I!=Origin) continue;
+        auto& N=Nodes[I];
+        N.Transit=true;
+        N.Contact=Unit.StopsAtContact(P);
+        if (N.Contact) ++Contacts;
+        N.Stop=I==Origin || (Free && Field.Clear(P,P));
+        if (!N.Stop) { ++PassOnly; continue; }
+        ++Stops;
+        const bool Engaged=Unit.EngagedAt(P);
+        N.Attack=Enemies.ContainsByPredicate([&](const AFighterPawn* Target) {
+            return Resolve(&Unit,Target,P,Engaged).Legal();
+        });
+    }
+    auto Edge=[&](int A,int B) {
+        const auto From=At(A), To=At(B);
+        if (!Grid->CanTraverseVertical(From,To) || !Field.Clear(From,To,true)) return 0;
+        if (From.X!=To.X && From.Y!=To.Y) {
+            const auto Next=Unit.GetOccupiedCells(To);
+            auto Blocked=[&](FIntPoint P) {
+                return !Grid->IsCellInBounds(P) || Grid->IsObscured(P) ||
+                    (Grid->IsOccupied(P) && !Own.Contains(P) && !Next.Contains(P));
+            };
+            for (const auto& C:Unit.GetOccupiedCells(From))
+                if (Blocked(C+FIntPoint(To.X-From.X,0)) || Blocked(C+FIntPoint(0,To.Y-From.Y))) return 0;
+        }
+        return Step(&Unit,Grid,From,To,Pendant);
+    };
+    auto Verify=[&](int I) {
+        if (Rejected && Rejected->Contains(At(I))) { ++Refused; return false; }
+        const auto Block=Unit.MeasureMove(At(I),nullptr).Block;
+        LastBlock=int32(Block);
+        return Block==ESkaldTacticalBlock::None;
+    };
+    const auto Result=SkaldTrial::Choose(Width,Origin,Limit,Nodes,Edge,Verify);
+    const auto To=Result.Destination<0 ? Start : At(Result.Destination);
+    UE_LOG(LogTemp,Display,TEXT("[TrialRoute] Driver=%d Map=%s Unit=%s Profile=%s From=%s To=%s AP=%d Budget=%d Enemies=%d Stops=%d TransitOnly=%d Contacts=%d Goals=%d Before=%lld After=%lld Accessible=%d Checked=%d Rejected=%d Block=%d"),
+        int32(Rejected!=nullptr),*Grid->GetWorld()->GetMapName(),*Unit.GetName(),*Unit.GetFighterId().ToString(),
+        *Start.ToString(),*To.ToString(),Unit.ActionsRemaining,Limit,Enemies.Num(),Stops,PassOnly,Contacts,
+        Result.Goals,Result.Before,Result.After,Result.Accessible,Result.Checked,Refused,LastBlock);
+    return To;
 }
