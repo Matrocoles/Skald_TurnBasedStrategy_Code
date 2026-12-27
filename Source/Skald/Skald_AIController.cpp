@@ -3567,10 +3567,11 @@ void ASkaldAIController::ProcessQueuedActivationIntent() {
     break;
   case EAIBattleActivationIntent::Move:
     bActionTaken = TryMoveTowardsNearestEnemy(Fighter);
-    if (!bActionTaken) {
+    if (!bActionTaken && !Fighter->IsResolvingQueuedAttack()) {
       bActionTaken = TryMoveTowardsSupportAlly(Fighter);
     }
-    if (bActionTaken && Fighter && Fighter->IsMoving()) {
+    // A movement-denial choice suspends the move before spending the action.
+    if (Fighter->IsResolvingQueuedAttack() || (bActionTaken && Fighter->IsMoving())) {
       bAwaitingMovementCompletion = true;
       ScheduleMovementCompletionPoll();
       return;

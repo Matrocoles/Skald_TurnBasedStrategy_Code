@@ -760,7 +760,8 @@ protected:
                             const TArray<FIntPoint> &PreviousCells,
                             const TArray<FIntPoint> &TargetCells,
                             int32 Distance, bool bSpendAction,
-                            bool bNotifyAbilityComponent = true, bool bVoluntaryBonus = false);
+                            bool bNotifyAbilityComponent = true, bool bVoluntaryBonus = false,
+                            bool* bEntryStarted = nullptr);
 
   /** Apply a new engagement flag and notify listeners. */
   void SetEngaged(bool bNewEngaged);

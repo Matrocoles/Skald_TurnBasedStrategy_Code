@@ -222,6 +222,10 @@ struct FNetworkMatchDriver
     double NextGrantAttempt = 0;
     FString OverviewCapturePath;
     FString DiceCapturePrefix;
+    bool bSupportOpened = false;
+    bool bSupportSubmitted = false;
+    bool bSupportConfirmed = false;
+    bool bSupportAgreement = false;
     bool bCameraCheck = false;
     bool bMiniaturePreview = false;
     bool bMiniaturePreviewReady = false;
@@ -913,6 +917,70 @@ struct FNetworkMatchDriver
         }
         const bool bAttacks = Payload.AttackerPlayerID ==
             PC.GetPlayerState<ASkaldPlayerState>()->GetStablePlayerId();
+        FString SupportMode;
+        if (FParse::Value(FCommandLine::Get(),TEXT("SkaldSupportHUD="),SupportMode))
+        {
+            const bool bInspire=SupportMode==TEXT("inspire");
+            AFighterPawn* Source=nullptr;
+            int32 UsedSupport=0;
+            int32 Recipients[2]={};
+            for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
+            {
+                if (It->LionFlags & (bInspire ? SkaldOrders::Inspired : SkaldOrders::Mended))
+                    ++Recipients[It->bIsAttacker ? 1 : 0];
+                if (SkaldOrders::Role(TCHAR_TO_UTF8(*It->GetFighterId().ToString()))!=
+                    (bInspire ? SkaldOrders::Kind::Inspire : SkaldOrders::Kind::Mend)) continue;
+                if (It->bIsAttacker==bAttacks) Source=*It;
+                UsedSupport+=int32(bool(It->LionFlags&SkaldOrders::SupportSpent));
+            }
+            if (UsedSupport==2 && Recipients[0]==(bInspire ? 2 : 1) &&
+                Recipients[1]==(bInspire ? 2 : 1) && !bSupportAgreement)
+            {
+                bSupportAgreement=true;
+                UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] SupportHUDReplicated Mode=%s"),*SupportMode);
+            }
+            if (!Source || bSupportConfirmed || State.IsBattleAttackerTurn()!=bAttacks ||
+                FPlatformTime::Seconds()<NextTacticalRequest) return;
+            NextTacticalRequest=FPlatformTime::Seconds()+.35;
+            if (!Source->IsCurrentlyActive())
+            {
+                PC.ServerSetTacticalActivation(Source,true);
+                return;
+            }
+            if (Source->LionFlags&SkaldOrders::SupportSpent)
+            {
+                bSupportConfirmed=true;
+                PC.ServerSetTacticalActivation(Source,false);
+                return;
+            }
+            auto* HUD=PC.GetBattleHUD();
+            if (!HUD || bSupportSubmitted || !Source->OrderStamp.IsValid()) return;
+            if (!bSupportOpened)
+            {
+                PC.RequestLockedInEntrySelection(Source);
+                if (auto* Open=HUD->FindFunction(FName(TEXT("OpenSupportOrders")))) HUD->ProcessEvent(Open,nullptr);
+                if (!HUD->IsBattleOrderPickerOpen()) return;
+                if (bInspire)
+                    if (auto* Second=HUD->FindFunction(FName(TEXT("NextOrderSecond")))) HUD->ProcessEvent(Second,nullptr);
+                if (auto* EndTurn=HUD->FindFunction(FName(TEXT("HandleEndTurnPressed"))))
+                    HUD->ProcessEvent(EndTurn,nullptr);
+                bSupportOpened=true;
+                return;
+            }
+            const FString Screenshot=DiceCapturePrefix+TEXT("-Support.png");
+            if (!IFileManager::Get().FileExists(*Screenshot))
+            {
+                if (!FScreenshotRequest::IsScreenshotRequested())
+                    FScreenshotRequest::RequestScreenshot(Screenshot,true,false);
+                return;
+            }
+            if (auto* Confirm=HUD->FindFunction(FName(TEXT("ConfirmOrder"))))
+            {
+                HUD->ProcessEvent(Confirm,nullptr);
+                bSupportSubmitted=true;
+            }
+            return;
+        }
         const bool bPlayToConclusion = bComplete || bNaturalRevolts;
         AFighterPawn* LocalFighter = nullptr;
         for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
@@ -3786,6 +3854,23 @@ struct FNetworkMatchDriver
             }
             const FFighterDefinition* Choice = Available.FindByPredicate(
                 [](const FFighterDefinition& Candidate) { return Candidate.Stats.ArmyCost == 1; });
+            FString SupportMode;
+            if (Choice && FParse::Value(FCommandLine::Get(),TEXT("SkaldSupportHUD="),SupportMode))
+            {
+                const bool bInspire=SupportMode==TEXT("inspire");
+                const FFighterDefinition* Support=Available.FindByPredicate([bInspire](const FFighterDefinition& Candidate)
+                {
+                    return SkaldOrders::Role(TCHAR_TO_UTF8(*Candidate.Id.ToString()))==
+                        (bInspire ? SkaldOrders::Kind::Inspire : SkaldOrders::Kind::Mend);
+                });
+                if (!Support) return;
+                TArray<FFighterDefinition> Roster{*Support,*Choice};
+                if (bInspire) Roster.Add(*Choice);
+                bLockedFighters=true;
+                PC.Server_LockInSelection(Roster);
+                UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] FighterSelectionSubmitted Support=%s"),*Support->Id.ToString());
+                return;
+            }
             if (Choice)
             {
                 bLockedFighters = true;
@@ -4355,6 +4440,9 @@ struct FNetworkMatchDriver
             if (!bRequestedAttack && bFinishedPlacement &&
                 Turns->GetCurrentPhase() == ETurnPhase::Attack)
             {
+                FString SupportMode;
+                const int32 SupportBudget=FParse::Value(FCommandLine::Get(),TEXT("SkaldSupportHUD="),SupportMode)
+                    ? (SupportMode==TEXT("inspire") ? 4 : 3) : 0;
                 for (ATerritory* Source : Map->Territories)
                 {
                     if (bCameraCheck && Source && Source->TerritoryID != 6) continue;
@@ -4365,6 +4453,8 @@ struct FNetworkMatchDriver
                     for (ATerritory* Target : Source->AdjacentTerritories)
                     {
                         if (bCameraCheck && Target && Target->TerritoryID != 7) continue;
+                        if (SupportBudget && Target && (Target->bIsCapital ||
+                            Target->ArmyUnits<SupportBudget || Source->MobilePoints()<SupportBudget)) continue;
                         if (!Target || Target->TerritoryID <= 0 || !Target->OwningPlayer || Target->OwningPlayer == Player ||
                             (Player->Campaign.Version == 1 && !SkaldCampaign::CanTarget(Player->Campaign.Turn,
                                 Player->Campaign.AttackTargets.Num(), Player->Campaign.AttackTargets.Contains(Target->TerritoryID))) ||

@@ -698,6 +698,7 @@ void UBattleHUDWidget::BuildCompactLayout() {
 }
 
 void UBattleHUDWidget::WithdrawActive() {
+  if (IsBattleOrderPickerOpen()) return;
   auto* Unit=ActiveLockedInFighter.Get();
   auto* PC=Cast<ASkaldPlayerController>(GetOwningPlayer());
   if (Unit && PC) PC->ServerExecuteTacticalCommand(Unit,EBattleCommandMode::Withdraw,FIntPoint::ZeroValue,nullptr);
@@ -880,14 +881,15 @@ void UBattleHUDWidget::SyncCompactLayout() {
       if (auto *Number = QuickStatValues[I].Get()) Write(Number, FString::FromInt(Stats[I]));
   }
   FString Hint;
-  if (!bOrbitPressed && CanUseBattlePointer()) {
+  if (!IsBattleOrderPickerOpen() && !bOrbitPressed && CanUseBattlePointer()) {
     if (auto *PC = Cast<ASkaldPlayerController>(GetOwningPlayer())) {
       Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered());
     }
   }
   if (const auto* OwnerPC=Cast<ASkaldPlayerController>(GetOwningPlayer()); OwnerPC && GetWorld()) {
     const double Now=GetWorld()->GetTimeSeconds();
-    const bool Busy=OwnerPC->IsRollOnScreen() || bDiceResolutionActive || OpenClash.IsValid();
+    const bool Busy=OwnerPC->IsRollOnScreen() || bDiceResolutionActive || OpenClash.IsValid() ||
+        IsBattleOrderPickerOpen();
     if (PulsePanel.IsValid() && PulseText.IsValid()) {
       if (Busy) PulseStart=-1.;
       if (PulseStart>=0. && Now-PulseStart>=2. && BattlePulses.Num()) {
@@ -930,7 +932,7 @@ void UBattleHUDWidget::SyncCompactLayout() {
   }
   if (Hint.IsEmpty() && GetWorld() && GetWorld()->GetTimeSeconds()<KitNoticeUntil)
     Hint = LastKitNotice;
-  if (!ExitHint.IsEmpty() && (Hint.IsEmpty() || WithdrawCommand->IsHovered())) Hint=ExitHint;
+  if (!IsBattleOrderPickerOpen() && !ExitHint.IsEmpty() && (Hint.IsEmpty() || WithdrawCommand->IsHovered())) Hint=ExitHint;
   CommandHintPanel->SetVisibility(Hint.IsEmpty() ? Gone : Passive);
   if (!Hint.IsEmpty()) Write(CommandHintText.Get(), Hint);
   UTextBlock *NameSource = bInspectEnemy ? EnemyFighterNameText : FighterNameText;

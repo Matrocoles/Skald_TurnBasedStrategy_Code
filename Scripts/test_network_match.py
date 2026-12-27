@@ -564,7 +564,12 @@ def main():
     parser.add_argument("--capture-tactical", choices=("1600x900", "2560x1080"),
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
+    parser.add_argument("--support-hud", choices=("mend", "inspire"),
+                        help="Field support units and exercise the rendered order picker on both peers.")
     args = parser.parse_args()
+    if args.support_hud and not (args.tabletop and args.champions and args.capture_dice
+                                and args.runebound_omenwood and not args.camera_check):
+        parser.error("--support-hud requires --tabletop --champions --capture-dice --runebound-omenwood")
     if args.champions and not args.art_of_war:
         parser.error("--champions requires --art-of-war")
     if args.clash_response and (not args.champions or not args.camera_check):
@@ -630,7 +635,7 @@ def main():
     if args.camera_check and (args.complete or args.five_battles or args.retreat_only or
                               args.revolts or args.placement_only or args.disconnect):
         parser.error("--camera-check requires the single-battle synchronization scenario.")
-    if args.capture_dice and (not (args.observe_sync or args.natural_revolts) or args.capture_overview or args.rules_only or args.package_exe):
+    if args.capture_dice and (not (args.observe_sync or args.natural_revolts or args.support_hud) or args.capture_overview or args.rules_only or args.package_exe):
         parser.error("--capture-dice requires --observe-sync or --natural-revolts.")
     args.complete |= args.five_battles
     args.timeout = args.timeout if args.timeout is not None else (2400 if args.complete or args.natural_revolts else 150)
@@ -691,6 +696,10 @@ def main():
     if args.retreat_only:
         stages = ["LobbyReady", "MatchIdentity", "TerritoryIds", "PlacementEnded",
                   "BattlePreparation", "DefenderRetreated"]
+    if args.support_hud:
+        stages = ["LobbyReady", "MatchIdentity", "TerritoryIds", "PlacementEnded",
+                  "BattlePreparation", "FighterSelectionSubmitted", "BattleLoaded",
+                  "BattleRound", "SupportHUDReplicated"]
     checkpoints = dict.fromkeys(stages, False)
     processes = []
     failure = None
@@ -812,6 +821,7 @@ def main():
                     else "-ExecCmds=t.MaxFPS 60"] if args.revolts else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
                  *(["-SkaldObserveSync"] if args.observe_sync else []),
+                 *([f"-SkaldSupportHUD={args.support_hud}"] if args.support_hud else []),
                  *(["-SkaldDiceFairness"] if args.dice_fairness and role == "Host" else []),
                  f"-PktLag={args.pkt_lag}", f"-PktLoss={args.pkt_loss}", f"-PktJitter={args.pkt_jitter}",
                  *([f"-SkaldNetworkDisconnect={args.disconnect}"] if args.disconnect else [])],
@@ -1187,7 +1197,12 @@ def main():
                 if not find_marker(client_log, rf"\[NetworkMatch\] {marker}"):
                     raise RuntimeError(f"Guest lobby departure did not demonstrate {marker}")
             observation["guest_lobby_departure"] = "Guest left, returned locally and rejoined surviving host"
-        if args.capture_dice:
+        if args.support_hud:
+            captures = [report_dir / f"{role}-Dice-Support.png" for role in ("Host", "Client")]
+            if not all(path.is_file() for path in captures):
+                raise RuntimeError("Both peers must capture the support order picker")
+            observation["support_captures"] = [path.name for path in captures]
+        elif args.capture_dice:
             captures = [report_dir / f"{role}-Dice-{kind}.png" for role in ("Host", "Client") for kind in ("Initiative", "Attack")]
             missing = [path.name for path in captures if not path.is_file()]
             if missing:

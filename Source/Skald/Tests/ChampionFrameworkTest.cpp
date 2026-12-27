@@ -23,6 +23,74 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldChampionFrameworkTest, "Skald.FourArmies.
 // Use the same authority fixture as support orders. Inject just the final die so
 // the Ward decision is deterministic without replacing the match random stream.
 struct FSkaldReactionProbe {
+    static void CheckFortitude(FAutomationTestBase& Test, AFighterPawn* Mover, AFighterPawn* Enemy) {
+        auto& Game=*Mover->GetGameInstance<USkaldGameInstance>();
+        Game.PendingBattle.bAttackerIsAI=true;
+        Mover->FollowKind=SkaldReact::Kind::Entry;
+        Mover->FollowOther=Enemy;
+        Mover->FollowDamage=3;
+        Mover->FollowFace=4;
+        Mover->GuardFollow();
+        Test.TestEqual(TEXT("Fortitude protects even before unlock"),Mover->Stats.Health,8);
+        Test.TestTrue(TEXT("Fortitude records round expenditure"),bool(Mover->LionFlags&SkaldRune::Fortitude));
+        Test.TestFalse(TEXT("Fortitude releases the attack continuation"),Mover->IsResolvingQueuedAttack());
+    }
+
+    static void CheckRuneAttack(FAutomationTestBase& Test, AFighterPawn* Source,
+                                AFighterPawn* Primary, AFighterPawn* Ally, AFighterPawn* Secondary) {
+        auto& Game=*Source->GetGameInstance<USkaldGameInstance>();
+        Game.PendingBattle.bAttackerIsAI=true;
+        Source->ChampionAwards=SkaldChampions::FirstBlood;
+        const int32 Id=Source->LionId();
+        if (Id==27 || Id==33) {
+            if (Id==27) {
+                Source->Stats.AttackRange=13;
+                Source->SetAttackType(EFighterAttackType::Ranged);
+            }
+            if (Id==33) Source->LionFlags|=SkaldLion::TravelReady;
+            Source->PerformAttack(Primary);
+            Test.TestTrue(TEXT("Attack declaration commits the optional/ready modifier"),
+                          bool(Source->LionFlags&SkaldLion::Used));
+            Test.TestEqual(TEXT("Attack spends exactly one action"),Source->GetActionsRemaining(),1);
+            Source->CancelQueuedAttack();
+            return;
+        }
+        Source->PendingAttackTarget=Primary;
+        Source->bHasPendingDiceResult=true;
+        Source->bKitFullAttack=true;
+        Source->bDeclaredMelee=Id!=31;
+        Source->bChampionSpell=Id==31;
+        auto& Result=Source->PendingAttackDiceResult;
+        Result.StartingHealth=Primary->Stats.Health;
+        Result.HitCount=2;
+        Result.DiceOutcomes.AddDefaulted(2);
+        Result.DiceOutcomes[0].RollValue=5;
+        Result.DiceOutcomes[0].bHit=true;
+        Result.DiceOutcomes[0].Damage=2;
+        Result.DiceOutcomes[1].RollValue=6;
+        Result.DiceOutcomes[1].bHit=Result.DiceOutcomes[1].bCritical=true;
+        Result.DiceOutcomes[1].Damage=4;
+        if (Id==26) {
+            Source->PrepareKitDamage();
+            Test.TestEqual(TEXT("Grudge Hew improves the normal hit"),Result.DiceOutcomes[0].Damage,3);
+            Test.TestEqual(TEXT("Grudge Hew leaves the critical intact"),Result.DiceOutcomes[1].Damage,4);
+            Source->CancelQueuedAttack();
+            return;
+        }
+        if (Id==32) Source->LionFlags|=SkaldLion::TravelReady;
+        if (Id==29) {
+            Primary->Stats.Health=0;
+            SeedSix(Game);
+        }
+        Source->FinalizeQueuedAttack();
+        if (Id==29 && Secondary)
+            Test.TestEqual(TEXT("Cleave wounds a second target beside the dead primary"),Secondary->Stats.Health,5);
+        if (Id==30) Test.TestTrue(TEXT("Hammerfall marks the surviving target"),bool(Primary->LionFlags&SkaldRune::Hammer));
+        if (Id==31) Test.TestTrue(TEXT("A spell hit grants Aegis to an ally"),bool(Ally->LionFlags&SkaldRune::Aegis));
+        if (Id==32) Test.TestTrue(TEXT("Tusked Impact marks the surviving target"),bool(Primary->LionFlags&SkaldRune::Tusk));
+        Test.TestFalse(TEXT("Follow-up completes the attack continuation"),Source->IsResolvingQueuedAttack());
+    }
+
     static void SeedSix(USkaldGameInstance& Game) {
         int32 Seed=0;
         for (FRandomStream Trial(Seed); Trial.RandRange(1,6)!=6; Trial.Initialize(++Seed)) {}
@@ -93,6 +161,13 @@ struct FSkaldReactionProbe {
         Mover->ClashChoice=SkaldClash::Choice::Trigger;
         Mover->ClashVictim=Spear;
         auto* World=Mover->GetWorld();
+        Mover->bIsEngaged=true;
+        auto& CombatStream=Mover->GetGameInstance<USkaldGameInstance>()->CombatRandomStream;
+        const int32 BeforeDisengage=CombatStream.GetCurrentSeed();
+        Test.TestFalse(TEXT("Disengage cannot replace a pending reaction"),
+                       Mover->TryDisengageToCell(Mover->GetCurrentCell()+FIntPoint(0,-1)));
+        Test.TestEqual(TEXT("Rejected movement does not consume a die"),CombatStream.GetCurrentSeed(),BeforeDisengage);
+        Mover->bIsEngaged=false;
         auto* Unrelated=World->SpawnActor<ASkaldPlayerController>();
         const FGuid Token=Mover->ClashToken;
         Mover->AnswerClash(Unrelated,Token,true);
@@ -122,9 +197,12 @@ struct FSkaldReactionProbe {
 
 static bool CheckBattleOrders(FAutomationTestBase& Test)
 {
+    bool bPassHedge=true;
     for (const auto* Profile : {TEXT("KIN-10"), TEXT("IRN-10"), TEXT("RUN-10"), TEXT("OME-10"),
                                TEXT("KIN-11"), TEXT("IRN-11"), TEXT("RUN-11"), TEXT("OME-11"),
-                               TEXT("RUN-01"), TEXT("RUN-04"), TEXT("IRN-08"), TEXT("KIN-07"), TEXT("KIN-01"), TEXT("IRN-01"), TEXT("KIN-05"), TEXT("IRN-07")})
+                               TEXT("RUN-01"), TEXT("RUN-02"), TEXT("RUN-03"), TEXT("RUN-04"), TEXT("RUN-04"), TEXT("RUN-05"),
+                               TEXT("RUN-06"), TEXT("RUN-07"), TEXT("RUN-08"), TEXT("RUN-09"),
+                               TEXT("IRN-08"), TEXT("KIN-07"), TEXT("KIN-01"), TEXT("IRN-01"), TEXT("KIN-05"), TEXT("IRN-07")})
     {
         using namespace SkaldOrders;
         Skald::Tests::FScopedAutomationTestWorld Fixture;
@@ -163,8 +241,11 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         auto* Source=Add(Profile,{0,0},true);
         auto* First=Add(TEXT("KIN-01"),{2,0},true);
         auto* Second=Add(TEXT("KIN-01"),{0,2},true);
-        auto* Enemy=Add(TEXT("IRN-01"),{-5,0},false);
         const FName TestId(Profile);
+        const int32 RuneId=SkaldRune::Id(TCHAR_TO_UTF8(Profile));
+        auto* Enemy=Add(TEXT("IRN-01"),RuneId==29 ? FIntPoint(-2,-2) :
+            RuneId==33 ? FIntPoint(-2,0) : FIntPoint(-5,0),false);
+        auto* CleaveTarget=RuneId==29 ? Add(TEXT("IRN-02"),{-2,0},false) : nullptr;
         const bool Follow=TestId==TEXT("KIN-05") || TestId==TEXT("IRN-07");
         auto* SecondaryEnemy=Follow ? Add(TEXT("IRN-02"),TestId==TEXT("KIN-05") ? FIntPoint(-1,0) : FIntPoint(-4,0),false) : nullptr;
         Manager->StartRound();
@@ -174,19 +255,27 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         if (TestId==TEXT("RUN-04")) {
             Enemy->FighterId=FName(TEXT("RUN-04"));
             Enemy->ChampionAwards=SkaldChampions::FirstBlood;
-            Game->PendingBattle.bDefenderIsAI=true;
+            Game->PendingBattle.bDefenderIsAI=!bPassHedge;
             Source->Stats.Movement=6;
             const FIntPoint Destination=Centre+FIntPoint(-3,0);
             Source->MoveToCell(Destination);
-            Test.TestTrue(TEXT("Hedge stops the mover early"),Source->GetCurrentCell()!=Centre && Source->GetCurrentCell()!=Destination);
-            Test.TestTrue(TEXT("Hedge spends the defender use"),bool(Enemy->LionFlags&SkaldLion::Used));
+            if (bPassHedge) {
+                Test.TestEqual(TEXT("Passed Hedge resumes to the original destination"),Source->GetCurrentCell(),Destination);
+                Test.TestFalse(TEXT("Passed Hedge preserves the use"),bool(Enemy->LionFlags&SkaldLion::Used));
+            } else {
+                Test.TestTrue(TEXT("Accepted Hedge stops the mover early"),
+                              Source->GetCurrentCell()!=Centre && Source->GetCurrentCell()!=Destination);
+                Test.TestTrue(TEXT("Accepted Hedge spends the defender use"),bool(Enemy->LionFlags&SkaldLion::Used));
+            }
             Test.TestEqual(TEXT("Hedge preserves the second action"),Source->GetActionsRemaining(),1);
             Test.TestEqual(TEXT("Hedge deals no damage"),Source->Stats.Health,10);
             Test.TestFalse(TEXT("Hedge releases input"),Source->IsResolvingQueuedAttack());
+            bPassHedge=false;
             Game->GridBattleManager=nullptr;
             continue;
         }
         if (TestId==TEXT("RUN-01")) {
+            FSkaldReactionProbe::CheckFortitude(Test,Source,Enemy);
             Source->ChampionAwards=SkaldChampions::FirstBlood;
             Source->FinishActivation();
             Test.TestFalse(TEXT("Stance requires unlock at activation start"),bool(Source->LionFlags&SkaldRune::Stance));
@@ -205,6 +294,11 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
             Test.TestTrue(TEXT("Dead caster grace round"),bool(First->LionFlags&SkaldRune::Aegis));
             First->RefreshRuneRound(false);
             Test.TestFalse(TEXT("Dead caster ward expires"),bool(First->LionFlags&SkaldRune::Aegis));
+            Game->GridBattleManager=nullptr;
+            continue;
+        }
+        if (RuneId>=26 && RuneId<=33) {
+            FSkaldReactionProbe::CheckRuneAttack(Test,Source,Enemy,First,CleaveTarget);
             Game->GridBattleManager=nullptr;
             continue;
         }
@@ -248,6 +342,7 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         Test.TestFalse(TEXT("Reject opposing recipient"),Source->IssueOrder(Stamp,Enemy,nullptr,false,false));
         Test.TestFalse(TEXT("Reject duplicate recipient"),Source->IssueOrder(Stamp,First,First,false,false));
         Test.TestEqual(TEXT("Invalid requests preserve both actions"),Source->GetActionsRemaining(),2);
+        if (TestId==TEXT("RUN-10")) Game->PendingBattle.bAttackerIsAI=true;
         if (!Test.TestTrue(FString::Printf(TEXT("%s submits a support order"),Profile),
                            Source->IssueOrder(Stamp,First,Healing ? nullptr : Second,Enhanced,false))) return false;
         Test.TestEqual(TEXT("Legal support costs one normal action"),Source->GetActionsRemaining(),1);
@@ -259,6 +354,7 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
             Test.TestTrue(TEXT("First ally gains Ancestors"),bool(First->LionFlags&SkaldRune::Call));
             Test.TestFalse(TEXT("Second ally only gains Inspire"),bool(Second->LionFlags&SkaldRune::Call));
         }
+        if (TestId==TEXT("RUN-10")) Test.TestTrue(TEXT("Wardstone follows a legal Mend"),bool(First->LionFlags&SkaldRune::Stone));
         Test.TestEqual(TEXT("Blood Covenant cost bypasses damage"),Source->Stats.Health,
                        FName(Profile)==FName(TEXT("IRN-10")) ? 8 : 10);
         Source->LionFlags &= ~SupportSpent;

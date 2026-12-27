@@ -1045,6 +1045,7 @@ void UBattleHUDWidget::BindToFighter(AFighterPawn *Fighter) {
 }
 
 void UBattleHUDWidget::HandleMovePressed() {
+  if (IsBattleOrderPickerOpen()) return;
   StopRangePreview();
   OnMovePressed.Broadcast();
   // The controller owns committed highlights. A second HUD toggle would erase them.
@@ -1066,6 +1067,7 @@ void UBattleHUDWidget::HandleMovePressed() {
 }
 
 void UBattleHUDWidget::HandleDisengagePressed() {
+  if (IsBattleOrderPickerOpen()) return;
   StopRangePreview();
   OnDisengagePressed.Broadcast();
   // The controller owns committed highlights. A second HUD toggle would erase them.
@@ -1090,6 +1092,7 @@ void UBattleHUDWidget::HandleDisengagePressed() {
 }
 
 void UBattleHUDWidget::HandleAttackPressed() {
+  if (IsBattleOrderPickerOpen()) return;
   StopRangePreview();
   OnAttackPressed.Broadcast();
   // The controller owns committed highlights. A second HUD toggle would erase them.
@@ -1116,6 +1119,7 @@ void UBattleHUDWidget::HandleActivatePressed() {
 }
 
 void UBattleHUDWidget::HandleEndTurnPressed() {
+  if (IsBattleOrderPickerOpen()) return;
   OnEndTurnPressed.Broadcast();
   ClearCommandPreviews();
 }

@@ -2437,7 +2437,7 @@ bool AFighterPawn::CommitMovementToCell(
     const FIntPoint &PreviousCell, const FIntPoint &TargetCell,
     UGridOverlayComponent *Grid, const TArray<FIntPoint> &PreviousCells,
     const TArray<FIntPoint> &TargetCells, int32 Distance, bool bSpendAction,
-    bool bNotifyAbilityComponent, bool bVoluntaryBonus) {
+    bool bNotifyAbilityComponent, bool bVoluntaryBonus, bool* bEntryStarted) {
   if (FollowKind!=SkaldReact::Kind::Idle) return false;
   if ((bSpendAction || bVoluntaryBonus) && HasAuthority() && SkaldChampions::Enabled() && IsCurrentlyActive())
     CheckSpearEntry(PreviousCell,TargetCell);
@@ -2500,7 +2500,10 @@ bool AFighterPawn::CommitMovementToCell(
   if (PreviousCell != TargetCell) {
     BroadcastMovementEvent(PreviousCells, TargetCells);
   }
-  if (FollowKind==SkaldReact::Kind::Entry) NextFollow();
+  if (FollowKind==SkaldReact::Kind::Entry) {
+    if (bEntryStarted) *bEntryStarted=true;
+    NextFollow();
+  }
 
   return true;
 }
@@ -2699,7 +2702,7 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
 }
 
 bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
-  if (!bIsCurrentlyActive || ActionsRemaining <= 0) {
+  if (!bIsCurrentlyActive || ActionsRemaining <= 0 || IsResolvingQueuedAttack()) {
     return false;
   }
   if (!bIsEngaged) {
@@ -5687,10 +5690,11 @@ void AFighterPawn::ResumeHedge(bool Accept,AFighterPawn* Spear) {
   HedgePassed.Reset();
   const FIntPoint From=CurrentCell,To=Route.Path.Last();
   RecordLionPath(Route);
+  bool bEntryStarted=false;
   {
     CommitMovementToCell(From,To,GetGrid(),GetOccupiedCells(From),GetOccupiedCells(To),
-        FMath::Max(FMath::Abs(From.X-To.X),FMath::Abs(From.Y-To.Y)),!HedgeFree,true,HedgeFree);
+        FMath::Max(FMath::Abs(From.X-To.X),FMath::Abs(From.Y-To.Y)),!HedgeFree,true,HedgeFree,&bEntryStarted);
     RecalculateBattleEngagement();
   }
-  if (!IsResolvingQueuedAttack()) OnQueuedAttackFinalized.Broadcast();
+  if (!bEntryStarted && !IsResolvingQueuedAttack()) OnQueuedAttackFinalized.Broadcast();
 }

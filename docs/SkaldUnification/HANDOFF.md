@@ -2,6 +2,10 @@
 
 Updated 26 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.4.5 Runebound integration
+
+`codex/skald-u02845-runebound-integrated` starts from verified `8e945ffe37acd2f89c7df75f1e4f64cc91ce5cbf`. Both peers need Champions protocol 6 and the Four Armies, optimized meshes, Art of War and Champions pilot flags. Keep these opt-in and live Legendary Warrior elevation disabled. The optional Runebound atlas was absent locally. The new UFS staging rule and the text fallback are in place. See the [validation report](U02-8-4-5-Validation.md) for executed rules and rendered support checks.
+
 ## Latest U02.8.4.4.1 Reactions and Arcane Warfare integration
 
 `codex/skald-u028441-reactions-integrated` starts from verified `6886882e8f65a05794bed8d0a554903e3b504b2f`. Use Champions protocol 5 with both peers on the Four Armies, optimized meshes, Art of War and Champions pilot flags. Keep the pilot opt-in and live Legendary Warrior elevation disabled.
