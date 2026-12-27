@@ -1,10 +1,12 @@
 #pragma once
+#include <limits>
 #include "Runebound.h"
 
 namespace SkaldWood {
 enum Flags : int {
     Guard=1<<23, Veil=1<<24, Roots=1<<25, Wind=1<<26, Song=1<<27,
-    ExpireRoots=1<<28, ExpireWind=1<<29, Momentum=1<<30
+    ExpireRoots=1<<28, ExpireWind=1<<29, Momentum=1<<30,
+    MomentumSpent=std::numeric_limits<int>::min()
 };
 constexpr int Persistent=Guard|Veil|Roots|Wind;
 constexpr int Id(std::string_view key) {
@@ -32,7 +34,7 @@ constexpr int Travel(int id,int flags,bool normal,double path,double cumulative,
     if (path<=0) return flags;
     flags&=~(Roots|ExpireRoots);
     if (normal) flags&=~(Wind|ExpireWind);
-    if (normal && cavalry && path>=3.-1.e-6) flags|=Momentum;
+    if (normal && cavalry && path>=3.-1.e-6 && !(flags&MomentumSpent)) flags|=Momentum;
     if (flags&SkaldLion::Used) return flags;
     if (id==37 && normal) flags|=Guard|int(SkaldLion::Used);
     if (id==38 || id==41 || (id==44 && cumulative>=4.-1.e-6)) flags|=SkaldLion::TravelReady;
@@ -43,6 +45,9 @@ constexpr bool Ready(int id,int flags) {
 }
 constexpr int Dice(int id,int flags) {
     return int(bool(flags&Momentum))+int(id!=41 && Ready(id,flags));
+}
+constexpr int SpendMomentum(int flags) {
+    return flags&Momentum ? (flags&~Momentum)|MomentumSpent : flags;
 }
 constexpr bool Counter(int id,int flags,bool melee,int dice,int hits,bool standing) {
     return id==40 && !(flags&SkaldLion::Used) && melee && dice>0 && hits==0 && standing;

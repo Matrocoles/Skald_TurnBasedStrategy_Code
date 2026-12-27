@@ -3885,7 +3885,7 @@ void AFighterPawn::ResumeDeclaration(AFighterPawn* Target,bool MeasuredBasic) {
         bSongAttack=!!(LionFlags&SkaldWood::Song);
         LionFlags&=~SkaldWood::Song;
         if (Order.Melee()) {
-          LionFlags&=~SkaldWood::Momentum;
+          LionFlags=SkaldWood::SpendMomentum(LionFlags);
           if (SkaldWood::Ready(LionId(),LionFlags)) {
             if (LionId()==41) RuneDamage=1;
             LionFlags|=SkaldLion::Used;

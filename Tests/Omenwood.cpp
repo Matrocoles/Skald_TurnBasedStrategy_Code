@@ -43,6 +43,11 @@ int main() {
     assert(Dice(44,Travel(44,0,true,4,4,true))==2);
     assert(Dice(44,Travel(44,0,true,2,4,true))==1);
     assert(Dice(-1,Travel(-1,0,true,3,3,true))==1);
+    const int mountedReady=Travel(-1,0,true,3,3,true);
+    const int mountedSpent=SpendMomentum(mountedReady);
+    assert(Dice(-1,mountedSpent)==0);
+    assert(Dice(-1,Travel(-1,Finish(mountedSpent),true,3,3,true))==0);
+    assert(Dice(-1,Travel(-1,mountedSpent&Persistent,true,3,3,true))==1);
     assert(!Dice(-1,Travel(-1,0,true,2,4,true)));
     assert(Aim(39,0,false) && !Aim(39,8,false) && !Aim(39,1,false) && !Aim(39,0,true));
     for(int bits=0;bits<32;++bits)

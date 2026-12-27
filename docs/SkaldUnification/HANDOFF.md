@@ -1,10 +1,14 @@
 # SKALD development handoff
 
-Updated 26 December 2026. Start here when resuming development in ChatGPT or Codex.
+Updated 27 December 2026. Start here when resuming development in ChatGPT or Codex.
+
+## Latest U02.8.4.6 Omenwood integration
+
+The Omenwood pilot starts from `9101a33145e932134e941b26f586cc530d55f77d` on `codex/skald-u02846-omenwood-integrated`. Both peers need Champions protocol 7 with Four Armies, optimized models, Art of War and Champions enabled. Keep the pilot opt-in and Legendary Warrior elevation disabled. The verified Omenwood atlas is installed locally and staged as UFS when present. Mend and Inspire passed on both rendered peers. The capital revolt, populated neutral conquest and neutral snapshot restoration passed. The chained battle watchdog interrupted final withdrawal reconciliation. See the [validation report](U02-8-4-6-Validation.md) for evidence and open cases.
 
 ## Latest U02.8.4.5 Runebound integration
 
-`codex/skald-u02845-runebound-integrated` starts from verified `8e945ffe37acd2f89c7df75f1e4f64cc91ce5cbf`. Both peers need Champions protocol 6 and the Four Armies, optimized meshes, Art of War and Champions pilot flags. Keep these opt-in and live Legendary Warrior elevation disabled. The optional Runebound atlas was absent locally. The new UFS staging rule and the text fallback are in place. See the [validation report](U02-8-4-5-Validation.md) for executed rules and rendered support checks.
+`codex/skald-u02845-runebound-integrated` starts from verified `8e945ffe37acd2f89c7df75f1e4f64cc91ce5cbf`. Both peers need Champions protocol 6 and the Four Armies, optimized meshes, Art of War and Champions pilot flags. Keep these opt-in and live Legendary Warrior elevation disabled. The verified Runebound atlas is installed locally. All eleven icon crops were checked, Iron Stance rendered on both peers at both target resolutions, and the staged Win64 PAK contains the PNG. The text fallback remains in place. See the [validation report](U02-8-4-5-Validation.md) for executed rules and rendered support checks.
 
 ## Latest U02.8.4.4.1 Reactions and Arcane Warfare integration
 
