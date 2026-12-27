@@ -379,6 +379,20 @@ public:
   bool IssueOrder(FGuid Stamp,AFighterPawn* First,AFighterPawn* Second,bool Enhance,bool Fury);
   double LionTravel = 0;
   int32 LionId() const;
+  int32 RuneProfile() const;
+  void RefreshRuneRound(bool Fresh);
+  void GrantRune(AFighterPawn* Source,int32 Bit);
+  void ExpireRunes();
+  TWeakObjectPtr<AFighterPawn> RuneSources[2];
+  bool RuneOrphan[2]={false,false};
+  int32 RuneDamage=0;
+  TArray<FIntPoint> HedgeRoute;
+  TSet<AFighterPawn*> HedgePassed;
+  int32 HedgeIndex=0;
+  bool HedgeFree=false;
+  bool TryHedge(const FSkaldMovePreview& Route,bool FreeMove);
+  bool OfferHedge();
+  void ResumeHedge(bool Accept,AFighterPawn* Spear);
   void RecordLionPath(const FSkaldMovePreview& Route);
   UFUNCTION()
   void OnRep_ChampionAwards(int32 Previous);

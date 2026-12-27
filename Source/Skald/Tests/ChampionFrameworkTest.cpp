@@ -124,7 +124,7 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
 {
     for (const auto* Profile : {TEXT("KIN-10"), TEXT("IRN-10"), TEXT("RUN-10"), TEXT("OME-10"),
                                TEXT("KIN-11"), TEXT("IRN-11"), TEXT("RUN-11"), TEXT("OME-11"),
-                               TEXT("IRN-08"), TEXT("KIN-07"), TEXT("KIN-01"), TEXT("IRN-01"), TEXT("KIN-05"), TEXT("IRN-07")})
+                               TEXT("RUN-01"), TEXT("RUN-04"), TEXT("IRN-08"), TEXT("KIN-07"), TEXT("KIN-01"), TEXT("IRN-01"), TEXT("KIN-05"), TEXT("IRN-07")})
     {
         using namespace SkaldOrders;
         Skald::Tests::FScopedAutomationTestWorld Fixture;
@@ -171,6 +171,43 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         Manager->ConfirmInitiativeRoll(6,1);
         Skald::Tests::TickAutomationTimers(*World,12,.25f);
         if (!Test.TestTrue(TEXT("Activate support fighter"),Manager->ActivateFighter(Source))) return false;
+        if (TestId==TEXT("RUN-04")) {
+            Enemy->FighterId=FName(TEXT("RUN-04"));
+            Enemy->ChampionAwards=SkaldChampions::FirstBlood;
+            Game->PendingBattle.bDefenderIsAI=true;
+            Source->Stats.Movement=6;
+            const FIntPoint Destination=Centre+FIntPoint(-3,0);
+            Source->MoveToCell(Destination);
+            Test.TestTrue(TEXT("Hedge stops the mover early"),Source->GetCurrentCell()!=Centre && Source->GetCurrentCell()!=Destination);
+            Test.TestTrue(TEXT("Hedge spends the defender use"),bool(Enemy->LionFlags&SkaldLion::Used));
+            Test.TestEqual(TEXT("Hedge preserves the second action"),Source->GetActionsRemaining(),1);
+            Test.TestEqual(TEXT("Hedge deals no damage"),Source->Stats.Health,10);
+            Test.TestFalse(TEXT("Hedge releases input"),Source->IsResolvingQueuedAttack());
+            Game->GridBattleManager=nullptr;
+            continue;
+        }
+        if (TestId==TEXT("RUN-01")) {
+            Source->ChampionAwards=SkaldChampions::FirstBlood;
+            Source->FinishActivation();
+            Test.TestFalse(TEXT("Stance requires unlock at activation start"),bool(Source->LionFlags&SkaldRune::Stance));
+            Source->BeginActivation();
+            Source->FinishActivation();
+            Test.TestTrue(TEXT("Stationary activation earns Stance"),bool(Source->LionFlags&SkaldRune::Stance));
+            First->GrantRune(Source,SkaldRune::Stone);
+            First->GrantRune(Second,SkaldRune::Aegis);
+            First->RefreshRuneRound(false);
+            Test.TestTrue(TEXT("Wards survive round refresh"),bool(First->LionFlags&SkaldRune::Stone));
+            Source->ExpireRunes();
+            Test.TestFalse(TEXT("Source activation removes its ward"),bool(First->LionFlags&SkaldRune::Stone));
+            Test.TestTrue(TEXT("Unrelated source retains Aegis"),bool(First->LionFlags&SkaldRune::Aegis));
+            Second->Stats.Health=0;
+            First->RefreshRuneRound(false);
+            Test.TestTrue(TEXT("Dead caster grace round"),bool(First->LionFlags&SkaldRune::Aegis));
+            First->RefreshRuneRound(false);
+            Test.TestFalse(TEXT("Dead caster ward expires"),bool(First->LionFlags&SkaldRune::Aegis));
+            Game->GridBattleManager=nullptr;
+            continue;
+        }
         if (TestId==TEXT("KIN-01") || TestId==TEXT("IRN-01")) {
             FSkaldReactionProbe::CheckEntry(Test,Source,Enemy,*Cell,TestId==TEXT("KIN-01"));
             Game->GridBattleManager=nullptr;
@@ -218,6 +255,10 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         Test.TestTrue(TEXT("First recipient records support"),(First->LionFlags & (Healing ? Mended : Inspired))!=0);
         Test.TestTrue(TEXT("Only Inspire grants the second recipient a die"),
                       bool(Second->LionFlags & ExtraDie)==!Healing);
+        if (TestId==TEXT("RUN-11")) {
+            Test.TestTrue(TEXT("First ally gains Ancestors"),bool(First->LionFlags&SkaldRune::Call));
+            Test.TestFalse(TEXT("Second ally only gains Inspire"),bool(Second->LionFlags&SkaldRune::Call));
+        }
         Test.TestEqual(TEXT("Blood Covenant cost bypasses damage"),Source->Stats.Health,
                        FName(Profile)==FName(TEXT("IRN-10")) ? 8 : 10);
         Source->LionFlags &= ~SupportSpent;

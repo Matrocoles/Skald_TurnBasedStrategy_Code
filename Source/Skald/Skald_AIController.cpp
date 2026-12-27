@@ -3518,13 +3518,17 @@ void ASkaldAIController::ProcessQueuedActivationIntent() {
   const auto OrderKind=Fighter->SupportOrder();
   if (CachedBattleManager.IsValid() && OrderKind!=SkaldOrders::Kind::None) {
     const bool Healing=OrderKind==SkaldOrders::Kind::Mend;
+    const bool CanWard=Fighter->LionId()==34 && !(Fighter->LionFlags&SkaldLion::Used);
     TArray<AFighterPawn*> Options;
     for (auto* Other:CachedBattleManager->GetInitiativeOrderSnapshot()) {
       if (!Fighter->CanOrder(Other,false)) continue;
-      if (Healing ? Other->Stats.Health<Other->GetMaxHealth() : !Other->HasActivatedThisRound())
+      if (Healing ? (Other->Stats.Health<Other->GetMaxHealth() ||
+          (CanWard && Other->IsEngaged() && !(Other->LionFlags&SkaldRune::Stone))) : !Other->HasActivatedThisRound())
         Options.Add(Other);
     }
-    Options.Sort([Healing](const AFighterPawn& A,const AFighterPawn& B) {
+    const bool Ancestors=Fighter->LionId()==35;
+    Options.Sort([Healing,Ancestors](const AFighterPawn& A,const AFighterPawn& B) {
+      if (Ancestors && A.IsEngaged()!=B.IsEngaged()) return A.IsEngaged();
       if (Healing) return A.GetMaxHealth()-A.Stats.Health>B.GetMaxHealth()-B.Stats.Health;
       return A.Stats.AttackDamage>B.Stats.AttackDamage;
     });

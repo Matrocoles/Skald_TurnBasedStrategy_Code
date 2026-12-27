@@ -764,6 +764,8 @@ private:
   TWeakObjectPtr<UTextBlock> CompactAbilities;
   UPROPERTY(Transient)
   TObjectPtr<UTexture2D> LionAtlas;
+  UPROPERTY(Transient)
+  TObjectPtr<UTexture2D> RuneAtlas;
   TWeakObjectPtr<UImage> LionIcon[2];
   int32 LionStatus[2]={-1,-1};
   TWeakObjectPtr<UTextBlock> ChampionName[2];

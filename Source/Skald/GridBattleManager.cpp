@@ -368,7 +368,7 @@ void UGridBattleManager::RegisterFighter(AFighterPawn* Fighter, bool bAsAttacker
         {
             Fighter->ChampionState={};
             Fighter->ChampionAwards=0;
-            Fighter->LionFlags=0;
+            Fighter->RefreshRuneRound(true);
             Fighter->LionTravel=0;
         }
         InitiativeOrder.Add(Fighter);
@@ -949,7 +949,7 @@ void UGridBattleManager::StartRound()
             if (IsValid(Pawn) && Pawn->HasAuthority())
                 {
                     Pawn->ChampionState.Refresh(SkaldChampions::Window::Round);
-                    Pawn->LionFlags=0;
+                    Pawn->RefreshRuneRound(false);
                     Pawn->LionTravel=0;
                 }
     if (auto* State = GetWorld() ? GetWorld()->GetGameState<ASkaldGameState>() : nullptr)

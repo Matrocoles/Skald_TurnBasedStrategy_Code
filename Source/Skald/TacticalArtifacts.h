@@ -36,8 +36,8 @@ namespace SkaldKit {
 // The grid has no per-hit armour soak. Preserve hit/critical identity while
 // distributing a total reduction across the final damage packets.
 template <class Outcomes>
-int ResolveWounds(Outcomes& Faces, int Offence, int DefenceReady, bool Melee, bool Full) {
-    int Used=0, Total=0;
+int ApplyHitBonuses(Outcomes& Faces, int Offence, bool Full) {
+    int Used=0;
     for (auto& Face : Faces) {
         if (!Face.bHit) continue;
         if (Full && (Offence & Blade)) ++Face.Damage;
@@ -45,8 +45,15 @@ int ResolveWounds(Outcomes& Faces, int Offence, int DefenceReady, bool Melee, bo
             Face.Damage+=2;
             Used|=Ring;
         }
-        Total+=Face.Damage;
     }
+    return Used;
+}
+
+template <class Outcomes>
+int ResolveWounds(Outcomes& Faces, int Offence, int DefenceReady, bool Melee, bool Full) {
+    int Used=ApplyHitBonuses(Faces,Offence,Full);
+    int Total=0;
+    for (const auto& Face:Faces) if (Face.bHit) Total+=Face.Damage;
     const int Defenders = DefenceReady & (Plate | (Full ? Heart : 0));
     int Reduction = Guard(Defenders,Melee,Total);
     if (Reduction) {

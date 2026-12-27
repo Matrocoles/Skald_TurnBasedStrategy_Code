@@ -145,6 +145,15 @@ static double Separation(const UGridOverlayComponent* Grid, FIntPoint A, FIntPoi
                           Delta.X,Delta.Y,Delta.Z);
 }
 
+double RuneGap(const AFighterPawn* Source,const AFighterPawn* Target,FIntPoint Anchor)
+{
+    const auto* A=CardFor(Source->GetFighterId());
+    const auto* B=CardFor(Target->GetFighterId());
+    auto* Board=Source->GetGrid();
+    if (!Board || !A || !B || Target->GetGrid()!=Board) return -1.;
+    return Separation(Board,Anchor,Target->GetCurrentCell(),*A,*B);
+}
+
 bool InContact(const AFighterPawn* Source, const AFighterPawn* Target, const FIntPoint& Anchor)
 {
     if (!IsValid(Source) || !IsValid(Target)) return false;
@@ -317,6 +326,9 @@ SkaldLion::Attack Modifiers(const AFighterPawn* Source,const AFighterPawn* Targe
         if (Bonus & SkaldOrders::ExtraDie) ++Effects.Dice;
         if (Bonus & SkaldOrders::Courage) ++Effects.Power;
     }
+    Effects.Armour+=SkaldRune::Defence(Target->LionFlags,Source->bIsAttacker!=Target->bIsAttacker)
+        -int(bool(Target->LionFlags&SkaldRune::Tusk));
+    if (Source->LionFlags&SkaldRune::Hammer) --Effects.Power;
     return Effects;
 }
 
