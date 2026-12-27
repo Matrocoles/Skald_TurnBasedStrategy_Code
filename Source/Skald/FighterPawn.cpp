@@ -4282,6 +4282,8 @@ void AFighterPawn::CompletePrimary() {
         if (Track) {
           FinishChampionInteraction();
           if (IsValid(Target)) Target->FinishChampionInteraction();
+          for (const auto& Recipient : FollowFeatRecipients)
+            if (Recipient.IsValid()) Recipient->FinishChampionInteraction();
         }
       }
     }
@@ -5282,6 +5284,7 @@ void AFighterPawn::ResetFollow() {
   FollowKind=SkaldReact::Kind::Idle;
   FollowCandidates.Reset();
   FollowCasualties.Reset();
+  FollowFeatRecipients.Reset();
   FollowOther.Reset();
   FollowSkips=FollowDamage=FollowFace=0;
 }
@@ -5477,8 +5480,12 @@ void AFighterPawn::ApplyFollow() {
       FollowDamage ? TEXT("-") : TEXT("No damage  "),Hit.Before-Hit.After),FollowFace);
   Victim->OnRep_Stats(Previous);
   Victim->ForceNetUpdate();
-  if (Entry) Source->FinishChampionInteraction();
-  Victim->FinishChampionInteraction();
+  if (Entry) {
+    Source->FinishChampionInteraction();
+    Victim->FinishChampionInteraction();
+  } else {
+    FollowFeatRecipients.AddUnique(Victim);
+  }
   NextFollow();
 }
 

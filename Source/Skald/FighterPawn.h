@@ -1120,6 +1120,7 @@ private:
   SkaldReact::Kind FollowKind=SkaldReact::Kind::Idle;
   TArray<TWeakObjectPtr<AFighterPawn>> FollowCandidates;
   TArray<TWeakObjectPtr<AFighterPawn>> FollowCasualties;
+  TArray<TWeakObjectPtr<AFighterPawn>> FollowFeatRecipients;
   TWeakObjectPtr<AFighterPawn> FollowOther;
   int32 FollowSkips=0;
   int32 FollowFace=0;

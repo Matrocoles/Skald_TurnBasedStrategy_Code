@@ -2,6 +2,12 @@
 
 Updated 26 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.4.4.1 Reactions and Arcane Warfare integration
+
+`codex/skald-u028441-reactions-integrated` starts from verified `6886882e8f65a05794bed8d0a554903e3b504b2f`. Use Champions protocol 5 with both peers on the Four Armies, optimized meshes, Art of War and Champions pilot flags. Keep the pilot opt-in and live Legendary Warrior elevation disabled.
+
+Authority-world fixtures cover Brace, Skwer, Sweeping Cut and Wild Magic. Follow-up feat grants wait until the primary attack finishes resolving. See the [validation report](U02-8-4-4-1-Validation.md) for timing boundaries and the executed multiplayer checks.
+
 ## Latest U02.8.4.4 Blood, Steel and Sorcery integration
 
 `codex/skald-u02844-blood-steel-integrated` starts from verified `3e92bb470b0e03e1ca4cfddb8d8e1cdb2addc108`. Champions protocol 4 uses the existing Four Armies, Optimized, Art of War and Champions pilot flags. Keep them opt-in and leave live Legendary Warrior elevation disabled.

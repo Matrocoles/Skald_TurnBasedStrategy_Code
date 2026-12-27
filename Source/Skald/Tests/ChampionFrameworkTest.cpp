@@ -9,7 +9,9 @@
 #include "GridOverlayActor.h"
 #include "GridOverlayComponent.h"
 #include "Skald_GameInstance.h"
+#include "Skald_PlayerController.h"
 #include "Tests/SkaldAutomationTestHelpers.h"
+#include "TimerManager.h"
 #include "UObject/UnrealType.h"
 #endif
 
@@ -21,6 +23,63 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldChampionFrameworkTest, "Skald.FourArmies.
 // Use the same authority fixture as support orders. Inject just the final die so
 // the Ward decision is deterministic without replacing the match random stream.
 struct FSkaldReactionProbe {
+    static void SeedSix(USkaldGameInstance& Game) {
+        int32 Seed=0;
+        for (FRandomStream Trial(Seed); Trial.RandRange(1,6)!=6; Trial.Initialize(++Seed)) {}
+        Game.CombatRandomStream.Initialize(Seed);
+    }
+
+    static void CheckEntry(FAutomationTestBase& Test, AFighterPawn* Mover, AFighterPawn* Spear,
+                           const FStructProperty& Cell, bool Brace) {
+        auto& Game=*Mover->GetGameInstance<USkaldGameInstance>();
+        const FIntPoint Origin=Mover->GetCurrentCell();
+        *Cell.ContainerPtrToValuePtr<FIntPoint>(Spear)=Origin+FIntPoint(-3,0);
+        Spear->FighterId=Brace ? TEXT("KIN-06") : TEXT("IRN-06");
+        Spear->ChampionAwards=SkaldChampions::FirstBlood;
+        Mover->Stats.Movement=4;
+        Game.PendingBattle.bDefenderIsAI=true;
+        SeedSix(Game);
+        if (!Brace) Mover->Stats.Health=1;
+        const FIntPoint ContactCell=Origin+FIntPoint(-1,0);
+        Mover->MoveToCell(ContactCell);
+        Test.TestEqual(TEXT("Voluntary entry commits the destination"),Mover->GetCurrentCell(),ContactCell);
+        Test.TestTrue(TEXT("AI spear reacts and spends its round use"),bool(Spear->LionFlags&SkaldLion::Used));
+        Test.TestEqual(TEXT("Entry reaction applies printed critical wounds"),Mover->Stats.Health,Brace ? 6 : 0);
+        Test.TestFalse(TEXT("Entry releases its continuation"),Mover->IsResolvingQueuedAttack());
+        Test.TestFalse(TEXT("Reaction kill cannot earn Fury"),bool(Spear->LionFlags&SkaldOrders::FuryReady));
+        if (Brace) {
+            Game.GridBattleManager->StartRound();
+            Test.TestFalse(TEXT("Next round refreshes Brace"),bool(Spear->LionFlags&SkaldLion::Used));
+        } else {
+            Skald::Tests::TickAutomationTimers(*Mover->GetWorld(),12,.25f);
+            Test.TestTrue(TEXT("Lethal Skwer releases the active fighter"),
+                          Game.GridBattleManager->GetActiveFighter()!=Mover);
+        }
+    }
+
+    static void CheckFollow(FAutomationTestBase& Test, AFighterPawn* Source, AFighterPawn* Primary,
+                            AFighterPawn* Other, bool WildMagic) {
+        auto& Game=*Source->GetGameInstance<USkaldGameInstance>();
+        Game.PendingBattle.bAttackerIsAI=true;
+        Source->ChampionAwards=SkaldChampions::FirstBlood;
+        Source->PendingAttackTarget=Primary;
+        Source->bHasPendingDiceResult=true;
+        Source->bKitFullAttack=true;
+        Source->bDeclaredMelee=!WildMagic;
+        Source->bChampionSpell=WildMagic;
+        Source->PendingAttackDiceResult.CriticalHitCount=WildMagic ? 2 : 0;
+        Primary->Stats.Health=0;
+        Other->Stats.Health=WildMagic ? 2 : 10;
+        SeedSix(Game);
+        Test.TestTrue(TEXT("Full attack finds an eligible follow-up beside the dead primary"),
+                      Source->BeginFollow(Primary));
+        Test.TestEqual(TEXT("Authority applies the follow-up damage"),Other->Stats.Health,WildMagic ? 0 : 6);
+        Test.TestFalse(TEXT("Full attack releases its continuation once"),Source->IsResolvingQueuedAttack());
+        if (WildMagic) {
+            Test.TestTrue(TEXT("A personal splash kill can earn Fury"),bool(Source->LionFlags&SkaldOrders::FuryReady));
+        }
+    }
+
     static void Check(FAutomationTestBase& Test,AFighterPawn* Mover,AFighterPawn* Spear) {
         Mover->FighterId=FName(TEXT("KIN-07"));
         Mover->ChampionAwards=SkaldChampions::FirstBlood;
@@ -30,9 +89,24 @@ struct FSkaldReactionProbe {
         Mover->FollowOther=Spear;
         const auto Actions=Mover->GetActionsRemaining();
         Test.TestTrue(TEXT("Interrupt blocks new order"),Mover->IsResolvingQueuedAttack());
-        Mover->AnswerFollow(SkaldClash::Choice::Trigger,false);
-        Test.TestFalse(TEXT("Passing releases mover"),Mover->IsResolvingQueuedAttack());
-        Test.TestFalse(TEXT("Pass preserves Skwer"),bool(Spear->LionFlags&SkaldLion::Used));
+        Mover->ClashToken=FGuid::NewGuid();
+        Mover->ClashChoice=SkaldClash::Choice::Trigger;
+        Mover->ClashVictim=Spear;
+        auto* World=Mover->GetWorld();
+        auto* Unrelated=World->SpawnActor<ASkaldPlayerController>();
+        const FGuid Token=Mover->ClashToken;
+        Mover->AnswerClash(Unrelated,Token,true);
+        Mover->AnswerClash(nullptr,FGuid::NewGuid(),true);
+        Test.TestTrue(TEXT("Wrong controller and stale token cannot consume the choice"),
+                      Mover->ClashToken==Token);
+        World->GetTimerManager().SetTimer(Mover->ClashTimer,Mover,&AFighterPawn::ExpireClash,45.f,false);
+        Skald::Tests::TickAutomationTimers(*World,177,.25f);
+        Test.TestTrue(TEXT("Mover waits before the deadline"),Mover->IsResolvingQueuedAttack());
+        Skald::Tests::TickAutomationTimers(*World,8,.25f);
+        Test.TestFalse(TEXT("Timeout passes and releases mover"),Mover->IsResolvingQueuedAttack());
+        Test.TestFalse(TEXT("Timed-out pass preserves Skwer"),bool(Spear->LionFlags&SkaldLion::Used));
+        Mover->AnswerClash(nullptr,Token,true);
+        Test.TestFalse(TEXT("Expired token replay cannot spend Skwer"),bool(Spear->LionFlags&SkaldLion::Used));
         Mover->FollowKind=SkaldReact::Kind::Entry;
         Mover->FollowOther=Spear;
         Mover->FollowFace=6;
@@ -49,7 +123,8 @@ struct FSkaldReactionProbe {
 static bool CheckBattleOrders(FAutomationTestBase& Test)
 {
     for (const auto* Profile : {TEXT("KIN-10"), TEXT("IRN-10"), TEXT("RUN-10"), TEXT("OME-10"),
-                               TEXT("KIN-11"), TEXT("IRN-11"), TEXT("RUN-11"), TEXT("OME-11"), TEXT("IRN-08"), TEXT("KIN-07")})
+                               TEXT("KIN-11"), TEXT("IRN-11"), TEXT("RUN-11"), TEXT("OME-11"),
+                               TEXT("IRN-08"), TEXT("KIN-07"), TEXT("KIN-01"), TEXT("IRN-01"), TEXT("KIN-05"), TEXT("IRN-07")})
     {
         using namespace SkaldOrders;
         Skald::Tests::FScopedAutomationTestWorld Fixture;
@@ -89,11 +164,24 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
         auto* First=Add(TEXT("KIN-01"),{2,0},true);
         auto* Second=Add(TEXT("KIN-01"),{0,2},true);
         auto* Enemy=Add(TEXT("IRN-01"),{-5,0},false);
+        const FName TestId(Profile);
+        const bool Follow=TestId==TEXT("KIN-05") || TestId==TEXT("IRN-07");
+        auto* SecondaryEnemy=Follow ? Add(TEXT("IRN-02"),TestId==TEXT("KIN-05") ? FIntPoint(-1,0) : FIntPoint(-4,0),false) : nullptr;
         Manager->StartRound();
         Manager->ConfirmInitiativeRoll(6,1);
         Skald::Tests::TickAutomationTimers(*World,12,.25f);
         if (!Test.TestTrue(TEXT("Activate support fighter"),Manager->ActivateFighter(Source))) return false;
-        if (FName(Profile)==FName(TEXT("KIN-07"))) {
+        if (TestId==TEXT("KIN-01") || TestId==TEXT("IRN-01")) {
+            FSkaldReactionProbe::CheckEntry(Test,Source,Enemy,*Cell,TestId==TEXT("KIN-01"));
+            Game->GridBattleManager=nullptr;
+            continue;
+        }
+        if (Follow) {
+            FSkaldReactionProbe::CheckFollow(Test,Source,Enemy,SecondaryEnemy,TestId==TEXT("IRN-07"));
+            Game->GridBattleManager=nullptr;
+            continue;
+        }
+        if (TestId==TEXT("KIN-07")) {
             FSkaldReactionProbe::Check(Test,Source,Enemy);
             Game->GridBattleManager=nullptr;
             continue;
