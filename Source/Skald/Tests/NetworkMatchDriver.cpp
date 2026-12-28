@@ -3994,7 +3994,8 @@ struct FNetworkMatchDriver
                 if (!Origin || !Target || !Active || Origin->bIsCapital || Target->bIsCapital) return;
                 auto CostFor=[&](ATerritory* Site) -> int32 {
                     if (!Site->OwningPlayer) return 0;
-                    const FString Id=TrialProfile(Site->OwningPlayer==Player);
+                    const bool bHostOwnsSite = (Site->OwningPlayer == Player) == bHost;
+                    const FString Id=TrialProfile(bHostOwnsSite);
                     const auto Profiles=UFighterDataLibrary::GetFightersForFaction(&PC, Site->OwningPlayer->Faction);
                     for (const auto& C:Profiles)
                         if (C.Id.ToString()==Id) return C.Stats.ArmyCost;
@@ -4055,7 +4056,8 @@ struct FNetworkMatchDriver
                     if (!TrialProfile(true).IsEmpty()) {
                         const int32 OriginCost=CostFor(Origin), TargetCost=CostFor(Target);
                         if (OriginCost<=0 || TargetCost<=0) return;
-                        Origin->ArmyUnits=OriginCost;
+                        // The printed attack rules retain one point at an ordinary origin.
+                        Origin->ArmyUnits=OriginCost + 1;
                         Target->ArmyUnits=TargetCost;
                         Origin->RefreshAppearance(); Target->RefreshAppearance();
                         Origin->ForceNetUpdate(); Target->ForceNetUpdate();
