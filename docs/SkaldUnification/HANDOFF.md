@@ -2,6 +2,10 @@
 
 Updated 28 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U02.8.5.2 Breaking the Deadlock integration
+
+The Deadlock integration starts at verified `a57bbd4eea17c35f7e3e90908c4ed85d3261e39d` on `codex/skald-u02852-deadlock-integrated`. Ordinary in-process Editor play defaults to the tabletop pilots. Both PIE launch styles use the startup policy. The native Selected Viewport probe reached the lobby with the default and legacy policies. Both Win64 Development builds passed, with 98 default, four Measured Battlefield and four Champions fixtures passing. Connected deployment applies to open battles. Siege deployment stays separate and Legendary Warrior elevation stays disabled. See the [validation report](U02-8-5-2-Validation.md) for PIE instructions, Forest Camp evidence and outstanding campaign certification.
+
 ## Latest U02.8.5.1 Unbroken Campaign integration
 
 The Unbroken integration starts from `15eb612e8727e6e1018fc5bda44c6903e1df6aa3` on `codex/skald-u02851-unbroken-integrated`. Campaign return now sends one reliable release per resolution token and logs driver pulse and return timing. The widescreen run passed two campaign returns, then reproduced a Forest Camp route stall at round 16. The local portrait correction preloads listen-host fighters after assignment and refreshes large compact sheets from ready textures. Keep Champions opt-in and Legendary Warrior elevation disabled. See the [validation report](U02-8-5-1-Validation.md) for the original timeout evidence, live route replays and campaign certification status.
