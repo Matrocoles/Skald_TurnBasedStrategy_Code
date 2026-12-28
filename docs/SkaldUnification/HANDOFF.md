@@ -2,6 +2,10 @@
 
 Updated 28 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## Latest U03.0 The Living Battlefield integration
+
+The Living Battlefield patch was integrated on `codex/skald-u030-living-battlefield-integrated` from `6c4949ce1fcfed1cc9cf06915112bc504c68c55d`. It adds measured movement previews, swept base clearance and flag-free tabletop defaults in Development games. Rebuild both network peers for Art of War protocol 3. Legendary Warrior elevation remains disabled. Both UE 5.5.4 Win64 Development targets built. See the [validation report](U03-0-Validation.md) for executed checks, rendered evidence and open certification requirements.
+
 ## Latest U02.8.5.2 Breaking the Deadlock integration
 
 The Deadlock integration starts at verified `a57bbd4eea17c35f7e3e90908c4ed85d3261e39d` on `codex/skald-u02852-deadlock-integrated`. Ordinary in-process Editor play defaults to the tabletop pilots. Both PIE launch styles use the startup policy. The native Selected Viewport probe reached the lobby with the default and legacy policies. Both Win64 Development builds passed, with 98 default, four Measured Battlefield and four Champions fixtures passing. Connected deployment applies to open battles. Siege deployment stays separate and Legendary Warrior elevation stays disabled. See the [validation report](U02-8-5-2-Validation.md) for PIE instructions, Forest Camp evidence and outstanding campaign certification.

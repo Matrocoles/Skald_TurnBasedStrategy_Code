@@ -10,7 +10,7 @@
 
 bool SkaldChampions::Enabled()
 {
-    static const bool Active=SkaldWar::Enabled() && (SkaldPlaytest::EditorDefault() || FParse::Param(FCommandLine::Get(),TEXT("SkaldChampions")));
+    static const bool Active=SkaldWar::Enabled() && (SkaldPlaytest::FullTabletop() || FParse::Param(FCommandLine::Get(),TEXT("SkaldChampions")));
     return Active;
 }
 

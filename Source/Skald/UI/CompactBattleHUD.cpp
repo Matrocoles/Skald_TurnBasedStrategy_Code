@@ -1,4 +1,5 @@
 #include "UI/BattleHUDWidget.h"
+#include "Rendering/DrawElements.h"
 #include "ArtOfWar.h"
 #include "FourArmies.h"
 #include "ArtifactCatalogue.h"
@@ -895,15 +896,17 @@ void UBattleHUDWidget::SyncCompactLayout() {
       if (auto *Number = QuickStatValues[I].Get()) Write(Number, FString::FromInt(Stats[I]));
   }
   FString Hint;
+  MoveRibbon.Reset();
   if (!IsBattleOrderPickerOpen() && !bOrbitPressed && CanUseBattlePointer()) {
     if (auto *PC = Cast<ASkaldPlayerController>(GetOwningPlayer())) {
-      Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered());
+      Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered(),MoveRibbon);
     }
   }
   if (const auto* OwnerPC=Cast<ASkaldPlayerController>(GetOwningPlayer()); OwnerPC && GetWorld()) {
     const double Now=GetWorld()->GetTimeSeconds();
     const bool Busy=OwnerPC->IsRollOnScreen() || bDiceResolutionActive || OpenClash.IsValid() ||
         IsBattleOrderPickerOpen();
+    if (Busy) MoveRibbon.Reset();
     if (PulsePanel.IsValid() && PulseText.IsValid()) {
       if (Busy) PulseStart=-1.;
       if (PulseStart>=0. && Now-PulseStart>=2. && BattlePulses.Num()) {
@@ -1463,4 +1466,38 @@ void UBattleHUDWidget::SendOrder(bool Enhanced) {
         OrderSecond<0 ? nullptr : OrderUnits[OrderSecond].Get(),Enhanced,bFuryOrder);
   }
   CloseOrders();
+}
+
+// Project the cached world path at paint time so orbit and DPI changes never
+// require a path query. Draw below the controls without adding hit targets.
+int32 UBattleHUDWidget::NativePaint(const FPaintArgs& Args,const FGeometry& Geometry,
+    const FSlateRect& Clip,FSlateWindowElementList& Elements,int32 Layer,
+    const FWidgetStyle& Style,bool ParentEnabled) const {
+  auto* PC=GetOwningPlayer();
+  if (PC && MoveRibbon.Num()>1 && BattleSurface.IsValid()) {
+    const FGeometry PlayerSpace=UWidgetLayoutLibrary::GetPlayerScreenWidgetGeometry(PC);
+    TArray<FVector2f> Points;
+    for (const FVector& WorldPoint:MoveRibbon) {
+      FVector2D Local;
+      if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,WorldPoint,Local,true)) {
+        Points.Reset();
+        break;
+      }
+      Points.Emplace(Geometry.AbsoluteToLocal(PlayerSpace.LocalToAbsolute(Local)));
+    }
+    if (Points.Num()>1) {
+      const auto Stroke=[&](const TArray<FVector2f>& Line,FLinearColor Tint,float Width) {
+        FSlateDrawElement::MakeLines(Elements,Layer++,Geometry.ToPaintGeometry(),Line,
+            ESlateDrawEffect::None,Tint,true,Width);
+      };
+      const FLinearColor Ink(.012f,.009f,.005f,.93f);
+      Stroke(Points,Ink,5.f);
+      Stroke(Points,FLinearColor(.33f,1.f,.72f),2.4f);
+      const FVector2f P=Points.Last(),X(9,0),Y(0,9);
+      TArray<FVector2f> Marker{P-Y,P+X,P+Y,P-X,P-Y};
+      Stroke(Marker,Ink,6.f);
+      Stroke(Marker,FLinearColor(1.f,.72f,.22f),3.f);
+    }
+  }
+  return Super::NativePaint(Args,Geometry,Clip,Elements,Layer,Style,ParentEnabled);
 }

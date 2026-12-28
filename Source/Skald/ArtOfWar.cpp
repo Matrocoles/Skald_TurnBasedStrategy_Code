@@ -1,4 +1,5 @@
 #include "ArtOfWar.h"
+#include "LivingRoute.h"
 #include "TrialRoute.h"
 #include "TacticalArtifacts.h"
 #include "FighterPawn.h"
@@ -19,7 +20,7 @@ constexpr double UnitsPerMM=4.0;
 bool Enabled()
 {
     static const bool Active=SkaldArmies::Enabled() &&
-        (SkaldPlaytest::EditorDefault() || FParse::Param(FCommandLine::Get(), TEXT("SkaldArtOfWar")));
+        (SkaldPlaytest::FullTabletop() || FParse::Param(FCommandLine::Get(), TEXT("SkaldArtOfWar")));
     return Active;
 }
 
@@ -106,24 +107,22 @@ bool FPlacement::Clear(FIntPoint From,FIntPoint To,bool Transit) const
     const auto Base=Shape(Profile);
     if (Axes.DX*Grid->GetWidth()<2*Base.X*UnitsPerMM || Axes.DY*Grid->GetLength()<2*Base.Y*UnitsPerMM) return false;
     const FVector Start=CenterOf(Grid,From,Profile);
-    const FVector V=Axes.Local(CenterOf(Grid,To,Profile)-Start);
-    if (!Transit)
+    const FVector End=From==To ? Start : CenterOf(Grid,To,Profile);
+    const FVector V=Axes.Local(End-Start);
+    // Check the full printed base between anchors, including diagonal
+    // moves past rock corners. Allies remain passable during transit.
+    const FIntPoint A=Grid->WorldToGrid(Start);
+    const FIntPoint B=From==To ? A : Grid->WorldToGrid(End);
+    const int32 RX=FMath::CeilToInt(Base.X*UnitsPerMM/Axes.DX);
+    const int32 RY=FMath::CeilToInt(Base.Y*UnitsPerMM/Axes.DY);
+    for (int32 X=FMath::Min(A.X,B.X)-RX;X<=FMath::Max(A.X,B.X)+RX;++X)
+    for (int32 Y=FMath::Min(A.Y,B.Y)-RY;Y<=FMath::Max(A.Y,B.Y)+RY;++Y)
     {
-        // Conserve the full footprint at rest, including static blocked cells.
-        const FVector Pos=Start;
-        const FIntPoint Middle=Grid->WorldToGrid(Pos);
-        const int32 ReachX=FMath::CeilToInt(Base.X*UnitsPerMM/Axes.DX);
-        const int32 ReachY=FMath::CeilToInt(Base.Y*UnitsPerMM/Axes.DY);
-        for (int32 X=-ReachX;X<=ReachX;++X)
-        for (int32 Y=-ReachY;Y<=ReachY;++Y)
-        {
-            const FIntPoint Cell=Middle+FIntPoint(X,Y);
-            if (!Grid->IsCellInBounds(Cell) || (!Grid->IsObscured(Cell) && !Grid->HasStaticBlock(Cell))) continue;
-            const FVector D=Pos-Grid->GridToWorld(Cell);
-            const double U=FMath::Max(0.,FMath::Abs(D|Axes.X)-Axes.DX*.5)/(Base.X*UnitsPerMM);
-            const double W=FMath::Max(0.,FMath::Abs(D|Axes.Y)-Axes.DY*.5)/(Base.Y*UnitsPerMM);
-            if (U*U+W*W<1.-1.e-8) return false;
-        }
+        const FIntPoint Cell(X,Y);
+        if (!Grid->IsCellInBounds(Cell) || (!Grid->IsObscured(Cell) && !Grid->HasStaticBlock(Cell))) continue;
+        const FVector P=Axes.Local(Start-Grid->GridToWorld(Cell));
+        if (SkaldRoute::Clips(P.X/Base.X,P.Y/Base.Y,V.X/Base.X,V.Y/Base.Y,
+            Axes.DX*.5/(Base.X*UnitsPerMM),Axes.DY*.5/(Base.Y*UnitsPerMM))) return false;
     }
     for (const auto& Other:Bodies)
     {

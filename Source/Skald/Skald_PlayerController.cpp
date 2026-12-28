@@ -7541,7 +7541,8 @@ AFighterPawn *ASkaldPlayerController::PickEnemy(UGridOverlayComponent *Grid,
   return IsValidEnemyTarget(TargetPawn) ? TargetPawn : nullptr;
 }
 
-FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
+FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard,TArray<FVector>& OutRibbon) const {
+  OutRibbon.Reset();
   if (!IsLocalController() || IsBattlePointerBlocked() || (DiceView && DiceView->IsVisible())) return {};
   if (SkaldWar::Enabled() && bOverBoard && CurrentCommandMode==EBattleCommandMode::Move) {
     AFighterPawn* Source=LockedActiveFighter;
@@ -7552,10 +7553,16 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
     if (!Grid || !IsValid(Source) || !PickBattleCell(Grid,Hit,Cell,Candidate)) return {};
     if (PursuitStamp.IsValid()) return Source->TryPursuit(Cell,false) ?
         TEXT("Savage Pursuit   /   Free move here") : FString::Printf(TEXT("Savage Pursuit   /   Move up to %d in"),SkaldWood::Allowance(3,Source->LionFlags,false));
+    if (Source->IsMoving() || Source->IsResolvingQueuedAttack()) return {};
     if (Cell==Source->GetCurrentCell()) return TEXT("Choose a destination");
     const double Now=FPlatformTime::Seconds();
-    if (MeasuredHoverPawn.Get()==Source && MeasuredHoverCell==Cell && Now-MeasuredHoverTime<.15)
+    if (MeasuredHoverPawn.Get()==Source && MeasuredHoverCell==Cell &&
+        RibbonOrigin==Source->GetCurrentCell() && Now-MeasuredHoverTime<.15) {
+      OutRibbon=MeasuredRibbon;
       return MeasuredHoverText;
+    }
+    RibbonOrigin=Source->GetCurrentCell();
+    MeasuredRibbon.Reset();
     MeasuredHoverPawn=Source;
     MeasuredHoverCell=Cell;
     MeasuredHoverTime=Now;
@@ -7565,14 +7572,19 @@ FString ASkaldPlayerController::GetBattleCommandHint(bool bOverBoard) const {
       MeasuredHoverText=TEXT("No legal route within movement allowance");
       return MeasuredHoverText;
     }
+    for (const FIntPoint Anchor:Move.Path)
+      MeasuredRibbon.Add(SkaldWar::CenterOf(Grid,Anchor,Source->GetFighterId())+FVector(0,0,6));
+    OutRibbon=MeasuredRibbon;
     double Travel=0,Spent=0;
     for (int32 I=1;I<Move.Path.Num();++I) {
       const auto A=Move.Path[I-1],B=Move.Path[I];
       Travel+=SkaldWar::Step(Source,Grid,A,B,true);
       Spent+=SkaldWar::Step(Source,Grid,A,B,UsedPendant);
     }
-    MeasuredHoverText=FString::Printf(TEXT("Move %.2f in    Cost %.2f / %d%s"),Travel/SkaldWar::Precision,
-        Spent/SkaldWar::Precision,Source->NormalAllowance(),Source->StopsAtContact(Cell) ? TEXT("    Engage") : TEXT(""));
+    const double Cost=Spent/SkaldWar::Precision;
+    MeasuredHoverText=FString::Printf(TEXT("%.2f in   /   %.2f MOV   /   %.2f unused%s"),
+        Travel/SkaldWar::Precision,Cost,FMath::Max(0.,Source->NormalAllowance()-Cost),
+        Source->StopsAtContact(Cell) ? TEXT("   Engage") : TEXT(""));
     if (UsedPendant) MeasuredHoverText+=TEXT("    Pendant");
     return MeasuredHoverText;
   }

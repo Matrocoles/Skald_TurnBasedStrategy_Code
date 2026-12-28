@@ -50,7 +50,7 @@ FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinitio
         const int32 Budget=SkaldWar::Budget(Def.Stats.Movement);
         auto Cross=[&](int A,int B) {
             const auto From=Cell(A), To=Cell(B);
-            if (!Grid->CanTraverseVertical(From,To)) return false;
+            if (!Grid->CanTraverseVertical(From,To) || !Empty.Clear(From,To,true)) return false;
             const double Inches=FVector::Dist(Centers[A],Centers[B])/101.6;
             const double Cost=SkaldPrint::TravelCost(Inches,Grid->IsDifficultTerrain(From),
                                                     Grid->IsDifficultTerrain(To),false);

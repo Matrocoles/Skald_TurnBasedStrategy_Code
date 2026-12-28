@@ -252,6 +252,7 @@ public:
 
   UFUNCTION(BlueprintPure, Category="Skald|Tactical")
   FSkaldMovePreview PreviewMove(FIntPoint TargetCell) const;
+  void CollectMeasuredStops(TArray<FIntPoint>& Stops) const;
   FSkaldMovePreview MeasureMove(FIntPoint TargetCell,bool* UsedPendant) const;
   void PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverride,
                             bool bActionAlreadyPaid);
@@ -762,7 +763,7 @@ protected:
       const FIntPoint &TargetCell, int32 MaxDistance,
       TArray<FIntPoint> &OutPreviousCells, TArray<FIntPoint> &OutTargetCells,
       UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview = nullptr,
-      bool bPendantMove = false) const;
+      bool bPendantMove = false, TArray<FIntPoint>* Stops = nullptr) const;
   ESkaldTacticalBlock GetMoveRestriction() const;
   ESkaldTacticalBlock CheckAttackGeometry(AFighterPawn* Target, int32 Range,
                                          FIntPoint& SelfCell, FIntPoint& TargetCell,
@@ -776,7 +777,7 @@ protected:
                             const TArray<FIntPoint> &TargetCells,
                             int32 Distance, bool bSpendAction,
                             bool bNotifyAbilityComponent = true, bool bVoluntaryBonus = false,
-                            bool* bEntryStarted = nullptr);
+                            bool* bEntryStarted = nullptr, const FSkaldMovePreview* Approved = nullptr);
 
   /** Apply a new engagement flag and notify listeners. */
   void SetEngaged(bool bNewEngaged);
@@ -1205,6 +1206,7 @@ private:
 
   /** Full set of points describing the visual travel path. */
   TArray<FVector> VisualMovementPathPoints;
+  TArray<FIntPoint> ApprovedAnchors;
 
   /** Accumulated distance along the visual travel path for each point. */
   TArray<float> VisualMovementCumulativeDistances;

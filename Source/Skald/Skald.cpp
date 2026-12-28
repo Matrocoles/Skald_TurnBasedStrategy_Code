@@ -34,6 +34,28 @@ bool SkaldPlaytest::EditorDefault()
 #endif
 }
 
+// Interactive PIE and Development game clients share the full preset.
+// Keep explicit pilot profiles, editor automation and shipping policy separate.
+bool SkaldPlaytest::FullTabletop()
+{
+#if WITH_EDITOR
+    return EditorDefault();
+#elif UE_BUILD_DEVELOPMENT && UE_GAME
+    static const bool Automatic=[] {
+        const TCHAR* Cmd=FCommandLine::Get();
+        const bool Explicit=FParse::Param(Cmd,TEXT("SkaldLegacy")) ||
+            FParse::Param(Cmd,TEXT("SkaldFourArmies")) ||
+            FParse::Param(Cmd,TEXT("SkaldFourArmiesOptimized")) ||
+            FParse::Param(Cmd,TEXT("SkaldArtOfWar")) || FParse::Param(Cmd,TEXT("SkaldChampions"));
+        return DevelopmentDefault(true,IsRunningCommandlet(),IsRunningDedicatedServer() ||
+            FParse::Param(Cmd,TEXT("server")),Explicit);
+    }();
+    return Automatic;
+#else
+    return false;
+#endif
+}
+
 class FSkaldModule : public FDefaultGameModuleImpl
 {
 public:
@@ -56,7 +78,7 @@ public:
                 }
                 UE_LOG(LogTemp, Display, TEXT("[ArtOfWar] Measured combat enabled"));
                 FNetworkVersion::RegisterNetworkCustomVersion(
-                    FGuid(0x1DAC334B,0x5A1D402F,0xAB3A2174,0x2953B5C2), 2, 2, TEXT("SkaldArtOfWar"));
+                    FGuid(0x1DAC334B,0x5A1D402F,0xAB3A2174,0x2953B5C2), 3, 3, TEXT("SkaldArtOfWar"));
             }
             FNetworkVersion::InvalidateNetworkChecksum();
         }

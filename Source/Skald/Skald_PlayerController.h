@@ -804,7 +804,7 @@ public:
   void HandleWorldStateChanged();
 
   bool IsBattlePointerBlocked() const;
-  FString GetBattleCommandHint(bool bOverBoard) const;
+  FString GetBattleCommandHint(bool bOverBoard, TArray<FVector>& OutRibbon) const;
   int32 PreviewAbilityRange(AFighterPawn *Source, ESkaldAbilitySlot Slot,
                             FName AbilityId, UGridOverlayComponent *Grid) const;
   bool HasCommittedBattleCommand() const {
@@ -1471,6 +1471,8 @@ private:
   mutable FIntPoint MeasuredHoverCell=FIntPoint::ZeroValue;
   mutable double MeasuredHoverTime=-1.;
   mutable FString MeasuredHoverText;
+  mutable TArray<FVector> MeasuredRibbon;
+  mutable FIntPoint RibbonOrigin=FIntPoint::ZeroValue;
   void TickBattleOpening(float Seconds);
   void ReleaseOpeningCamera();
   void ResetBattleOpening();

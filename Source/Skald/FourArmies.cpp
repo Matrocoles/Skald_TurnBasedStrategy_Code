@@ -37,7 +37,8 @@ static_assert(UE_ARRAY_COUNT(Catalog) == 44, "Incomplete tabletop roster");
 
 bool Enabled()
 {
-    static const bool Active = (SkaldPlaytest::EditorDefault() || FParse::Param(FCommandLine::Get(), TEXT("SkaldFourArmies")));
+    static const bool Active = !FParse::Param(FCommandLine::Get(),TEXT("SkaldLegacy")) &&
+        (SkaldPlaytest::FullTabletop() || FParse::Param(FCommandLine::Get(), TEXT("SkaldFourArmies")));
     return Active;
 }
 
@@ -85,7 +86,7 @@ FString MeshPath(FName Id)
 {
     const auto* Row = Lookup(Id);
     if (!Row) return FString();
-    static const bool UseReviewedAssets = (SkaldPlaytest::EditorDefault() || FParse::Param(FCommandLine::Get(), TEXT("SkaldFourArmiesOptimized")));
+    static const bool UseReviewedAssets = (SkaldPlaytest::FullTabletop() || FParse::Param(FCommandLine::Get(), TEXT("SkaldFourArmiesOptimized")));
     const FString Original = UTF8_TO_TCHAR(Row->Mesh);
     if (!UseReviewedAssets) return Original;
     const FString Candidate = Original.Replace(TEXT("/Tabletop/"), TEXT("/Tabletop/Optimized/"));

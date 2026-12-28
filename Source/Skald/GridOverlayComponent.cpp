@@ -1691,6 +1691,13 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
 
   HighlightFootprint(StartCell, SelectionColor);
 
+  if (SkaldWar::Enabled()) {
+    TArray<FIntPoint> Stops;
+    Fighter->CollectMeasuredStops(Stops);
+    for (FIntPoint At : Stops) HighlightFootprint(At,MovementColor);
+    return;
+  }
+
   TMap<FIntPoint, int32> BestCost;
   TQueue<TPair<FIntPoint, int32>> Frontier;
   BestCost.Add(StartCell, 0);

@@ -104,6 +104,10 @@ public:
   UPROPERTY(EditDefaultsOnly, Category = "Skald|Battle|Layout")
   bool bUseCompactBattleLayout = false;
 
+  virtual int32 NativePaint(const FPaintArgs& Args,const FGeometry& Geometry,
+      const FSlateRect& Clip,FSlateWindowElementList& Elements,int32 Layer,
+      const FWidgetStyle& Style,bool ParentEnabled) const override;
+  TArray<FVector> MoveRibbon;
   virtual void NativeConstruct() override;
   virtual void NativeTick(const FGeometry &MyGeometry,
                           float InDeltaTime) override;

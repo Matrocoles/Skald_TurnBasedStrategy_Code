@@ -1,4 +1,5 @@
 #include "FighterPawn.h"
+#include "LivingRoute.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ArtOfWar.h"
@@ -632,13 +633,14 @@ void AFighterPawn::Tick(float DeltaSeconds) {
     return;
   }
 
-  const float DistanceStep = MovementSpeed * DeltaSeconds;
-  const float ProgressStep =
-      DistanceStep / FMath::Max(MovementStraightLineDistance, KINDA_SMALL_NUMBER);
+  const bool Measured=SkaldWar::Enabled();
+  const float Seconds=Measured ? SkaldRoute::Seconds(VisualMovementPathLength,MovementSpeed)
+                               : MovementStraightLineDistance/MovementSpeed;
+  const float ProgressStep=DeltaSeconds/FMath::Max(Seconds,KINDA_SMALL_NUMBER);
   MovementProgress =
       FMath::Clamp(MovementProgress + ProgressStep, 0.f, 1.f);
 
-  const FVector NextLocation = SampleVisualMovementPath(MovementProgress);
+  const FVector NextLocation = SampleVisualMovementPath(Measured ? SkaldRoute::Ease(MovementProgress) : MovementProgress);
   SetActorLocation(NextLocation);
 
   const bool bArrived =
@@ -676,7 +678,12 @@ void AFighterPawn::RebuildVisualMovementPath(const FVector &Destination) {
       TargetAnchor = Grid->WorldToGrid(Destination);
     }
 
-    if (Grid->IsCellInBounds(StartAnchor) && Grid->IsCellInBounds(TargetAnchor) &&
+    if (ApprovedAnchors.Num()>1 && ApprovedAnchors[0]==StartAnchor && ApprovedAnchors.Last()==TargetAnchor) {
+      for (int32 I=1; I+1<ApprovedAnchors.Num(); ++I)
+        VisualMovementPathPoints.Add(GetAlignedWorldLocation(ApprovedAnchors[I]));
+      bConstructedFromGridPath=true;
+      ApprovedAnchors.Reset();
+    } else if (Grid->IsCellInBounds(StartAnchor) && Grid->IsCellInBounds(TargetAnchor) &&
         StartAnchor != TargetAnchor) {
       const SkaldWar::FPlacement VisualField(Grid,FighterId,this);
       const TArray<FIntPoint> StartFootprint = GetOccupiedCells(StartAnchor);
@@ -2292,10 +2299,21 @@ int32 AFighterPawn::GetDisengageRange() const {
   return SkaldWood::Allowance(FateMovement(),LionFlags,false);
 }
 
+void AFighterPawn::CollectMeasuredStops(TArray<FIntPoint>& Stops) const {
+  Stops.Reset();
+  if (GetMoveRestriction() != ESkaldTacticalBlock::None) return;
+  UGridOverlayComponent* Board=nullptr;
+  TArray<FIntPoint> From,To;
+  // The pendant can only widen the reachable set. Hover and commitment
+  // still try the normal cost first to avoid spending it unnecessarily.
+  ValidateMovementDestination(CurrentCell,NormalAllowance(),From,To,Board,nullptr,
+      !!(ReadyKit() & SkaldKit::Pendant),&Stops);
+}
+
 bool AFighterPawn::ValidateMovementDestination(
     const FIntPoint &TargetCell, int32 MaxDistance,
     TArray<FIntPoint> &OutPreviousCells, TArray<FIntPoint> &OutTargetCells,
-    UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview, bool bPendantMove) const {
+    UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview, bool bPendantMove, TArray<FIntPoint>* Stops) const {
   if (MaxDistance <= 0) {
     return false;
   }
@@ -2306,6 +2324,7 @@ bool AFighterPawn::ValidateMovementDestination(
   }
 
   const FIntPoint StartCell = CurrentCell;
+  if (!OutGrid->IsCellInBounds(TargetCell) || !OutGrid->IsCellInBounds(StartCell)) return false;
   const int32 Distance = FMath::Max(
       FMath::Abs(TargetCell.X - StartCell.X),
       FMath::Abs(TargetCell.Y - StartCell.Y));
@@ -2319,30 +2338,18 @@ bool AFighterPawn::ValidateMovementDestination(
     return false;
   }
 
-  bool bCanOccupyTarget = true;
-  for (const FIntPoint &Cell : OutTargetCells) {
-    if (!OutGrid->IsCellInBounds(Cell) || OutGrid->IsObscured(Cell)) {
-      bCanOccupyTarget = false;
-      break;
-    }
-    const bool bCellPreviouslyOccupied = OutPreviousCells.Contains(Cell);
-    if (!bCellPreviouslyOccupied && OutGrid->IsOccupied(Cell)) {
-      bCanOccupyTarget = false;
-      break;
-    }
-  }
-
-  if (!bCanOccupyTarget) {
-    return false;
-  }
-
   const SkaldWar::FPlacement Field(OutGrid,FighterId,this);
-  if (!Field.Clear(TargetCell,TargetCell)) return false;
+  auto CanRest = [&](FIntPoint At,const TArray<FIntPoint>& Cells) {
+    if (Cells.IsEmpty()) return false;
+    for (const FIntPoint& Cell:Cells) {
+      if (!OutGrid->IsCellInBounds(Cell) || OutGrid->IsObscured(Cell) ||
+          (OutGrid->IsOccupied(Cell) && !OutPreviousCells.Contains(Cell))) return false;
+    }
+    return Field.Clear(At,At);
+  };
+  if (!Stops && !CanRest(TargetCell,OutTargetCells)) return false;
   MaxDistance=SkaldWar::Budget(MaxDistance);
-  bool bTargetReachable = (StartCell == TargetCell);
-  if (bTargetReachable) {
-    return true;
-  }
+  if (!Stops && StartCell==TargetCell) return true;
 
   TSet<FIntPoint> IgnoredCells;
   for (const FIntPoint &Cell : OutPreviousCells) {
@@ -2366,34 +2373,14 @@ bool AFighterPawn::ValidateMovementDestination(
       FIntPoint(1, 0),  FIntPoint(-1, 0), FIntPoint(0, 1),  FIntPoint(0, -1),
       FIntPoint(1, 1),  FIntPoint(1, -1), FIntPoint(-1, 1), FIntPoint(-1, -1)};
 
-  TMap<FIntPoint, int32> BestCost;
   TMap<FIntPoint, FIntPoint> PreviousAnchor;
-  TQueue<TPair<FIntPoint, int32>> Frontier;
-  BestCost.Add(StartCell, 0);
-  Frontier.Enqueue(TPair<FIntPoint, int32>(StartCell, 0));
-
-  while (!Frontier.IsEmpty()) {
-    TPair<FIntPoint, int32> Node;
-    Frontier.Dequeue(Node);
-
-    const FIntPoint Cell = Node.Key;
-    const int32 DistanceFromStart = Node.Value;
-
-    if (DistanceFromStart > MaxDistance || (Cell != TargetCell && StopsAtContact(Cell))) {
-      continue;
-    }
-
-    if (Cell == TargetCell) {
-      bTargetReachable = true;
-      if (!Preview) {
-        break;
-      }
-      continue;
-    }
-
+  int32 Cost=0;
+  auto Expand = [&](FIntPoint Cell,auto Candidate,auto Relax) {
+    if (StopsAtContact(Cell)) return;
     for (const FIntPoint &Dir : Directions) {
       const FIntPoint Next = Cell + Dir;
-      if (!OutGrid->CanTraverseVertical(Cell, Next) || !Field.Clear(Cell,Next,true)) {
+      if (!Candidate(Next) || !OutGrid->IsCellInBounds(Next) ||
+          !OutGrid->CanTraverseVertical(Cell, Next) || !Field.Clear(Cell,Next,true)) {
         continue;
       }
 
@@ -2439,26 +2426,20 @@ bool AFighterPawn::ValidateMovementDestination(
 
       const int32 StepCost =
           SkaldWar::Step(this, OutGrid, Cell, Next, bPendantMove);
-      const int32 NewCost = DistanceFromStart + StepCost;
-      if (NewCost > MaxDistance) {
-        continue;
-      }
-
-      const int32 *ExistingCost = BestCost.Find(Next);
-      if (ExistingCost && *ExistingCost <= NewCost) {
-        continue;
-      }
-
-      BestCost.Add(Next, NewCost);
-      if (Preview) {
-        PreviousAnchor.Add(Next, Cell);
-      }
-      Frontier.Enqueue(TPair<FIntPoint, int32>(Next, NewCost));
+      if (Relax(Next, StepCost) && Preview) PreviousAnchor.Add(Next,Cell);
     }
-  }
-
+  };
+  const bool bTargetReachable=SkaldRoute::Search(StartCell,MaxDistance,Expand,
+      [&](FIntPoint At,int32 Spent) {
+        if (Stops) {
+          if (At!=StartCell && CanRest(At,GetOccupiedCells(At))) Stops->Add(At);
+          return false;
+        }
+        if (At!=TargetCell) return false;
+        Cost=Spent;
+        return true;
+      });
   if (Preview && bTargetReachable) {
-    const int32 Cost=BestCost.FindChecked(TargetCell);
     Preview->PathCost = SkaldWar::Enabled() ? FMath::DivideAndRoundUp(Cost,SkaldWar::Precision) : Cost;
     Preview->Footprint = OutTargetCells;
     for (FIntPoint Cell = TargetCell; Cell != StartCell; Cell = PreviousAnchor.FindChecked(Cell)) {
@@ -2474,7 +2455,7 @@ bool AFighterPawn::CommitMovementToCell(
     const FIntPoint &PreviousCell, const FIntPoint &TargetCell,
     UGridOverlayComponent *Grid, const TArray<FIntPoint> &PreviousCells,
     const TArray<FIntPoint> &TargetCells, int32 Distance, bool bSpendAction,
-    bool bNotifyAbilityComponent, bool bVoluntaryBonus, bool* bEntryStarted) {
+    bool bNotifyAbilityComponent, bool bVoluntaryBonus, bool* bEntryStarted, const FSkaldMovePreview* Approved) {
   if (FollowKind!=SkaldReact::Kind::Idle) return false;
   if ((bSpendAction || bVoluntaryBonus) && HasAuthority() && SkaldChampions::Enabled() && IsCurrentlyActive())
     CheckSpearEntry(PreviousCell,TargetCell);
@@ -2485,6 +2466,10 @@ bool AFighterPawn::CommitMovementToCell(
   }
 
   if (SkaldChampions::Enabled() && IsCurrentlyActive() && TargetCell!=PreviousCell) LionFlags|=SkaldClash::Moved;
+  ApprovedAnchors.Reset();
+  if (SkaldWar::Enabled() && Approved && Approved->Path.Num()>1 &&
+      Approved->Path[0]==PreviousCell && Approved->Path.Last()==TargetCell)
+    ApprovedAnchors=Approved->Path;
   MovementSourceCell = PreviousCell;
   CurrentCell = TargetCell;
 
@@ -2646,6 +2631,9 @@ ESkaldTacticalBlock AFighterPawn::GetMoveRestriction() const {
   if (!bIsCurrentlyActive) {
     return ESkaldTacticalBlock::Inactive;
   }
+  if (IsMoving() || IsResolvingQueuedAttack()) {
+    return ESkaldTacticalBlock::Busy;
+  }
   if (ActionsRemaining <= 0) {
     return ESkaldTacticalBlock::NoActions;
   }
@@ -2702,7 +2690,7 @@ bool AFighterPawn::CanPreviewAutomationMove(FIntPoint TargetCell) const {
 #endif
 
 void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
-  if (IsResolvingQueuedAttack() || GetMoveRestriction() != ESkaldTacticalBlock::None) {
+  if (TargetCell==CurrentCell || GetMoveRestriction() != ESkaldTacticalBlock::None) {
     return;
   }
 
@@ -2710,7 +2698,7 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
   TArray<FIntPoint> PreviousCells;
   TArray<FIntPoint> TargetCells;
   FSkaldMovePreview Route;
-  auto* PathOut=SkaldChampions::Enabled() ? &Route : nullptr;
+  auto* PathOut=SkaldWar::Enabled() ? &Route : nullptr;
   // Try the normal path first. Spend the pendant only when it makes
   // the requested move possible. Never relax a charge or disengage.
   if (!ValidateMovementDestination(TargetCell, NormalAllowance(), PreviousCells,
@@ -2738,7 +2726,7 @@ void AFighterPawn::MoveToCell(FIntPoint TargetCell) {
   if (PathOut && TryHedge(Route,false)) return;
   if (PathOut) RecordLionPath(Route,true);
   CommitMovementToCell(PreviousCell, TargetCell, Grid, PreviousCells,
-                       TargetCells, Distance, true);
+                       TargetCells, Distance, true,true,false,nullptr,&Route);
   RecalculateBattleEngagement();
 }
 
@@ -2764,7 +2752,7 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
   TArray<FIntPoint> TargetCells;
   FSkaldMovePreview Route;
   if (!ValidateMovementDestination(TargetCell, DisengageRange, PreviousCells,
-                                   TargetCells, Grid, SkaldChampions::Enabled() ? &Route : nullptr)) {
+                                   TargetCells, Grid, SkaldWar::Enabled() ? &Route : nullptr)) {
     return false;
   }
 
@@ -2819,7 +2807,7 @@ bool AFighterPawn::TryDisengageToCell(FIntPoint TargetCell) {
   RecordLionPath(Route);
   const bool bCompletedMovement =
       CommitMovementToCell(PreviousCell, TargetCell, Grid, PreviousCells,
-                           TargetCells, Distance, true);
+                           TargetCells, Distance, true,true,false,nullptr,&Route);
   RecalculateBattleEngagement();
   return bCompletedMovement || !IsAlive();
 }
@@ -5447,7 +5435,7 @@ bool AFighterPawn::TryPursuit(FIntPoint Cell,bool Execute) {
   bHedgeNormal=false;
   if (TryHedge(Route,true)) return true;
   RecordLionPath(Route);
-  CommitMovementToCell(Start,Cell,Board,From,To,FMath::Max(FMath::Abs(Start.X-Cell.X),FMath::Abs(Start.Y-Cell.Y)),false,true,true);
+  CommitMovementToCell(Start,Cell,Board,From,To,FMath::Max(FMath::Abs(Start.X-Cell.X),FMath::Abs(Start.Y-Cell.Y)),false,true,true,nullptr,&Route);
   RecalculateBattleEngagement();
   ForceNetUpdate();
   return true;
@@ -5855,7 +5843,7 @@ void AFighterPawn::ResumeHedge(bool Accept,AFighterPawn* Spear) {
   bool bEntryStarted=false;
   {
     CommitMovementToCell(From,To,GetGrid(),GetOccupiedCells(From),GetOccupiedCells(To),
-        FMath::Max(FMath::Abs(From.X-To.X),FMath::Abs(From.Y-To.Y)),!HedgeFree,true,HedgeFree,&bEntryStarted);
+        FMath::Max(FMath::Abs(From.X-To.X),FMath::Abs(From.Y-To.Y)),!HedgeFree,true,HedgeFree,&bEntryStarted,&Route);
     RecalculateBattleEngagement();
   }
   if (!bEntryStarted && !IsResolvingQueuedAttack()) OnQueuedAttackFinalized.Broadcast();
