@@ -34,4 +34,8 @@ The same run completed the populated neutral conquest and reached the third batt
 
 The widescreen report stopped on the unchanged tactical watchdog at round 16 after combat last occurred in round 12. The final defender was at `(47,24)` with 17 HP. The host still found one legal attack anchor at `(46,25)`, but no connected route to it from any of its ten surviving fighters. The guest also found legal attack anchors without a connected route from its final position. Both advanced through activations, and no dice were pending. This reproduces the Forest Camp progression failure with different unit positions from the historical round-39 case. The tape records accepted edge costs or rejection, so it cannot distinguish a particular terrain obstruction from the other reasons an edge was rejected. No third-battle result or disposable withdrawal save was created.
 
+The stored trace for the foremost attacker at `(46,21)` found only 13 anchors connected to `(46,25)`, all within x=43–46 and y=24–28. Of the 98 queried edges, 57 had an accepted cost and 41 were rejected. No queried edge exceeded that fighter's budget. In this trace, raising a movement budget would therefore not address the recorded disconnection.
+
 The completed report contained two distinct authority release events and no connection timeout. Its final `return_diagnostics` recorded 1,328 pulses on each peer. The largest sampled gap was 17.914 seconds on the host and 14.253 seconds on the guest.
+
+The reversed 2560×1080 Forest Camp scenario with 35 ms latency, 1% loss and 5 ms jitter is recorded as `NetworkMatch-pff4hjy6`. The separate unforced headless scenario is `NetworkMatch-ykcqgf11`. Both passed opening placement and entered their capital battles. Final outcomes for these runs are pending.
