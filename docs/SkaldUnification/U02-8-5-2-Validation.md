@@ -58,3 +58,16 @@ Sixty-four route captures from the two Unbroken Forest Camp attempts replayed wi
 The 1600×900 host and guest passed the natural capital-revolt checkpoint. The authority returned to the campaign with the original faction, issued one logged return release, restored the reinforcement phase, and entered populated Forest Camp neutral conquest. Connected deployment selected shared region 0 for all 12 attacking and three defending fighters in Forest Camp. The first tactical environment took approximately 30 minutes of wall time from entry to return. Host pulse sampling observed a 38.343-second gap during the first map load, followed by resumed networking and tactical progress. The earlier multi-minute host gap and GPU device hang had not recurred as of this checkpoint. Evidence is in the peer logs for `NetworkMatch-hpn7rfnh`.
 
 These results leave the full three-battle chain, withdrawal, post-chain cold restoration, same-process reset, reversed ultrawide run and populated production AI certification open. The reversed run was queued after widescreen to avoid running two DX12 capture pairs at once. No watchdog thresholds or gameplay outcomes were changed.
+
+### 1600×900 rendering
+
+Inspected the actual host and guest offscreen DX12 `Tactical-Inspection` captures and the host `Tactical-Planning` capture in `NetworkMatch-hpn7rfnh`. Both peers rendered battlefield geometry, models or their visible bases, and the same confirmed initiative faces (5 and 1). The guest showed multiple visible miniatures with health bars. The host camera angle hid some models behind foreground rocks during artifact preparation. A small die obscured part of the host initiative title, and the guest announcement used the legacy label “Orc Faction.” These are open presentation issues. The images establish rendered tactical output at widescreen. They do not establish manual PIE interaction or ultrawide rendering.
+
+The populated Forest Camp routes reached legal attack contact at 17:07:52. A RUN-01 approached from (29,40) to (27,41), reduced its remaining measured cost to an attack position to zero, and started an ordinary attack with one action remaining. Neighboring route calls in that sample took roughly 58–76 ms. This is a driver observation, with no separate production AI performance claim.
+
+### Campaign replay commands
+
+```powershell
+python Scripts/test_network_match.py --tabletop --four-armies --art-of-war --champions --natural-revolts --tactical-artifacts --warband-chain --withdrawal --forest-chain --capture-tactical 1600x900 --timeout 4800
+python Scripts/test_network_match.py --tabletop --four-armies --art-of-war --champions --natural-revolts --tactical-artifacts --warband-chain --withdrawal --forest-chain --capture-tactical 2560x1080 --reverse-choices --pkt-lag 35 --pkt-loss 1 --pkt-jitter 5 --timeout 4800
+```
