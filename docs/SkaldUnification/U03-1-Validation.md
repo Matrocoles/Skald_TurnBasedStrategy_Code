@@ -56,3 +56,26 @@ Both Win64 Development targets and forced UHT succeeded with UE 5.5.4 bundled UB
 The 1600×900 U03.1 campaign began as `NetworkMatch-m6pikng0`. It passed lobby, identity, territory agreement and deployment, and reached tactical approach moves. For the Ruins opening, restricting the host samples to KIN-01 with five enemies and excluding baseline cook time gave U03.0 54.54 ms median / 151.55 ms p95 (8 samples) and U03.1 43.93 ms / 52.85 ms (87 samples). Maps, initial fighter counts and resolution matched, but positions differed and the baseline sample was small. This is an approach-query comparison only. Selection, field build, mouse hover and total frame data are pending.
 
 Interactive DX12 startup at 1600×900 rendered the main menu and logged `skald.VerifyMarch = "1"` in a separate local process. Windows capture and focus inspection worked, but repeated clicks and a keyboard probe did not change the menu. No interactive tactical hover, camera, pace sweep or peer interpolation is certified by this startup. The offscreen campaign is independent.
+
+## Isolated package, cold restoration and single-player evidence
+
+- AutomationTool succeeded with all cooked, staged and archived outputs under `Saved/Diagnostics/U031/PackagedValidation`. The cook reported 0 errors and 9 Interchange mount warnings. The flag-free DX12 Development archive entered the lobby with Four Armies, Art of War and Champions enabled and exited 0 (PID 8752, `NetworkMatch-4dtvg83c`). This smoke test did not enter packaged tactical combat.
+- `check_four_armies_relaunch.py NetworkMatch-y3_adi31 --art-of-war --champions` used the preserved U03.0 neutral-conquest save under the new U03.1 executable. BattleSave, BattleRestore, and AtlasRestart all passed in `FourArmies-1l_1yvyn`. This covers the postbattle fixture and same-process fresh manual deployment, with no populated Legend records. It does not cover a post-withdrawal save from a completed U03.1 chain.
+- The developer took over the separate, visible single-player test window. The log recorded a tactical battle ending in the player's favor (one attacker and six defender casualties) and a return to the campaign. No `[MarchMismatch]` entries were present through the observed session. This does not by itself count hover queries or verify every interactive scenario.
+- The automated U03.1 widescreen run passed the capital-revolt checkpoint and began the populated neutral conquest. The reversed scenario is in the serial runner after widescreen. No duplicate was started. The cook competed for local resources, so samples from its runtime were excluded from the reported approach comparison.
+
+The widescreen host and guest renders from `NetworkMatch-m6pikng0` show the Tundra neutral battle, health bars and identical initiative faces 5 and 6. The guest view shows its Activate control. As in U03.0, a floating die partially covers the host's initiative label. These are screenshots of initiative and selection, without a movement hover.
+
+A second no-cook approach comparison used the Tundra neutral encounter (initial 12 versus 3) and the same fighter and enemy count within each peer's sample. Host KIN-01 against three enemies: U03.0 33.48 ms median / 47.14 ms p95 (158 queries), U03.1 34.61 ms / 48.77 ms (174). Guest RUN-01 against twelve: U03.0 70.71 ms / 90.07 ms (41), U03.1 77.06 ms / 94.49 ms (41). Tactical positions varied. These samples do not establish an approach speedup or measure the hover cache, which the driver does not exercise. The single-player window later exited normally without being stopped by the validation runner.
+
+Widescreen then passed neutral conquest and chain order. The campaign applied a second return (token `5eda1b71-4bf0-53d8-c6f8-fcad3f836a1c`), and a legal 11-point chain attack began from territory 1 into territory 3. This is the start of the third battle and remains an intermediate checkpoint.
+
+### Widescreen final result
+
+The U03.1 1600×900 run ended with exit 1 at the unchanged tactical watchdog in round 17 of Forest Camp's third battle, four rounds after the last combat progress. Both sides had completed tactical withdrawals, but the battle never returned for campaign reconciliation. Authority recorded one point withdrawn to site 7 on defence and one to site 1 on attack.
+
+All 32 U03.1 widescreen route captures reproduced. The last recorded KIN-01 searches had two legal attack anchors, (46,25) and (46,27), in non-spanning survey region 6. The remaining defender at (47,26) was in region 0. Both peers found no verified route from their current positions. This is a recurring battlefield/connectivity issue across U03.0 and U03.1. The evidence does not justify changing legal range, terrain traversal, or watchdog rules.
+
+The serial runner then launched reversed 2560×1080 as `NetworkMatch-k0q_kr5a` and passed its lobby, identity, territory and deployment checkpoints.
+
+The packaged executable also loaded Forest Camp directly at 1600×900 with DX12 offscreen and without gameplay flags (PID 10556, exit 0, `PackagedValidation/FlagFreeForestMap.log`). This is a cooked tactical-map smoke. It did not populate a battle or exercise movement.
