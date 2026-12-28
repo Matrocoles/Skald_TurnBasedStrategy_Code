@@ -1,5 +1,8 @@
 #include "FighterPawn.h"
 #include "LivingRoute.h"
+#include "MarchField.h"
+#include "HAL/IConsoleManager.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "ArtOfWar.h"
@@ -634,7 +637,7 @@ void AFighterPawn::Tick(float DeltaSeconds) {
   }
 
   const bool Measured=SkaldWar::Enabled();
-  const float Seconds=Measured ? SkaldRoute::Seconds(VisualMovementPathLength,MovementSpeed)
+  const float Seconds=Measured ? SkaldRoute::Seconds(VisualMovementPathLength,MovementSpeed)/MarchPace
                                : MovementStraightLineDistance/MovementSpeed;
   const float ProgressStep=DeltaSeconds/FMath::Max(Seconds,KINDA_SMALL_NUMBER);
   MovementProgress =
@@ -2299,21 +2302,126 @@ int32 AFighterPawn::GetDisengageRange() const {
   return SkaldWood::Allowance(FateMovement(),LionFlags,false);
 }
 
+struct FSkaldMarchCache {
+  struct FBody {
+    FIntPoint Cell;
+    FName Id;
+    int32 Size;
+    bool Attacker;
+    bool operator==(const FBody& B) const {
+      return Cell==B.Cell && Id==B.Id && Size==B.Size && Attacker==B.Attacker;
+    }
+  };
+  TWeakObjectPtr<UGridOverlayComponent> Board;
+  uint64 Revision=0;
+  int32 Allowance=0;
+  bool Pendant=false,IgnoreTerrain=false,Stop=false;
+  TArray<FBody,TInlineAllocator<32>> Bodies;
+  SkaldMarch::Options<FIntPoint> Paths;
+  TArray<FIntPoint> Stops;
+  TMap<FIntPoint,bool> Contacts;
+};
+
+static TAutoConsoleVariable<int32> CVarVerifyMarch(
+    TEXT("skald.VerifyMarch"),0,TEXT("Compare normal Move hover against a fresh search. Disable before profiling."));
+
+static TAutoConsoleVariable<float> CVarMarchPace(
+    TEXT("skald.MarchPace"),1.f,TEXT("Server movement animation speed, 0.5 to 2.0. Applies on the next move."));
+
+bool AFighterPawn::EnsureMarchField() const {
+  TRACE_CPUPROFILER_EVENT_SCOPE(Skald_MarchSnapshot);
+  auto* Board=GetGrid();
+  if (!SkaldWar::Enabled() || !Board || !Board->GetWorld() ||
+      !Board->IsCellInBounds(CurrentCell) || GetMoveRestriction()!=ESkaldTacticalBlock::None) {
+    MarchCache.Reset();
+    return false;
+  }
+  // Replicated bodies can change before the local occupancy mask catches up.
+  // Compare the actual input set as well as the grid revision.
+  TArray<FSkaldMarchCache::FBody,TInlineAllocator<32>> Bodies;
+  Bodies.Add(FSkaldMarchCache::FBody{CurrentCell,FighterId,GetFootprintSideLength(),bIsAttacker});
+  for (TActorIterator<AFighterPawn> It(Board->GetWorld());It;++It) {
+    if (*It==this || !It->IsAlive() || It->IsActorBeingDestroyed() || It->GetGrid()!=Board) continue;
+    Bodies.Add(FSkaldMarchCache::FBody{It->GetCurrentCell(),It->GetFighterId(),
+        It->GetFootprintSideLength(),It->bIsAttacker});
+  }
+  const int32 Allowance=NormalAllowance();
+  const bool Pendant=!!(ReadyKit() & SkaldKit::Pendant);
+  const bool IgnoreTerrain=TreatsDifficultTerrainAsNormal();
+  const bool Stop=MustStopOnNewContact();
+  if (MarchCache && MarchCache->Board.Get()==Board && MarchCache->Revision==Board->GetMarchRevision() &&
+      MarchCache->Allowance==Allowance && MarchCache->Pendant==Pendant &&
+      MarchCache->IgnoreTerrain==IgnoreTerrain && MarchCache->Stop==Stop && MarchCache->Bodies==Bodies)
+    return true;
+
+  TRACE_CPUPROFILER_EVENT_SCOPE(Skald_MarchBuild);
+  TSharedPtr<FSkaldMarchCache> Fresh=MakeShared<FSkaldMarchCache>();
+  Fresh->Board=Board;
+  Fresh->Revision=Board->GetMarchRevision();
+  Fresh->Allowance=Allowance;
+  Fresh->Pendant=Pendant;
+  Fresh->IgnoreTerrain=IgnoreTerrain;
+  Fresh->Stop=Stop;
+  Fresh->Bodies=MoveTemp(Bodies);
+  TArray<FIntPoint> From,To;
+  ValidateMovementDestination(CurrentCell,Allowance,From,To,Board,nullptr,false,&Fresh->Stops,Fresh.Get());
+  if (Pendant && !IgnoreTerrain) {
+    // This superset supplies the highlights. Keep both trees so a shorter
+    // pendant route never replaces a legal ordinary move.
+    Fresh->Stops.Reset();
+    ValidateMovementDestination(CurrentCell,Allowance,From,To,Board,nullptr,true,&Fresh->Stops,Fresh.Get());
+  }
+  MarchCache=MoveTemp(Fresh);
+  return true;
+}
+
 void AFighterPawn::CollectMeasuredStops(TArray<FIntPoint>& Stops) const {
   Stops.Reset();
-  if (GetMoveRestriction() != ESkaldTacticalBlock::None) return;
-  UGridOverlayComponent* Board=nullptr;
-  TArray<FIntPoint> From,To;
-  // The pendant can only widen the reachable set. Hover and commitment
-  // still try the normal cost first to avoid spending it unnecessarily.
-  ValidateMovementDestination(CurrentCell,NormalAllowance(),From,To,Board,nullptr,
-      !!(ReadyKit() & SkaldKit::Pendant),&Stops);
+  if (EnsureMarchField()) Stops=MarchCache->Stops;
+}
+
+bool AFighterPawn::PreviewMarch(FIntPoint At,TArray<FIntPoint>& Path,int32& Ticks,bool& Pendant,bool& Contact) const {
+  TRACE_CPUPROFILER_EVENT_SCOPE(Skald_MarchHover);
+  Path.Reset();
+  Ticks=0;
+  Pendant=false;
+  Contact=false;
+  if (!EnsureMarchField()) return false;
+  const auto* Tree=MarchCache->Paths.Select(At,Pendant);
+  const bool Found=Tree && Tree->Trace(CurrentCell,At,[&](FIntPoint Step){ Path.Add(Step); });
+  if (Found) {
+    Ticks=Tree->Cost(At);
+    if (!MarchCache->Contacts.Contains(At)) MarchCache->Contacts.Add(At,StopsAtContact(At));
+    Contact=MarchCache->Contacts.FindChecked(At);
+  }
+#if !UE_BUILD_SHIPPING
+  if (CVarVerifyMarch.GetValueOnGameThread()!=0) {
+    bool Spent=false;
+    const auto Check=MeasureMove(At,&Spent);
+    const bool Legal=Check.Block==ESkaldTacticalBlock::None;
+    int32 Total=0;
+    for (int32 I=1;I<Check.Path.Num();++I)
+      Total+=SkaldWar::Step(this,GetGrid(),Check.Path[I-1],Check.Path[I],Spent);
+    if (Legal!=Found || (Legal && (Check.Path!=Path || Total!=Ticks || Spent!=Pendant ||
+        Contact!=StopsAtContact(At)))) {
+      UE_LOG(LogTemp,Error,TEXT("[MarchMismatch] %s Cell=%s Cached=%d Search=%d Cost=%d/%d"),
+          *GetName(),*At.ToString(),int32(Found),int32(Legal),Ticks,Total);
+      MarchCache.Reset();
+      Path.Reset();
+      return false;
+    }
+  }
+#endif
+  return Found;
 }
 
 bool AFighterPawn::ValidateMovementDestination(
     const FIntPoint &TargetCell, int32 MaxDistance,
     TArray<FIntPoint> &OutPreviousCells, TArray<FIntPoint> &OutTargetCells,
-    UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview, bool bPendantMove, TArray<FIntPoint>* Stops) const {
+    UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview, bool bPendantMove, TArray<FIntPoint>* Stops,
+    FSkaldMarchCache* Capture) const {
+  TRACE_CPUPROFILER_EVENT_SCOPE(Skald_MarchSearch);
+  auto* Tree=Capture ? (bPendantMove ? &Capture->Paths.pendant : &Capture->Paths.ordinary) : nullptr;
   if (MaxDistance <= 0) {
     return false;
   }
@@ -2375,8 +2483,22 @@ bool AFighterPawn::ValidateMovementDestination(
 
   TMap<FIntPoint, FIntPoint> PreviousAnchor;
   int32 Cost=0;
+  // One synchronous search sees one board. Gather opponents once instead
+  // of iterating every pawn in the world at each expanded anchor.
+  TArray<AFighterPawn*,TInlineAllocator<16>> Opponents;
+  if (MustStopOnNewContact() && GetWorld()) {
+    for (TActorIterator<AFighterPawn> It(GetWorld());It;++It)
+      if (It->bIsAttacker!=bIsAttacker && It->IsAlive() && It->GetGrid()==OutGrid)
+        Opponents.Add(*It);
+  }
   auto Expand = [&](FIntPoint Cell,auto Candidate,auto Relax) {
-    if (StopsAtContact(Cell)) return;
+    if (Cell!=StartCell && !Opponents.IsEmpty()) {
+      const bool* Known=Capture ? Capture->Contacts.Find(Cell) : nullptr;
+      const bool Contact=Known ? *Known : Opponents.ContainsByPredicate(
+          [&](const AFighterPawn* Enemy){return SkaldWar::InContact(this,Enemy,Cell);});
+      if (Capture && !Known) Capture->Contacts.Add(Cell,Contact);
+      if (Contact) return;
+    }
     for (const FIntPoint &Dir : Directions) {
       const FIntPoint Next = Cell + Dir;
       if (!Candidate(Next) || !OutGrid->IsCellInBounds(Next) ||
@@ -2426,13 +2548,19 @@ bool AFighterPawn::ValidateMovementDestination(
 
       const int32 StepCost =
           SkaldWar::Step(this, OutGrid, Cell, Next, bPendantMove);
-      if (Relax(Next, StepCost) && Preview) PreviousAnchor.Add(Next,Cell);
+      if (Relax(Next, StepCost)) {
+        if (Preview) PreviousAnchor.Add(Next,Cell);
+        if (Tree) Tree->Improve(Next,Cell);
+      }
     }
   };
   const bool bTargetReachable=SkaldRoute::Search(StartCell,MaxDistance,Expand,
       [&](FIntPoint At,int32 Spent) {
         if (Stops) {
-          if (At!=StartCell && CanRest(At,GetOccupiedCells(At))) Stops->Add(At);
+          if (At!=StartCell && CanRest(At,GetOccupiedCells(At))) {
+            Stops->Add(At);
+            if (Tree) Tree->Allow(At,Spent);
+          }
           return false;
         }
         if (At!=TargetCell) return false;
@@ -2466,6 +2594,7 @@ bool AFighterPawn::CommitMovementToCell(
   }
 
   if (SkaldChampions::Enabled() && IsCurrentlyActive() && TargetCell!=PreviousCell) LionFlags|=SkaldClash::Moved;
+  MarchPace=FMath::Clamp(CVarMarchPace.GetValueOnGameThread(),.5f,2.f);
   ApprovedAnchors.Reset();
   if (SkaldWar::Enabled() && Approved && Approved->Path.Num()>1 &&
       Approved->Path[0]==PreviousCell && Approved->Path.Last()==TargetCell)

@@ -108,6 +108,7 @@ public:
       const FSlateRect& Clip,FSlateWindowElementList& Elements,int32 Layer,
       const FWidgetStyle& Style,bool ParentEnabled) const override;
   TArray<FVector> MoveRibbon;
+  TArray<FVector> MarchBase;
   virtual void NativeConstruct() override;
   virtual void NativeTick(const FGeometry &MyGeometry,
                           float InDeltaTime) override;

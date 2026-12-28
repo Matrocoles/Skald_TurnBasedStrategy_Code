@@ -135,6 +135,7 @@ TArray<FGridCell3D> UGridOverlayComponent::GetGeneratedCells() const {
 FVector UGridOverlayComponent::GetOrigin() const { return Origin; }
 
 void UGridOverlayComponent::ApplyRandomizedOrigin() {
+  ++MarchRevision;
   if (bHasRandomizedPlacement || !bRandomizePlacement) {
     return;
   }
@@ -185,6 +186,7 @@ void UGridOverlayComponent::ApplyRandomizedOrigin() {
 }
 
 void UGridOverlayComponent::RefreshOriginFromOwner(bool bMarkPlacementRandomized) {
+  ++MarchRevision;
   if (AActor *Owner = GetOwner()) {
     const FTransform NewTransform = Owner->GetActorTransform();
     const FVector NewOrigin = NewTransform.GetLocation();
@@ -349,6 +351,7 @@ void UGridOverlayComponent::BeginPlay() {
 }
 
 void UGridOverlayComponent::RefreshGridDataFromOrigin() {
+  ++MarchRevision;
   const int32 TotalCells = Width * Length;
   if (TotalCells <= 0) {
     Cells.Empty();
@@ -445,6 +448,7 @@ void UGridOverlayComponent::SampleCellAt(const FIntPoint &GridCoord, float Trace
 }
 
 void UGridOverlayComponent::SampleEnvironmentAtOrigin() {
+  ++MarchRevision;
   if (Width <= 0 || Length <= 0) {
     return;
   }
@@ -587,6 +591,7 @@ void UGridOverlayComponent::SetCellDifficult(const FIntPoint &GridCoord,
     return;
   }
 
+  if (ColumnTouchesTerrain[Idx]!=bIsDifficult) ++MarchRevision;
   ColumnTouchesTerrain[Idx] = bIsDifficult;
   UpdateBaseGridVisual(GridCoord);
 }
@@ -612,6 +617,7 @@ void UGridOverlayComponent::SetOccupied(const FIntPoint &GridCoord,
     return;
   }
 
+  if (DynamicOccupiedCells[Idx]!=bOccupied) ++MarchRevision;
   DynamicOccupiedCells[Idx] = bOccupied;
   UpdateBaseGridVisual(GridCoord);
 }
@@ -1386,6 +1392,7 @@ void UGridOverlayComponent::RegisterObstacle(UGridObstacleComponent *Obstacle) {
 }
 
 void UGridOverlayComponent::UnregisterObstacle(UGridObstacleComponent *Obstacle) {
+  ++MarchRevision;
   if (!Obstacle) {
     return;
   }
@@ -1459,6 +1466,7 @@ void UGridOverlayComponent::UnregisterObstacle(UGridObstacleComponent *Obstacle)
 }
 
 void UGridOverlayComponent::ApplyObstacleToGrid(UGridObstacleComponent *Obstacle) {
+  ++MarchRevision;
   if (!Obstacle || !bHasInitializedGrid) {
     return;
   }
@@ -1527,6 +1535,7 @@ void UGridOverlayComponent::ApplyObstacleToGrid(UGridObstacleComponent *Obstacle
 
 void UGridOverlayComponent::ClearStaticObstacleAtCell(
     const FIntPoint &GridCoord) {
+  ++MarchRevision;
   if (!bHasInitializedGrid || !IsValidGrid(GridCoord)) {
     return;
   }
@@ -1575,6 +1584,7 @@ void UGridOverlayComponent::HandleLandscapeHit(const FHitResult &Hit,
 }
 
 void UGridOverlayComponent::BuildGeneratedCells() {
+  ++MarchRevision;
   GeneratedCells.Reset();
 
   if (Width <= 0 || Length <= 0 || Height <= 0) {
@@ -1694,7 +1704,22 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
   if (SkaldWar::Enabled()) {
     TArray<FIntPoint> Stops;
     Fighter->CollectMeasuredStops(Stops);
-    for (FIntPoint At : Stops) HighlightFootprint(At,MovementColor);
+    // Paint each reachable landing anchor once. Never advertise a neighbouring
+    // destination solely because it lies under a larger model's footprint.
+    TSet<FIntPoint> Reachable;
+    Reachable.Reserve(Stops.Num()+1);
+    Reachable.Add(StartCell);
+    for (FIntPoint At : Stops) Reachable.Add(At);
+    FLinearColor Inside=MovementHighlightColor;
+    Inside.A*=.36f;
+    const FColor Interior=Inside.ToFColor(true);
+    const auto Own=Fighter->GetOccupiedCells();
+    for (FIntPoint At : Stops) {
+      if (Own.Contains(At)) continue;
+      const bool Edge=!Reachable.Contains(At+FIntPoint(1,0)) || !Reachable.Contains(At-FIntPoint(1,0)) ||
+                      !Reachable.Contains(At+FIntPoint(0,1)) || !Reachable.Contains(At-FIntPoint(0,1));
+      HighlightCell(At,Edge ? MovementColor : Interior,0.f,false);
+    }
     return;
   }
 

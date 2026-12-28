@@ -897,16 +897,17 @@ void UBattleHUDWidget::SyncCompactLayout() {
   }
   FString Hint;
   MoveRibbon.Reset();
+  MarchBase.Reset();
   if (!IsBattleOrderPickerOpen() && !bOrbitPressed && CanUseBattlePointer()) {
     if (auto *PC = Cast<ASkaldPlayerController>(GetOwningPlayer())) {
-      Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered(),MoveRibbon);
+      Hint = PC->GetBattleCommandHint(BattleSurface.IsValid() && BattleSurface->IsHovered(),MoveRibbon,MarchBase);
     }
   }
   if (const auto* OwnerPC=Cast<ASkaldPlayerController>(GetOwningPlayer()); OwnerPC && GetWorld()) {
     const double Now=GetWorld()->GetTimeSeconds();
     const bool Busy=OwnerPC->IsRollOnScreen() || bDiceResolutionActive || OpenClash.IsValid() ||
         IsBattleOrderPickerOpen();
-    if (Busy) MoveRibbon.Reset();
+    if (Busy) { MoveRibbon.Reset(); MarchBase.Reset(); }
     if (PulsePanel.IsValid() && PulseText.IsValid()) {
       if (Busy) PulseStart=-1.;
       if (PulseStart>=0. && Now-PulseStart>=2. && BattlePulses.Num()) {
@@ -1493,7 +1494,40 @@ int32 UBattleHUDWidget::NativePaint(const FPaintArgs& Args,const FGeometry& Geom
       const FLinearColor Ink(.012f,.009f,.005f,.93f);
       Stroke(Points,Ink,5.f);
       Stroke(Points,FLinearColor(.33f,1.f,.72f),2.4f);
-      const FVector2f P=Points.Last(),X(9,0),Y(0,9);
+      // Ruler marks measure travel, not terrain expenditure. Interpolate along
+      // the actual 3D path before projecting the inch marks.
+      double Travel=0.,NextMark=101.6;
+      for (int32 I=1;I<MoveRibbon.Num();++I) {
+        const double Length=FVector::Dist(MoveRibbon[I-1],MoveRibbon[I]);
+        const FVector2f D=(Points[I]-Points[I-1]).GetSafeNormal();
+        const FVector2f Perp(-D.Y*4.f,D.X*4.f);
+        while (Length>0. && NextMark<=Travel+Length) {
+          const auto WorldMark=FMath::Lerp(MoveRibbon[I-1],MoveRibbon[I],(NextMark-Travel)/Length);
+          FVector2D Local;
+          if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,WorldMark,Local,true)) {
+            const FVector2f Mark(Geometry.AbsoluteToLocal(PlayerSpace.LocalToAbsolute(Local)));
+            TArray<FVector2f> TickLine{Mark-Perp,Mark+Perp};
+            Stroke(TickLine,Ink,4.f);
+            Stroke(TickLine,FLinearColor(1.f,.88f,.54f),2.f);
+          }
+          NextMark+=101.6;
+        }
+        Travel+=Length;
+      }
+      TArray<FVector2f> Outline;
+      for (const auto& WorldPoint:MarchBase) {
+        FVector2D Local;
+        if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,WorldPoint,Local,true)) {
+          Outline.Reset();
+          break;
+        }
+        Outline.Emplace(Geometry.AbsoluteToLocal(PlayerSpace.LocalToAbsolute(Local)));
+      }
+      if (Outline.Num()>2) {
+        Stroke(Outline,Ink,4.f);
+        Stroke(Outline,FLinearColor(1.f,.72f,.22f),2.f);
+      }
+      const FVector2f P=Points.Last(),X(6,0),Y(0,6);
       TArray<FVector2f> Marker{P-Y,P+X,P+Y,P-X,P-Y};
       Stroke(Marker,Ink,6.f);
       Stroke(Marker,FLinearColor(1.f,.72f,.22f),3.f);

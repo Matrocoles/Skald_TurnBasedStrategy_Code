@@ -16,6 +16,7 @@
 #include "FighterPawn.generated.h"
 
 class UGridOverlayComponent;
+struct FSkaldMarchCache;
 class UCapsuleComponent;
 class UTexture2D;
 class USoundBase;
@@ -252,6 +253,8 @@ public:
 
   UFUNCTION(BlueprintPure, Category="Skald|Tactical")
   FSkaldMovePreview PreviewMove(FIntPoint TargetCell) const;
+  // Local UI only. Commands must always run the independent destination search.
+  bool PreviewMarch(FIntPoint At,TArray<FIntPoint>& Path,int32& Ticks,bool& Pendant,bool& Contact) const;
   void CollectMeasuredStops(TArray<FIntPoint>& Stops) const;
   FSkaldMovePreview MeasureMove(FIntPoint TargetCell,bool* UsedPendant) const;
   void PerformAbilityAttack(AFighterPawn *Target, int32 RangeOverride,
@@ -763,7 +766,10 @@ protected:
       const FIntPoint &TargetCell, int32 MaxDistance,
       TArray<FIntPoint> &OutPreviousCells, TArray<FIntPoint> &OutTargetCells,
       UGridOverlayComponent *&OutGrid, FSkaldMovePreview* Preview = nullptr,
-      bool bPendantMove = false, TArray<FIntPoint>* Stops = nullptr) const;
+      bool bPendantMove = false, TArray<FIntPoint>* Stops = nullptr,
+      FSkaldMarchCache* Capture = nullptr) const;
+  mutable TSharedPtr<FSkaldMarchCache> MarchCache;
+  bool EnsureMarchField() const;
   ESkaldTacticalBlock GetMoveRestriction() const;
   ESkaldTacticalBlock CheckAttackGeometry(AFighterPawn* Target, int32 Range,
                                          FIntPoint& SelfCell, FIntPoint& TargetCell,
@@ -1206,6 +1212,7 @@ private:
 
   /** Full set of points describing the visual travel path. */
   TArray<FVector> VisualMovementPathPoints;
+  float MarchPace=1.f;
   TArray<FIntPoint> ApprovedAnchors;
 
   /** Accumulated distance along the visual travel path for each point. */

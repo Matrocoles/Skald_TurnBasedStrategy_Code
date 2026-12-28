@@ -92,6 +92,10 @@ class SKALD_API UGridOverlayComponent : public UActorComponent {
   friend class AFighterPawn;
 
 public:
+  uint64 GetMarchRevision() const { return MarchRevision; }
+private:
+  uint64 MarchRevision=0;
+public:
   UGridOverlayComponent();
 
   virtual void OnRegister() override;

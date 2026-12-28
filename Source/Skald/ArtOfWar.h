@@ -13,6 +13,7 @@ namespace SkaldWar
     double RuneGap(const AFighterPawn* Source,const AFighterPawn* Target,FIntPoint Anchor);
     bool SupportReach(const AFighterPawn* Source,const AFighterPawn* Target,SkaldOrders::Kind OrderKind);
     FVector CenterOf(const UGridOverlayComponent* Grid,FIntPoint Cell,FName Id);
+    void LandingOutline(const UGridOverlayComponent* Grid,FIntPoint Cell,FName Id,TArray<FVector>& Out);
     bool AtEdge(const UGridOverlayComponent* Grid,FName Id,FIntPoint Cell);
     struct FPlacement
     {

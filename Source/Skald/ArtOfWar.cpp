@@ -1,5 +1,6 @@
 #include "ArtOfWar.h"
 #include "LivingRoute.h"
+#include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "TrialRoute.h"
 #include "TacticalArtifacts.h"
 #include "FighterPawn.h"
@@ -81,6 +82,22 @@ FPlacement::FPlacement(const UGridOverlayComponent* Board,FName Id,const AFighte
         Bodies.Add(FBody{CenterOf(Board,Cell,It->GetFighterId()),Shape(It->GetFighterId()),Ally,Cell});
     }
 }
+// Same calibrated board axes and printed radii as the placement test.
+void LandingOutline(const UGridOverlayComponent* Grid,FIntPoint Cell,FName Id,TArray<FVector>& Out)
+{
+    const FBoardAxes Axes(Grid);
+    const auto Base=Shape(Id);
+    const FVector Center=CenterOf(Grid,Cell,Id)+FVector(0,0,6);
+    constexpr int32 Samples=24;
+    Out.Reset(Samples+1);
+    for (int32 I=0;I<Samples;++I) {
+        const double Angle=2.*PI*I/Samples;
+        Out.Add(Center+Axes.X*(UnitsPerMM*Base.X*FMath::Cos(Angle))
+                      +Axes.Y*(UnitsPerMM*Base.Y*FMath::Sin(Angle)));
+    }
+    Out.Add(Center+Axes.X*(UnitsPerMM*Base.X));
+}
+
 bool AtEdge(const UGridOverlayComponent* Board,FName Id,FIntPoint Cell)
 {
     if (!Board || !Board->IsCellInBounds(Cell)) return false;
@@ -457,6 +474,7 @@ int32 Step(const AFighterPawn* Unit, const UGridOverlayComponent* Grid, FIntPoin
 
 FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
 {
+    TRACE_CPUPROFILER_EVENT_SCOPE(Skald_Approach);
     const FIntPoint Start=Unit.GetCurrentCell();
     auto* Grid=Unit.GetGrid();
     if (!Grid || !Grid->IsCellInBounds(Start) || !Enabled()) return Start;
