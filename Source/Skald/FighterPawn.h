@@ -336,8 +336,16 @@ public:
   ESkaldFaction Faction = ESkaldFaction::None;
 
   /** Portrait associated with this fighter definition. */
-  UPROPERTY(BlueprintReadOnly, Replicated, Category = "Fighter|UI")
+  UPROPERTY(BlueprintReadOnly, ReplicatedUsing=OnRep_FighterPortrait, Category = "Fighter|UI")
   TSoftObjectPtr<UTexture2D> FighterPortrait;
+
+  UFUNCTION()
+  void OnRep_FighterPortrait();
+
+  UPROPERTY(Transient)
+  TObjectPtr<UTexture2D> PreparedPortrait;
+
+  FSoftObjectPath PortraitRequest;
 
   /** Number of grid cells occupied by this fighter (1 or 4). */
   UPROPERTY(EditAnywhere, BlueprintReadWrite,
@@ -418,6 +426,7 @@ public:
   bool bKitFullAttack = false;
   bool bDeclaredMelee = false;
   bool StopsAtContact(const FIntPoint& Anchor) const;
+  bool MustStopOnNewContact() const;
   bool EngagedAt(const FIntPoint& Anchor) const { return HasAdjacentEnemyAtAnchor(Anchor); }
   bool bKitDamageReady = false;
   void PrepareKitDamage();

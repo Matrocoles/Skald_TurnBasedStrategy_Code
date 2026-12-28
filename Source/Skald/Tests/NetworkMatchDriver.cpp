@@ -318,14 +318,28 @@ struct FNetworkMatchDriver
     int32 ObservedActions = INDEX_NONE;
     FString ObservedAction;
 
+    TOptional<TArray<FBattleMapDescriptor>> PreviousBoards;
+    double LastDriverTick=0., NextSample=0.;
     bool Tick(float)
     {
+        const double SampleTime=FPlatformTime::Seconds();
+        const double TickGap=LastDriverTick>0. ? SampleTime-LastDriverTick : 0.;
+        LastDriverTick=SampleTime;
         for (const FWorldContext& Context : GEngine->GetWorldContexts())
         {
             UWorld* World = Context.World();
             if (!World || World->WorldType != EWorldType::Game || World->bIsTearingDown)
             {
                 continue;
+            }
+            if (bNaturalRevolts && (SampleTime>=NextSample || TickGap>1.5)) {
+                NextSample=SampleTime+2.;
+                const auto* Instance=World->GetGameInstance<USkaldGameInstance>();
+                const auto* Net=World->GetNetDriver();
+                UE_LOG(LogTemp,Display,TEXT("[CampaignPulse] UTC=%s Time=%.3f Gap=%.3f Returns=%d Battle=%d Pending=%d Driver=%d In=%u Out=%u"),
+                    *FDateTime::UtcNow().ToIso8601(),SampleTime,TickGap,NaturalReturns,
+                    int32(Instance && Instance->bIsInBattleMap),int32(Instance && Instance->IsTravelPending()),
+                    int32(Net!=nullptr),Net ? uint32(Net->InTotalBytes) : 0u,Net ? uint32(Net->OutTotalBytes) : 0u);
             }
             APlayerController* PC = World->GetFirstPlayerController();
             if (!PC || !PC->IsLocalController())
@@ -671,6 +685,13 @@ struct FNetworkMatchDriver
                 Payload.FromTerritoryID <= 0 || Payload.TargetTerritoryID <= 0)
             {
                 return;
+            }
+            if (PreviousBoards.IsSet()) {
+                if (auto* Manager=PC.GetTurnManager()) {
+                    Manager->BattleMapEntries=PreviousBoards.GetValue();
+                    PreviousBoards.Reset();
+                    Manager->ForceNetUpdate();
+                }
             }
             bSawBattle = true;
             UE_CLOG(bNaturalRevolts, LogTemp, Display,
@@ -3416,6 +3437,13 @@ struct FNetworkMatchDriver
                     std::vector<int> Indices;
                     ChainPoints=SkaldMarch::Select(Book.Warband,ChainSite,From->MobilePoints(),1,Indices,false);
                     if (ChainPoints<=0) return;
+                    if (bHost && bWithdrawalRun && FParse::Param(FCommandLine::Get(),TEXT("SkaldForestChain"))) {
+                        FBattleMapDescriptor Forest;
+                        Forest.Map=TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01.Skald_BM_Forest_Camp_01")));
+                        PreviousBoards=Turns.BattleMapEntries;
+                        Turns.BattleMapEntries={Forest};
+                        UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] ForestChainRequested"));
+                    }
                     bChainOrderLogged=true;
                     UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] ChainOrder From=%d To=%d Sent=%d Held=%s Army=%d"),
                         ChainSite,ChainTarget,ChainPoints,*ChainHeld.ToString(),From->ArmyUnits);

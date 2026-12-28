@@ -500,6 +500,56 @@ def verify_trial_pawns(log, friendly, enemy):
         raise RuntimeError(f"Trial fighter mismatch for {friendly} vs {enemy}, observed {sorted(seen)}")
 
 
+def verify_forest_chain(host, client):
+    board = "Skald_BM_Forest_Camp_01"
+    if "[NetworkMatch] ForestChainRequested" not in host:
+        raise RuntimeError("Missing host Forest Camp request")
+    for peer, raw in (("Host", host), ("Client", client)):
+        starts = raw.split("[NetworkMatch] NaturalStart ")
+        if len(starts) != 4:
+            raise RuntimeError(f"{peer} did not start exactly three natural battles")
+        # The visible event occurs before NaturalStart on the same peer.
+        visible = re.findall(r"\[CampaignReturn\] Visible Map=(\S+)", starts[2])
+        if not visible or visible[-1].split("/")[-1] != f"{board}.{board}":
+            raise RuntimeError(f"{peer} did not stream Forest Camp for battle three")
+    return board
+
+
+def continuity_evidence(raw):
+    """Summarize observations without attributing the cause of a timeout."""
+    pulse = re.compile(r"\[CampaignPulse\] UTC=(\S+) Time=([\d.]+) Gap=([\d.]+) Returns=(\d+) "
+                       r"Battle=(\d) Pending=(\d) Driver=(\d) In=(\d+) Out=(\d+)")
+    recent, events = [], []
+    peak_gap = quiet = 0.0
+    last_bytes = last_change = None
+    samples = 0
+    for line in raw.splitlines():
+        matched = pulse.search(line)
+        if matched:
+            utc, stamp, gap, returns, battle, pending, driver, received, sent = matched.groups()
+            now = float(stamp)
+            samples += 1
+            peak_gap = max(peak_gap, float(gap))
+            if driver != "1" or received != last_bytes or last_change is None:
+                last_change = now
+            last_bytes = received if driver == "1" else None
+            quiet = max(quiet, now-last_change)
+            recent.append(dict(utc=utc, gap=float(gap), returns=int(returns), battle=int(battle),
+                               pending=int(pending), driver=int(driver), received=int(received), sent=int(sent)))
+            recent = recent[-16:]
+        else:
+            for marker in ("Connection TIMED OUT", "ConnectionTimeout", "UNetConnection::Tick: Connection",
+                           "Battle restore stalled", "[CampaignReturn] Release", "[CampaignReturn] Visible",
+                           "BattleLevelManager: Battle level unloaded", "[NetworkMatch] RevoltBattleReturned",
+                           "[NetworkMatch] TacticalStall", "[NetworkMatch] Abandonment"):
+                if marker in line:
+                    events.append(dict(event=marker, last_sample=recent[-1]["utc"] if recent else None))
+                    events = events[-24:]
+                    break
+    return dict(samples=samples, max_tick_gap=peak_gap, max_unchanged_inbound_seconds=round(quiet, 3),
+                recent=recent, events=events)
+
+
 def route_evidence(log):
     """Retain the last decisions even when a watchdog stops the battle."""
     decisions = []
@@ -626,7 +676,11 @@ def main():
                         help="Field support units and exercise the rendered order picker on both peers.")
     parser.add_argument("--omenwood-support", action="store_true",
                         help="Seed an editor-only support unlock and require Lifewind or Song on one recipient per peer.")
+    parser.add_argument("--forest-chain", action="store_true",
+                        help="Require the third natural withdrawal battle on the Forest Camp board")
     args = parser.parse_args()
+    if args.forest_chain and not (args.withdrawal and args.champions):
+        parser.error("--forest-chain requires --withdrawal and --champions")
     if args.trial_fighters:
         if not args.camera_check or args.legend_hall_check:
             parser.error("--trial-fighters needs the isolated Argoth camera scenario")
@@ -887,6 +941,8 @@ def main():
                    if role == "Host" and ((args.artifacts and args.capture_council) or
                                           (args.tactical_artifacts and args.natural_revolts)) else []),
                  *(["-SkaldWithdrawalRun"] if args.withdrawal else []),
+                 *(["-SkaldForestChain"] if args.forest_chain else []),
+                 *([f"-SkaldRouteDump={report_dir / role}"] if args.natural_revolts and args.champions else []),
                  *(["-SkaldWarbandChain"] if args.warband_chain else []),
                  *(["-SkaldTacticalArtifacts"] if args.tactical_artifacts else []),
                  *(["-SkaldEngineeringRun"] if args.engineering else []),
@@ -1141,6 +1197,8 @@ def main():
                     observation["chain"] = verify_chain(*texts)
                     if args.withdrawal:
                         observation["withdrawal"] = verify_withdrawal(*texts)
+                        if args.forest_chain:
+                            observation["forest_chain"] = verify_forest_chain(*texts)
                 observation["continuity"] = verify_continuity(*initial)
                 observation["warband"] = verify_warband(*initial)
                 battle_fates = [re.findall(r"\[NetworkMatch\] BattleFate Card=(\d+) Suppressed=(\d+)", raw) for raw in texts]
@@ -1391,6 +1449,10 @@ def main():
                 "numeric_rolls": sum(" Mode=Numeric " in record for record in records)
             }
         if args.champions:
+            observation["return_diagnostics"] = {
+                role: continuity_evidence(path.read_text(encoding="utf-8", errors="replace"))
+                for role in ("Host", "Client") if (path := report_dir / (role + ".log")).is_file()
+            }
             observation["routes"] = {
                 role: route_evidence(path.read_text(encoding="utf-8", errors="replace"))
                 for role in ("Host", "Client") if (path := report_dir / (role + ".log")).is_file()

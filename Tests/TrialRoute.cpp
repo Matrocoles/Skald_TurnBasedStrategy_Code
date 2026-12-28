@@ -2,7 +2,61 @@
 #include <cstdlib>
 #include "../Source/Skald/TrialRoute.h"
 #include <cassert>
-int main() {
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <string>
+
+// The captured callbacks are observations, never instructions to the engine.
+// Reject diverging query order as well as mismatched final decisions.
+static bool ReplayApproach(std::istream& input) {
+    std::string version, packed;
+    int width,count,start,budget,expected,queries;
+    long long before,after;
+    if (!(input>>version>>width>>count>>start>>budget>>expected>>before>>after>>queries>>packed)
+        || version!="SKALD1" || width<1 || count<1 || count>1000000 || count%width
+        || start<0 || start>=count || budget<0 || queries<0 || queries>20*count
+        || packed.size()!=static_cast<size_t>(count)) return false;
+    std::vector<SkaldTrial::Node> nodes;
+    for (char c:packed) {
+        const auto bits=std::string("0123456789abcdef").find(c);
+        if (bits==std::string::npos) return false;
+        nodes.push_back({bool(bits&1),bool(bits&2),bool(bits&4),bool(bits&8)});
+    }
+    bool good=true;
+    auto read=[&](int a,int b) {
+        int x,y,v;
+        if (!good || queries--<=0 || !(input>>x>>y>>v) || x!=a || y!=b || v<0 || (b==-1 && v>1)) {
+            good=false;
+            return 0;
+        }
+        return v;
+    };
+    const auto result=SkaldTrial::Choose(width,start,budget,nodes,read,[&](int i){return read(i,-1)!=0;});
+    std::string extra;
+    return good && queries==0 && !(input>>extra) && result.Destination==expected &&
+        result.Before==before && result.After==after;
+}
+
+int main(int argc,char** argv) {
+    if (argc>1) {
+        for (int i=1;i<argc;++i) {
+            std::ifstream file(argv[i]);
+            if (!ReplayApproach(file)) {
+                std::cerr<<"Missing, corrupt or divergent route "<<argv[i]<<'\n';
+                return 1;
+            }
+            std::cout<<"Reproduced "<<argv[i]<<'\n';
+        }
+        return 0;
+    }
+    // Two cells. An affordable attack position fails the movement preview.
+    const std::string record="SKALD1 2 2 0 1 -1 1 -1 5\n37\n0 1 1\n1 0 1\n0 1 1\n1 0 1\n1 -1 0\n";
+    std::istringstream valid(record), shortFile(record.substr(0,30)), trailing(record+"9");
+    assert(ReplayApproach(valid));
+    assert(!ReplayApproach(shortFile));
+    assert(!ReplayApproach(trailing));
+
     using namespace SkaldTrial;
     const Node open{true,true,false,false}, ally{true,false,false,false}, goal{true,true,true,true};
     auto step=[](int,int){return 1;};

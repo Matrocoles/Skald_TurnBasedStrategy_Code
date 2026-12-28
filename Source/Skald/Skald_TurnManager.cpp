@@ -4063,7 +4063,8 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
   TGuardValue<bool> Applying(bApplyingBattleResolution, true);
   const FString Token = BattleTravelSessionToken.IsEmpty()
       ? GI->GetTravelSessionToken() : BattleTravelSessionToken;
-  if (BattleResolutionWaitStarted < 0.0 || BattleResolutionRetryToken != Token) {
+  const bool bFirstRelease = BattleResolutionWaitStarted < 0.0 || BattleResolutionRetryToken != Token;
+  if (bFirstRelease) {
     BattleResolutionRetryToken = Token;
     BattleResolutionWaitStarted = World->GetTimeSeconds();
     bBattleResolutionTimeoutLogged = false;
@@ -4078,8 +4079,11 @@ void ATurnManager::ResolveGridBattleResult_Implementation() {
     BattleLevelManager->ReleaseBattleLevel();
   }
   GI->SetBattleMapActive(false);
-  if (HasAuthority()) {
+  // The RPC is reliable. Retrying local snapshot restoration every 250 ms
+  // must not repeatedly tear down the guest's streamed map.
+  if (bFirstRelease) {
     MulticastSetBattleMapActive(false);
+    UE_LOG(LogSkald, Display, TEXT("[CampaignReturn] Release Token=%s"), *Token);
   }
 
   // Always mirror the pending payload locally for reference.

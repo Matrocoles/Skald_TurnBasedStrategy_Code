@@ -25,6 +25,8 @@
 #include "Containers/Set.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/Texture2D.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Curves/CurveFloat.h"
@@ -387,6 +389,7 @@ void AFighterPawn::OnRep_FighterId() {
 
 void AFighterPawn::BeginPlay() {
   Super::BeginPlay();
+  OnRep_FighterPortrait();
   OnRep_FighterId();
 
   RefreshAbilityLoadout();
@@ -546,7 +549,26 @@ void AFighterPawn::EndPlay(const EEndPlayReason::Type EndPlayReason) {
   ClearClashOffer();
   ClearFloatingStatusEffects();
   CleanupDiceManagerBinding();
+  PortraitRequest.Reset();
+  PreparedPortrait = nullptr;
   Super::EndPlay(EndPlayReason);
+}
+
+void AFighterPawn::OnRep_FighterPortrait() {
+  if (!SkaldArmies::Enabled() || GetNetMode()==NM_DedicatedServer) return;
+  const FSoftObjectPath Path=FighterPortrait.ToSoftObjectPath();
+  if (Path==PortraitRequest) return;
+  PortraitRequest=Path;
+  PreparedPortrait=FighterPortrait.Get();
+  if (Path.IsNull()) return;
+  auto Prepare=[this,Path]() {
+    if (PortraitRequest!=Path || FighterPortrait.ToSoftObjectPath()!=Path) return;
+    PreparedPortrait=FighterPortrait.Get();
+    if (PreparedPortrait) PreparedPortrait->SetForceMipLevelsToBeResident(8.0f);
+  };
+  if (PreparedPortrait) Prepare();
+  else UAssetManager::GetStreamableManager().RequestAsyncLoad(
+      Path,FStreamableDelegate::CreateWeakLambda(this,Prepare));
 }
 
 UTexture2D *AFighterPawn::GetPortraitTexture() const {
@@ -2594,9 +2616,12 @@ bool AFighterPawn::HasAdjacentEnemyAtAnchor(
   return false;
 }
 
+bool AFighterPawn::MustStopOnNewContact() const {
+  return SkaldWar::Enabled() && !IsEngaged() && !CanIgnoreEngagementRestrictions();
+}
+
 bool AFighterPawn::StopsAtContact(const FIntPoint& Anchor) const {
-  return SkaldWar::Enabled() && Anchor!=CurrentCell && !IsEngaged() &&
-         !CanIgnoreEngagementRestrictions() && EngagedAt(Anchor);
+  return Anchor!=CurrentCell && MustStopOnNewContact() && EngagedAt(Anchor);
 }
 
 bool AFighterPawn::HasAdjacentEnemyAtAnchor(const FIntPoint &Anchor) const {

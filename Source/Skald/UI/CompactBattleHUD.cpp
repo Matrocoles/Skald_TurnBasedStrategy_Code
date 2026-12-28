@@ -770,6 +770,15 @@ void UBattleHUDWidget::SyncCompactLayout() {
     auto *Texture = Source && Source->IsVisible()
         ? Cast<UTexture2D>(Source->GetBrush().GetResourceObject()) : nullptr;
 
+    if (SkaldArmies::Enabled()) {
+      // Re-read the actual pawn each refresh, even if the original image was
+      // collapsed while its replicated soft reference was still empty.
+      Texture = Pawn->FighterPortrait.Get();
+#if WITH_EDITOR
+      if (Texture && Texture->IsCompiling()) Texture=nullptr;
+#endif
+      if (Texture && !Texture->GetResource()) Texture=nullptr;
+    }
     if (!Texture) {
       Dest->SetBrushFromTexture(nullptr);
       Dest->SetColorAndOpacity(FLinearColor(.44f,.27f,.10f));

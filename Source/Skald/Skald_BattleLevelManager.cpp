@@ -6,6 +6,7 @@
 #include "Engine/LevelStreaming.h"
 #include "Containers/Ticker.h"
 #include "Engine/Level.h"
+#include "UObject/Package.h"
 #include "Engine/LevelStreamingDynamic.h"
 #include "EngineUtils.h"
 #include "Misc/PackageName.h"
@@ -336,6 +337,12 @@ void USkaldBattleLevelManager::ReleaseBattleLevel() {
     GI->SetTravelPending(true);
   }
 
+  // UpdateLevelStreaming can synchronously invoke HandleLevelUnloaded.
+  // Publish the transition before entering engine callbacks.
+  bActiveLevelShouldBeLoaded = false;
+  bActiveLevelVisibilityRequested = false;
+  bActiveLevelActivationComplete = false;
+
   if (ULevelStreaming *StreamingLevel = ActiveStreamingLevel.Get()) {
     StreamingLevel->SetShouldBeVisible(false);
     StreamingLevel->SetShouldBeLoaded(false);
@@ -343,10 +350,6 @@ void USkaldBattleLevelManager::ReleaseBattleLevel() {
       World->UpdateLevelStreaming();
     }
   }
-
-  bActiveLevelShouldBeLoaded = false;
-  bActiveLevelVisibilityRequested = false;
-  bActiveLevelActivationComplete = false;
 
   UE_LOG(LogSkald, Log, TEXT("BattleLevelManager: Unloading battle level"));
 
@@ -429,6 +432,8 @@ void USkaldBattleLevelManager::HandleLevelLoaded() {
   }
 
   UE_LOG(LogSkald, Log, TEXT("BattleLevelManager: Battle level streamed and visible"));
+  UE_LOG(LogSkald, Display, TEXT("[CampaignReturn] Visible Map=%s Instance=%s"), *RequestedBattleLevel.ToString(),
+         *GetNameSafe(StreamingLevel->GetLoadedLevel() ? StreamingLevel->GetLoadedLevel()->GetOutermost() : nullptr));
 
   if (USkaldGameInstance *GI = OwningInstance.Get()) {
     // Do not publish the battle map as active until after the streamed level
@@ -716,6 +721,11 @@ bool USkaldBattleLevelManager::TickStreamingStatus(float DeltaTime) {
   }
 
   const bool bIsLoaded = IsActiveStreamingLevelLoaded();
+  // A request cancelled before its first loaded tick has no falling edge.
+  if (!bActiveLevelShouldBeLoaded && !bIsLoaded) {
+    HandleLevelUnloaded();
+    return false;
+  }
   if (bIsLoaded != bLastKnownLoadedState) {
     bLastKnownLoadedState = bIsLoaded;
 

@@ -8,6 +8,7 @@
 #include "FourArmies.h"
 #include "GridOverlayComponent.h"
 #include "Misc/CommandLine.h"
+#include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 
 namespace SkaldWar
@@ -459,6 +460,7 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
     const FIntPoint Start=Unit.GetCurrentCell();
     auto* Grid=Unit.GetGrid();
     if (!Grid || !Grid->IsCellInBounds(Start) || !Enabled()) return Start;
+    const double SearchStart=FPlatformTime::Seconds();
     const int32 Width=Grid->GetWidth(), Count=Width*Grid->GetLength();
     const auto At=[Width](int32 I){return FIntPoint(I%Width,I/Width);};
     const int32 Origin=Start.Y*Width+Start.X;
@@ -472,6 +474,9 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
     const auto Own=Unit.GetOccupiedCells();
     const FPlacement Field(Grid,Unit.GetFighterId(),&Unit);
     std::vector<SkaldTrial::Node> Nodes(Count);
+    // The synchronous search has a fixed enemy list. Avoid two world actor
+    // enumerations per anchor. MeasureMove still verifies the chosen stop.
+    const bool StopOnContact=Unit.MustStopOnNewContact();
     int32 PassOnly=0, Stops=0, Contacts=0, Refused=0, LastBlock=-1;
     for (int32 I=0;I<Count;++I) {
         const FIntPoint P=At(I);
@@ -487,12 +492,14 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
         if (!Pass && I!=Origin) continue;
         auto& N=Nodes[I];
         N.Transit=true;
-        N.Contact=Unit.StopsAtContact(P);
+        const bool Engaged=Enemies.ContainsByPredicate([&](const AFighterPawn* Target) {
+            return InContact(&Unit,Target,P);
+        });
+        N.Contact=I!=Origin && StopOnContact && Engaged;
         if (N.Contact) ++Contacts;
         N.Stop=I==Origin || (Free && Field.Clear(P,P));
         if (!N.Stop) { ++PassOnly; continue; }
         ++Stops;
-        const bool Engaged=Unit.EngagedAt(P);
         N.Attack=Enemies.ContainsByPredicate([&](const AFighterPawn* Target) {
             return Resolve(&Unit,Target,P,Engaged).Legal();
         });
@@ -517,11 +524,53 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
         LastBlock=int32(Block);
         return Block==ESkaldTacticalBlock::None;
     };
-    const auto Result=SkaldTrial::Choose(Width,Origin,Limit,Nodes,Edge,Verify);
+    SkaldTrial::Plan Result;
+#if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
+    FString Prefix;
+    if (FParse::Value(FCommandLine::Get(),TEXT("SkaldRouteDump="),Prefix) && !Prefix.IsEmpty()) {
+        // Keep the exact edge queries and preview verdicts. Replaying the
+        // planner then needs neither a map nor a running Unreal instance.
+        struct FDecision { int32 A,B,Value; };
+        TArray<FDecision> Tape;
+        auto RecordEdge=[&](int A,int B) {
+            const int V=Edge(A,B);
+            Tape.Add(FDecision{A,B,V});
+            return V;
+        };
+        auto RecordPreview=[&](int I) {
+            const bool V=Verify(I);
+            Tape.Add(FDecision{I,-1,int32(V)});
+            return V;
+        };
+        Result=SkaldTrial::Choose(Width,Origin,Limit,Nodes,RecordEdge,RecordPreview);
+        if (Result.Destination<0) {
+            static uint32 Serial=0;
+            const FString File=FString::Printf(TEXT("%s-Approach-%02u.route"),*Prefix,Serial++%16u);
+            FString Data=FString::Printf(TEXT("SKALD1 %d %d %d %d %d %lld %lld %d\n"),
+                Width,Count,Origin,Limit,Result.Destination,Result.Before,Result.After,Tape.Num());
+            for (const auto& N:Nodes)
+                Data.AppendChar(TEXT("0123456789abcdef")[int(N.Transit)+2*int(N.Stop)+4*int(N.Attack)+8*int(N.Contact)]);
+            Data.AppendChar(TCHAR(10));
+            for (const auto& D:Tape) Data.Appendf(TEXT("%d %d %d\n"),D.A,D.B,D.Value);
+            if (FFileHelper::SaveStringToFile(Data,*File,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            {
+                UE_LOG(LogTemp,Display,TEXT("[TrialRecord] Unit=%s Width=%d Height=%d Start=%d Budget=%d File=%s"),
+                    *Unit.GetName(),Width,Grid->GetLength(),Origin,Limit,*File);
+                for (const auto* Target:Enemies)
+                    UE_LOG(LogTemp,Display,TEXT("[TrialTarget] Unit=%s Profile=%s Anchor=%s"),
+                        *Target->GetName(),*Target->GetFighterId().ToString(),*Target->GetCurrentCell().ToString());
+            }
+        }
+    } else
+#endif
+    {
+        Result=SkaldTrial::Choose(Width,Origin,Limit,Nodes,Edge,Verify);
+    }
+    const double SearchMs=(FPlatformTime::Seconds()-SearchStart)*1000.;
     const auto To=Result.Destination<0 ? Start : At(Result.Destination);
-    UE_LOG(LogTemp,Display,TEXT("[TrialRoute] Driver=%d Map=%s Unit=%s Profile=%s From=%s To=%s AP=%d Budget=%d Enemies=%d Stops=%d TransitOnly=%d Contacts=%d Goals=%d Before=%lld After=%lld Accessible=%d Checked=%d Rejected=%d Block=%d"),
+    UE_LOG(LogTemp,Display,TEXT("[TrialRoute] Driver=%d Map=%s Unit=%s Profile=%s From=%s To=%s AP=%d Budget=%d Enemies=%d Stops=%d TransitOnly=%d Contacts=%d Goals=%d Before=%lld After=%lld Accessible=%d Checked=%d Rejected=%d Block=%d TotalMs=%.3f"),
         int32(Rejected!=nullptr),*Grid->GetWorld()->GetMapName(),*Unit.GetName(),*Unit.GetFighterId().ToString(),
         *Start.ToString(),*To.ToString(),Unit.ActionsRemaining,Limit,Enemies.Num(),Stops,PassOnly,Contacts,
-        Result.Goals,Result.Before,Result.After,Result.Accessible,Result.Checked,Refused,LastBlock);
+        Result.Goals,Result.Before,Result.After,Result.Accessible,Result.Checked,Refused,LastBlock,SearchMs);
     return To;
 }
