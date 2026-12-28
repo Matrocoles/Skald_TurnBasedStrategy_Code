@@ -52,3 +52,9 @@ All 16 surveyed cells from x=45–48 and y=23–26 passed the standing-position 
 All 27 portable C++ test executables ran, including the new BattlefieldRegions suite and the TrialRoute tests.
 
 Sixty-four route captures from the two Unbroken Forest Camp attempts replayed with identical query order and decisions on the integrated portable planner (exit 0, `U02852/PriorRouteReplay.log`). This validates replay reproducibility, not combat completion or production AI navigation.
+
+### Live widescreen progress
+
+The 1600×900 host and guest passed the natural capital-revolt checkpoint. The authority returned to the campaign with the original faction, issued one logged return release, restored the reinforcement phase, and entered populated Forest Camp neutral conquest. Connected deployment selected shared region 0 for all 12 attacking and three defending fighters in Forest Camp. The first tactical environment took approximately 30 minutes of wall time from entry to return. Host pulse sampling observed a 38.343-second gap during the first map load, followed by resumed networking and tactical progress. The earlier multi-minute host gap and GPU device hang had not recurred as of this checkpoint. Evidence is in the peer logs for `NetworkMatch-hpn7rfnh`.
+
+These results leave the full three-battle chain, withdrawal, post-chain cold restoration, same-process reset, reversed ultrawide run and populated production AI certification open. The reversed run was queued after widescreen to avoid running two DX12 capture pairs at once. No watchdog thresholds or gameplay outcomes were changed.
