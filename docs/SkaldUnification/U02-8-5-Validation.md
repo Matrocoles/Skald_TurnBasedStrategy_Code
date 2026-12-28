@@ -25,6 +25,8 @@ The first replay reused the original scenario arguments and network emulation. N
 
 An optimized MSVC benchmark of the portable search kernel on a synthetic 48×48 board with 15 allied transit-only cells and 15 goal cells took 0.268 ms median and 0.278 ms p95 across 1,000 iterations. It excludes Unreal attack-anchor generation, terrain and movement queries.
 
+The restarted campaign (`NetworkMatch-4lp4mme3`) replayed the original capital at site 11 and finished that tactical battle naturally. The guest then logged a connection timeout, and the host recorded abandonment and moved to EndScreen. The replay did not reach the populated neutral conquest or Forest Camp withdrawal battle. It produced no postbattle campaign snapshot for cold restoration.
+
 ## Argoth fixture
 
 `NetworkMatch-e2fqnfbo` reached Attack after ordinary lobby and placement but never prepared the battle. The fixture seeded the exact fighter cost into the attacking territory. An ordinary territory must retain one troop point at its origin. The fixture also inferred the host seat from local ownership, which inverted the guest's profile cost lookup. `NetworkMatchDriver.cpp` now seeds the retained point and derives the host seat from ownership and peer role.
@@ -32,6 +34,22 @@ An optimized MSVC benchmark of the portable search kernel on a synthetic 48×48 
 Argoth uses a disposable fixture with controlled placement and a smoke-test conclusion. Its identity and camera results do not certify natural battle completion.
 
 The corrected Kingsworn–Ironfist run (`NetworkMatch-h7_6nuhq`) passed at 1600×900 with normal opening choices. Both peers observed the requested KIN-04 and IRN-04 profiles. Rendered friendly sheets showed the Human Two-Handed Mace at 22 HP and Orc Two-Handed Axe at 30 HP, with the correct Break Line and Skull Splitter labels. The smoke also passed dice agreement, report dismissal and public-state convergence. The ability panels were locked in these captures.
+
+The reversed Runebound–Omenwood reference run (`NetworkMatch-cpvbebms`) reached the battle, displayed RUN-01 and OME-04 on both peers, and returned to the campaign. The same-machine 2560×1080 captures showed readable Iron Stance and Counterthrust labels but checkerboard placeholders in both early portrait captures. The run failed the requirement for two synchronized attack rolls. The authority's first physical roll settled after two rethrows and approximately 48 seconds of wall time. Only the second result appeared in the guest dice probe.
+
+The dice manager previously removed the record of an expired remote presentation before the reliable authority result could arrive. It now keeps a bounded record of expired remote roll IDs and expected die counts. One result with the expected count and valid faces can complete that roll after the actors have been removed. A reset or world teardown invalidates the retained record. The focused fixture covers late delivery, malformed and duplicate results, unknown IDs, and match reset.
+
+Both targets compiled with the late-result correction, with the Editor built in the diagnostics project while the earlier multiplayer build was in use. Default automation on the corrected build passed all 98 tests, including the new fixture (`NetworkMatch-ujel68lu` in the diagnostics project). The first corrected Measured Battlefield run timed out while trying to launch UnrealBuildTool. An independent retry passed four Measured Battlefield and four Champions tests with zero failures or skips (`NetworkMatch-ywy_jpix`, `NetworkMatch-fuuyente`). The corrected ultrawide live retry stalled before territory IDs converged, so it did not exercise late dice delivery.
+
+| Additional normal 1600×900 trial | Profiles | Outcome |
+| --- | --- | --- |
+| Kingsworn–Runebound | KIN-01, RUN-01 | Passed, `NetworkMatch-d0kc5kjj` |
+| Kingsworn–Omenwood | KIN-04, OME-04 | Passed, `NetworkMatch-gcpi61be` |
+| Ironfist–Runebound | IRN-04, RUN-01 | Passed, `NetworkMatch-benxycwn` |
+| Ironfist–Omenwood | IRN-04, OME-04 | Passed, `NetworkMatch-pdut1ujh` |
+| Runebound–Omenwood | RUN-01, OME-04 | Reached attack and timed out before battle return, `NetworkMatch-9pp93h9m` |
+
+Normal host and guest friendly sheets were visually inspected for the five passed pairings. They showed the requested identities and readable locked ability captions. The reversed Runebound–Omenwood capture verified both identities but failed the end-to-end roll check described above. The reversed Kingsworn–Ironfist listen server timed out at startup. Remaining reversed matchups and reaction decline and timeout require completed reports.
 
 ## Ability coverage
 

@@ -111,6 +111,8 @@ protected:
     TObjectPtr<UDiceRollConfig> Config;
 
 private:
+    friend class FSkaldLateRemoteDiceTest;
+
     struct FActiveRoll
     {
         FGuid RollId;
@@ -165,6 +167,7 @@ private:
 
     TMap<FGuid, FActiveRoll> ActiveRolls;
     TArray<FGuid> RecentlyCompletedRolls;
+    TMap<FGuid, int32> ExpiredRemoteRollDiceCounts;
     // A completed roll may still have a physical arena during its cleanup delay.
     TArray<TWeakObjectPtr<ADiceRollArena>> PresentationArenas;
 

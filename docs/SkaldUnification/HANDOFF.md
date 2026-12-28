@@ -4,7 +4,7 @@ Updated 27 December 2026. Start here when resuming development in ChatGPT or Cod
 
 ## Latest U02.8.5 Trials of Champions integration
 
-The Trials integration starts at `3d33fcda6f70395624ab9a658fb9413812c38162` on `codex/skald-u0285-trials-integrated`. The Champions pilot shares a route planner between the multiplayer test driver and production tactical AI. Keep the pilot opt-in and Legendary Warrior elevation disabled. The Argoth fixture now budgets the retained origin troop and resolves profile costs by seat on both peers. See the [validation report](U02-8-5-Validation.md) and [ability coverage register](U02-8-5-AbilityCoverage.md).
+The Trials integration starts at `3d33fcda6f70395624ab9a658fb9413812c38162` on `codex/skald-u0285-trials-integrated`. The Champions pilot shares a route planner between the multiplayer test driver and production tactical AI. Keep the pilot opt-in and Legendary Warrior elevation disabled. The Argoth fixture budgets the retained origin troop and resolves profile costs by seat on both peers. An expired dice presentation can still accept one validated reliable server outcome. Both Development targets and 106 Unreal fixtures passed on the corrected source. The exact Forest Camp stall and full withdrawal chain remain open. See the [validation report](U02-8-5-Validation.md) and [ability coverage register](U02-8-5-AbilityCoverage.md).
 
 ## Latest U02.8.4.6 Omenwood integration
 

@@ -44,6 +44,7 @@ void USkaldDiceManager::ResetMatchRolls()
         CleanupRollActors(Entry.Value);
     }
     ActiveRolls.Empty();
+    ExpiredRemoteRollDiceCounts.Empty();
     FinalizeDeferredInitiativeCleanup();
     DeferredInitiativeCleanups.Empty();
     SharedInitiativeArena.Reset();
@@ -56,6 +57,7 @@ void USkaldDiceManager::OnWorldCleanup(UWorld* World, bool bSessionEnded, bool b
     {
         return;
     }
+    ExpiredRemoteRollDiceCounts.Empty();
     for (auto It = ActiveRolls.CreateIterator(); It; ++It)
     {
         if (It.Value().World.Get() == World)
@@ -229,9 +231,21 @@ void USkaldDiceManager::FinishRemoteRoll(const FGuid& RollId, const TArray<FTran
 {
     FActiveRoll* Roll = ActiveRolls.Find(RollId);
     UWorld* World = GetWorld();
-    if (!World || !Roll || !Roll->bRemotePresentation || Roll->bFinalReceived ||
-        Results.Num() != Roll->TotalDice ||
+    const int32 ExpectedCount = Roll ? Roll->TotalDice : ExpiredRemoteRollDiceCounts.FindRef(RollId);
+    if (!World || ExpectedCount <= 0 || Results.Num() != ExpectedCount ||
         Results.ContainsByPredicate([](int32 Value) { return !IsValidFace(Value); }))
+    {
+        return;
+    }
+
+    if (!Roll)
+    {
+        // Presentation expiry removes the actors. A reliable server result may still arrive.
+        ExpiredRemoteRollDiceCounts.Remove(RollId);
+        OnDiceRollCompleted.Broadcast(RollId, Results);
+        return;
+    }
+    if (!Roll->bRemotePresentation || Roll->bFinalReceived)
     {
         return;
     }
@@ -510,10 +524,15 @@ void USkaldDiceManager::CompleteRoll(FGuid RollId)
     {
         CleanupRollActors(*Roll);
     }
+    if (Roll->bRemotePresentation && !Roll->bFinalReceived)
+    {
+        ExpiredRemoteRollDiceCounts.Add(RollId, Roll->TotalDice);
+    }
     ActiveRolls.Remove(RollId);
     RecentlyCompletedRolls.Add(RollId);
     if (RecentlyCompletedRolls.Num() > 256)
     {
+        ExpiredRemoteRollDiceCounts.Remove(RecentlyCompletedRolls[0]);
         RecentlyCompletedRolls.RemoveAt(0);
     }
     if (!FinalResults.IsEmpty())

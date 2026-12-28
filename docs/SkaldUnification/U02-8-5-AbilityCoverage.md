@@ -7,7 +7,7 @@ Each row names the printed unique ability for one profile. Catalog verification 
 | IRN-01 | Bellowing Challenge | Selected effects | Full effect and network edge cases open |
 | IRN-02 | Savage Strikes | No named authority probe identified | Full effect and network edge cases open |
 | IRN-03 | Gutter Shot | No named authority probe identified | Full effect and network edge cases open |
-| IRN-04 | Skull Splitter | No named authority probe identified | Full effect and network edge cases open |
+| IRN-04 | Skull Splitter | No named authority probe identified | Rendered profile and locked caption verified. Live effect and network edge cases open. |
 | IRN-05 | Brutal Momentum | No named authority probe identified | Full effect and network edge cases open |
 | IRN-06 | Skwer | Selected effects | Full effect and network edge cases open |
 | IRN-07 | Wild Magic | Selected effects | Full effect and network edge cases open |
@@ -15,10 +15,10 @@ Each row names the printed unique ability for one profile. Catalog verification 
 | IRN-09 | Regeneration | No named authority probe identified | Full effect and network edge cases open |
 | IRN-10 | Blood Covenant | Selected effects | Full effect and network edge cases open |
 | IRN-11 | Rhythm of Carnage | Selected effects | Full effect and network edge cases open |
-| KIN-01 | Shield Wall | Selected effects | Full effect and network edge cases open |
+| KIN-01 | Shield Wall | Selected effects | Rendered profile and locked caption verified. Live effect and network edge cases open. |
 | KIN-02 | Battle Flow | No named authority probe identified | Full effect and network edge cases open |
 | KIN-03 | Volley Shot | No named authority probe identified | Full effect and network edge cases open |
-| KIN-04 | Break Line | No named authority probe identified | Full effect and network edge cases open |
+| KIN-04 | Break Line | No named authority probe identified | Rendered profile and locked caption verified. Live effect and network edge cases open. |
 | KIN-05 | Sweeping Cut | Selected effects | Full effect and network edge cases open |
 | KIN-06 | Brace | Selected effects | Full effect and network edge cases open |
 | KIN-07 | Arcane Ward | Selected effects | Full effect and network edge cases open |
@@ -29,7 +29,7 @@ Each row names the printed unique ability for one profile. Catalog verification 
 | OME-01 | Flowing Guard | Selected effects | Full effect and network edge cases open |
 | OME-02 | Dancing Blades | Selected effects | Full effect and network edge cases open |
 | OME-03 | Patient Aim | Selected effects | Full effect and network edge cases open |
-| OME-04 | Counterthrust | Selected effects | Full effect and network edge cases open |
+| OME-04 | Counterthrust | Selected effects | Rendered profile and locked caption verified. Live effect and network edge cases open. |
 | OME-05 | Swift Cut | Selected effects | Full effect and network edge cases open |
 | OME-06 | Reaping Arc | Selected effects | Full effect and network edge cases open |
 | OME-07 | Veil of Stars | Selected effects | Full effect and network edge cases open |
@@ -37,7 +37,7 @@ Each row names the printed unique ability for one profile. Catalog verification 
 | OME-09 | Grasping Roots | Selected effects | Full effect and network edge cases open |
 | OME-10 | Lifewind | Selected effects | Full effect and network edge cases open |
 | OME-11 | Song of the Hunt | Selected effects | Full effect and network edge cases open |
-| RUN-01 | Iron Stance | Selected effects | Full effect and network edge cases open |
+| RUN-01 | Iron Stance | Selected effects | Rendered profile and locked caption verified. Live effect and network edge cases open. |
 | RUN-02 | Grudge Hew | Selected effects | Full effect and network edge cases open |
 | RUN-03 | Anchored Shot | Selected effects | Full effect and network edge cases open |
 | RUN-04 | Iron Hedge | Selected effects | Full effect and network edge cases open |

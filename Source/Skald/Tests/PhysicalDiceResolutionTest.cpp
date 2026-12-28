@@ -10,7 +10,46 @@
 #include "GameFramework/WorldSettings.h"
 #include "SkaldDiceD6.h"
 #include "SkaldDiceManager.h"
+#include "Tests/NetworkMatchDiceProbe.h"
 #include "Tests/SkaldAutomationTestHelpers.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldLateRemoteDiceTest, "Skald.Dice.LateRemoteResult",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldLateRemoteDiceTest::RunTest(const FString&)
+{
+    Skald::Tests::FScopedAutomationTestWorld Fixture;
+    UWorld* World = Fixture.Get();
+    if (!TestNotNull(TEXT("World"), World)) return false;
+
+    auto* Manager = World->GetGameInstance()->GetSubsystem<USkaldDiceManager>();
+    auto* Probe = NewObject<UNetworkMatchDiceProbe>(World);
+    Manager->OnDiceRollCompleted.AddDynamic(Probe, &UNetworkMatchDiceProbe::RecordRoll);
+    const FGuid Id = FGuid::NewGuid();
+    auto& Roll = Manager->AddRoll(1, 1, 0.f, Id, false, FLinearColor::Red, FLinearColor::Blue);
+    Roll.bRemotePresentation = true;
+    Manager->CompleteRoll(Id);
+
+    TestFalse(TEXT("Expired presentation is removed"), Manager->IsRollActive(Id));
+    TestEqual(TEXT("Expiry does not fabricate results"), Probe->GetCompletedRollCount(), 0);
+    Manager->FinishRemoteRoll(Id, {}, {3});
+    Manager->FinishRemoteRoll(Id, {}, {3, 7});
+    TestEqual(TEXT("Malformed results are ignored"), Probe->GetCompletedRollCount(), 0);
+    Manager->FinishRemoteRoll(Id, {}, {3, 6});
+    TestEqual(TEXT("Late authoritative faces complete the tracked roll"), Probe->GetCompletedRollCount(), 1);
+    TestFalse(TEXT("The late-result slot was consumed"), Manager->ExpiredRemoteRollDiceCounts.Contains(Id));
+    Manager->FinishRemoteRoll(Id, {}, {3, 6});
+    Manager->FinishRemoteRoll(FGuid::NewGuid(), {}, {3, 6});
+    TestEqual(TEXT("Duplicate and unknown results are ignored"), Probe->GetCompletedRollCount(), 1);
+
+    const FGuid OldMatchId = FGuid::NewGuid();
+    Manager->AddRoll(1, 1, 0.f, OldMatchId, false, FLinearColor::Red, FLinearColor::Blue).bRemotePresentation = true;
+    Manager->CompleteRoll(OldMatchId);
+    Manager->ResetMatchRolls();
+    Manager->FinishRemoteRoll(OldMatchId, {}, {3, 6});
+    TestEqual(TEXT("Match reset invalidates expired roll metadata"), Probe->GetCompletedRollCount(), 1);
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldPhysicalDiceTest, "Skald.Dice.AuthoritativePhysicalFaces",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
