@@ -1,4 +1,4 @@
-﻿# U03.1 — The March of Armies validation
+# U03.1 — The March of Armies validation
 
 ## Provenance and integration
 
@@ -16,8 +16,8 @@
 | MarchField | 40,500 comparisons against independent searches, 11,711 legal destinations and 1,582 Pendant-only |
 | Python | 23 Tests and 28 Scripts tests passed |
 | Catalog consistency | All three generation checks passed |
-| UE 5.5.4 UHT, SkaldEditor and Skald | Queued behind the existing U03.0 campaign runner |
-| Unreal fixtures and Blueprint compilation | Queued behind both U03.1 builds |
+| UE 5.5.4 UHT, SkaldEditor and Skald | Passed after the existing U03.0 campaigns ended |
+| Unreal fixtures and Blueprint compilation | 106 fixtures and 19 in-memory Blueprint compilations passed |
 
 The portable logs are in `Saved/Diagnostics/U031/Portable/Results.log`. The portable verifier checks synthetic boards. It is independent of the real `skald.VerifyMarch` HUD comparison and does not establish runtime cache correctness.
 
@@ -79,3 +79,19 @@ All 32 U03.1 widescreen route captures reproduced. The last recorded KIN-01 sear
 The serial runner then launched reversed 2560×1080 as `NetworkMatch-k0q_kr5a` and passed its lobby, identity, territory and deployment checkpoints.
 
 The packaged executable also loaded Forest Camp directly at 1600×900 with DX12 offscreen and without gameplay flags (PID 10556, exit 0, `PackagedValidation/FlagFreeForestMap.log`). This is a cooked tactical-map smoke. It did not populate a battle or exercise movement.
+
+Reversed 2560×1080 passed the opening capital revolt and recorded a campaign return before starting populated neutral conquest. The two rendered Skarlstorm captures show the same confirmed initiative faces (2 and 1), the fighter portraits and HUD. A floating host die still partly obscures the initiative title, and the guest capture shows a 13.805 MB video-memory budget overrun while rendering both peers on one GPU. The captures do not show the movement ribbon.
+
+### Reversed ultrawide final result
+
+The 2560×1080 reversed run `NetworkMatch-k0q_kr5a` completed with exit 0 under 35 ms lag, 1% packet loss and 5 ms jitter. It passed all eight runner checkpoints through `WarbandChainComplete`, including 28 opening placement batches, the capital revolt, populated neutral conquest and the chain attack. It recorded three campaign returns and accepted one 1-point withdrawal per side in the third battle. The final battle reported one attacker and two defender casualties, and the campaign emitted the restored warband records and a dedicated post-withdrawal save. The cold-relaunch check against the new save was then started separately.
+
+The new post-withdrawal fixture passed `BattleSave`, `BattleRestore` and `AtlasRestart` at 2560×1080 (editor runtime, `FourArmies-mtiin9_g`). This verified cold restoration of postbattle artifact custody, warband state and Fate, and return to the lobby followed by fresh manual deployment. The fixture has no populated Legend records.
+
+## Final status
+
+**VALIDATION BLOCKED — USER ACTION REQUIRED**
+
+The two serial campaign runs ended naturally through their runner, with widescreen failing and reversed ultrawide passing. U03.1 regression and targeted withdrawal persistence passed. Forest Camp's unreachable attack anchors remain a reproducible issue. No terrain, range, result or watchdog was changed.
+
+The remaining product checks require control of a visible tactical session. The user took over the visible single-player window and the logs show battle completion, campaign return and clean exit. The movement preview, gold landing footprint, camera reprojection, four pace settings and peer interpolation did not have confirmed input evidence. A controlled selection, cache construction, hover and total frame-time comparison also remains open. Repeat those checks with `skald.VerifyMarch 1` on both peers first, then `skald.VerifyMarch 0` for the no-cook trace and leave `skald.MarchPace 1.0` after the pace sweep. The flag-free package passed lobby and direct tactical-map startup. A populated packaged tactical battle remains unverified.
