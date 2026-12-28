@@ -4,7 +4,7 @@ Each row names the printed unique ability for one profile. Catalog verification 
 
 | Profile | Canonical ability | Controlled authority fixture | Remaining live certification |
 | --- | --- | --- | --- |
-| IRN-01 | Bellowing Challenge | Selected effects | Full effect and network edge cases open |
+| IRN-01 | Bellowing Challenge | Selected effects | Rendered profile and locked caption verified. Live effect and network edge cases open. |
 | IRN-02 | Savage Strikes | No named authority probe identified | Full effect and network edge cases open |
 | IRN-03 | Gutter Shot | No named authority probe identified | Full effect and network edge cases open |
 | IRN-04 | Skull Splitter | No named authority probe identified | Rendered profile and locked caption verified. Live effect and network edge cases open. |

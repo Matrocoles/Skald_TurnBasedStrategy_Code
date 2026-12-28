@@ -39,17 +39,20 @@ The reversed Runebound–Omenwood reference run (`NetworkMatch-cpvbebms`) reache
 
 The dice manager previously removed the record of an expired remote presentation before the reliable authority result could arrive. It now keeps a bounded record of expired remote roll IDs and expected die counts. One result with the expected count and valid faces can complete that roll after the actors have been removed. A reset or world teardown invalidates the retained record. The focused fixture covers late delivery, malformed and duplicate results, unknown IDs, and match reset.
 
-Both targets compiled with the late-result correction, with the Editor built in the diagnostics project while the earlier multiplayer build was in use. Default automation on the corrected build passed all 98 tests, including the new fixture (`NetworkMatch-ujel68lu` in the diagnostics project). The first corrected Measured Battlefield run timed out while trying to launch UnrealBuildTool. An independent retry passed four Measured Battlefield and four Champions tests with zero failures or skips (`NetworkMatch-ywy_jpix`, `NetworkMatch-fuuyente`). The corrected ultrawide live retry stalled before territory IDs converged, so it did not exercise late dice delivery.
+Both targets compiled with the late-result correction, with the Editor built in the diagnostics project while the earlier multiplayer build was in use. Default automation on the corrected build passed all 98 tests, including the new fixture (`NetworkMatch-ujel68lu` in the diagnostics project). The first corrected Measured Battlefield run timed out while trying to launch UnrealBuildTool. An independent retry passed four Measured Battlefield and four Champions tests with zero failures or skips (`NetworkMatch-ywy_jpix`, `NetworkMatch-fuuyente`). The first corrected ultrawide retry stopped before territory IDs converged. The second passed both-peer dice agreement and campaign return in the same reversed fixture (`NetworkMatch-70k9lez0`). The controlled Unreal fixture specifically verified the expired-presentation path.
 
-| Additional normal 1600×900 trial | Profiles | Outcome |
-| --- | --- | --- |
-| Kingsworn–Runebound | KIN-01, RUN-01 | Passed, `NetworkMatch-d0kc5kjj` |
-| Kingsworn–Omenwood | KIN-04, OME-04 | Passed, `NetworkMatch-gcpi61be` |
-| Ironfist–Runebound | IRN-04, RUN-01 | Passed, `NetworkMatch-benxycwn` |
-| Ironfist–Omenwood | IRN-04, OME-04 | Passed, `NetworkMatch-pdut1ujh` |
-| Runebound–Omenwood | RUN-01, OME-04 | Reached attack and timed out before battle return, `NetworkMatch-9pp93h9m` |
+| Pair | Profiles | Normal 1600×900 | Reversed 2560×1080 with 35 ms latency, 1% loss and 5 ms jitter |
+| --- | --- | --- | --- |
+| Kingsworn–Ironfist | KIN-04, IRN-04 | Passed, `NetworkMatch-h7_6nuhq` | Original startup timed out, `NetworkMatch-tsvcoop2`. Corrected retry reached battle round but missed the first attack, `NetworkMatch-hdx6k0r7`. Alternate KIN-01/IRN-01 passed, `NetworkMatch-2pt8kdrr`. |
+| Kingsworn–Runebound | KIN-01, RUN-01 | Passed, `NetworkMatch-d0kc5kjj` | Passed, `NetworkMatch-gc80vl9s` |
+| Kingsworn–Omenwood | KIN-04, OME-04 | Passed, `NetworkMatch-gcpi61be` | Passed, `NetworkMatch-ku1xb39q` |
+| Ironfist–Runebound | IRN-04, RUN-01 | Passed, `NetworkMatch-benxycwn` | Passed, `NetworkMatch-d45_9o5h` |
+| Ironfist–Omenwood | IRN-04, OME-04 | Passed, `NetworkMatch-pdut1ujh` | Passed, `NetworkMatch-nj3nf3oa` |
+| Runebound–Omenwood | RUN-01, OME-04 | Initial battle return timed out, `NetworkMatch-9pp93h9m`. Corrected retry passed, `NetworkMatch-vj6o759d`. | Passed on the matrix run, `NetworkMatch-lqu2y0v4`. Corrected retry also passed, `NetworkMatch-70k9lez0`. |
 
-Normal host and guest friendly sheets were visually inspected for the five passed pairings. They showed the requested identities and readable locked ability captions. The reversed Runebound–Omenwood capture verified both identities but failed the end-to-end roll check described above. The reversed Kingsworn–Ironfist listen server timed out at startup. Remaining reversed matchups and reaction decline and timeout require completed reports.
+All six faction pairings completed in both opening-choice modes after retries, with an alternate roster for the reversed Kingsworn–Ironfist case. Both friendly fighter sheets were visually inspected for the twelve passing pairing cases. They showed the requested identities and readable locked ability captions. The early ultrawide Runebound–Omenwood and alternate Kingsworn–Ironfist captures showed intermittent checkerboard portraits. The completed reversed Runebound–Omenwood matrix capture displayed both portraits. The smoke runs do not prove ability expenditure or round refresh for each profile.
+
+The explicit decline and server-timeout retries passed in `NetworkMatch-x965c3i2` and `NetworkMatch-6h3qow_v`. The harness required wrong-controller rejection for both, actual timer expiry for the timeout, and overworld return.
 
 ## Ability coverage
 
