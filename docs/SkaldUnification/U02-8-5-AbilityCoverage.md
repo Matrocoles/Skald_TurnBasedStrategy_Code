@@ -1,5 +1,7 @@
 # Trials ability coverage
 
+U02.8.5.1 repeated the RUN-01 and OME-04 compact-sheet checks after changing portrait preload and readiness. The normal 1600×900 host and guest showed both fighters' portraits and locked ability captions on friendly and opposing sheets. This extends presentation evidence for Iron Stance and Counterthrust. Their live effect coverage is unchanged.
+
 Each row names the printed unique ability for one profile. Catalog verification covers all 44 rows. The fixture column identifies a controlled Unreal authority-world probe in ChampionFramework. Each probe covers selected paths. A roster appearance does not certify the corresponding effect, its replicated expenditure or round refresh.
 
 | Profile | Canonical ability | Controlled authority fixture | Remaining live certification |

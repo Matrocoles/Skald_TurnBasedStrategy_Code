@@ -2005,6 +2005,7 @@ void ASkald_BattleGameMode::SpawnFighterSide(const TArray<FFighterDefinition> &R
         Pawn->SetActorLocation(SkaldWar::CenterOf(Grid,Cell,Def.Id)+FVector(0,0,ActualHalfHeight));
       Pawn->OnRep_FighterId();
       Pawn->FighterPortrait = Def.Portrait;
+      Pawn->OnRep_FighterPortrait();
       Pawn->Faction = Def.Faction;
       Pawn->SetAttackType(Def.AttackType);
       Pawn->AttackFX = Def.AttackFX;

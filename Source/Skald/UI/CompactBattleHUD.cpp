@@ -764,33 +764,33 @@ void UBattleHUDWidget::SyncCompactLayout() {
   TacticalSummary->SetVisibility(bInspect ? Passive : Gone);
   TacticalBadge->SetVisibility(bInspect && !Visible(EndTurnButton) ? Passive : Gone);
 
-  auto SyncPortrait = [](UButton *Button, UImage *Dest, UImage *Source, AFighterPawn *Pawn) {
-    Button->SetVisibility(Pawn ? ESlateVisibility::Visible : Gone);
-    if (!Pawn) return;
-    auto *Texture = Source && Source->IsVisible()
-        ? Cast<UTexture2D>(Source->GetBrush().GetResourceObject()) : nullptr;
-
-    if (SkaldArmies::Enabled()) {
-      // Re-read the actual pawn each refresh, even if the original image was
-      // collapsed while its replicated soft reference was still empty.
-      Texture = Pawn->FighterPortrait.Get();
+  const bool bAsyncPortraits = SkaldArmies::Enabled();
+  auto ReadyPortrait = [](AFighterPawn *Pawn) -> UTexture2D* {
+      auto* Texture = Pawn ? Pawn->FighterPortrait.Get() : nullptr;
 #if WITH_EDITOR
       if (Texture && Texture->IsCompiling()) Texture=nullptr;
 #endif
-      if (Texture && !Texture->GetResource()) Texture=nullptr;
-    }
-    if (!Texture) {
-      Dest->SetBrushFromTexture(nullptr);
-      Dest->SetColorAndOpacity(FLinearColor(.44f,.27f,.10f));
-      Dest->SetVisibility(Passive);
-      return;
-    }
-    Dest->SetColorAndOpacity(FLinearColor::White);
+      return Texture && Texture->GetResource() ? Texture : nullptr;
+  };
+  auto PaintPortrait = [](UImage *Dest, UTexture2D *Texture) {
+    if (!Dest) return;
     if (Dest->GetBrush().GetResourceObject() != Texture) {
       Dest->SetBrushFromTexture(Texture);
     }
-    Dest->SetVisibility(Texture ? Passive : Gone);
+    Dest->SetColorAndOpacity(Texture ? FLinearColor::White : FLinearColor(.44f,.27f,.10f));
+    Dest->SetVisibility(Passive);
   };
+  auto SyncPortrait = [&](UButton *Button, UImage *Dest, UImage *Source, AFighterPawn *Pawn) {
+    Button->SetVisibility(Pawn ? ESlateVisibility::Visible : Gone);
+    if (!Pawn) return;
+    auto *Texture = bAsyncPortraits ? ReadyPortrait(Pawn) : Source && Source->IsVisible()
+        ? Cast<UTexture2D>(Source->GetBrush().GetResourceObject()) : nullptr;
+    PaintPortrait(Dest, Texture);
+  };
+  if (bAsyncPortraits) {
+    PaintPortrait(FighterImage, ReadyPortrait(DisplayedFriendlyStatFighter.Get()));
+    PaintPortrait(EnemyFighterImage, ReadyPortrait(DisplayedEnemyStatFighter.Get()));
+  }
   SyncPortrait(CompactFriendlyButton.Get(), CompactPortrait.Get(), bInspectEnemy ? EnemyFighterImage : FighterImage, Unit);
   SyncPortrait(CompactEnemyButton.Get(), CompactEnemyPortrait.Get(), EnemyFighterImage, bInspectEnemy ? nullptr : Opponent);
   if (!Opponent) CompactEnemySheet->SetVisibility(Gone);

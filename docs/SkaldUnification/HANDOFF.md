@@ -1,6 +1,10 @@
 # SKALD development handoff
 
-Updated 27 December 2026. Start here when resuming development in ChatGPT or Codex.
+Updated 28 December 2026. Start here when resuming development in ChatGPT or Codex.
+
+## Latest U02.8.5.1 Unbroken Campaign integration
+
+The Unbroken integration starts from `15eb612e8727e6e1018fc5bda44c6903e1df6aa3` on `codex/skald-u02851-unbroken-integrated`. Campaign return now sends one reliable release per resolution token and logs driver pulse and return timing. The local portrait correction preloads listen-host fighters after assignment and refreshes large compact sheets from ready textures. Keep Champions opt-in and Legendary Warrior elevation disabled. See the [validation report](U02-8-5-1-Validation.md) for the original timeout evidence, live route replays and campaign certification status.
 
 ## Latest U02.8.5 Trials of Champions integration
 

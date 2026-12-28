@@ -1327,7 +1327,7 @@ void UBattleHUDWidget::UpdateEnemyStatPanel(AFighterPawn *Fighter) {
     EnemyFighterNameText->SetVisibility(ESlateVisibility::HitTestInvisible);
   }
 
-  if (EnemyFighterImage) {
+  if (EnemyFighterImage && !(CompactEnemySheet.IsValid() && SkaldArmies::Enabled())) {
     if (UTexture2D *PortraitTexture = ResolvedFighter->GetPortraitTexture()) {
       EnemyFighterImage->SetBrushFromTexture(PortraitTexture);
       EnemyFighterImage->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -1443,7 +1443,7 @@ void UBattleHUDWidget::ApplyPrimaryFighterDisplay(AFighterPawn *Fighter) {
     FighterNameText->SetText(SkaldArmies::Name(Fighter->GetFighterId()));
   }
 
-  if (FighterImage) {
+  if (FighterImage && !(CompactFriendlySheet.IsValid() && SkaldArmies::Enabled())) {
     if (UTexture2D *PortraitTexture = Fighter->GetPortraitTexture()) {
       FighterImage->SetBrushFromTexture(PortraitTexture);
       FighterImage->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -1998,7 +1998,7 @@ void UBattleHUDWidget::SetSelectedFighterName(const FText &Name) {
     }
   }
 
-  if (FighterImage) {
+  if (FighterImage && !(CompactFriendlySheet.IsValid() && SkaldArmies::Enabled())) {
     if (bShouldDisplayFriendly) {
       if (UTexture2D *PortraitTexture = BoundFighter->GetPortraitTexture()) {
         FighterImage->SetBrushFromTexture(PortraitTexture);
