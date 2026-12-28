@@ -75,12 +75,14 @@
 #include "Components/ComboBoxString.h"
 #include "Components/EditableTextBox.h"
 #include "Components/SpinBox.h"
+#include "Tests/MarchProbe.h"
 
 namespace
 {
 struct FNetworkMatchDriver
 {
     bool bHost = false;
+    FSkaldMarchProbe MarchProbe;
 
     ESkaldFaction ExpectedFaction() const
     {
@@ -1041,7 +1043,7 @@ struct FNetworkMatchDriver
             }
             return;
         }
-        const bool bPlayToConclusion = bComplete || bNaturalRevolts;
+        const bool bPlayToConclusion = bComplete || bNaturalRevolts || !MarchProbe.Prefix.IsEmpty();
         AFighterPawn* LocalFighter = nullptr;
         for (TActorIterator<AFighterPawn> It(PC.GetWorld()); It; ++It)
         {
@@ -1615,6 +1617,7 @@ struct FNetworkMatchDriver
 
         if (Best != Here)
         {
+            if (MarchProbe.Preview(PC,Fighter,Best)) return;
             LastMoveTarget = Best;
             ObserveCommand(Fighter, FString::Printf(TEXT("move %s target=%s ap=%d"), *Fighter.GetName(),
                 *Best.ToString(), Actions));
@@ -4611,6 +4614,18 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     }
     TSharedRef<FNetworkMatchDriver> Driver = MakeShared<FNetworkMatchDriver>();
     Driver->bHost = Role == TEXT("Host");
+    Driver->MarchProbe.Start(Driver->bHost);
+    if (!Driver->MarchProbe.Prefix.IsEmpty()) {
+        TWeakPtr<FNetworkMatchDriver> Observer=Driver;
+        FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Observer](float) {
+            auto Owner=Observer.Pin();
+            if (!Owner || !GEngine) return false;
+            for (const auto& Context:GEngine->GetWorldContexts())
+                if (Context.WorldType==EWorldType::Game && Context.World() && !Context.World()->bIsTearingDown)
+                    Owner->MarchProbe.Observe(Context.World());
+            return true;
+        }));
+    }
     FParse::Value(FCommandLine::Get(), TEXT("SkaldMenuAddress="), Driver->MenuAddress);
     Driver->bMenuDeparture = FParse::Param(FCommandLine::Get(), TEXT("SkaldMenuDeparture"));
     Driver->bObserveSync = FParse::Param(FCommandLine::Get(), TEXT("SkaldObserveSync"));

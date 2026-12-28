@@ -2,9 +2,13 @@
 
 Updated 28 December 2026. Start here when resuming development in ChatGPT or Codex.
 
-## U03.1 The March of Armies integration in progress
+## U03.1 The March of Armies — validation complete with issues
 
-The U03.1 candidate `0470300c6db7c149cce2b8118f2400519ca134c9` is integrated locally on `codex/skald-u031-march-of-armies-integrated`. Portable, Python, catalog, UHT, both Win64 Development builds, all 106 Unreal fixtures and 19 Blueprint compilations passed. The U03.0 campaigns ended at tactical watchdogs and their evidence was preserved. The U03.1 widescreen run verified two campaign returns and tactical withdrawals before a Forest Camp route watchdog prevented reconciliation. The isolated package booted the lobby and Forest Camp, and cold restore and fresh reset passed using the neutral postbattle fixture. Reversed ultrawide passed all three battles and its dedicated post-withdrawal cold restore and fresh reset. Full interactive previews, pace and peer interpolation, matched HUD/frame profiling, and populated packaged tactics remain open. See the [validation report](U03-1-Validation.md) for the measured baseline and remaining certification.
+Integrated `0470300c6db7c149cce2b8118f2400519ca134c9` on `codex/skald-u031-march-of-armies-integrated`. See the [validation report](U03-1-Validation.md) for the timing table, route evidence, controls and repro steps. Latest UE 5.5.4 builds passed, as did 106 automation executions, 29 portable binaries, 54 Python tests and 19 Blueprint checks. The earlier catalog checks passed. The U03.0 campaigns ended at tactical watchdogs. U03.1 widescreen still lacks third-battle reconciliation. Reversed ultrawide passed the three-battle sequence, withdrawal cold restore and same-process reset.
+
+The follow-up corrected the window offset of the movement ribbon, inch marks and gold base outline. Slate-driven probes covered both resolutions, camera reprojection, cancel, pace, origin invalidation and 39 matched arrivals. A local Development driver on cooked content and a separate editor-game pair completed Argoth combat and returned to campaign. Keep the guest sky/terrain failure, cliff occlusion, background window hover and real hardware input checks open. The stock package needs its own populated playthrough. No historical matched U03.0 HUD trace exists. Approach queries remain the largest measured movement cost.
+
+For the redesign, begin with Forest Camp's eastern SM_Cliff_07 shelf. Both attack anchors were isolated behind 36 vertical rejections. The original defender's blocked landscape step worked in a new fight. Capture per-edge reasons under the original population before changing collision. Independently investigate the host/guest height discrepancy at (23,32)↔(24,33) and Runebound 70 vs 67 regions. Preserve the tabletop limits and watchdogs. Local follow-up evidence is under `Saved/Diagnostics/U031/Live-174514`.
 
 ## Latest U03.0 The Living Battlefield integration
 

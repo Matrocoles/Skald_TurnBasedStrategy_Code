@@ -86,6 +86,7 @@ class SKALD_API AFighterPawn : public APawn {
   friend class UGridOverlayComponent;
   friend class FSkaldArtifactHitTest;
   friend struct FSkaldReactionProbe;
+  friend struct FSkaldMarchProbe;
 
 public:
   AFighterPawn();

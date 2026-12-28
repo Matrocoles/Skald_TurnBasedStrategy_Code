@@ -1476,15 +1476,27 @@ int32 UBattleHUDWidget::NativePaint(const FPaintArgs& Args,const FGeometry& Geom
     const FWidgetStyle& Style,bool ParentEnabled) const {
   auto* PC=GetOwningPlayer();
   if (PC && MoveRibbon.Num()>1 && BattleSurface.IsValid()) {
-    const FGeometry PlayerSpace=UWidgetLayoutLibrary::GetPlayerScreenWidgetGeometry(PC);
+    // This root is added to the full viewport. NativePaint receives window-local
+    // geometry, while the cached player host can include the desktop origin.
+    // Scale viewport pixels directly into this root, including DPI exactly once.
+    int32 Width=0,Height=0;
+    PC->GetViewportSize(Width,Height);
+    const auto Project=[&](const FVector& WorldPoint,FVector2D& Local) {
+      FVector2D Pixel;
+      if (Width<=0 || Height<=0 || !PC->ProjectWorldLocationToScreen(WorldPoint,Pixel,false))
+        return false;
+      const FVector2D Size=Geometry.GetLocalSize();
+      Local=FVector2D(Pixel.X*Size.X/Width,Pixel.Y*Size.Y/Height);
+      return true;
+    };
     TArray<FVector2f> Points;
     for (const FVector& WorldPoint:MoveRibbon) {
       FVector2D Local;
-      if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,WorldPoint,Local,true)) {
+      if (!Project(WorldPoint,Local)) {
         Points.Reset();
         break;
       }
-      Points.Emplace(Geometry.AbsoluteToLocal(PlayerSpace.LocalToAbsolute(Local)));
+      Points.Emplace(Local);
     }
     if (Points.Num()>1) {
       const auto Stroke=[&](const TArray<FVector2f>& Line,FLinearColor Tint,float Width) {
@@ -1504,8 +1516,8 @@ int32 UBattleHUDWidget::NativePaint(const FPaintArgs& Args,const FGeometry& Geom
         while (Length>0. && NextMark<=Travel+Length) {
           const auto WorldMark=FMath::Lerp(MoveRibbon[I-1],MoveRibbon[I],(NextMark-Travel)/Length);
           FVector2D Local;
-          if (UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,WorldMark,Local,true)) {
-            const FVector2f Mark(Geometry.AbsoluteToLocal(PlayerSpace.LocalToAbsolute(Local)));
+          if (Project(WorldMark,Local)) {
+            const FVector2f Mark(Local);
             TArray<FVector2f> TickLine{Mark-Perp,Mark+Perp};
             Stroke(TickLine,Ink,4.f);
             Stroke(TickLine,FLinearColor(1.f,.88f,.54f),2.f);
@@ -1517,11 +1529,11 @@ int32 UBattleHUDWidget::NativePaint(const FPaintArgs& Args,const FGeometry& Geom
       TArray<FVector2f> Outline;
       for (const auto& WorldPoint:MarchBase) {
         FVector2D Local;
-        if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC,WorldPoint,Local,true)) {
+        if (!Project(WorldPoint,Local)) {
           Outline.Reset();
           break;
         }
-        Outline.Emplace(Geometry.AbsoluteToLocal(PlayerSpace.LocalToAbsolute(Local)));
+        Outline.Emplace(Local);
       }
       if (Outline.Num()>2) {
         Stroke(Outline,Ink,4.f);

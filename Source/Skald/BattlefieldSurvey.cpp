@@ -6,6 +6,10 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Engine/World.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 
 namespace SkaldField {
 FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinition>& Army,bool WriteFiles)
@@ -64,6 +68,38 @@ FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinitio
         Directory=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Diagnostics"),
             TEXT("Battlefields"),FGuid::NewGuid().ToString(EGuidFormats::Digits));
         IFileManager::Get().MakeDirectory(*Directory,true);
+#if WITH_EDITOR
+        // A second, read-only trace distinguishes authored surfaces from
+        // height values cached at grid initialization. Never resample the grid.
+        if (FParse::Param(FCommandLine::Get(),TEXT("SkaldMarchTerrain")) && Grid->GetOwner()) {
+            FString Hits=TEXT("x,y,world_x,world_y,cached_z,trace_z,normal_z,actor,component,mesh,vertical_mask\n");
+            const auto Transform=Grid->GetOwner()->GetActorTransform();
+            const double Pitch=Grid->GetCellSize();
+            const FVector Ray(0,0,10000);
+            UE_LOG(LogTemp,Display,TEXT("[MarchTerrain] Pitch=%.1f Layers=%d Transform=%s"),
+                Pitch,Grid->GetHeight(),*Transform.ToString());
+            for (int32 I=0;I<Count;++I) {
+                const auto P=Cell(I);
+                const auto Position=Transform.TransformPositionNoScale(FVector((P.X+.5)*Pitch,(P.Y+.5)*Pitch,0));
+                FHitResult Hit;
+                const bool Found=Grid->GetWorld()->LineTraceSingleByChannel(Hit,Position+Ray,Position-Ray,ECC_WorldStatic);
+                const auto* Mesh=Cast<UStaticMeshComponent>(Hit.GetComponent());
+                int32 Vertical=0;
+                for (int32 DY=-1;DY<=1;++DY) for (int32 DX=-1;DX<=1;++DX) {
+                    const auto Next=P+FIntPoint(DX,DY);
+                    if ((DX || DY) && Grid->IsCellInBounds(Next) && Grid->CanTraverseVertical(P,Next))
+                        Vertical|=1<<((DY+1)*3+DX+1);
+                }
+                Hits.Appendf(TEXT("%d,%d,%.2f,%.2f,%.2f,%s,%.3f,%s,%s,%s,%d\n"),P.X,P.Y,Position.X,Position.Y,
+                    Grid->GetCellHeight(P),Found ? *FString::Printf(TEXT("%.2f"),Hit.Location.Z) : TEXT(""),
+                    Hit.Normal.Z,*GetNameSafe(Hit.GetActor()),*GetNameSafe(Hit.GetComponent()),
+                    *GetNameSafe(Mesh ? Mesh->GetStaticMesh() : nullptr),Vertical);
+            }
+            const FString Path=Directory/TEXT("Surfaces.csv");
+            if (!FFileHelper::SaveStringToFile(Hits,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+                UE_LOG(LogTemp,Warning,TEXT("[MarchTerrain] Failed writing %s"),*Path);
+        }
+#endif
     }
     for (int32 Index=0;Index<Members.Num();++Index) {
         const auto& Field=Out.Groups[Index];
