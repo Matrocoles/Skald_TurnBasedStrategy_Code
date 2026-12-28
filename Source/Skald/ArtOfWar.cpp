@@ -8,6 +8,7 @@
 #include "FourArmies.h"
 #include "GridOverlayComponent.h"
 #include "Misc/CommandLine.h"
+#include "PlaytestPolicy.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Parse.h"
 
@@ -18,7 +19,7 @@ constexpr double UnitsPerMM=4.0;
 bool Enabled()
 {
     static const bool Active=SkaldArmies::Enabled() &&
-        FParse::Param(FCommandLine::Get(), TEXT("SkaldArtOfWar"));
+        (SkaldPlaytest::EditorDefault() || FParse::Param(FCommandLine::Get(), TEXT("SkaldArtOfWar")));
     return Active;
 }
 
@@ -66,10 +67,10 @@ FVector CenterOf(const UGridOverlayComponent* Board,FIntPoint Cell,FName Id)
     return P;
 }
 
-FPlacement::FPlacement(const UGridOverlayComponent* Board,FName Id,const AFighterPawn* Moving)
+FPlacement::FPlacement(const UGridOverlayComponent* Board,FName Id,const AFighterPawn* Moving,bool StaticOnly)
     : Grid(Board),Profile(Id)
 {
-    if (!Enabled() || !Board || !Board->GetWorld()) return;
+    if (StaticOnly || !Enabled() || !Board || !Board->GetWorld()) return;
     for (TActorIterator<AFighterPawn> It(Board->GetWorld()); It; ++It)
     {
         if (*It==Moving || !It->IsAlive() || It->IsActorBeingDestroyed() || It->GetGrid()!=Board) continue;
@@ -477,16 +478,23 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
     // The synchronous search has a fixed enemy list. Avoid two world actor
     // enumerations per anchor. MeasureMove still verifies the chosen stop.
     const bool StopOnContact=Unit.MustStopOnNewContact();
+    int32 StaticBlocked=0, Obscured=0, Occupied=0, RestBlocked=0;
+    int32 Vertical=0, Swept=0, Corner=0, Expensive=0;
+    FIntPoint FirstGoal(-1,-1);
     int32 PassOnly=0, Stops=0, Contacts=0, Refused=0, LastBlock=-1;
     for (int32 I=0;I<Count;++I) {
         const FIntPoint P=At(I);
         const auto Cells=Unit.GetOccupiedCells(P);
         bool Free=true, Pass=!Cells.IsEmpty();
         for (const auto& C:Cells) {
-            if (!Grid->IsCellInBounds(C) || Grid->IsObscured(C)) { Pass=false; break; }
+            if (!Grid->IsCellInBounds(C) || Grid->IsObscured(C)) { ++Obscured; Pass=false; break; }
             if (Grid->IsOccupied(C) && !Own.Contains(C)) {
                 Free=false;
-                if (!Field.Friendly(C)) { Pass=false; break; }
+                if (!Field.Friendly(C)) {
+                    if (Grid->HasStaticBlock(C)) ++StaticBlocked; else ++Occupied;
+                    Pass=false;
+                    break;
+                }
             }
         }
         if (!Pass && I!=Origin) continue;
@@ -498,15 +506,17 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
         N.Contact=I!=Origin && StopOnContact && Engaged;
         if (N.Contact) ++Contacts;
         N.Stop=I==Origin || (Free && Field.Clear(P,P));
-        if (!N.Stop) { ++PassOnly; continue; }
+        if (!N.Stop) { if (Free) ++RestBlocked; ++PassOnly; continue; }
         ++Stops;
         N.Attack=Enemies.ContainsByPredicate([&](const AFighterPawn* Target) {
             return Resolve(&Unit,Target,P,Engaged).Legal();
         });
+        if (N.Attack && FirstGoal.X<0) FirstGoal=P;
     }
     auto Edge=[&](int A,int B) {
         const auto From=At(A), To=At(B);
-        if (!Grid->CanTraverseVertical(From,To) || !Field.Clear(From,To,true)) return 0;
+        if (!Grid->CanTraverseVertical(From,To)) { ++Vertical; return 0; }
+        if (!Field.Clear(From,To,true)) { ++Swept; return 0; }
         if (From.X!=To.X && From.Y!=To.Y) {
             const auto Next=Unit.GetOccupiedCells(To);
             auto Blocked=[&](FIntPoint P) {
@@ -514,9 +524,11 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
                     (Grid->IsOccupied(P) && !Own.Contains(P) && !Next.Contains(P));
             };
             for (const auto& C:Unit.GetOccupiedCells(From))
-                if (Blocked(C+FIntPoint(To.X-From.X,0)) || Blocked(C+FIntPoint(0,To.Y-From.Y))) return 0;
+                if (Blocked(C+FIntPoint(To.X-From.X,0)) || Blocked(C+FIntPoint(0,To.Y-From.Y))) { ++Corner; return 0; }
         }
-        return Step(&Unit,Grid,From,To,Pendant);
+        const int32 Cost=Step(&Unit,Grid,From,To,Pendant);
+        if (Cost>Limit) ++Expensive;
+        return Cost;
     };
     auto Verify=[&](int I) {
         if (Rejected && Rejected->Contains(At(I))) { ++Refused; return false; }
@@ -565,6 +577,10 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
 #endif
     {
         Result=SkaldTrial::Choose(Width,Origin,Limit,Nodes,Edge,Verify);
+    }
+    if (Result.Destination<0 && Result.Before!=0) {
+        UE_LOG(LogTemp,Display,TEXT("[ApproachBlocks] Unit=%s FirstGoal=%s Static=%d ObscuredOrBounds=%d Occupied=%d RestClearance=%d Vertical=%d Sweep=%d Corner=%d OverBudget=%d"),
+            *Unit.GetName(),*FirstGoal.ToString(),StaticBlocked,Obscured,Occupied,RestBlocked,Vertical,Swept,Corner,Expensive);
     }
     const double SearchMs=(FPlatformTime::Seconds()-SearchStart)*1000.;
     const auto To=Result.Destination<0 ? Start : At(Result.Destination);

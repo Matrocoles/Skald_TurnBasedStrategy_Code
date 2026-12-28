@@ -1,0 +1,112 @@
+#include "BattlefieldSurvey.h"
+#include "GridOverlayComponent.h"
+#include "FourArmies.h"
+#include "HAL/IConsoleManager.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Engine/World.h"
+
+namespace SkaldField {
+FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinition>& Army,bool WriteFiles)
+{
+    FSurvey Out;
+    if (!Grid || !SkaldWar::Enabled() || Grid->GetWidth()<2 || Grid->GetLength()<2 ||
+        Grid->GetCellSize()<=0.f) return Out;
+    const int32 W=Grid->GetWidth(), H=Grid->GetLength(), Count=W*H;
+    Out.Width=W;
+    auto Cell=[W](int32 I){return FIntPoint(I%W,I/W);};
+    TMap<FIntVector,int32> Keys;
+    TArray<FString> Members;
+    TArray<TArray<uint8>> Reasons;
+    for (const auto& Def:Army) {
+        if (Out.Profiles.Contains(Def.Id)) continue;
+        const auto Base=SkaldPrint::Footprint(TCHAR_TO_UTF8(*Def.Id.ToString()));
+        const FIntVector Key(FMath::RoundToInt(Base.X*2.),FMath::RoundToInt(Base.Y*2.),Def.Stats.Movement);
+        if (const int32* Existing=Keys.Find(Key)) {
+            Out.Profiles.Add(Def.Id,*Existing);
+            Members[*Existing]+=TEXT("|")+Def.Id.ToString();
+            continue;
+        }
+        const int32 Group=Members.Add(Def.Id.ToString());
+        Keys.Add(Key,Group);
+        Out.Profiles.Add(Def.Id,Group);
+        auto& Reason=Reasons.AddDefaulted_GetRef();
+        Reason.Init(0,Count);
+        std::vector<unsigned char> Free(Count);
+        TArray<FVector> Centers;
+        Centers.SetNumUninitialized(Count);
+        const SkaldWar::FPlacement Empty(Grid,Def.Id,nullptr,true);
+        for (int32 I=0;I<Count;++I) {
+            const auto P=Cell(I);
+            if (Grid->HasStaticBlock(P)) Reason[I]=1;
+            else if (Grid->IsObscured(P)) Reason[I]=2;
+            else if (!Empty.Clear(P,P)) Reason[I]=3;
+            else {
+                Centers[I]=SkaldWar::CenterOf(Grid,P,Def.Id);
+                Free[I]=1;
+            }
+        }
+        const int32 Budget=SkaldWar::Budget(Def.Stats.Movement);
+        auto Cross=[&](int A,int B) {
+            const auto From=Cell(A), To=Cell(B);
+            if (!Grid->CanTraverseVertical(From,To)) return false;
+            const double Inches=FVector::Dist(Centers[A],Centers[B])/101.6;
+            const double Cost=SkaldPrint::TravelCost(Inches,Grid->IsDifficultTerrain(From),
+                                                    Grid->IsDifficultTerrain(To),false);
+            return FMath::Max(1,FMath::RoundToInt(Cost*SkaldWar::Precision))<=Budget;
+        };
+        Out.Groups.push_back(Survey(W,Free,Cross));
+    }
+    Out.Common=Select(Out.Groups);
+    FString Directory;
+    if (WriteFiles) {
+        Directory=FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Diagnostics"),
+            TEXT("Battlefields"),FGuid::NewGuid().ToString(EGuidFormats::Digits));
+        IFileManager::Get().MakeDirectory(*Directory,true);
+    }
+    for (int32 Index=0;Index<Members.Num();++Index) {
+        const auto& Field=Out.Groups[Index];
+        int32 Spanning=0;
+        for (const auto& Area:Field.Areas) if (Area.Capacity()>0) ++Spanning;
+        const int32 Capacity=Field.Selected<0 ? 0 : Field.Areas[Field.Selected].Capacity();
+        UE_LOG(LogTemp,Display,TEXT("[Battlefield] Grid=%s Group=%d Profiles=%s Regions=%d Spanning=%d SharedRegion=%d SmallerHalf=%d"),
+            *Grid->GetPathName(),Index,*Members[Index],int32(Field.Areas.size()),Spanning,Field.Selected,Capacity);
+        if (!WriteFiles) continue;
+        FString CSV=TEXT("x,y,height,rough,block,region,spanning,preferred,profiles\n");
+        for (int32 I=0;I<Count;++I) {
+            const int32 Label=Field.Labels[I];
+            const auto P=Cell(I);
+            const TCHAR* Kind=Reasons[Index][I]==1 ? TEXT("static") : Reasons[Index][I]==2 ?
+                TEXT("obscured") : Reasons[Index][I]==3 ? TEXT("base") : TEXT("clear");
+            CSV.Appendf(TEXT("%d,%d,%.2f,%d,%s,%d,%d,%d,%s\n"),P.X,P.Y,Grid->GetCellHeight(P),
+                int32(Grid->IsDifficultTerrain(P)),Kind,Label,int32(Label>=0 && Field.Areas[Label].Capacity()>0),
+                int32(Field.Preferred(I)),*Members[Index]);
+        }
+        const FString Path=Directory/FString::Printf(TEXT("Group-%d.csv"),Index);
+        if (!FFileHelper::SaveStringToFile(CSV,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) {
+            UE_LOG(LogTemp,Warning,TEXT("[Battlefield] Cannot write %s"),*Path);
+        } else {
+            UE_LOG(LogTemp,Display,TEXT("[Battlefield] Saved %s"),*Path);
+        }
+    }
+    return Out;
+}
+
+#if WITH_EDITOR
+static FAutoConsoleCommandWithWorld ValidateTerrain(
+    TEXT("Skald.ValidateBattlefield"),
+    TEXT("Survey all tabletop profiles on the current tactical grid. See Saved/Diagnostics/Battlefields."),
+    FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World) {
+        auto* Grid=World && World->IsGameWorld() ? Skald::GridOverlay::FindActiveGridOverlay(World) : nullptr;
+        if (!Grid || !SkaldWar::Enabled()) {
+            UE_LOG(LogTemp,Display,TEXT("[Battlefield] Run during a measured grid battle in Play In Editor."));
+            return;
+        }
+        TArray<FFighterDefinition> Rows;
+        for (auto Side:{ESkaldFaction::Human,ESkaldFaction::Orc,ESkaldFaction::Dwarf,ESkaldFaction::Elf})
+            Rows.Append(SkaldArmies::Build(Side));
+        Analyze(Grid,Rows,true);
+    }));
+#endif
+}

@@ -1,5 +1,7 @@
 #include "Skald_BattleGameMode.h"
 #include "ArtOfWar.h"
+#include "BattlefieldSurvey.h"
+#include "ChampionRules.h"
 #include "CampaignRevolt.h"
 #include "SkaldLogging.h"
 
@@ -2114,30 +2116,53 @@ void ASkald_BattleGameMode::TryLaunchBattle() {
   if (SkaldWar::Enabled()) {
     auto* Board=ActiveGrid;
     // Reserve both armies before InitBattle. Never trim a roster to make it fit.
-    SkaldWar::FPlacement Layout(Board,NAME_None,nullptr);
-    auto Deploy=[&](const TArray<FFighterDefinition>& Army,bool Attacking,TArray<FIntPoint>& Plan) {
-      const int32 Width=Board->GetWidth(),Length=Board->GetLength();
-      int32 NextRow=0;
-      for (const auto& Def:Army) {
-        Layout.Select(Def.Id);
-        bool Found=false;
-        for (int32 Row=NextRow;Row<Width/2 && !Found;++Row) {
-          for (int32 Slot=0;Slot<Length;++Slot) {
-            const int32 Y=Length/2+((Slot%2) ? -(Slot+1)/2 : Slot/2);
-            const FIntPoint Cell(Attacking ? Row : Width-1-Row,Y);
-            if (Board->IsOccupied(Cell) || Board->IsObscured(Cell) || !Layout.Clear(Cell,Cell)) continue;
-            Layout.Reserve(Def.Id,Cell);
-            Plan.Add(Cell);
-            NextRow=Row;
-            Found=true;
-            break;
+    SkaldField::FSurvey Terrain;
+    if (SkaldChampions::Enabled()) {
+      auto Profiles=AttackerDefs;
+      Profiles.Append(DefenderDefs);
+      Terrain=SkaldField::Analyze(Board,Profiles,false);
+    }
+    // Future gates and walls may deliberately isolate deployment zones.
+    const bool OpenBattle=SkaldChampions::Enabled() && !Battle.IsCapitalAttack &&
+                          Battle.AssaultLadderToken==INDEX_NONE;
+    auto ReserveArmies=[&](bool Connected) {
+      AttackPlan.Reset();
+      DefencePlan.Reset();
+      SkaldWar::FPlacement Layout(Board,NAME_None,nullptr);
+      auto Deploy=[&](const TArray<FFighterDefinition>& Army,bool Attacking,TArray<FIntPoint>& Plan) {
+        const int32 Width=Board->GetWidth(),Length=Board->GetLength();
+        int32 NextRow=0;
+        for (const auto& Def:Army) {
+          Layout.Select(Def.Id);
+          bool Found=false;
+          for (int32 Row=Connected ? 0 : NextRow;Row<Width/2 && !Found;++Row) {
+            for (int32 Slot=0;Slot<Length;++Slot) {
+              const int32 Y=Length/2+((Slot%2) ? -(Slot+1)/2 : Slot/2);
+              const FIntPoint Cell(Attacking ? Row : Width-1-Row,Y);
+              if (Connected && !Terrain.Preferred(Def.Id,Cell)) continue;
+              if (Board->IsOccupied(Cell) || Board->IsObscured(Cell) || !Layout.Clear(Cell,Cell)) continue;
+              Layout.Reserve(Def.Id,Cell);
+              Plan.Add(Cell);
+              NextRow=Row;
+              Found=true;
+              break;
+            }
           }
+          if (!Found) return false;
         }
-        if (!Found) return false;
-      }
-      return true;
+        return true;
+      };
+      return Deploy(AttackerDefs,true,AttackPlan) && Deploy(DefenderDefs,false,DefencePlan);
     };
-    if (!Deploy(AttackerDefs,true,AttackPlan) || !Deploy(DefenderDefs,false,DefencePlan)) {
+    const bool Shared=OpenBattle && Terrain.Common!=INDEX_NONE && ReserveArmies(true);
+    if (SkaldChampions::Enabled()) {
+      UE_LOG(LogSkaldBattle,Display,TEXT("[Battlefield] Open=%d Shared=%d Common=%d Attackers=%d Defenders=%d"),
+        int32(OpenBattle),int32(Shared),Terrain.Common,AttackerDefs.Num(),DefenderDefs.Num());
+      if (OpenBattle && !Shared) {
+        UE_LOG(LogSkaldBattle,Warning,TEXT("[Battlefield] No shared deployment fits both rosters. Using original legal placement. Review terrain."));
+      }
+    }
+    if (!Shared && !ReserveArmies(false)) {
       UE_LOG(LogSkaldBattle,Error,TEXT("[MeasuredField] Cannot fit both armies. Battle initialization deferred."));
       GS->ArtifactNotice=TEXT("Deployment blocked. Both armies require legal positions.");
       GS->ForceNetUpdate();

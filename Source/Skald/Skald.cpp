@@ -6,12 +6,42 @@
 #include "FourArmies.h"
 #include "Misc/NetworkVersion.h"
 #include "Modules/ModuleManager.h"
+#include "PlaytestPolicy.h"
+#include "Misc/App.h"
+#include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
+
+// Resolve once, before registering the network custom versions.
+bool SkaldPlaytest::EditorDefault()
+{
+#if WITH_EDITOR
+    static const bool Automatic=[] {
+        const TCHAR* Cmd=FCommandLine::Get();
+        const bool Explicit=FParse::Param(Cmd,TEXT("SkaldFourArmies")) ||
+            FParse::Param(Cmd,TEXT("SkaldFourArmiesOptimized")) ||
+            FParse::Param(Cmd,TEXT("SkaldArtOfWar")) || FParse::Param(Cmd,TEXT("SkaldChampions")) ||
+            FParse::Param(Cmd,TEXT("SkaldLegacy")) || FParse::Param(Cmd,TEXT("server"));
+        bool Preference=true;
+        if (GConfig && !GEditorIni.IsEmpty())
+            GConfig->GetBool(TEXT("Skald.Playtest"),TEXT("Tabletop"),Preference,GEditorIni);
+        return AutoEnable(GIsEditor,IsRunningCommandlet(),FParse::Param(Cmd,TEXT("game")),
+                          FApp::IsUnattended(),Explicit,Preference);
+    }();
+    return Automatic;
+#else
+    return false;
+#endif
+}
 
 class FSkaldModule : public FDefaultGameModuleImpl
 {
 public:
     void StartupModule() override
     {
+        UE_LOG(LogTemp, Display, TEXT("[SkaldPlaytest] EditorDefault=%d FourArmies=%d ArtOfWar=%d Champions=%d"),
+               int32(SkaldPlaytest::EditorDefault()), int32(SkaldArmies::Enabled()),
+               int32(SkaldWar::Enabled()), int32(SkaldChampions::Enabled()));
         if (SkaldArmies::Enabled())
         {
             FNetworkVersion::RegisterNetworkCustomVersion(

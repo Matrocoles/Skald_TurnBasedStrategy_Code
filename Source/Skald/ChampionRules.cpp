@@ -5,11 +5,12 @@
 #include "Skald_PlayerController.h"
 #include "UI/BattleHUDWidget.h"
 #include "Misc/CommandLine.h"
+#include "PlaytestPolicy.h"
 #include "Misc/Parse.h"
 
 bool SkaldChampions::Enabled()
 {
-    static const bool Active=SkaldWar::Enabled() && FParse::Param(FCommandLine::Get(),TEXT("SkaldChampions"));
+    static const bool Active=SkaldWar::Enabled() && (SkaldPlaytest::EditorDefault() || FParse::Param(FCommandLine::Get(),TEXT("SkaldChampions")));
     return Active;
 }
 

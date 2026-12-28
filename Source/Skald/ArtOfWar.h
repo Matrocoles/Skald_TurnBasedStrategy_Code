@@ -16,7 +16,7 @@ namespace SkaldWar
     bool AtEdge(const UGridOverlayComponent* Grid,FName Id,FIntPoint Cell);
     struct FPlacement
     {
-        FPlacement(const UGridOverlayComponent* Board,FName Id,const AFighterPawn* Moving);
+        FPlacement(const UGridOverlayComponent* Board,FName Id,const AFighterPawn* Moving,bool StaticOnly=false);
         bool Clear(FIntPoint From,FIntPoint To,bool Transit=false) const;
         bool Friendly(FIntPoint Cell) const;
         void Reserve(FName Id,FIntPoint Cell);

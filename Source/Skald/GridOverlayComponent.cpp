@@ -1677,7 +1677,7 @@ void UGridOverlayComponent::HighlightMovement(AFighterPawn *Fighter) {
   ClearHighlights();
 
   const FIntPoint StartCell = Fighter->GetCurrentCell();
-  const int32 Range = SkaldWar::Budget(Fighter->FateMovement());
+  const int32 Range = SkaldWar::Budget(Fighter->NormalAllowance());
 
   const FColor SelectionColor = SelectionHighlightColor.ToFColor(true);
   const FColor MovementColor = MovementHighlightColor.ToFColor(true);
