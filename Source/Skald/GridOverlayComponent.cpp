@@ -1,4 +1,7 @@
 #include "GridOverlayComponent.h"
+#include "GridOverlayActor.h"
+#include "BattlefieldFoundation.h"
+#include "Misc/Crc.h"
 #include "ArtOfWar.h"
 #include "CollisionQueryParams.h"
 #include "Containers/Map.h"
@@ -186,6 +189,8 @@ void UGridOverlayComponent::ApplyRandomizedOrigin() {
 }
 
 void UGridOverlayComponent::RefreshOriginFromOwner(bool bMarkPlacementRandomized) {
+  // OnRep_ReplicatedMovement may follow the more precise grid frame.
+  if (bHostSurface) return;
   ++MarchRevision;
   if (AActor *Owner = GetOwner()) {
     const FTransform NewTransform = Owner->GetActorTransform();
@@ -419,7 +424,14 @@ void UGridOverlayComponent::SampleCellAt(const FIntPoint &GridCoord, float Trace
   const FVector End = WorldCenter - TraceOffset;
 
   FHitResult Hit;
+  if (Decorative.IsValidIndex(Idx)) Decorative[Idx]=false;
   if (EffectiveWorld->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic)) {
+    // A scenic cliff is still solid. Keep its sampled height and sight lines,
+    // but exclude its surface from legal movement and placement.
+    static const FName ScenicTag(TEXT("SkaldScenery"));
+    if (SkaldWar::Enabled() && Decorative.IsValidIndex(Idx))
+      Decorative[Idx]=(Hit.GetActor() && Hit.GetActor()->ActorHasTag(ScenicTag)) ||
+          (Hit.GetComponent() && Hit.GetComponent()->ComponentHasTag(ScenicTag));
     CellHeights[Idx] = Hit.Location.Z;
     CellRotations[Idx] =
         FRotationMatrix::MakeFromZ(Hit.Normal.GetSafeNormal()).ToQuat();
@@ -448,6 +460,7 @@ void UGridOverlayComponent::SampleCellAt(const FIntPoint &GridCoord, float Trace
 }
 
 void UGridOverlayComponent::SampleEnvironmentAtOrigin() {
+  Decorative.Init(false,Width*Length);
   ++MarchRevision;
   if (Width <= 0 || Length <= 0) {
     return;
@@ -497,7 +510,7 @@ bool UGridOverlayComponent::IsOccupied(const FIntPoint &GridCoord) const {
     return false;
   }
   const int32 Idx = Index(GridCoord);
-  const bool bBlocked = Cells.IsValidIndex(Idx) ? Cells[Idx] : false;
+  const bool bBlocked = HasStaticBlock(GridCoord);
   const bool bDynamic =
       DynamicOccupiedCells.IsValidIndex(Idx) ? DynamicOccupiedCells[Idx] : false;
   return bBlocked || bDynamic;
@@ -591,7 +604,8 @@ void UGridOverlayComponent::SetCellDifficult(const FIntPoint &GridCoord,
     return;
   }
 
-  if (ColumnTouchesTerrain[Idx]!=bIsDifficult) ++MarchRevision;
+  if (bHostSurface) return;
+  if (ColumnTouchesTerrain[Idx]!=bIsDifficult) { ++MarchRevision; ++SurfaceRevision; }
   ColumnTouchesTerrain[Idx] = bIsDifficult;
   UpdateBaseGridVisual(GridCoord);
 }
@@ -1015,7 +1029,7 @@ FLinearColor UGridOverlayComponent::GetBaseGridColor(int32 CellIndex) const {
     return OccupiedCellColor;
   }
 
-  if (Cells.IsValidIndex(CellIndex) && Cells[CellIndex]) {
+  if ((Decorative.IsValidIndex(CellIndex) && Decorative[CellIndex]) || (Cells.IsValidIndex(CellIndex) && Cells[CellIndex])) {
     return BlockedCellColor;
   }
 
@@ -1407,6 +1421,8 @@ void UGridOverlayComponent::UnregisterObstacle(UGridObstacleComponent *Obstacle)
     return;
   }
 
+  if (bHostSurface) return;
+  ++SurfaceRevision;
   TArray<FIntPoint> ClearedCells;
 
   if (AActor *Owner = Obstacle->GetOwner()) {
@@ -1466,6 +1482,7 @@ void UGridOverlayComponent::UnregisterObstacle(UGridObstacleComponent *Obstacle)
 }
 
 void UGridOverlayComponent::ApplyObstacleToGrid(UGridObstacleComponent *Obstacle) {
+  if (bHostSurface) return;
   ++MarchRevision;
   if (!Obstacle || !bHasInitializedGrid) {
     return;
@@ -1535,6 +1552,7 @@ void UGridOverlayComponent::ApplyObstacleToGrid(UGridObstacleComponent *Obstacle
 
 void UGridOverlayComponent::ClearStaticObstacleAtCell(
     const FIntPoint &GridCoord) {
+  if (bHostSurface) return;
   ++MarchRevision;
   if (!bHasInitializedGrid || !IsValidGrid(GridCoord)) {
     return;
@@ -1584,6 +1602,7 @@ void UGridOverlayComponent::HandleLandscapeHit(const FHitResult &Hit,
 }
 
 void UGridOverlayComponent::BuildGeneratedCells() {
+  ++SurfaceRevision;
   ++MarchRevision;
   GeneratedCells.Reset();
 
@@ -1611,7 +1630,7 @@ void UGridOverlayComponent::BuildGeneratedCells() {
       const int32 Layers =
           FMath::Clamp(FMath::CeilToInt(ColumnSpan / EffectiveCellSize), 1, Height);
 
-      const bool bBlocked = Cells.IsValidIndex(ColumnIndex) && Cells[ColumnIndex];
+      const bool bBlocked = HasStaticBlock(Cell);
       const bool bObscured =
           ObscuredCells.IsValidIndex(ColumnIndex) && ObscuredCells[ColumnIndex];
       const bool bAllowsClimb = ColumnHasClimbable.IsValidIndex(ColumnIndex) &&
@@ -2027,4 +2046,60 @@ void UGridOverlayComponent::HighlightAttack(AFighterPawn *Fighter) {
       }
     }
   }
+}
+
+bool UGridOverlayComponent::HasSurfaceArrays() const {
+  if (!bHasInitializedGrid || !SkaldFoundation::Size(Width,Length)) return false;
+  const int32 N=Width*Length;
+  return CellHeights.Num()==N && Cells.Num()==N && Decorative.Num()==N &&
+      ColumnTouchesTerrain.Num()==N && ColumnHasClimbable.Num()==N &&
+      ObscuredCells.Num()==N && ColumnMaxHeights.Num()==N;
+}
+
+void UGridOverlayComponent::WriteSurface(FSkaldSurfaceFrame& Frame) const {
+  Frame.Columns=Width;
+  Frame.Rows=Length;
+  Frame.Layers=Height;
+  Frame.Pitch=CellSize;
+  Frame.Board=CachedGridTransform;
+  Frame.Data.SetNumUninitialized(SkaldFoundation::Size(Width,Length));
+  for (int32 I=0;I<CellHeights.Num();++I) {
+    const uint8 Flags=(Cells[I]?SkaldFoundation::Block:0) |
+        (ObscuredCells[I]?SkaldFoundation::Opaque:0) |
+        (ColumnHasClimbable[I]?SkaldFoundation::Climb:0) |
+        (ColumnTouchesTerrain[I]?SkaldFoundation::Rough:0) |
+        (Decorative[I]?SkaldFoundation::Scenery:0);
+    SkaldFoundation::Pack(Frame.Data.GetData()+I*SkaldFoundation::Stride,CellHeights[I],Flags);
+  }
+  UE_LOG(LogTemp,Log,TEXT("[SurfaceFrame] host %dx%d origin=%s crc=%08x"),Width,Length,
+      *Frame.Board.GetLocation().ToString(),FCrc::MemCrc32(Frame.Data.GetData(),Frame.Data.Num()));
+}
+
+bool UGridOverlayComponent::ReadSurface(const FSkaldSurfaceFrame& Frame) {
+  if (!HasSurfaceArrays() || Frame.Columns!=Width || Frame.Rows!=Length ||
+      Frame.Layers!=Height || Frame.Pitch!=CellSize || !Frame.Board.IsValid() ||
+      !SkaldFoundation::Valid(Frame.Data.GetData(),Frame.Data.Num(),Width,Length)) return false;
+  const FVector OldOrigin=Origin;
+  CachedGridTransform=Frame.Board;
+  CachedGridInverseTransform=Frame.Board.Inverse();
+  Origin=Frame.Board.GetLocation();
+  int32 Changed=0;
+  for (int32 I=0;I<CellHeights.Num();++I) {
+    const uint8* Bytes=Frame.Data.GetData()+I*SkaldFoundation::Stride;
+    const float Z=SkaldFoundation::Height(Bytes);
+    if (CellHeights[I]!=Z) ++Changed;
+    ColumnMaxHeights[I]+=Z-CellHeights[I];
+    CellHeights[I]=Z;
+    Cells[I]=(Bytes[4]&SkaldFoundation::Block)!=0;
+    ObscuredCells[I]=(Bytes[4]&SkaldFoundation::Opaque)!=0;
+    ColumnHasClimbable[I]=(Bytes[4]&SkaldFoundation::Climb)!=0;
+    ColumnTouchesTerrain[I]=(Bytes[4]&SkaldFoundation::Rough)!=0;
+    Decorative[I]=(Bytes[4]&SkaldFoundation::Scenery)!=0;
+  }
+  // Deliberately leave all live occupancy and trap data alone.
+  bHostSurface=true;
+  ++MarchRevision;
+  UE_LOG(LogTemp,Log,TEXT("[SurfaceFrame] guest %dx%d origin=%s prior=%s changedZ=%d crc=%08x"),Width,Length,
+      *Origin.ToString(),*OldOrigin.ToString(),Changed,FCrc::MemCrc32(Frame.Data.GetData(),Frame.Data.Num()));
+  return true;
 }

@@ -5,6 +5,24 @@
 #include "GridOverlayActor.generated.h"
 
 class UGridOverlayComponent;
+
+// Single replicated property scoped to the streamed grid actor. The custom
+// serializer avoids array delta fragments exposing a partially updated board.
+USTRUCT()
+struct FSkaldSurfaceFrame {
+  GENERATED_BODY()
+  UPROPERTY() int32 Columns=0;
+  UPROPERTY() int32 Rows=0;
+  UPROPERTY() int32 Layers=0;
+  UPROPERTY() float Pitch=0;
+  UPROPERTY() FTransform Board=FTransform::Identity;
+  UPROPERTY() TArray<uint8> Data;
+  bool NetSerialize(FArchive& Ar,UPackageMap* Map,bool& Success);
+};
+
+template<> struct TStructOpsTypeTraits<FSkaldSurfaceFrame> : TStructOpsTypeTraitsBase2<FSkaldSurfaceFrame> {
+  enum { WithNetSerializer=true };
+};
 class USceneComponent;
 class AGridObstacleActor;
 
@@ -36,6 +54,13 @@ class SKALD_API AGridOverlayActor : public AActor {
 
 public:
   AGridOverlayActor();
+  virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const override;
+  virtual void PreReplication(IRepChangedPropertyTracker& Tracker) override;
+  UPROPERTY(ReplicatedUsing=OnRep_SurfaceFrame)
+  FSkaldSurfaceFrame SurfaceFrame;
+  UFUNCTION()
+  void OnRep_SurfaceFrame();
+  uint64 SentSurfaceRevision=0;
 
   /** Spawn random obstacles across the grid using the configured settings. */
   UFUNCTION(BlueprintCallable, CallInEditor, Category = "Grid|Obstacles")

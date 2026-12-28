@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "GridBattleManager.h"
 #include "GridOverlayComponent.generated.h"
+struct FSkaldSurfaceFrame;
 
 USTRUCT(BlueprintType)
 struct FGridCell3D {
@@ -90,6 +91,18 @@ class SKALD_API UGridOverlayComponent : public UActorComponent {
   GENERATED_BODY()
 
   friend class AFighterPawn;
+  friend class AGridOverlayActor;
+  uint64 SurfaceRevision=1;
+  TArray<bool> Decorative;
+  bool bHostSurface=false;
+  bool HasSurfaceArrays() const;
+  void WriteSurface(FSkaldSurfaceFrame& Frame) const;
+  bool ReadSurface(const FSkaldSurfaceFrame& Frame);
+public:
+  bool HasHostSurface() const { return bHostSurface; }
+  bool IsScenery(const FIntPoint& P) const {
+    return IsCellInBounds(P) && Decorative.IsValidIndex(Index(P)) && Decorative[Index(P)];
+  }
 
 public:
   uint64 GetMarchRevision() const { return MarchRevision; }
@@ -139,7 +152,7 @@ public:
   /** Query whether a grid cell is dynamically occupied by an actor. */
   bool IsDynamicallyOccupied(const FIntPoint &GridCoord) const;
   bool HasStaticBlock(const FIntPoint& Cell) const {
-    return IsCellInBounds(Cell) && Cells.IsValidIndex(Index(Cell)) && Cells[Index(Cell)];
+    return IsScenery(Cell) || (IsCellInBounds(Cell) && Cells.IsValidIndex(Index(Cell)) && Cells[Index(Cell)]);
   }
 
   /** Query whether a grid cell is obscured. */

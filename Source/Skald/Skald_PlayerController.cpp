@@ -28,6 +28,7 @@
 #include "Abilities/SkaldAbilityTypes.h"
 #include "GridBattleManager.h"
 #include "GridOverlayComponent.h"
+#include "GridOverlayActor.h"
 #include "InputCoreTypes.h"
 #include "Internationalization/Text.h"
 #include "Kismet/GameplayStatics.h"
@@ -2735,6 +2736,9 @@ void ASkaldPlayerController::PlayerTick(float DeltaTime) {
        IsMoveInputIgnored() || IsLookInputIgnored())) {
     ApplyBattleInteractionInputState(TEXT("PlayerTickBattleCameraKeepAlive"));
   }
+  const bool TacticalView=bBattleHUDVisible || (BattleHudWidget && BattleHudWidget->IsInViewport());
+  UpdateMarchCutaway(bTickBattleContext && TacticalView && SkaldWar::Enabled() ?
+      (IsValid(SelectedFighter) ? SelectedFighter.Get() : LockedActiveFighter.Get()) : nullptr);
   if (!bTickBattleContext) {
     ResetBattleOpening();
   } else if (bBattleHUDVisible || (BattleHudWidget && BattleHudWidget->IsInViewport())) {
@@ -6811,7 +6815,32 @@ void ASkaldPlayerController::ReleaseOpeningCamera() {
   PreviousOpeningView.Reset();
 }
 
+// Local visibility only. Opt in individual foreground actors, never whole
+// landscape components. Physics, terrain sampling and weapon traces stay intact.
+void ASkaldPlayerController::UpdateMarchCutaway(AFighterPawn* Focus) {
+  AActor* Next=nullptr;
+  if (IsValid(Focus) && Focus->IsAlive() && PlayerCameraManager && GetWorld()) {
+    FHitResult Hit;
+    FCollisionQueryParams Params(SCENE_QUERY_STAT(SkaldMarchCutaway),false,Focus);
+    const FVector Aim=Focus->GetActorLocation()+FVector(0,0,35);
+    if (GetWorld()->LineTraceSingleByChannel(Hit,PlayerCameraManager->GetCameraLocation(),
+          Aim,ECC_Visibility,Params)) {
+      AActor* Actor=Hit.GetActor();
+      if (IsValid(Actor) && Actor->ActorHasTag(TEXT("SkaldCutaway")) &&
+          !Actor->IsA<AFighterPawn>() && !Actor->IsA<AGridOverlayActor>()) Next=Actor;
+    }
+  }
+  if (MarchCutaway.Get()==Next) return;
+  if (AActor* Previous=MarchCutaway.Get()) HiddenActors.Remove(Previous);
+  MarchCutaway.Reset();
+  if (Next && !HiddenActors.Contains(Next)) {
+    HiddenActors.Add(Next);
+    MarchCutaway=Next;
+  }
+}
+
 void ASkaldPlayerController::ResetBattleOpening() {
+  UpdateMarchCutaway(nullptr);
   ReleaseOpeningCamera();
   OpeningPawn.Reset();
   OpeningSession.Reset();
@@ -6842,6 +6871,20 @@ void ASkaldPlayerController::TickBattleOpening(float Seconds) {
   OpeningAge += Seconds;
   int32 W = 0, H = 0;
   GetViewportSize(W,H);
+  // Fighters may arrive before the guest's streamed terrain. Do not spend
+  // the three framing attempts on a projected pivot in an unloaded level.
+  if (SkaldWar::Enabled() && GetNetMode()==NM_Client) {
+    if (OpeningAge<OpeningProbe && !bOpeningRequested) return;
+    auto* Surface=FindGridOverlay();
+    const auto* SurfaceOwner=Surface ? Surface->GetOwner() : nullptr;
+    if (!SurfaceOwner || !SurfaceOwner->GetLevel() || !SurfaceOwner->GetLevel()->bIsVisible ||
+        !Surface->HasInitializedGrid() || (SurfaceOwner->IsA<AGridOverlayActor>() &&
+        !Surface->HasHostSurface() && OpeningAge<4.f)) {
+      OpeningProbe=OpeningAge+.12f;
+      OpeningStable=0.f;
+      return;
+    }
+  }
   const bool Ready = W > 0 && H > 0 && (!Rig || Rig->IsBattleCameraActive());
   FVector2D Screen = FVector2D::ZeroVector;
   const FRotator POV = PlayerCameraManager->GetCameraRotation();
@@ -7417,6 +7460,7 @@ bool ASkaldPlayerController::PickBattleCell(UGridOverlayComponent *Grid, FHitRes
     TArray<FHitResult> CursorHits;
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(HandleGridClickBattle),
                                       /*bTraceComplex*/ false);
+    if (AActor* Hidden=MarchCutaway.Get()) QueryParams.AddIgnoredActor(Hidden);
     if (World->LineTraceMultiByChannel(CursorHits, TraceStart, TraceEnd,
                                        ECC_Visibility, QueryParams)) {
       for (const FHitResult &CandidateHit : CursorHits) {

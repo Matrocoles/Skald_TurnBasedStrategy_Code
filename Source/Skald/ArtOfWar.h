@@ -18,7 +18,7 @@ namespace SkaldWar
     struct FPlacement
     {
         FPlacement(const UGridOverlayComponent* Board,FName Id,const AFighterPawn* Moving,bool StaticOnly=false);
-        bool Clear(FIntPoint From,FIntPoint To,bool Transit=false) const;
+        bool Clear(FIntPoint From,FIntPoint To,bool Transit=false,FString* Blocker=nullptr) const;
         bool Friendly(FIntPoint Cell) const;
         void Reserve(FName Id,FIntPoint Cell);
         void Select(FName Id) { Profile=Id; }

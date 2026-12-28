@@ -1475,6 +1475,8 @@ private:
   TWeakObjectPtr<class ASkald_PlayerCharacter> OpeningPawn;
   FVector OpeningPivot = FVector::ZeroVector;
   FString OpeningSession;
+  TWeakObjectPtr<AActor> MarchCutaway;
+  void UpdateMarchCutaway(AFighterPawn* Focus);
   float OpeningAge = 0.f;
   float OpeningProbe = 0.f;
   float OpeningStable = 0.f;

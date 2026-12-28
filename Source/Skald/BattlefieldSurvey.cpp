@@ -74,7 +74,17 @@ FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinitio
         if (FParse::Param(FCommandLine::Get(),TEXT("SkaldMarchTerrain")) && Grid->GetOwner()) {
             FString Hits=TEXT("x,y,world_x,world_y,cached_z,trace_z,normal_z,actor,component,mesh,vertical_mask\n");
             const auto Transform=Grid->GetOwner()->GetActorTransform();
+            // Keep local trace coordinates separate from the canonical host surface.
             const double Pitch=Grid->GetCellSize();
+            FString Authority=TEXT("x,y,world_x,world_y,z,static,scenery,opaque,rough,host_frame\n");
+            for (int32 I=0;I<Count;++I) {
+                const auto P=Cell(I);
+                const auto Pos=Grid->GridToWorld(P);
+                Authority.Appendf(TEXT("%d,%d,%.9f,%.9f,%.9f,%d,%d,%d,%d,%d\n"),P.X,P.Y,
+                    Pos.X,Pos.Y,Pos.Z,int32(Grid->HasStaticBlock(P)),int32(Grid->IsScenery(P)),
+                    int32(Grid->IsObscured(P)),int32(Grid->IsDifficultTerrain(P)),int32(Grid->HasHostSurface()));
+            }
+            FFileHelper::SaveStringToFile(Authority,*(Directory/TEXT("CanonicalSurface.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             const FVector Ray(0,0,10000);
             UE_LOG(LogTemp,Display,TEXT("[MarchTerrain] Pitch=%.1f Layers=%d Transform=%s"),
                 Pitch,Grid->GetHeight(),*Transform.ToString());

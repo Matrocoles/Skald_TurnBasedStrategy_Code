@@ -1,4 +1,6 @@
 #include "ArtOfWar.h"
+#include "BattlefieldFoundation.h"
+#include "HAL/IConsoleManager.h"
 #include "LivingRoute.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "TrialRoute.h"
@@ -116,7 +118,7 @@ bool FPlacement::Friendly(FIntPoint Cell) const
 {
     return Bodies.ContainsByPredicate([Cell](const FBody& B){return B.Ally && B.Cell==Cell;});
 }
-bool FPlacement::Clear(FIntPoint From,FIntPoint To,bool Transit) const
+bool FPlacement::Clear(FIntPoint From,FIntPoint To,bool Transit,FString* Blocker) const
 {
     if (!Enabled()) return true;
     if (!Grid || !Grid->IsCellInBounds(From) || !Grid->IsCellInBounds(To)) return false;
@@ -139,7 +141,10 @@ bool FPlacement::Clear(FIntPoint From,FIntPoint To,bool Transit) const
         if (!Grid->IsCellInBounds(Cell) || (!Grid->IsObscured(Cell) && !Grid->HasStaticBlock(Cell))) continue;
         const FVector P=Axes.Local(Start-Grid->GridToWorld(Cell));
         if (SkaldRoute::Clips(P.X/Base.X,P.Y/Base.Y,V.X/Base.X,V.Y/Base.Y,
-            Axes.DX*.5/(Base.X*UnitsPerMM),Axes.DY*.5/(Base.Y*UnitsPerMM))) return false;
+            Axes.DX*.5/(Base.X*UnitsPerMM),Axes.DY*.5/(Base.Y*UnitsPerMM))) {
+            if (Blocker) *Blocker=FString::Printf(TEXT("surface_%d_%d"),X,Y);
+            return false;
+        }
     }
     for (const auto& Other:Bodies)
     {
@@ -150,6 +155,7 @@ bool FPlacement::Clear(FIntPoint From,FIntPoint To,bool Transit) const
             // Permit escape from pre-existing overlaps in old fixtures.
             if (Transit && From!=To && P.X*V.X+P.Y*V.Y>=0 &&
                 !SkaldPrint::Sweeps(Base,Other.Base,{P.X+V.X,P.Y+V.Y},{0,0})) continue;
+            if (Blocker) *Blocker=FString::Printf(TEXT("body_%d_%d"),Other.Cell.X,Other.Cell.Y);
             return false;
         }
     }
@@ -472,6 +478,9 @@ int32 Step(const AFighterPawn* Unit, const UGridOverlayComponent* Grid, FIntPoin
 }
 }
 
+static TAutoConsoleVariable<int32> CVarSkaldApproachFilter(
+    TEXT("skald.ApproachFilter"),1,TEXT("0 exhaustive, 1 conservative range filter, 2 verify filtered results"));
+
 FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
 {
     TRACE_CPUPROFILER_EVENT_SCOPE(Skald_Approach);
@@ -489,6 +498,20 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
         if (It->IsAlive() && !It->IsActorBeingDestroyed() && It->bIsAttacker!=Unit.bIsAttacker &&
             It->GetGrid()==Grid && Grid->IsCellInBounds(It->GetCurrentCell())) Enemies.Add(*It);
 
+    // No vertical culling: elevated melee can reach a different point on the model.
+    const int32 Filter=CVarSkaldApproachFilter.GetValueOnGameThread();
+    const auto* Card=CardFor(Unit.GetFighterId());
+    const double Reach=Card ? FMath::Max(Card->Primary.Reach,Card->Sidearm.Reach) : 0;
+    const auto Size=Shape(Unit.GetFighterId());
+    const double Radius=FMath::Max(Size.X,Size.Y);
+    const FBoardAxes Axes(Grid);
+    struct FCandidate { AFighterPawn* Pawn; FVector Center; double Radius; };
+    TArray<FCandidate> Targets;
+    for (auto* Enemy:Enemies) {
+        const auto Base=Shape(Enemy->GetFighterId());
+        Targets.Add(FCandidate{Enemy,CenterOf(Grid,Enemy->GetCurrentCell(),Enemy->GetFighterId()),
+            FMath::Max(Base.X,Base.Y)});
+    }
     const auto Own=Unit.GetOccupiedCells();
     const FPlacement Field(Grid,Unit.GetFighterId(),&Unit);
     std::vector<SkaldTrial::Node> Nodes(Count);
@@ -517,23 +540,35 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
         if (!Pass && I!=Origin) continue;
         auto& N=Nodes[I];
         N.Transit=true;
-        const bool Engaged=Enemies.ContainsByPredicate([&](const AFighterPawn* Target) {
-            return InContact(&Unit,Target,P);
+        const FVector Center=CenterOf(Grid,P,Unit.GetFighterId());
+        auto Nearby=[&](const FCandidate& T,double Range) {
+            if (!Filter || !Card) return true;
+            const FVector Delta=Axes.Local(T.Center-Center);
+            return SkaldFoundation::Candidate(Delta.X,Delta.Y,Radius,T.Radius,Range);
+        };
+        const bool Engaged=Targets.ContainsByPredicate([&](const FCandidate& T) {
+            return Nearby(T,1.) && InContact(&Unit,T.Pawn,P);
         });
+        if (Filter==2 && !Engaged && Enemies.ContainsByPredicate([&](const AFighterPawn* Target){
+            return InContact(&Unit,Target,P); }))
+            UE_LOG(LogTemp,Error,TEXT("[ApproachMismatch] missed contact at %s"),*P.ToString());
         N.Contact=I!=Origin && StopOnContact && Engaged;
         if (N.Contact) ++Contacts;
         N.Stop=I==Origin || (Free && Field.Clear(P,P));
         if (!N.Stop) { if (Free) ++RestBlocked; ++PassOnly; continue; }
         ++Stops;
-        N.Attack=Enemies.ContainsByPredicate([&](const AFighterPawn* Target) {
-            return Resolve(&Unit,Target,P,Engaged).Legal();
+        N.Attack=Targets.ContainsByPredicate([&](const FCandidate& T) {
+            return Nearby(T,Reach) && Resolve(&Unit,T.Pawn,P,Engaged).Legal();
         });
+        if (Filter==2 && !N.Attack && Enemies.ContainsByPredicate([&](const AFighterPawn* Target){
+            return Resolve(&Unit,Target,P,Engaged).Legal(); }))
+            UE_LOG(LogTemp,Error,TEXT("[ApproachMismatch] missed attack at %s"),*P.ToString());
         if (N.Attack && FirstGoal.X<0) FirstGoal=P;
     }
-    auto Edge=[&](int A,int B) {
+    auto Edge=[&](int A,int B,FString* Reason=nullptr) {
         const auto From=At(A), To=At(B);
-        if (!Grid->CanTraverseVertical(From,To)) { ++Vertical; return 0; }
-        if (!Field.Clear(From,To,true)) { ++Swept; return 0; }
+        if (!Grid->CanTraverseVertical(From,To)) { if (Reason) *Reason=TEXT("vertical"); ++Vertical; return 0; }
+        if (!Field.Clear(From,To,true,Reason)) { ++Swept; return 0; }
         if (From.X!=To.X && From.Y!=To.Y) {
             const auto Next=Unit.GetOccupiedCells(To);
             auto Blocked=[&](FIntPoint P) {
@@ -541,9 +576,10 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
                     (Grid->IsOccupied(P) && !Own.Contains(P) && !Next.Contains(P));
             };
             for (const auto& C:Unit.GetOccupiedCells(From))
-                if (Blocked(C+FIntPoint(To.X-From.X,0)) || Blocked(C+FIntPoint(0,To.Y-From.Y))) { ++Corner; return 0; }
+                if (Blocked(C+FIntPoint(To.X-From.X,0)) || Blocked(C+FIntPoint(0,To.Y-From.Y))) { if (Reason) *Reason=TEXT("corner"); ++Corner; return 0; }
         }
         const int32 Cost=Step(&Unit,Grid,From,To,Pendant);
+        if (Reason) *Reason=Cost>Limit ? TEXT("budget") : TEXT("pass");
         if (Cost>Limit) ++Expensive;
         return Cost;
     };
@@ -581,6 +617,38 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
                 Data.AppendChar(TEXT("0123456789abcdef")[int(N.Transit)+2*int(N.Stop)+4*int(N.Attack)+8*int(N.Contact)]);
             Data.AppendChar(TCHAR(10));
             for (const auto& D:Tape) Data.Appendf(TEXT("%d %d %d\n"),D.A,D.B,D.Value);
+            // Preserve SKALD1 replay order. Explain the same synchronous board
+            // separately, including outgoing steps the reverse flood never asked for.
+            FString Report=TEXT("from,to,fromZ,toZ,reason,cost,transit,stop,contact,attack,occupied,static,obscured,scenery\n");
+            const int32 OldVertical=Vertical,OldSwept=Swept,OldCorner=Corner,OldExpensive=Expensive;
+            auto Explain=[&](int A,int B) {
+                FString Reason=TEXT("clearance");
+                const int32 Price=Edge(A,B,&Reason);
+                const auto P=At(B);
+                const auto& N=Nodes[B];
+                if (Nodes[A].Contact) Reason=TEXT("contact");
+                else if (!N.Transit) Reason=FString(TEXT("no_transit_"))+Reason;
+                Report.Appendf(TEXT("%d,%d,%.5f,%.5f,%s,%d,%d,%d,%d,%d,%d,%d,%d,%d\n"),
+                    A,B,Grid->GetCellHeight(At(A)),Grid->GetCellHeight(P),*Reason,Price,
+                    int32(N.Transit),int32(N.Stop),int32(N.Contact),int32(N.Attack),
+                    int32(Grid->IsDynamicallyOccupied(P)),int32(Grid->HasStaticBlock(P)),
+                    int32(Grid->IsObscured(P)),int32(Grid->IsScenery(P)));
+            };
+            for (int32 DY=-1;DY<=1;++DY) for (int32 DX=-1;DX<=1;++DX) {
+                const auto P=Start+FIntPoint(DX,DY);
+                if ((DX || DY) && Grid->IsCellInBounds(P)) Explain(Origin,P.Y*Width+P.X);
+            }
+            for (const auto& D:Tape) if (D.B>=0 && D.A!=Origin && (D.Value==0 || D.Value>Limit)) Explain(D.A,D.B);
+            Vertical=OldVertical; Swept=OldSwept; Corner=OldCorner; Expensive=OldExpensive;
+            FString Roster=TEXT("profile,x,y,attacker,alive,footprint\n");
+            for (TActorIterator<AFighterPawn> It(Unit.GetWorld());It;++It) {
+                if (It->GetGrid()!=Grid) continue;
+                const auto P=It->GetCurrentCell();
+                Roster.Appendf(TEXT("%s,%d,%d,%d,%d,%d\n"),*It->GetFighterId().ToString(),P.X,P.Y,
+                    int32(It->bIsAttacker),int32(It->IsAlive()),It->GetFootprintSideLength());
+            }
+            FFileHelper::SaveStringToFile(Report,*(File+TEXT(".edges.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+            FFileHelper::SaveStringToFile(Roster,*(File+TEXT(".bodies.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
             if (FFileHelper::SaveStringToFile(Data,*File,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
             {
                 UE_LOG(LogTemp,Display,TEXT("[TrialRecord] Unit=%s Width=%d Height=%d Start=%d Budget=%d File=%s"),

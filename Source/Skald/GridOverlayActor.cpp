@@ -1,4 +1,7 @@
 #include "GridOverlayActor.h"
+#include "ArtOfWar.h"
+#include "BattlefieldFoundation.h"
+#include "Net/UnrealNetwork.h"
 #include "Components/SceneComponent.h"
 #include "Engine/EngineTypes.h"
 #include "Engine/World.h"
@@ -45,6 +48,7 @@ void AGridOverlayActor::BeginPlay() {
   SpawnRandomObstacles();
 
   Super::BeginPlay();
+  if (!HasAuthority()) OnRep_SurfaceFrame();
 }
 
 void AGridOverlayActor::SpawnRandomObstacles() {
@@ -417,3 +421,52 @@ void AGridOverlayActor::ClearSpawnedObstacles() {
   bObstaclesSpawned = false;
 }
 
+
+bool FSkaldSurfaceFrame::NetSerialize(FArchive& Ar,UPackageMap*,bool& Success) {
+  Success=false;
+  Ar << Columns << Rows << Layers << Pitch;
+  // Serialize component doubles directly. ReplicatedMovement can round
+  // the origin by fractions of a centimetre on a steep slope.
+  FVector P=Board.GetLocation(), S=Board.GetScale3D();
+  FQuat Q=Board.GetRotation();
+  Ar << P.X << P.Y << P.Z << Q.X << Q.Y << Q.Z << Q.W << S.X << S.Y << S.Z;
+  const int32 Size=SkaldFoundation::Size(Columns,Rows);
+  if (Ar.IsError() || (!Size && (Columns || Rows)) ||
+      (Ar.IsSaving() && Data.Num()!=Size) || !Q.IsNormalized() ||
+      P.ContainsNaN() || S.ContainsNaN() || !FMath::IsFinite(Pitch)) {
+    Ar.SetError();
+    return false;
+  }
+  if (Ar.IsLoading()) {
+    Board=FTransform(Q,P,S);
+    Data.SetNumUninitialized(Size);
+  }
+  if (Size) Ar.Serialize(Data.GetData(),Size);
+  Success=!Ar.IsError() && (!Size || SkaldFoundation::Valid(Data.GetData(),Size,Columns,Rows));
+  return Success;
+}
+
+void AGridOverlayActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const {
+  Super::GetLifetimeReplicatedProps(Out);
+  DOREPLIFETIME(AGridOverlayActor,SurfaceFrame);
+}
+
+void AGridOverlayActor::PreReplication(IRepChangedPropertyTracker& Tracker) {
+  Super::PreReplication(Tracker);
+  if (SkaldWar::Enabled() && HasAuthority() && GridComponent &&
+      GridComponent->SurfaceRevision!=SentSurfaceRevision && GridComponent->HasSurfaceArrays()) {
+    GridComponent->WriteSurface(SurfaceFrame);
+    SentSurfaceRevision=GridComponent->SurfaceRevision;
+  }
+}
+
+void AGridOverlayActor::OnRep_SurfaceFrame() {
+  if (!GridComponent || !GridComponent->HasInitializedGrid() || !SkaldWar::Enabled() ||
+      HasAuthority() || SurfaceFrame.Data.IsEmpty()) return;
+  if (GridComponent->ReadSurface(SurfaceFrame)) {
+    GridComponent->RebuildBaseGridInstances();
+    GridComponent->BuildGeneratedCells();
+  } else {
+    UE_LOG(LogTemp,Warning,TEXT("[SurfaceFrame] incompatible grid %s"),*GetName());
+  }
+}
