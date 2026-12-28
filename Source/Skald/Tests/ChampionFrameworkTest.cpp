@@ -330,6 +330,21 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
             Game->PendingBattle.bDefenderIsAI=!bPassHedge;
             Source->Stats.Movement=6;
             const FIntPoint Destination=Centre+FIntPoint(-3,0);
+            const FSkaldMovePreview Fresh=Source->PreviewMove(Destination);
+            TArray<FIntPoint> CachedPath;
+            int32 CachedCost=0;
+            bool bPendant=false, bContact=false;
+            Test.TestTrue(TEXT("March field finds the legal Hedge approach"),
+                          Source->PreviewMarch(Destination,CachedPath,CachedCost,bPendant,bContact));
+            Test.TestTrue(TEXT("March field path matches fresh search"),CachedPath==Fresh.Path);
+            if (Test.TestFalse(TEXT("Hedge fixture landing starts unoccupied"),Grid->IsOccupied(Destination))) {
+                Grid->SetOccupied(Destination,true);
+                Test.TestFalse(TEXT("Occupancy invalidates cached landing"),
+                               Source->PreviewMarch(Destination,CachedPath,CachedCost,bPendant,bContact));
+                Grid->SetOccupied(Destination,false);
+                Test.TestTrue(TEXT("Clearing occupancy restores the cached landing"),
+                              Source->PreviewMarch(Destination,CachedPath,CachedCost,bPendant,bContact));
+            }
             Source->MoveToCell(Destination);
             if (bPassHedge) {
                 Test.TestEqual(TEXT("Passed Hedge resumes to the original destination"),Source->GetCurrentCell(),Destination);
@@ -340,6 +355,13 @@ static bool CheckBattleOrders(FAutomationTestBase& Test)
                 Test.TestTrue(TEXT("Accepted Hedge spends the defender use"),bool(Enemy->LionFlags&SkaldLion::Used));
             }
             Test.TestEqual(TEXT("Hedge preserves the second action"),Source->GetActionsRemaining(),1);
+            if (Test.TestTrue(TEXT("Hedge movement is still in flight"),Source->IsMoving())) {
+                const FIntPoint CommittedCell=Source->GetCurrentCell();
+                Source->MoveToCell(Centre);
+                Test.TestEqual(TEXT("Duplicate move preserves the committed landing"),
+                               Source->GetCurrentCell(),CommittedCell);
+                Test.TestEqual(TEXT("Duplicate move preserves the second action"),Source->GetActionsRemaining(),1);
+            }
             Test.TestEqual(TEXT("Hedge deals no damage"),Source->Stats.Health,10);
             Test.TestFalse(TEXT("Hedge releases input"),Source->IsResolvingQueuedAttack());
             bPassHedge=false;

@@ -4,7 +4,7 @@ Updated 28 December 2026. Start here when resuming development in ChatGPT or Cod
 
 ## U03.1 The March of Armies integration in progress
 
-The U03.1 candidate `0470300c6db7c149cce2b8118f2400519ca134c9` is integrated locally on `codex/skald-u031-march-of-armies-integrated`. Portable C++, Python and catalog checks passed. The Unreal rebuild and follow-on validation are queued behind the existing U03.0 campaigns so their DLLs and results are preserved. See the [validation report](U03-1-Validation.md) for the measured baseline and remaining certification.
+The U03.1 candidate `0470300c6db7c149cce2b8118f2400519ca134c9` is integrated locally on `codex/skald-u031-march-of-armies-integrated`. Portable, Python, catalog, UHT, both Win64 Development builds, all 106 Unreal fixtures and 19 Blueprint compilations passed. The U03.0 campaigns ended at tactical watchdogs and their evidence was preserved. The U03.1 live campaigns and interactive movement certification are still open. See the [validation report](U03-1-Validation.md) for the measured baseline and remaining certification.
 
 ## Latest U03.0 The Living Battlefield integration
 

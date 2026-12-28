@@ -34,3 +34,25 @@ A U03.0 approach sample taken after the cook finished gave 263 host queries at 3
 - On matched battlefields, rosters and camera routes, capture selection, `Skald_MarchBuild`, `Skald_MarchHover`, `Skald_Approach` and total frame median and p95 separately with no cook running. Retain snapshot and search scopes to identify field invalidation costs.
 - Complete the normal 1600×900 and reversed 2560×1080 campaigns with the original watchdogs and 35 ms latency, 1% loss and 5 ms jitter for the reversed run. Verify withdrawal and casualty reconciliation, cold save restoration and same-process reset. Automated command execution does not validate the rendered hover interface.
 - Cook and stage to a separate local staging directory before flag-free packaged tactical play. Reuse the bundled UBT workflow. Keep packages, screenshots, saves and raw diagnostics local.
+
+## Baseline follow-up
+
+The U03.0 1600×900 runner returned exit 1 at the existing tactical watchdog in the third battle. It had already passed natural capital revolt, neutral conquest, two campaign returns and the chain attack order. The last combat was round 9 and the watchdog fired in round 13. The remaining IRN-01 defender was at (47,24). The host found a single legal attack anchor at (46,25) and no route to it. The client found no route from (47,24) to any attack anchor. The previous static survey placed those two clear cells in different traversal regions.
+
+All 29 saved route captures reproduced exactly with the U03.1 portable TrialRoute executable. The final host recordings evaluated 57 traversable edges and 41 blocked edges without reaching an attack anchor. The captured client states likewise returned no destination. This confirms the logged search outcome for those board states. It does not determine whether authored collision, engagement, or battlefield layout is at fault.
+
+The separate reversed U03.0 run started as `NetworkMatch-ety5b8vj` and reached legal tactical movement. It uses 35 ms lag, 1% loss and 5 ms jitter. Both queued U03.1 processes were alive and waiting for the serial baseline runner. No second validation pipeline was launched. Cook and staging directories for the eventual U03.1 packaged check can both be isolated with AutomationTool's `-CookOutputDir` and `-stagingdirectory` options.
+
+The widescreen authority separately accepted one 1-point withdrawal on each side before the stall. The host log records capacity 3 into site 33 for the defender and capacity 11 into site 10 for the attacker. Both peers issued their requests through the visible withdrawal control. This is tactical withdrawal evidence. The third battle did not reach the subsequent campaign reconciliation checkpoint.
+
+The existing Iron Hedge Unreal fixture now also checks the cached approach against a fresh route, invalidates and restores the landing through grid occupancy, and probes a duplicate command during movement. These added assertions are pending the queued build and test run.
+
+The reversed U03.0 run ended at the original watchdog in round 31 of the opening capital revolt, four rounds after its last combat progress. Its two remaining fighters were at (23,26) and (47,22). The last host search reported no legal attack goals. All 32 reversed route captures replayed successfully. Both baseline runs left the full continuity gate unfulfilled. Their result summaries were copied to `Saved/Diagnostics/U031/Baseline-Forest-*.txt` before starting U03.1 UHT.
+
+## U03.1 Unreal results
+
+Both Win64 Development targets and forced UHT succeeded with UE 5.5.4 bundled UBT. The only build system warning was the unactivated XGE license. Default 98, Measured Battlefield 4, and strict optimized Champions 4 passed, with zero failed or skipped. The expanded Iron Hedge fixture passed in the Champions run. The Blueprint commandlet compiled 19 in memory, with zero errors and warnings.
+
+The 1600×900 U03.1 campaign began as `NetworkMatch-m6pikng0`. It passed lobby, identity, territory agreement and deployment, and reached tactical approach moves. For the Ruins opening, restricting the host samples to KIN-01 with five enemies and excluding baseline cook time gave U03.0 54.54 ms median / 151.55 ms p95 (8 samples) and U03.1 43.93 ms / 52.85 ms (87 samples). Maps, initial fighter counts and resolution matched, but positions differed and the baseline sample was small. This is an approach-query comparison only. Selection, field build, mouse hover and total frame data are pending.
+
+Interactive DX12 startup at 1600×900 rendered the main menu and logged `skald.VerifyMarch = "1"` in a separate local process. Windows capture and focus inspection worked, but repeated clicks and a keyboard probe did not change the menu. No interactive tactical hover, camera, pace sweep or peer interpolation is certified by this startup. The offscreen campaign is independent.
