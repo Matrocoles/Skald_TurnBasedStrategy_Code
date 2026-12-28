@@ -2,6 +2,10 @@
 
 Updated 28 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## U03.1 The March of Armies integration in progress
+
+The U03.1 candidate `0470300c6db7c149cce2b8118f2400519ca134c9` is integrated locally on `codex/skald-u031-march-of-armies-integrated`. Portable C++, Python and catalog checks passed. The Unreal rebuild and follow-on validation are queued behind the existing U03.0 campaigns so their DLLs and results are preserved. See the [validation report](U03-1-Validation.md) for the measured baseline and remaining certification.
+
 ## Latest U03.0 The Living Battlefield integration
 
 The Living Battlefield patch was integrated on `codex/skald-u030-living-battlefield-integrated` from `6c4949ce1fcfed1cc9cf06915112bc504c68c55d`. It adds measured movement previews, swept base clearance and flag-free tabletop defaults in Development games. Rebuild both network peers for Art of War protocol 3. Legendary Warrior elevation remains disabled. Both UE 5.5.4 Win64 Development targets built. See the [validation report](U03-0-Validation.md) for executed checks, rendered evidence and open certification requirements.
