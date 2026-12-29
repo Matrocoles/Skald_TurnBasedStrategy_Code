@@ -32,6 +32,11 @@ class RouteDiagnosis(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_case(4)
 
+    def test_budget_aware_tape_retains_failed_flood_evidence(self):
+        expected = self.run_case(5)
+        self.path.write_text(self.path.read_text().replace("SKALD1", "SKALD2"))
+        self.assertEqual(diagnose(self.path, self.grid), expected)
+
     def test_missing_callback(self):
         self.path.write_text("SKALD1 3 3 0 4 -1 -1 -1 2\n337\n1 2 1\n")
         with self.assertRaises(ValueError):

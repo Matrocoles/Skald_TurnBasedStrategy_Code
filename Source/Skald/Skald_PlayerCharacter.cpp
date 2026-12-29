@@ -354,7 +354,8 @@ void ASkald_PlayerCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutRe
             OutResult.PostProcessBlendWeight > 0.f)
         {
                 Grade.bOverride_ColorGammaShadows = true;
-                Grade.ColorGammaShadows = FVector4(1., 1., 1., 1.18);
+                // Preserve bright floor detail while lifting shaded miniature silhouettes.
+                Grade.ColorGammaShadows = FVector4(1., 1., 1., 1.32);
         }
 }
 

@@ -111,6 +111,7 @@ class SKALD_API USkaldMainHUDWidget : public UUserWidget {
   GENERATED_BODY()
 
   friend class UDeployWidget;
+  friend class FSkaldBattleFeedbackTest;
 
 public:
   USkaldMainHUDWidget(const FObjectInitializer& ObjectInitializer);

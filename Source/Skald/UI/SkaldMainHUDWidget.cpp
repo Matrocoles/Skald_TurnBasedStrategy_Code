@@ -1056,6 +1056,14 @@ void USkaldMainHUDWidget::HideStrategicInitiativePrompt() {
 
 void USkaldMainHUDWidget::ShowPrepareForBattleDialog(
     const FPrepareForBattlePromptData &PromptData) {
+  // Replication of the opponent's readiness refreshes the same prompt. Keep
+  // its live selection so SetRoutes can revalidate the chosen site by ID.
+  const bool bRefresh = bHasActivePreparePrompt && IsValid(ActivePrepareForBattleWidget) &&
+      ActivePreparePrompt.AttackerPlayerID == PromptData.AttackerPlayerID &&
+      ActivePreparePrompt.DefenderPlayerID == PromptData.DefenderPlayerID &&
+      ActivePreparePrompt.AttackingTerritoryID == PromptData.AttackingTerritoryID &&
+      ActivePreparePrompt.DefendingTerritoryID == PromptData.DefendingTerritoryID;
+  if (bRefresh && bPrepareForBattleReadySent) return;
   CompleteRetreatSelection();
   bPrepareForBattleReadySent = false;
   bRetreatRequestPending = false;
@@ -1067,7 +1075,7 @@ void USkaldMainHUDWidget::ShowPrepareForBattleDialog(
   bHasActivePreparePrompt = true;
   bLocalPlayerIsDefender = false;
 
-  if (ActivePrepareForBattleWidget) {
+  if (!bRefresh && ActivePrepareForBattleWidget) {
     ActivePrepareForBattleWidget->OnPrepareButtonClicked.RemoveAll(this);
     ActivePrepareForBattleWidget->OnRetreatButtonClicked.RemoveAll(this);
     ActivePrepareForBattleWidget->RemoveFromParent();
@@ -1085,9 +1093,11 @@ void USkaldMainHUDWidget::ShowPrepareForBattleDialog(
     return;
   }
 
-  LogHUDWidgetCreationContext(this, TEXT("ShowPrepareForBattleDialog"));
-  ActivePrepareForBattleWidget = CreateWidget<UPrepareForBattleWidget>(
-      GetOwningPlayer(), PrepareForBattleWidgetClass);
+  if (!bRefresh) {
+    LogHUDWidgetCreationContext(this, TEXT("ShowPrepareForBattleDialog"));
+    ActivePrepareForBattleWidget = CreateWidget<UPrepareForBattleWidget>(
+        GetOwningPlayer(), PrepareForBattleWidgetClass);
+  }
   if (!ActivePrepareForBattleWidget) {
     UE_LOG(LogSkald, Warning,
            TEXT("ShowPrepareForBattleDialog: failed to create widget"));
@@ -1257,7 +1267,8 @@ void USkaldMainHUDWidget::ShowPrepareForBattleDialog(
       this, &USkaldMainHUDWidget::HandlePrepareForBattleClicked);
   ActivePrepareForBattleWidget->OnPrepareButtonClicked.AddDynamic(
       this, &USkaldMainHUDWidget::HandlePrepareForBattleClicked);
-  ActivePrepareForBattleWidget->AddToViewport(20);
+  if (!ActivePrepareForBattleWidget->IsInViewport())
+    ActivePrepareForBattleWidget->AddToViewport(20);
 }
 
 void USkaldMainHUDWidget::HidePrepareForBattleDialog() {

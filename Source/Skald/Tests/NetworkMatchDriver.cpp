@@ -1836,6 +1836,16 @@ struct FNetworkMatchDriver
             if (bNaturalRevolts)
             {
                 ++NaturalReturns;
+                // Select the historical regression board before either peer can order
+                // the neutral attack. Restore the campaign pool on entry, as for Forest.
+                if (bHost && NaturalReturns == 1 && FParse::Param(FCommandLine::Get(), TEXT("SkaldArenaNeutral")))
+                {
+                    FBattleMapDescriptor Arena;
+                    Arena.Map = TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Arena/Maps/Demonstration_Battlefields.Demonstration_Battlefields")));
+                    PreviousBoards = Turns.BattleMapEntries;
+                    Turns.BattleMapEntries = {Arena};
+                    UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] ArenaNeutralRequested"));
+                }
                 TacticalStartedAt = 0.;
                 if (DiceProbe.IsValid())
                 {

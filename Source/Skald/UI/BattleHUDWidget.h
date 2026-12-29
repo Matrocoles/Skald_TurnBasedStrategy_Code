@@ -641,6 +641,7 @@ public:
       AFighterPawn *Attacker, AFighterPawn *Defender, const FDiceRollResult &Result) const;
 
 private:
+  friend class FSkaldBattleFeedbackTest;
   TWeakObjectPtr<UWidget> BattleSurface;
   TWeakObjectPtr<UWidget> TargetMarker;
   TWeakObjectPtr<UTextBlock> TargetLabel;

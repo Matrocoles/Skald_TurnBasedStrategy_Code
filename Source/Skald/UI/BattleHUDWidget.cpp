@@ -318,6 +318,9 @@ void UBattleHUDWidget::NativeDestruct() {
   PendingDiceResolutions.Reset();
   bDiceResolutionActive = false;
   ActiveDiceResolution = FBattleQueuedDiceResolution();
+  // The manual roll prompt may pin the visible panel, never its delegate
+  // beyond the widget lifetime.
+  UpdateEnemyStatFighterBinding(nullptr);
   ClearEnemyStatPanel();
 
   if (DiceRollerRenderTarget) {
@@ -1253,6 +1256,9 @@ void UBattleHUDWidget::RefreshEnemyDisplayAfterResolution() {
 }
 
 void UBattleHUDWidget::UpdateEnemyStatFighterBinding(AFighterPawn *NewFighter) {
+  if (!IsValid(NewFighter) || NewFighter->IsActorBeingDestroyed()) {
+    NewFighter = nullptr;
+  }
   AFighterPawn *CurrentDisplayed = DisplayedEnemyStatFighter.Get();
   if (CurrentDisplayed == NewFighter) {
     return;
@@ -1266,7 +1272,7 @@ void UBattleHUDWidget::UpdateEnemyStatFighterBinding(AFighterPawn *NewFighter) {
   DisplayedEnemyStatFighter = NewFighter;
 
   if (NewFighter) {
-    NewFighter->OnHealthDisplayUpdated.AddDynamic(
+    NewFighter->OnHealthDisplayUpdated.AddUniqueDynamic(
         this, &UBattleHUDWidget::HandleEnemyHealthDisplayChanged);
   }
 }

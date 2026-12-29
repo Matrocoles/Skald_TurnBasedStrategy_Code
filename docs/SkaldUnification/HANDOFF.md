@@ -2,6 +2,16 @@
 
 Updated 29 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## U03.2.3 — Battlefield runtime stability, local only
+
+Use `codex/skald-u0323-runtime-stability-local` based on published diagnostics `8b3ae33d518b588d4ac7c99665c9e3d2e4f58bc1`. Read [validation, reproduction and private evidence](U03-2-3-Validation.md). No push or merge. Retain U03.2.2 private map requirements below and keep Legendary elevation disabled.
+
+* Use the project physics settings in both targets. Bounded synchronous substeps corrected low-FPS physical settling. The 24 Hz control produced 7/16 physical results versus 256/256 after correction. No emergency recoveries in 1,536 controlled rolls or in either final campaign. No changes to launch randomness, retries, presentation outcomes or thresholds.
+* Both builds, 102 default Unreal cases, 7 Measured and 7 Champions cases, 19 in-memory Blueprint checks, 31 C++ suites, 72 Python tests and three catalog checks passed. The two pilot sets overlap the defaults. Fresh Development cook and two stock timed lobby exits passed. Packaged tactical multiplayer remains open.
+* Final normal `NetworkMatch-070ytja4` and reversed 35/1/5 `NetworkMatch-he8egw3v` completed Ruins, Arena and Forest Camp Foundation with matching survey pairs, 475 physical submissions and 457 matching network roll observations. Both cold save / restore / fresh start sequences passed. Use `--arena-neutral` with `--forest-chain` for this reproduction. Check the raw logs for errors as well as Report.json.
+* Includes action-budget-aware AI approach planning, startup streaming guard, tactical shadow grading, unique enemy health binding and preservation of the defender route when the other player readies. Keep the failed reversed run `NetworkMatch-g_az__pk` as the two-route counterexample. Controlled UI regression passed. Both successful final live scenarios offered only one refuge.
+* Next target a repeatable multi-route network fixture, correlated attack request IDs, cold-cache staging and a DX12 memory trace. Preserve the Ruins stairs and Desert II restrictions until a separate terrain review. Do not infer a driver fix or statistical fairness from these results. Keep private local diagnostics in `Saved/Diagnostics/U0323`.
+
 ## U03.2.2 — The Battlefields of Skald
 
 Integrated candidate `8470a71c324a49a352ee35893b11c2a01eb9680e` on `codex/skald-u0322-battlefields-integrated`. Read [validation and local reconstruction](U03-2-2-Validation.md) before cooking. Six protected redesigned boards, Foundation and Desert II were surveyed across 44 profiles. Private assets are local. Recreate missing derivatives with the guarded full-editor recipe and use the explicit cook list. The final atlas is in `Saved/Diagnostics/U0322/63eb0d71a1f14b40ba60b5091d6be19c`.

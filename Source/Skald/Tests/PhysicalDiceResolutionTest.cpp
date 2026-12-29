@@ -204,4 +204,93 @@ bool FSkaldPhysicalDiceTest::RunTest(const FString&)
     return true;
 }
 
+
+// Tick a real authority world with the production asset. Fixed launch seeds
+// reproduce initial conditions only. Never prescribe a face or a final pose.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldDiceCadenceTest, "Skald.Dice.PhysicalCadence",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldDiceCadenceTest::RunTest(const FString&)
+{
+    Skald::Tests::FScopedAutomationTestWorld Fixture;
+    UWorld* World = Fixture.Get();
+    if (!TestNotNull(TEXT("World"), World)) return false;
+    World->GetWorldSettings()->NotifyBeginPlay();
+    auto* Original = LoadObject<UDiceRollConfig>(nullptr,
+        TEXT("/Game/DataTables/Skald_DiceRollConfig.Skald_DiceRollConfig"));
+    if (!TestNotNull(TEXT("Production dice configuration"), Original)) return false;
+    auto* Config = DuplicateObject<UDiceRollConfig>(Original, World);
+    Config->bDeterministicSeed = true;
+    auto* Manager = World->GetGameInstance()->GetSubsystem<USkaldDiceManager>();
+    TGuardValue<uint64> RestoreFrameCounter(GFrameCounter, GFrameCounter);
+    int32 Samples = 4;
+    FParse::Value(FCommandLine::Get(), TEXT("SkaldDiceSamples="), Samples);
+    Samples = FMath::Clamp(Samples, 1, 256);
+    for (int32 Hz : {60, 30, 24, 20, 15, 10})
+    {
+        int32 Physical = 0;
+        for (int32 Index = 0; Index < Samples; ++Index)
+        {
+            Config->Seed = 32300 + Index;
+            Manager->SetConfig(Config);
+            const int32 Counts[] = {2, 1, 2, 6};
+            const int32 N = Counts[Index % 4];
+            int32 Submissions = 0;
+            TArray<int32> Faces;
+            TArray<FTransform> Poses;
+            const FGuid Id = FGuid::NewGuid();
+            Manager->StartAuthoritativeRoll(N - int32(Index%4 == 0), int32(Index%4 == 0),
+                Index%4 == 0, FLinearColor::Red, FLinearColor::Blue, Id,
+                [&](const TArray<FTransform>& Final, const TArray<int32>& Values)
+                {
+                    if (Values.IsEmpty()) return;
+                    ++Submissions;
+                    Faces = Values;
+                    Poses = Final;
+                });
+            TArray<AActor*> Actors;
+            FVector Extent;
+            bool Initiative = false;
+            if (!Manager->GetRollScene(Id, Actors, Extent, Initiative) || Actors.Num() != N + 1)
+            {
+                Manager->ResetMatchRolls();
+                AddError(TEXT("Missing physical dice"));
+                return false;
+            }
+            for (int32 Frame = 0; Frame < 20 * Hz && Manager->IsRollActive(Id); ++Frame)
+            {
+                ++GFrameCounter;
+                World->Tick(LEVELTICK_All, 1.f / Hz);
+            }
+            if (Manager->IsRollActive(Id))
+            {
+                Manager->ResetMatchRolls();
+                AddError(TEXT("Timed out waiting for dice"));
+                return false;
+            }
+            TestEqual(TEXT("One result"), Submissions, 1);
+            TestEqual(TEXT("Correct face count"), Faces.Num(), N);
+            TestTrue(TEXT("Valid D6 values"), !Faces.ContainsByPredicate([](int32 Face){ return Face < 1 || Face > 6; }));
+            if (Poses.Num() == N && Faces.Num() == N)
+            {
+                ++Physical;
+                for (int32 I = 0; I < Faces.Num(); ++I)
+                {
+                    auto* Die = CastChecked<ASkaldDiceD6>(Actors[I + 1]);
+                    TestEqual(TEXT("Authoritative top face"), Die->SampleFaceValue(), Faces[I]);
+                }
+            }
+            UE_LOG(LogTemp, Display, TEXT("[DiceCadence] Id=%s Hz=%d Seed=%d N=%d Poses=%d"),
+                *Id.ToString(), Hz, Config->Seed, N, Poses.Num());
+            for (int32 Frame = 0; Frame < Hz; ++Frame)
+            {
+                ++GFrameCounter;
+                World->Tick(LEVELTICK_All, 1.f / Hz);
+            }
+        }
+        UE_LOG(LogTemp, Display, TEXT("[DiceCadence] Hz=%d Physical=%d/%d"), Hz, Physical, Samples);
+        TestEqual(TEXT("Controlled throws settle physically"), Physical, Samples);
+    }
+    return true;
+}
 #endif

@@ -1,10 +1,12 @@
 ﻿#include "Tests/SkaldAutomationTestHelpers.h"
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Tests/BattleFeedbackProbe.h"
+#include "FighterPawn.h"
 #include "UI/BattleHUDWidget.h"
 #include "UI/W_FloatingText.h"
 #include "Blueprint/WidgetBlueprintLibrary.h"
 #include "UI/PrepareForBattleWidget.h"
+#include "UI/SkaldMainHUDWidget.h"
 #include "Skald_PlayerController.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/GameInstance.h"
@@ -65,7 +67,19 @@ bool FSkaldBattleFeedbackTest::RunTest(const FString&) {
     TestFalse(TEXT("Presentation queue releases the activation"), HUD->IsCombatPresentationActive());
     Skald::Tests::TickAutomationTimers(*World, 120, 1.f/60.f);
     TestEqual(TEXT("No delayed duplicate completion"), Probe->CompletedDamage.Num(), 32);
+    auto* Enemy = World->SpawnActor<AFighterPawn>();
+    if (!TestNotNull(TEXT("Enemy for repeated HUD attachment"), Enemy)) return false;
+    // Recreate an existing listener before the replicated selection cache catches up.
+    Enemy->OnHealthDisplayUpdated.AddUniqueDynamic(HUD, &UBattleHUDWidget::HandleEnemyHealthDisplayChanged);
+    HUD->UpdateEnemyStatFighterBinding(Enemy);
+    HUD->UpdateEnemyStatFighterBinding(nullptr);
+    TestFalse(TEXT("One detach removes the only enemy listener"),
+        Enemy->OnHealthDisplayUpdated.IsAlreadyBound(HUD, &UBattleHUDWidget::HandleEnemyHealthDisplayChanged));
+    HUD->UpdateEnemyStatFighterBinding(Enemy);
+    HUD->bManualAttackRollPromptActive = true;
     HUD->RemoveFromParent();
+    TestFalse(TEXT("Manual roll cannot retain enemy binding at teardown"),
+        Enemy->OnHealthDisplayUpdated.IsAlreadyBound(HUD, &UBattleHUDWidget::HandleEnemyHealthDisplayChanged));
     auto* PrepareClass = LoadClass<UPrepareForBattleWidget>(nullptr, TEXT("/Game/Blueprints/UI/Skald_PrepareForBattleWidget.Skald_PrepareForBattleWidget_C"));
     if (!TestNotNull(TEXT("Existing preparation Blueprint"), PrepareClass)) return false;
     auto* Prepare = CreateWidget<UPrepareForBattleWidget>(Controller, PrepareClass);
@@ -82,6 +96,44 @@ bool FSkaldBattleFeedbackTest::RunTest(const FString&) {
     TestFalse(TEXT("Retreat disabled when unavailable"), Prepare->RetreatButton && Prepare->RetreatButton->GetIsEnabled());
     Prepare->MarkReady();
     Prepare->RemoveFromParent();
+    auto* Main = CreateWidget<USkaldMainHUDWidget>(Controller, USkaldMainHUDWidget::StaticClass());
+    if (!TestNotNull(TEXT("Campaign HUD"), Main)) return false;
+    Main->LocalPlayerID = 256;
+    Main->PrepareForBattleWidgetClass = PrepareClass;
+    FPrepareForBattlePromptData Prompt;
+    Prompt.AttackerPlayerID = 257;
+    Prompt.DefenderPlayerID = 256;
+    Prompt.AttackingTerritoryID = 7;
+    Prompt.DefendingTerritoryID = 6;
+    Prompt.Exits.SetNum(2);
+    Prompt.Exits[0].Site = 5;
+    Prompt.Exits[1].Site = 37;
+    Main->ShowPrepareForBattleDialog(Prompt);
+    auto* Brief = Main->ActivePrepareForBattleWidget;
+    if (!TestNotNull(TEXT("Defender briefing"), Brief) ||
+        !TestNotNull(TEXT("Route selector"), Brief->RouteButton.Get())) return false;
+    Brief->RouteButton->OnClicked.Broadcast();
+    Main->ShowPrepareForBattleDialog(Prompt);
+    TestTrue(TEXT("Opponent ready refresh preserves live briefing"),
+        Brief == Main->ActivePrepareForBattleWidget);
+    auto Selected = [Main]() {
+        const auto* Current = Main->ActivePrepareForBattleWidget;
+        return Current && Current->RoutesShown.IsValidIndex(Current->RouteIndex) ?
+            Current->RoutesShown[Current->RouteIndex].Site : INDEX_NONE;
+    };
+    TestEqual(TEXT("Defender choice survives opponent ready"), Selected(), 37);
+    Prompt.Exits.Swap(0, 1);
+    Main->ShowPrepareForBattleDialog(Prompt);
+    TestEqual(TEXT("Selection follows site rather than index"), Selected(), 37);
+    Prompt.Exits.RemoveAt(0);
+    Main->ShowPrepareForBattleDialog(Prompt);
+    TestEqual(TEXT("Invalidated route cannot be retained"), Selected(), 5);
+    Main->HidePrepareForBattleDialog();
+    Prompt.Exits.AddDefaulted();
+    Prompt.Exits.Last().Site = 37;
+    Main->ShowPrepareForBattleDialog(Prompt);
+    TestEqual(TEXT("New preparation starts with its default"), Selected(), 5);
+    Main->HidePrepareForBattleDialog();
     return true;
 }
 #endif

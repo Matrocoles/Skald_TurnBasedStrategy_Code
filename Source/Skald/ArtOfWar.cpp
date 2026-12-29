@@ -611,13 +611,13 @@ FIntPoint SkaldWar::Approach(AFighterPawn& Unit,const TSet<FIntPoint>* Rejected)
         if (Result.Destination<0) {
             static uint32 Serial=0;
             const FString File=FString::Printf(TEXT("%s-Approach-%02u.route"),*Prefix,Serial++%16u);
-            FString Data=FString::Printf(TEXT("SKALD1 %d %d %d %d %d %lld %lld %d\n"),
+            FString Data=FString::Printf(TEXT("SKALD2 %d %d %d %d %d %lld %lld %d\n"),
                 Width,Count,Origin,Limit,Result.Destination,Result.Before,Result.After,Tape.Num());
             for (const auto& N:Nodes)
                 Data.AppendChar(TEXT("0123456789abcdef")[int(N.Transit)+2*int(N.Stop)+4*int(N.Attack)+8*int(N.Contact)]);
             Data.AppendChar(TCHAR(10));
             for (const auto& D:Tape) Data.Appendf(TEXT("%d %d %d\n"),D.A,D.B,D.Value);
-            // Preserve SKALD1 replay order. Explain the same synchronous board
+            // Preserve replay order. Explain the same synchronous board
             // separately, including outgoing steps the reverse flood never asked for.
             FString Report=TEXT("from,to,fromZ,toZ,reason,cost,transit,stop,contact,attack,occupied,static,obscured,scenery\n");
             const int32 OldVertical=Vertical,OldSwept=Swept,OldCorner=Corner,OldExpensive=Expensive;

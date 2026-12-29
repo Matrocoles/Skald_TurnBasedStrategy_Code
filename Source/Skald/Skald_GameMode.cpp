@@ -9,6 +9,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/Engine.h"
 #include "Engine/Level.h"
+#include "Engine/LevelStreaming.h"
 #include "Engine/World.h"
 #include "GridBattleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -3891,6 +3892,18 @@ bool ASkaldGameMode::InitializeWorld() {
         GetWorld(), AWorldMap::StaticClass()));
   }
   if (!WorldMap) {
+    // During travel the overview can be loading or registering its actors.
+    // Let the existing initialization retry handle that bounded transition.
+    // Still report a missing actor on a loaded board or a failed stream.
+    const auto* Game = GetGameInstance<USkaldGameInstance>();
+    if (Game && !Game->OverviewSublevel.IsNull()) {
+      const auto* Stream = UGameplayStatics::GetStreamingLevel(
+          this, FName(*Game->OverviewSublevel.ToSoftObjectPath().GetLongPackageName()));
+      if (Stream && Stream->ShouldBeVisible() && !Stream->IsLevelVisible() &&
+          Stream->GetLevelStreamingState() != ELevelStreamingState::FailedToLoad) {
+        return false;
+      }
+    }
     UE_LOG(LogSkald, Error,
            TEXT("InitializeWorld failed: WorldMap missing in %s. Place a "
                 "WorldMap actor in the level."),

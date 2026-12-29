@@ -14,7 +14,7 @@ static bool ReplayApproach(std::istream& input) {
     int width,count,start,budget,expected,queries;
     long long before,after;
     if (!(input>>version>>width>>count>>start>>budget>>expected>>before>>after>>queries>>packed)
-        || version!="SKALD1" || width<1 || count<1 || count>1000000 || count%width
+        || (version!="SKALD1" && version!="SKALD2") || width<1 || count<1 || count>1000000 || count%width
         || start<0 || start>=count || budget<0 || queries<0 || queries>20*count
         || packed.size()!=static_cast<size_t>(count)) return false;
     std::vector<SkaldTrial::Node> nodes;
@@ -32,7 +32,7 @@ static bool ReplayApproach(std::istream& input) {
         }
         return v;
     };
-    const auto result=SkaldTrial::Choose(width,start,budget,nodes,read,[&](int i){return read(i,-1)!=0;});
+    const auto result=SkaldTrial::Choose(width,start,budget,nodes,read,[&](int i){return read(i,-1)!=0;},version=="SKALD2");
     std::string extra;
     return good && queries==0 && !(input>>extra) && result.Destination==expected &&
         result.Before==before && result.After==after;
@@ -61,6 +61,14 @@ int main(int argc,char** argv) {
     const Node open{true,true,false,false}, ally{true,false,false,false}, goal{true,true,true,true};
     auto step=[](int,int){return 1;};
     auto ok=[](int){return true;};
+    // The direct path needs three steps without a landing. Only the longer
+    // flank works on a two-step budget. No ally may be used as a destination.
+    const std::vector<Node> flank{open,ally,ally,goal, open,{},{},open, open,open,open,open};
+    auto axis=[](int a,int b){return std::abs(a-b)==1 || std::abs(a-b)==4 ? 1 : 0;};
+    assert(Choose(4,0,2,flank,axis,ok,false).Destination==-1);
+    const auto around=Choose(4,0,2,flank,axis,ok);
+    assert(around.Before==7 && around.Destination==8 && around.After==5);
+    assert(Choose(4,0,3,flank,axis,ok).Destination==3);
     std::vector<Node> line{open,ally,open,open,goal};
     assert(Choose(5,0,1,line,step,ok).Destination==-1);
     assert(Choose(5,0,2,line,step,ok).Destination==2);
@@ -119,8 +127,31 @@ int main(int argc,char** argv) {
             if (expected<0 || nearest(i)<nearest(expected) ||
                 (nearest(i)==nearest(expected) && dist[0][i]<dist[0][expected])) expected=i;
         }
-        const auto result=Choose(4,0,budget,board,[&](int i,int j){return edge[i][j];},permit);
+        const auto result=Choose(4,0,budget,board,[&](int i,int j){return edge[i][j];},permit,false);
         assert(result.Destination==expected);
         assert(result.Before==(nearest(0)==inf ? -1 : nearest(0)));
+        // Independent action graph: only legal landings can join moves.
+        int actions[n][n];
+        for (int i=0;i<n;++i) for (int j=0;j<n;++j)
+            actions[i][j]=board[i].Stop && board[j].Stop && dist[i][j]<=budget ? dist[i][j] : inf;
+        for (int k=0;k<n;++k) for (auto& row:actions) for (int j=0;j<n;++j)
+            row[j]=std::min(row[j],row[k]+actions[k][j]);
+        auto reachable=[&](int i) {
+            int best=inf;
+            for (int j=0;j<n;++j) if (board[j].Attack) best=std::min(best,actions[i][j]);
+            return best;
+        };
+        int best=expected;
+        if (reachable(0)<inf) {
+            best=-1;
+            for (int i=1;i<n;++i) {
+                if (!permit(i) || dist[0][i]>budget || reachable(i)>=reachable(0)) continue;
+                if (best<0 || reachable(i)<reachable(best) ||
+                    (reachable(i)==reachable(best) && dist[0][i]<dist[0][best])) best=i;
+            }
+        }
+        const auto landed=Choose(4,0,budget,board,[&](int i,int j){return edge[i][j];},permit);
+        assert(landed.Destination==best);
+        assert(landed.Before==(reachable(0)<inf ? reachable(0) : result.Before));
     }
 }

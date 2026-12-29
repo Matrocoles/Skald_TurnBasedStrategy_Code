@@ -500,16 +500,22 @@ def verify_trial_pawns(log, friendly, enemy):
         raise RuntimeError(f"Trial fighter mismatch for {friendly} vs {enemy}, observed {sorted(seen)}")
 
 
-def verify_forest_chain(host, client, foundation=False):
+def verify_forest_chain(host, client, foundation=False, arena_neutral=False):
     foundation = foundation or "[Battlefield] Forest Camp Foundation selected" in host
     board = "Skald_BM_Forest_Camp_01" + ("_Foundation" if foundation else "")
     if "[NetworkMatch] ForestChainRequested" not in host:
         raise RuntimeError("Missing host Forest Camp request")
+    if arena_neutral and "[NetworkMatch] ArenaNeutralRequested" not in host:
+        raise RuntimeError("Missing host Arena request")
     for peer, raw in (("Host", host), ("Client", client)):
         starts = raw.split("[NetworkMatch] NaturalStart ")
         if len(starts) != 4:
             raise RuntimeError(f"{peer} did not start exactly three natural battles")
         # The visible event occurs before NaturalStart on the same peer.
+        if arena_neutral:
+            second = re.findall(r"\[CampaignReturn\] Visible Map=(\S+)", starts[1])
+            if not second or second[-1] != "/Game/Arena/Maps/Demonstration_Battlefields.Demonstration_Battlefields":
+                raise RuntimeError(f"{peer} did not stream Arena for battle two")
         visible = re.findall(r"\[CampaignReturn\] Visible Map=(\S+)", starts[2])
         if not visible or visible[-1].split("/")[-1] != f"{board}.{board}":
             raise RuntimeError(f"{peer} did not stream Forest Camp for battle three")
@@ -679,6 +685,8 @@ def main():
                         help="Field support units and exercise the rendered order picker on both peers.")
     parser.add_argument("--omenwood-support", action="store_true",
                         help="Seed an editor-only support unlock and require Lifewind or Song on one recipient per peer.")
+    parser.add_argument("--arena-neutral", action="store_true",
+                        help="Require the historical Arena board for battle two of the Forest chain")
     parser.add_argument("--forest-chain", action="store_true",
                         help="Require the third natural withdrawal battle on the Forest Camp board")
     parser.add_argument("--foundation", action="store_true",
@@ -686,6 +694,8 @@ def main():
     args = parser.parse_args()
     if args.shared_gpu and not args.capture_tactical:
         parser.error("--shared-gpu requires --capture-tactical")
+    if args.arena_neutral and not args.forest_chain:
+        parser.error("--arena-neutral requires --forest-chain")
     if args.foundation and not args.forest_chain:
         parser.error("--foundation requires --forest-chain")
     if args.forest_chain and not (args.withdrawal and args.champions):
@@ -951,6 +961,7 @@ def main():
                                           (args.tactical_artifacts and args.natural_revolts)) else []),
                  *(["-SkaldWithdrawalRun"] if args.withdrawal else []),
                  *(["-SkaldForestChain"] if args.forest_chain else []),
+                 *(["-SkaldArenaNeutral"] if args.arena_neutral else []),
                  *(["-SkaldMarchTerrain"] if args.foundation else []),
                  *([f"-SkaldRouteDump={report_dir / role}"] if args.natural_revolts and args.champions else []),
                  *(["-SkaldWarbandChain"] if args.warband_chain else []),
@@ -1212,7 +1223,8 @@ def main():
                     if args.withdrawal:
                         observation["withdrawal"] = verify_withdrawal(*texts)
                         if args.forest_chain:
-                            observation["forest_chain"] = verify_forest_chain(*texts, foundation=args.foundation)
+                            observation["forest_chain"] = verify_forest_chain(
+                                *texts, foundation=args.foundation, arena_neutral=args.arena_neutral)
                 observation["continuity"] = verify_continuity(*initial)
                 observation["warband"] = verify_warband(*initial)
                 battle_fates = [re.findall(r"\[NetworkMatch\] BattleFate Card=(\d+) Suppressed=(\d+)", raw) for raw in texts]

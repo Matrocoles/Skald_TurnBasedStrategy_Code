@@ -1,4 +1,4 @@
-"""Read-only cross-check of SKALD1 reverse searches against a static battlefield survey."""
+"""Read-only cross-check of failed reverse floods against a static battlefield survey."""
 import argparse
 import csv
 import json
@@ -12,7 +12,7 @@ def read_tape(path):
         width, count, origin, budget, choice, before, after, n = map(int, fields)
         cells = [int(c, 16) for c in file.readline().strip()]
         edges = [tuple(map(int, line.split())) for line in file if line.strip()]
-    if (version != "SKALD1" or width < 1 or count % width or len(cells) != count
+    if (version not in ("SKALD1", "SKALD2") or width < 1 or count % width or len(cells) != count
             or len(edges) != n or not 0 <= origin < count or budget <= 0
             or any(len(e) != 3 or not 0 <= e[0] < count or not -1 <= e[1] < count
                    or e[2] < 0 for e in edges)):

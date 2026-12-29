@@ -12,6 +12,16 @@ class Unbroken(unittest.TestCase):
     visible = f"[CampaignReturn] Visible Map=/Game/{board}.{board}\n"
     request = "[NetworkMatch] ForestChainRequested\n"
 
+    def test_arena_neutral_requires_correct_second_map_on_both_peers(self):
+        arena = "[CampaignReturn] Visible Map=/Game/Arena/Maps/Demonstration_Battlefields.Demonstration_Battlefields\n"
+        request = self.request + "[NetworkMatch] ArenaNeutralRequested\n"
+        trace = self.start + arena + self.start + self.visible + self.start
+        self.assertEqual(driver.verify_forest_chain(request+trace, trace, arena_neutral=True), self.board)
+        for host, client in ((self.request+trace, trace), (request+trace, arena+trace.replace(arena, "")),
+                             (request+trace.replace(arena, self.visible), trace)):
+            with self.assertRaises(RuntimeError):
+                driver.verify_forest_chain(host, client, arena_neutral=True)
+
     def test_board_on_both_peers(self):
         trace = self.start*2 + self.visible + self.start
         self.assertEqual(driver.verify_forest_chain(self.request+trace, trace), self.board)
