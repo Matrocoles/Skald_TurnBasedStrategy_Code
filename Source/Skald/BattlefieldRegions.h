@@ -19,9 +19,10 @@ struct Regions {
 
 // Conservative static graph of reversible steps between legal rest positions.
 template<class Cross>
-Regions Survey(int width,const std::vector<unsigned char>& cells,Cross cross) {
+Regions Survey(int width,const std::vector<unsigned char>& cells,Cross cross, std::vector<int>* links=nullptr) {
     Regions out;
     const int count=int(cells.size());
+    if (links) links->assign(count,0);
     if (width<2 || !count || count%width) return out;
     out.Width=width;
     out.Labels.assign(count,-1);
@@ -40,9 +41,17 @@ Regions Survey(int width,const std::vector<unsigned char>& cells,Cross cross) {
             for (int y=-1;y<=1;++y) for (int dx=-1;dx<=1;++dx) {
                 if ((!dx && !y) || x+dx<0 || x+dx>=width) continue;
                 const int b=a+y*width+dx;
-                if (b<0 || b>=count || !cells[b] || out.Labels[b]>=0) continue;
+                if (b<0 || b>=count || !cells[b]) continue;
+                // A diagnostic pass needs all links, including non-tree edges.
+                if (out.Labels[b]>=0 && (!links || a>b)) continue;
                 if (dx && y && (!cells[a+dx] || !cells[a+y*width])) continue;
                 if (!cross(a,b) || !cross(b,a)) continue;
+                if (links) {
+                    const int bit=(y+1)*3+dx+1;
+                    (*links)[a]|=1<<bit;
+                    (*links)[b]|=1<<(8-bit);
+                }
+                if (out.Labels[b]>=0) continue;
                 out.Labels[b]=label;
                 queue.push_back(b);
             }

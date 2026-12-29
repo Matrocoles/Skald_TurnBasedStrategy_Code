@@ -6,6 +6,7 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "Engine/World.h"
+#include "UObject/Package.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Misc/CommandLine.h"
@@ -21,6 +22,7 @@ FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinitio
     Out.Width=W;
     auto Cell=[W](int32 I){return FIntPoint(I%W,I/W);};
     TMap<FIntVector,int32> Keys;
+    std::vector<std::vector<int>> Links;
     TArray<FString> Members;
     TArray<TArray<uint8>> Reasons;
     for (const auto& Def:Army) {
@@ -60,7 +62,8 @@ FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinitio
                                                     Grid->IsDifficultTerrain(To),false);
             return FMath::Max(1,FMath::RoundToInt(Cost*SkaldWar::Precision))<=Budget;
         };
-        Out.Groups.push_back(Survey(W,Free,Cross));
+        if (WriteFiles) Links.emplace_back();
+        Out.Groups.push_back(Survey(W,Free,Cross,WriteFiles ? &Links.back() : nullptr));
     }
     Out.Common=Select(Out.Groups);
     FString Directory;
@@ -119,15 +122,15 @@ FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinitio
         UE_LOG(LogTemp,Display,TEXT("[Battlefield] Grid=%s Group=%d Profiles=%s Regions=%d Spanning=%d SharedRegion=%d SmallerHalf=%d"),
             *Grid->GetPathName(),Index,*Members[Index],int32(Field.Areas.size()),Spanning,Field.Selected,Capacity);
         if (!WriteFiles) continue;
-        FString CSV=TEXT("x,y,height,rough,block,region,spanning,preferred,profiles\n");
+        FString CSV=TEXT("x,y,height,rough,block,region,spanning,preferred,links,profiles\n");
         for (int32 I=0;I<Count;++I) {
             const int32 Label=Field.Labels[I];
             const auto P=Cell(I);
             const TCHAR* Kind=Reasons[Index][I]==1 ? TEXT("static") : Reasons[Index][I]==2 ?
                 TEXT("obscured") : Reasons[Index][I]==3 ? TEXT("base") : TEXT("clear");
-            CSV.Appendf(TEXT("%d,%d,%.2f,%d,%s,%d,%d,%d,%s\n"),P.X,P.Y,Grid->GetCellHeight(P),
+            CSV.Appendf(TEXT("%d,%d,%.2f,%d,%s,%d,%d,%d,%d,%s\n"),P.X,P.Y,Grid->GetCellHeight(P),
                 int32(Grid->IsDifficultTerrain(P)),Kind,Label,int32(Label>=0 && Field.Areas[Label].Capacity()>0),
-                int32(Field.Preferred(I)),*Members[Index]);
+                int32(Field.Preferred(I)),Links[Index][I],*Members[Index]);
         }
         const FString Path=Directory/FString::Printf(TEXT("Group-%d.csv"),Index);
         if (!FFileHelper::SaveStringToFile(CSV,*Path,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) {
@@ -135,6 +138,14 @@ FSurvey Analyze(const UGridOverlayComponent* Grid,const TArray<FFighterDefinitio
         } else {
             UE_LOG(LogTemp,Display,TEXT("[Battlefield] Saved %s"),*Path);
         }
+    }
+    if (WriteFiles && Grid->GetOwner()) {
+        const FString Package=Grid->GetOwner()->GetOutermost()->GetName();
+        const FString Descriptor=FString::Printf(TEXT("%s\n%d %d %d %d\n"),
+            *Package,W,H,Out.Profiles.Num(),Members.Num());
+        if (FFileHelper::SaveStringToFile(Descriptor,*(Directory/TEXT("Board.txt")),
+                FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+            UE_LOG(LogTemp,Display,TEXT("[SkaldBoard] %s"),*FPaths::GetCleanFilename(Directory));
     }
     return Out;
 }
@@ -145,7 +156,7 @@ static FAutoConsoleCommandWithWorld ValidateTerrain(
     TEXT("Survey all tabletop profiles on the current tactical grid. See Saved/Diagnostics/Battlefields."),
     FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld* World) {
         auto* Grid=World && World->IsGameWorld() ? Skald::GridOverlay::FindActiveGridOverlay(World) : nullptr;
-        if (!Grid || !SkaldWar::Enabled()) {
+        if (!Grid || !Grid->HasInitializedGrid() || !SkaldWar::Enabled()) {
             UE_LOG(LogTemp,Display,TEXT("[Battlefield] Run during a measured grid battle in Play In Editor."));
             return;
         }

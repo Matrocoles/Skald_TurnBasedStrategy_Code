@@ -2022,6 +2022,7 @@ void ASkaldPlayerController::BeginPlay() {
 }
 
 void ASkaldPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReason) {
+  UpdateMarchCutaway(nullptr);
   ResetBattleOpening();
   if (RevoltChoice) {
     RevoltChoice->RemoveFromParent();
@@ -6818,24 +6819,33 @@ void ASkaldPlayerController::ReleaseOpeningCamera() {
 // Local visibility only. Opt in individual foreground actors, never whole
 // landscape components. Physics, terrain sampling and weapon traces stay intact.
 void ASkaldPlayerController::UpdateMarchCutaway(AFighterPawn* Focus) {
-  AActor* Next=nullptr;
+  // Keep ownership local. HiddenActors may also contain actors hidden by other systems.
+  TArray<AActor*,TInlineAllocator<4>> Occluders;
   if (IsValid(Focus) && Focus->IsAlive() && PlayerCameraManager && GetWorld()) {
-    FHitResult Hit;
     FCollisionQueryParams Params(SCENE_QUERY_STAT(SkaldMarchCutaway),false,Focus);
+    const FVector Eye=PlayerCameraManager->GetCameraLocation();
     const FVector Aim=Focus->GetActorLocation()+FVector(0,0,35);
-    if (GetWorld()->LineTraceSingleByChannel(Hit,PlayerCameraManager->GetCameraLocation(),
-          Aim,ECC_Visibility,Params)) {
-      AActor* Actor=Hit.GetActor();
-      if (IsValid(Actor) && Actor->ActorHasTag(TEXT("SkaldCutaway")) &&
-          !Actor->IsA<AFighterPawn>() && !Actor->IsA<AGridOverlayActor>()) Next=Actor;
+    for (int32 Layer=0;Layer<4;++Layer) {
+      FHitResult Hit;
+      if (!GetWorld()->LineTraceSingleByChannel(Hit,Eye,Aim,ECC_Visibility,Params)) break;
+      AActor* Blocker=Hit.GetActor();
+      if (!IsValid(Blocker) || !Blocker->ActorHasTag(TEXT("SkaldCutaway")) ||
+          Blocker->IsA<AFighterPawn>() || Blocker->IsA<AGridOverlayActor>()) break;
+      Occluders.Add(Blocker);
+      Params.AddIgnoredActor(Blocker);
     }
   }
-  if (MarchCutaway.Get()==Next) return;
-  if (AActor* Previous=MarchCutaway.Get()) HiddenActors.Remove(Previous);
-  MarchCutaway.Reset();
-  if (Next && !HiddenActors.Contains(Next)) {
-    HiddenActors.Add(Next);
-    MarchCutaway=Next;
+  for (int32 I=MarchCutaways.Num()-1;I>=0;--I) {
+    AActor* Previous=MarchCutaways[I].Get();
+    if (Previous && Occluders.Contains(Previous)) continue;
+    if (Previous) HiddenActors.RemoveSingle(Previous);
+    MarchCutaways.RemoveAtSwap(I);
+  }
+  for (AActor* Blocker:Occluders) {
+    if (!HiddenActors.Contains(Blocker)) {
+      HiddenActors.Add(Blocker);
+      MarchCutaways.AddUnique(TWeakObjectPtr<AActor>(Blocker));
+    }
   }
 }
 
@@ -7461,7 +7471,8 @@ bool ASkaldPlayerController::PickBattleCell(UGridOverlayComponent *Grid, FHitRes
     TArray<FHitResult> CursorHits;
     FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(HandleGridClickBattle),
                                       /*bTraceComplex*/ false);
-    if (AActor* Hidden=MarchCutaway.Get()) QueryParams.AddIgnoredActor(Hidden);
+    for (const auto& Cutaway:MarchCutaways)
+      if (AActor* Hidden=Cutaway.Get()) QueryParams.AddIgnoredActor(Hidden);
     if (World->LineTraceMultiByChannel(CursorHits, TraceStart, TraceEnd,
                                        ECC_Visibility, QueryParams)) {
       for (const FHitResult &CandidateHit : CursorHits) {
@@ -7561,6 +7572,8 @@ AFighterPawn *ASkaldPlayerController::PickEnemy(UGridOverlayComponent *Grid,
         QueryParams.AddIgnoredActor(LockedActiveFighter);
       }
 
+      for (const auto& Cutaway:MarchCutaways)
+        if (AActor* Hidden=Cutaway.Get()) QueryParams.AddIgnoredActor(Hidden);
       if (World->LineTraceMultiByChannel(AdditionalHits, AttackTraceStart,
                                          AttackTraceEnd, ECC_Visibility,
                                          QueryParams)) {
