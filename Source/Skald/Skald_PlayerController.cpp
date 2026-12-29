@@ -6939,7 +6939,8 @@ void ASkaldPlayerController::TickBattleOpening(float Seconds) {
       Grid->GridToWorld(FIntPoint(Grid->GetWidth()/2, Grid->GetLength()/2));
   if (OpeningPivot.ContainsNaN()) return;
   const float Distance = Locked ? 850.f : Count ?
-      FMath::Clamp(float(Bounds.GetExtent().Size()) * 2.8f + 650.f, 1100.f, 3200.f) : 2200.f;
+      FMath::Clamp(float(Bounds.GetExtent().Size()) * 2.8f + 650.f, 1100.f,
+                   SkaldWar::Enabled() ? 3800.f : 3200.f) : 2200.f;
   if (Rig) {
     Rig->FrameBattleOpening(OpeningPivot, Distance);
   } else {

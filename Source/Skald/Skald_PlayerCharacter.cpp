@@ -1,4 +1,5 @@
 #include "Skald_PlayerCharacter.h"
+#include "ArtOfWar.h"
 #include "Skald_GameUserSettings.h"
 #include "UI/BattleHUDWidget.h"
 #include "Abilities/SkaldAbilityTypes.h"
@@ -612,7 +613,8 @@ void ASkald_PlayerCharacter::AdjustZoom(float Value)
                 bManualOpeningView = true;
                 bManualBattleZoom = true;
                 const float TargetZoom = DesiredBattleZoom - (Value * BattleZoomStep * SkaldCameraFactor(&USkaldGameUserSettings::CameraZoom));
-		DesiredBattleZoom = FMath::Clamp(TargetZoom, MinBattleZoom, MaxBattleZoom);
+		// Ease back from a wide deployment without snapping on the first wheel step.
+		DesiredBattleZoom = FMath::Clamp(TargetZoom, MinBattleZoom, FMath::Max(MaxBattleZoom, DesiredBattleZoom));
 	}
 	else
 {
@@ -964,7 +966,9 @@ void ASkald_PlayerCharacter::FrameBattleOpening(const FVector& Pivot, float Dist
         DesiredBattleRotation = FRotator(FMath::Clamp(DefaultBattlePitch, MinBattlePitch, MaxBattlePitch),
                                           CurrentBattleRotation.Yaw, 0.f);
         CurrentBattleRotation = DesiredBattleRotation;
-        DesiredBattleZoom = FMath::Clamp(Distance, MinBattleZoom, MaxBattleZoom);
+        // Leave room around edge deployments on measured boards. Keep custom rig limits.
+        const float OpeningLimit = SkaldWar::Enabled() && MaxBattleZoom == 3200.f ? 3800.f : MaxBattleZoom;
+        DesiredBattleZoom = FMath::Clamp(Distance, MinBattleZoom, OpeningLimit);
         bRestoreOpeningLag |= CameraBoom->bEnableCameraLag;
         CameraBoom->bEnableCameraLag = false;
         CameraBoom->TargetArmLength = DesiredBattleZoom;

@@ -1185,8 +1185,11 @@ private:
   bool bHasPendingDiceResult = false;
 
   /** Current cell occupied by the fighter. */
-  UPROPERTY(Replicated)
+  UPROPERTY(ReplicatedUsing=OnRep_CurrentCell)
   FIntPoint CurrentCell;
+
+  UFUNCTION()
+  void OnRep_CurrentCell();
 
   /** Grid anchor used as the start for the current interpolated move. */
   UPROPERTY(Replicated)

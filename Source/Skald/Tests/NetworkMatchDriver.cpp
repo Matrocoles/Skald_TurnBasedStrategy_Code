@@ -312,6 +312,7 @@ struct FNetworkMatchDriver
     double LastTacticalProgress = 0.0;
     double TacticalStartedAt = 0.0;
     double AttackObservationDeadline = 0.0;
+    TWeakObjectPtr<AFighterPawn> PendingRollPrompt;
     FString TacticalDecision;
     FString LastConfirmedAction;
     FString LastUnconfirmedAction;
@@ -882,6 +883,8 @@ struct FNetworkMatchDriver
         if (!bLoggedRound)
         {
             bLoggedRound = true;
+            if (bNaturalRevolts && FParse::Param(FCommandLine::Get(),TEXT("SkaldMarchTerrain")))
+                PC.ConsoleCommand(TEXT("Skald.ValidateBattlefield"),true);
             LogTraffic(TEXT("BattleRound"), *PC.GetWorld());
             UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] BattleRound Round=%d Winner=%d"),
                 State.GetReplicatedBattleRound(), static_cast<int32>(State.GetBattleInitiativeWinner()));
@@ -1073,7 +1076,29 @@ struct FNetworkMatchDriver
             if (!bReportedTacticalStall && LocalFighter && State.IsBattleAttackerTurn() == bAttacks &&
                 FPlatformTime::Seconds() >= NextTacticalRequest)
             {
+                // The remote pawn does not replicate bAwaitingPhysicalAttackRoll.
+                // An AP decrement confirms submission, not completion. Don't issue
+                // another order (including withdrawal) during the live dice view.
+                // Progress observation and the existing watchdog still run above.
+                if (PC.IsRollOnScreen())
+                {
+                    TacticalDecision = TEXT("wait for displayed roll to finish");
+                    return;
+                }
                 NextTacticalRequest = FPlatformTime::Seconds() + 0.75;
+                // The local prompt precedes the replicated dice scene. Answer
+                // the current fighter's prompt instead of spending another AP.
+                // The HUD retains its attacker during the results presentation.
+                // Only one prompt response belongs to each submitted attack.
+                if (const auto* HUD = PC.GetBattleHUD(); PendingRollPrompt.Get() == LocalFighter &&
+                    HUD && HUD->IsManualAttackRollPromptActive() &&
+                    HUD->GetManualAttackRollAttacker() == LocalFighter)
+                {
+                    PendingRollPrompt.Reset();
+                    TacticalDecision = TEXT("answer active fighter's manual roll prompt");
+                    PC.ServerTriggerManualAttackRoll(LocalFighter);
+                    return;
+                }
                 if (!TickWithdrawal(PC,*LocalFighter)) TickCompleteTactical(PC, *LocalFighter);
             }
             return;
@@ -1506,6 +1531,7 @@ struct FNetworkMatchDriver
             ObserveCommand(Fighter, FString::Printf(TEXT("attack %s target=%s ap=%d"), *Fighter.GetName(),
                 *It->GetName(), Actions));
             AttackObservationDeadline = Now + 3.0;
+            PendingRollPrompt = &Fighter;
             PC.ServerExecuteTacticalCommand(&Fighter, EBattleCommandMode::Attack, It->GetCurrentCell(), *It);
             return;
         }
@@ -1513,6 +1539,7 @@ struct FNetworkMatchDriver
         FIntPoint Best = Here;
         if (SkaldWar::Enabled() && SkaldChampions::Enabled())
         {
+            MarchProbe.PrepareApproach();
             Best = SkaldWar::Approach(Fighter, &RejectedMoveTargets);
         }
         else if (UGridOverlayComponent* Grid = Fighter.GetGrid(); Grid && !Enemies.IsEmpty())
@@ -3936,7 +3963,9 @@ struct FNetworkMatchDriver
                 });
                 if (!Selected) return;
                 bLockedFighters=true;
-                PC.Server_LockInSelection({*Selected});
+                TArray<FFighterDefinition> RequestedRoster;
+                RequestedRoster.Init(*Selected, MarchProbe.TrialCopies());
+                PC.Server_LockInSelection(RequestedRoster);
                 UE_LOG(LogTemp,Display,TEXT("[NetworkMatch] FighterSelectionSubmitted Trial=%s"),*Requested);
                 return;
             }
@@ -4029,7 +4058,7 @@ struct FNetworkMatchDriver
                     const FString Id=TrialProfile(bHostOwnsSite);
                     const auto Profiles=UFighterDataLibrary::GetFightersForFaction(&PC, Site->OwningPlayer->Faction);
                     for (const auto& C:Profiles)
-                        if (C.Id.ToString()==Id) return C.Stats.ArmyCost;
+                        if (C.Id.ToString()==Id) return C.Stats.ArmyCost * MarchProbe.TrialCopies();
                     return 0;
                 };
                 if (bHost)

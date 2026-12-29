@@ -509,9 +509,10 @@ void AFighterPawn::BeginPlay() {
       CurrentCell = Grid->WorldToGrid(GetActorLocation());
     AlignToCurrentCell();
 
-    const TArray<FIntPoint> OccupiedCells = GetOccupiedCells();
-    for (const FIntPoint &Cell : OccupiedCells) {
-      Grid->SetOccupied(Cell, true);
+    if (SkaldWar::Enabled() && GetNetMode()==NM_Client) {
+      Grid->RefreshClientFighters();
+    } else {
+      for (const FIntPoint &Cell : GetOccupiedCells()) Grid->SetOccupied(Cell, true);
     }
   }
 
@@ -550,6 +551,8 @@ void AFighterPawn::BeginPlay() {
 }
 
 void AFighterPawn::EndPlay(const EEndPlayReason::Type EndPlayReason) {
+  if (SkaldWar::Enabled() && GetNetMode()==NM_Client && IsValid(CachedGrid))
+    CachedGrid->RefreshClientFighters(this);
   ClearClashOffer();
   ClearFloatingStatusEffects();
   CleanupDiceManagerBinding();
@@ -4853,9 +4856,10 @@ void AFighterPawn::Destroyed() {
   CancelQueuedAttack();
   FinishActivation();
   if (UGridOverlayComponent *Grid = GetGrid()) {
-    const TArray<FIntPoint> OccupiedCells = GetOccupiedCells();
-    for (const FIntPoint &Cell : OccupiedCells) {
-      Grid->SetOccupied(Cell, false);
+    if (SkaldWar::Enabled() && GetNetMode()==NM_Client) {
+      Grid->RefreshClientFighters(this);
+    } else {
+      for (const FIntPoint &Cell : GetOccupiedCells()) Grid->SetOccupied(Cell, false);
     }
   }
   if (UWorld *World = GetWorld()) {
@@ -4874,6 +4878,7 @@ void AFighterPawn::Destroyed() {
 }
 
 void AFighterPawn::OnRep_Stats(const FFighterStats &OldStats) {
+  if ((Stats.Health>0)!=(OldStats.Health>0)) OnRep_CurrentCell();
   if (!bHasRecordedHealth) {
     LastKnownHealth = OldStats.Health > 0 ? OldStats.Health : Stats.Health;
     bHasRecordedHealth = true;
@@ -4899,7 +4904,13 @@ void AFighterPawn::OnRep_MaxHealth() { UpdateHealthDisplay(Stats.Health); }
 
 void AFighterPawn::OnRep_ActionsRemaining() { BroadcastActionsRemaining(); }
 
+void AFighterPawn::OnRep_CurrentCell() {
+  if (SkaldWar::Enabled() && GetNetMode()==NM_Client && HasActorBegunPlay())
+    if (auto* Grid=GetGrid()) Grid->RefreshClientFighters();
+}
+
 void AFighterPawn::OnRep_GridFootprint() {
+  OnRep_CurrentCell();
   ApplyFootprintScale();
   UpdateMeshOffset();
   UpdateSelectionIndicatorTransform();

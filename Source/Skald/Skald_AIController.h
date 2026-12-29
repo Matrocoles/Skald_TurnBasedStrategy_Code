@@ -81,6 +81,7 @@ protected:
   virtual void NotifyRetreatFailed(const FText &Message) override;
 
 private:
+  friend struct FSkaldFoundationFixture;
   enum class EAIStrategy : uint8 { Offensive, Defensive, Hybrid };
 
   struct FAnimatedArmyPlacementStep;

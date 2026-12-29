@@ -500,8 +500,9 @@ def verify_trial_pawns(log, friendly, enemy):
         raise RuntimeError(f"Trial fighter mismatch for {friendly} vs {enemy}, observed {sorted(seen)}")
 
 
-def verify_forest_chain(host, client):
-    board = "Skald_BM_Forest_Camp_01"
+def verify_forest_chain(host, client, foundation=False):
+    foundation = foundation or "[Battlefield] Forest Camp Foundation selected" in host
+    board = "Skald_BM_Forest_Camp_01" + ("_Foundation" if foundation else "")
     if "[NetworkMatch] ForestChainRequested" not in host:
         raise RuntimeError("Missing host Forest Camp request")
     for peer, raw in (("Host", host), ("Client", client)):
@@ -678,7 +679,11 @@ def main():
                         help="Seed an editor-only support unlock and require Lifewind or Song on one recipient per peer.")
     parser.add_argument("--forest-chain", action="store_true",
                         help="Require the third natural withdrawal battle on the Forest Camp board")
+    parser.add_argument("--foundation", action="store_true",
+                        help="Require the revised Forest Camp and survey each natural battle")
     args = parser.parse_args()
+    if args.foundation and not args.forest_chain:
+        parser.error("--foundation requires --forest-chain")
     if args.forest_chain and not (args.withdrawal and args.champions):
         parser.error("--forest-chain requires --withdrawal and --champions")
     if args.trial_fighters:
@@ -919,7 +924,7 @@ def main():
                     rendering.append("-SkaldLegendHallCheck")
                 if args.miniature_preview:
                     rendering.append("-SkaldMiniaturePreview")
-                if not args.revolts:
+                if not args.revolts and not args.foundation:
                     rendering.append("-ExecCmds=ShowFlag.AmbientCubemap 0")
             process = subprocess.Popen(
                 [str(editor), str(project), url, "-game", *rendering, *([] if args.sound else ["-nosound"]),
@@ -942,6 +947,7 @@ def main():
                                           (args.tactical_artifacts and args.natural_revolts)) else []),
                  *(["-SkaldWithdrawalRun"] if args.withdrawal else []),
                  *(["-SkaldForestChain"] if args.forest_chain else []),
+                 *(["-SkaldMarchTerrain"] if args.foundation else []),
                  *([f"-SkaldRouteDump={report_dir / role}"] if args.natural_revolts and args.champions else []),
                  *(["-SkaldWarbandChain"] if args.warband_chain else []),
                  *(["-SkaldTacticalArtifacts"] if args.tactical_artifacts else []),
@@ -950,8 +956,10 @@ def main():
                  *(["-SkaldAtlasRun"] if args.atlas else []),
                  *(["-SkaldCampaignTurns"] if args.campaign_turns else []),
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
-                 *(["-SkaldRevoltScenario", "-ExecCmds=t.MaxFPS 60,ShowFlag.AmbientCubemap 0" if args.capture_tactical
-                    else "-ExecCmds=t.MaxFPS 60"] if args.revolts else []),
+                 *(["-SkaldRevoltScenario", "-ExecCmds=" +
+                    ("skald.VerifyMarch 1,skald.ApproachFilter 2," if args.foundation else "") +
+                    "t.MaxFPS 60" + (",ShowFlag.AmbientCubemap 0" if args.capture_tactical else "")]
+                   if args.revolts else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
                  *(["-SkaldObserveSync"] if args.observe_sync else []),
                  *(["-SkaldOmenwoodSupport"] if args.omenwood_support else []),
@@ -1198,7 +1206,7 @@ def main():
                     if args.withdrawal:
                         observation["withdrawal"] = verify_withdrawal(*texts)
                         if args.forest_chain:
-                            observation["forest_chain"] = verify_forest_chain(*texts)
+                            observation["forest_chain"] = verify_forest_chain(*texts, foundation=args.foundation)
                 observation["continuity"] = verify_continuity(*initial)
                 observation["warband"] = verify_warband(*initial)
                 battle_fates = [re.findall(r"\[NetworkMatch\] BattleFate Card=(\d+) Suppressed=(\d+)", raw) for raw in texts]

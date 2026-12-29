@@ -446,8 +446,8 @@ bool FSkaldSurfaceFrame::NetSerialize(FArchive& Ar,UPackageMap*,bool& Success) {
   return Success;
 }
 
-void AGridOverlayActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out) const {
-  Super::GetLifetimeReplicatedProps(Out);
+void AGridOverlayActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const {
+  Super::GetLifetimeReplicatedProps(OutLifetimeProps);
   DOREPLIFETIME(AGridOverlayActor,SurfaceFrame);
 }
 
@@ -464,6 +464,7 @@ void AGridOverlayActor::OnRep_SurfaceFrame() {
   if (!GridComponent || !GridComponent->HasInitializedGrid() || !SkaldWar::Enabled() ||
       HasAuthority() || SurfaceFrame.Data.IsEmpty()) return;
   if (GridComponent->ReadSurface(SurfaceFrame)) {
+    GridComponent->RefreshClientFighters();
     GridComponent->RebuildBaseGridInstances();
     GridComponent->BuildGeneratedCells();
   } else {

@@ -1,4 +1,5 @@
 #include "Skald_TurnManager.h"
+#include "ArtOfWar.h"
 #include "ArtifactCatalogue.h"
 #include "CampaignWithdrawal.h"
 #include "CampaignWarband.h"
@@ -2945,6 +2946,17 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
     if (SelectedBattleMap.IsNull()) {
       SelectedBattleMap = TSoftObjectPtr<UWorld>(
           FSoftObjectPath(TEXT("/Game/Blueprints/Maps/Skald_BM_Desert_01.Skald_BM_Desert_01")));
+    }
+
+    // Resolve once on authority, before the multicast. The local art package
+    // is optional on source-only checkouts. Never swap an unrelated map.
+    if (SkaldWar::Enabled() && SelectedBattleMap.ToSoftObjectPath().GetLongPackageName() ==
+        TEXT("/Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01")) {
+      const FSoftObjectPath Revised(TEXT("/Game/Blueprints/Maps/ForestMaps/Skald_BM_Forest_Camp_01_Foundation.Skald_BM_Forest_Camp_01_Foundation"));
+      if (FPackageName::DoesPackageExist(Revised.GetLongPackageName())) {
+        SelectedBattleMap = TSoftObjectPtr<UWorld>(Revised);
+        UE_LOG(LogSkald, Display, TEXT("[Battlefield] Forest Camp Foundation selected"));
+      }
     }
 
     const ENetMode NetMode = World->GetNetMode();

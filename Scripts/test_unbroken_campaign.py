@@ -16,6 +16,17 @@ class Unbroken(unittest.TestCase):
         trace = self.start*2 + self.visible + self.start
         self.assertEqual(driver.verify_forest_chain(self.request+trace, trace), self.board)
 
+    def test_foundation_requires_matching_revised_boards(self):
+        original = self.start*2 + self.visible + self.start
+        name = self.board + "_Foundation"
+        revised = original.replace(self.board, name)
+        request = self.request + "[Battlefield] Forest Camp Foundation selected\n"
+        self.assertEqual(driver.verify_forest_chain(request+revised, revised), name)
+        self.assertEqual(driver.verify_forest_chain(self.request+revised, revised, True), name)
+        for host, client in ((original, revised), (revised, original), (original, original)):
+            with self.assertRaises(RuntimeError):
+                driver.verify_forest_chain(self.request+host, client, True)
+
     def test_wrong_or_early_map_and_missing_request(self):
         trace = self.start*2 + self.visible + self.start
         for bad in (self.visible+self.start*3, trace.replace("Camp", "Lake"),

@@ -2,6 +2,16 @@
 
 Updated 28 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## U03.2.1 Battlefield Foundation — integrated with remaining checks
+
+Start with [U03.2.1 validation and reproduction commands](U03-2-1-Validation.md). Branch `codex/skald-u0321-battlefield-foundation-integrated` integrates `54a6646f` on `967187ee`. UE 5.5.4 Editor, Game and UHT succeeded. Final default automation passed 100 results plus two overlapping six-test runs. All 19 Blueprint checks, 30 portable programs, 57 Python tests and three catalog checks passed.
+
+The revised Forest Camp is a **local map dependency**. Keep the master. Install the same `Skald_BM_Forest_Camp_01_Foundation.umap` beside it on every peer and explicitly include it in the cook. See `Scripts/prepare_forest_foundation.py` for the guarded authoring recipe. Without the duplicate the host selects the original. The shelf now has genuine approaches at (46,25) and (46,27). All 44 profiles had a connected static region and the reconstructed attackers went from 0/10 to 10/10 with a route.
+
+The normal 1600×900 chain passed before the final occupancy correction. Reversed 2560×1080 exposed stale guest deployment cells on Ruins and a separate repeated roll prompt in the driver. Both were corrected. The final reversed chain passed under 35 ms lag, 1% loss and 5 ms jitter. Both runs completed revolt, conquest, withdrawal, reconciliation, cold restoration and fresh reset. Six paired surveys matched. Use the report for the scope of the AI and performance evidence.
+
+Next verify populated stock multiplayer through the menus, close latency, continuous opening camera and cutaway behavior, and mixed large bases under live occupancy. Stock cook, lobby and direct level startup passed. Neither disposable save had a populated Legend. Keep these gaps separate from the editor-game campaign passes. Preserve the local diagnostics in `Saved/Diagnostics/U0321`.
+
 ## U03.1 The March of Armies — validation complete with issues
 
 Integrated `0470300c6db7c149cce2b8118f2400519ca134c9` on `codex/skald-u031-march-of-armies-integrated`. See the [validation report](U03-1-Validation.md) for the timing table, route evidence, controls and repro steps. Latest UE 5.5.4 builds passed, as did 106 automation executions, 29 portable binaries, 54 Python tests and 19 Blueprint checks. The earlier catalog checks passed. The U03.0 campaigns ended at tactical watchdogs. U03.1 widescreen still lacks third-battle reconciliation. Reversed ultrawide passed the three-battle sequence, withdrawal cold restore and same-process reset.

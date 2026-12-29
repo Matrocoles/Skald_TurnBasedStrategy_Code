@@ -513,7 +513,7 @@ bool UGridOverlayComponent::IsOccupied(const FIntPoint &GridCoord) const {
   const bool bBlocked = HasStaticBlock(GridCoord);
   const bool bDynamic =
       DynamicOccupiedCells.IsValidIndex(Idx) ? DynamicOccupiedCells[Idx] : false;
-  return bBlocked || bDynamic;
+  return bBlocked || bDynamic || ClientFighterCells.Contains(Idx);
 }
 
 bool UGridOverlayComponent::IsDynamicallyOccupied(
@@ -522,8 +522,27 @@ bool UGridOverlayComponent::IsDynamicallyOccupied(
     return false;
   }
   const int32 Idx = Index(GridCoord);
-  return DynamicOccupiedCells.IsValidIndex(Idx) ? DynamicOccupiedCells[Idx]
-                                               : false;
+  return (DynamicOccupiedCells.IsValidIndex(Idx) && DynamicOccupiedCells[Idx]) ||
+         ClientFighterCells.Contains(Idx);
+}
+
+void UGridOverlayComponent::RefreshClientFighters(const AFighterPawn* Departing) {
+  UWorld* World=GetWorld();
+  if (!World || World->bIsTearingDown || !bHasInitializedGrid) return;
+  TSet<int32> Next;
+  for (TActorIterator<AFighterPawn> It(World); It; ++It) {
+    if (*It==Departing || It->IsActorBeingDestroyed() || !It->IsAlive() || It->GetGrid()!=this) continue;
+    for (const FIntPoint& Cell : It->GetOccupiedCells())
+      if (IsValidGrid(Cell)) Next.Add(Index(Cell));
+  }
+  // A cell may be claimed before its former occupant's update arrives.
+  // Rebuild the union so packet order cannot clear the new occupant.
+  TSet<int32> Changed=ClientFighterCells.Difference(Next);
+  Changed.Append(Next.Difference(ClientFighterCells));
+  ClientFighterCells=MoveTemp(Next);
+  // Two fighters can also exchange cells, changing friendly passage.
+  ++MarchRevision;
+  for (int32 I:Changed) UpdateBaseGridVisual(FIntPoint(I%Width,I/Width));
 }
 
 bool UGridOverlayComponent::IsObscured(const FIntPoint &GridCoord) const {
@@ -1024,8 +1043,8 @@ FLinearColor UGridOverlayComponent::GetBaseGridColor(int32 CellIndex) const {
     return DefaultCellColor;
   }
 
-  if (DynamicOccupiedCells.IsValidIndex(CellIndex) &&
-      DynamicOccupiedCells[CellIndex]) {
+  if ((DynamicOccupiedCells.IsValidIndex(CellIndex) &&
+      DynamicOccupiedCells[CellIndex]) || ClientFighterCells.Contains(CellIndex)) {
     return OccupiedCellColor;
   }
 

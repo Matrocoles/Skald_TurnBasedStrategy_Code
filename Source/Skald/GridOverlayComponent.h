@@ -92,6 +92,8 @@ class SKALD_API UGridOverlayComponent : public UActorComponent {
 
   friend class AFighterPawn;
   friend class AGridOverlayActor;
+  friend struct FSkaldFoundationFixture;
+  friend class FSkaldClientFootprintTest;
   uint64 SurfaceRevision=1;
   TArray<bool> Decorative;
   bool bHostSurface=false;
@@ -544,6 +546,11 @@ protected:
   /** Tracks cells currently occupied by dynamic actors. */
   UPROPERTY(Transient)
   TArray<bool> DynamicOccupiedCells;
+
+  // Measured guests derive this layer from replicated logical anchors. Keep
+  // Blueprint/miscellaneous reservations in DynamicOccupiedCells independent.
+  TSet<int32> ClientFighterCells;
+  void RefreshClientFighters(const AFighterPawn* Departing = nullptr);
 
   /** Generated 3D grid cells. */
   UPROPERTY(Transient)

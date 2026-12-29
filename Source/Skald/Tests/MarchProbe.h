@@ -11,7 +11,18 @@
 struct FSkaldMarchProbe
 {
     FString Prefix;
-    bool Host=false, Profile=false;
+    bool Host=false, Profile=false, Paired=false;
+    int32 Filter=-1;
+    int32 TrialCopies() const { return Paired ? 4 : 1; }
+
+    void PrepareApproach()
+    {
+        if (!Paired || Samples) return;
+        // ABBA order on the same activation. Do not change any move budget.
+        const int32 Index=FMath::Max(0,Phase-1)%4;
+        Filter=(Index==1 || Index==2) ? 1 : 0;
+        IConsoleManager::Get().FindConsoleVariable(TEXT("skald.ApproachFilter"))->Set(Filter,ECVF_SetByConsole);
+    }
     int32 Phase=0, Samples=0, Moves=0;
     TWeakObjectPtr<AFighterPawn> Subject;
     FIntPoint Origin{}, Goal{};
@@ -24,6 +35,7 @@ struct FSkaldMarchProbe
         if (!FParse::Value(FCommandLine::Get(),TEXT("SkaldMarchProbe="),Prefix) || Prefix.IsEmpty()) return;
         Host=IsHost;
         Profile=FParse::Param(FCommandLine::Get(),TEXT("SkaldMarchProfile"));
+        Paired=Profile && FParse::Param(FCommandLine::Get(),TEXT("SkaldMarchAB"));
         IConsoleManager::Get().FindConsoleVariable(TEXT("skald.VerifyMarch"))->Set(Profile ? 0 : 1,ECVF_SetByConsole);
         UE_LOG(LogTemp,Display,TEXT("[MarchProbe] Verify=%d Host=%d"),!Profile,Host);
         if (Host && !Profile) Pace(.5f);
@@ -45,7 +57,7 @@ struct FSkaldMarchProbe
     {
         const double Now=FPlatformTime::Seconds();
         if (Profile && Phase && LastFrame>0.)
-            UE_LOG(LogTemp,Display,TEXT("[MarchFrame] Ms=%.4f"),1000.*(Now-LastFrame));
+            UE_LOG(LogTemp,Display,TEXT("[MarchFrame] Filter=%d Ms=%.4f"),Filter,1000.*(Now-LastFrame));
         LastFrame=Now;
         if (!World || Profile) return;
         if (Subject.IsValid() && Subject->GetWorld()==World && Subject->GetGrid()) {
@@ -185,10 +197,12 @@ struct FSkaldMarchProbe
             const auto Fresh=Unit.MeasureMove(To,&Spent);
             const double FreshEnd=FPlatformTime::Seconds();
             const bool Match=OK && Fresh.Block==ESkaldTacticalBlock::None && Fresh.Path==Path && Spent==Pendant;
-            UE_LOG(LogTemp,Display,TEXT("[MarchSample] Select=%.5f Field=%.5f Hover=%.6f Warm=%.6f Search=%.5f Match=%d Valid=%d Stops=%d Goal=%s"),
+            UE_LOG(LogTemp,Display,TEXT("[MarchSample] Filter=%d Select=%.5f Field=%.5f Hover=%.6f Warm=%.6f Search=%.5f Match=%d Valid=%d Stops=%d Goal=%s"),Filter,
                 1000.*(Select-Start),1000.*(Build-Select),1000.*(End-Build)/64.,1000.*(WarmEnd-WarmStart),
                 1000.*(FreshEnd-WarmEnd),int32(Match),Valid,Stops.Num(),*To.ToString());
             if (++Phase<=24) return true;
+            if (Paired)
+                IConsoleManager::Get().FindConsoleVariable(TEXT("skald.ApproachFilter"))->Set(1,ECVF_SetByConsole);
         } else {
             auto* Camera=Cast<ASkald_PlayerCharacter>(PC.GetPawn());
             switch (Phase) {
