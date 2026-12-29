@@ -5632,9 +5632,12 @@ void ASkaldPlayerController::ClientApplyPendingBattleState_Implementation(
     CachedGameInstance->SetBattleMapActive(bBattleMapActive);
   }
 
-  bPendingBattleStateRequest = false;
+  // A standalone/listen controller can receive this reply synchronously.
+  // Keep the request outstanding through both refreshes: an empty payload
+  // must not request itself again before this call has unwound.
   DetectBattleMap();
   InitializeFighterSelectionIfNeeded();
+  bPendingBattleStateRequest = false;
 }
 
 void ASkaldPlayerController::ClientStartPhysicalDiceRoll_Implementation(

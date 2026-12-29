@@ -1,12 +1,16 @@
 #include "CoreMinimal.h"
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 #include "ArtOfWar.h"
+#include "BattlefieldSurvey.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
 #include "FourArmies.h"
 #include "GridOverlayActor.h"
 #include "GridOverlayComponent.h"
 #include "Skald_AIController.h"
+#include "Skald_PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/BoxComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 #include "Tests/SkaldAutomationTestHelpers.h"
@@ -84,10 +88,139 @@ bool FSkaldClientFootprintTest::RunTest(const FString&)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldLayeredCutawayTest, "Skald.FourArmies.LayeredCutaways",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldLayeredCutawayTest::RunTest(const FString&)
+{
+    Skald::Tests::FScopedAutomationTestWorld Fixture;
+    UWorld* World=Fixture.Get();
+    if (!TestNotNull(TEXT("World"),World)) return false;
+    auto* PC=World->SpawnActor<ASkaldPlayerController>();
+    if (!TestNotNull(TEXT("Controller"),PC) || !TestNotNull(TEXT("Camera"),PC->PlayerCameraManager.Get())) return false;
+    const FVector Eye=PC->PlayerCameraManager->GetCameraLocation();
+    auto* Focus=World->SpawnActor<AFighterPawn>(Eye+FVector(1600,0,-35),FRotator::ZeroRotator);
+    auto* Other=World->SpawnActor<AFighterPawn>(Eye+FVector(0,1600,-35),FRotator::ZeroRotator);
+    if (!Focus || !Other) return false;
+    Focus->Stats.Health=Other->Stats.Health=10;
+    const FName Tag(TEXT("SkaldCutaway"));
+    TArray<AActor*> Props;
+    for (int32 I=0;I<5;++I) {
+        AActor* Prop=World->SpawnActor<AActor>();
+        UBoxComponent* Box=NewObject<UBoxComponent>(Prop);
+        Prop->SetRootComponent(Box);
+        Box->InitBoxExtent(FVector(35));
+        Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Box->SetCollisionResponseToAllChannels(ECR_Block);
+        Box->SetWorldLocation(Eye+FVector(250*(1+I),0,0));
+        Box->RegisterComponent();
+        Prop->Tags.Add(Tag);
+        Props.Add(Prop);
+    }
+    PC->HiddenActors.Add(Props[1]);
+    PC->UpdateMarchCutaway(Focus);
+    PC->UpdateMarchCutaway(Focus);
+    TestEqual(TEXT("Four layers, one pre-hidden, no duplicate ownership"),PC->MarchCutaways.Num(),3);
+    TestFalse(TEXT("Fifth layer stays visible"),PC->HiddenActors.Contains(Props[4]));
+    FHitResult Hit;
+    World->LineTraceSingleByChannel(Hit,Eye,Eye+FVector(1500,0,0),ECC_Visibility);
+    TestTrue(TEXT("World visibility traces still hit the nearest prop"),Hit.GetActor()==Props[0]);
+    World->LineTraceSingleByChannel(Hit,Eye,Eye+FVector(1500,0,0),ECC_WorldStatic);
+    TestTrue(TEXT("Terrain collision remains"),Hit.GetActor()==Props[0]);
+    Props[2]->Tags.Remove(Tag);
+    PC->UpdateMarchCutaway(Focus);
+    TestEqual(TEXT("Stop at untagged cover"),PC->MarchCutaways.Num(),1);
+    PC->UpdateMarchCutaway(Other);
+    TestFalse(TEXT("Switch restores foreground"),PC->HiddenActors.Contains(Props[0]));
+    PC->UpdateMarchCutaway(Focus);
+    PC->UpdateMarchCutaway(nullptr);
+    TestTrue(TEXT("Deselect releases all owned props"),PC->MarchCutaways.IsEmpty());
+    TestTrue(TEXT("Restore preserves externally hidden prop"),PC->HiddenActors.Contains(Props[1]));
+    return true;
+}
+
 // Disposable standalone PIE worlds only. Never run against a campaign or
 // connected players. Reconstruct the final public anchors, not a battle result.
 struct FSkaldFoundationFixture
 {
+    static void Crowd(UWorld* World)
+    {
+        if (!World || !World->IsGameWorld() || World->GetNetMode()!=NM_Standalone ||
+            !FParse::Param(FCommandLine::Get(),TEXT("SkaldCrowdProbe")) || !SkaldWar::Enabled()) return;
+        for (TActorIterator<AFighterPawn> It(World);It;++It) return;
+        auto* Grid=Skald::GridOverlay::FindActiveGridOverlay(World);
+        if (!Grid || !Grid->HasInitializedGrid() || !Grid->HasSurfaceArrays()) return;
+        auto Defs=SkaldArmies::Build(ESkaldFaction::Human);
+        Defs.Append(SkaldArmies::Build(ESkaldFaction::Orc));
+        const auto Survey=SkaldField::Analyze(Grid,Defs,false);
+        TArray<AFighterPawn*> Units;
+        // Use the nearest legal stop to each formation slot. Occupation and
+        // clearance are recomputed with all previously deployed bodies.
+        for (int32 Side=0;Side<2;++Side) {
+            const int32 Profiles[]={1,8,9,3,1,8,9,3};
+            for (int32 N=0;N<8;++N) {
+                const FName Id(*FString::Printf(TEXT("%s-%02d"),Side ? TEXT("IRN") : TEXT("KIN"),Profiles[N]));
+                const auto* Def=Defs.FindByPredicate([&](const FFighterDefinition& D){return D.Id==Id;});
+                if (!Def) return;
+                SkaldWar::FPlacement Space(Grid,Id,nullptr);
+                FIntPoint At=FIntPoint::NoneValue;
+                int32 Best=MAX_int32;
+                for (int32 X=0;X<Grid->GetWidth()/2;++X) for (int32 Y=0;Y<Grid->GetLength();++Y) {
+                    const int32 DX=X-(Grid->GetWidth()/2-4-3*(N/4));
+                    const int32 DY=Y-(Grid->GetLength()/2-5+3*(N%4));
+                    const int32 Dist=DX*DX+DY*DY;
+                    const FIntPoint P(Side ? Grid->GetWidth()-1-X : X,Y);
+                    if (Dist>=Best || !Survey.Preferred(Id,P) || Grid->IsDynamicallyOccupied(P) || !Space.Clear(P,P)) continue;
+                    Best=Dist;
+                    At=P;
+                }
+                if (Best==MAX_int32) return;
+                const FTransform Pose(Grid->GridToWorld(At)+FVector(0,0,88));
+                auto* Unit=World->SpawnActorDeferred<AFighterPawn>(AFighterPawn::StaticClass(),Pose,
+                    nullptr,nullptr,ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+                if (!Unit) return;
+                Unit->FighterId=Id;
+                Unit->Faction=Def->Faction;
+                Unit->Stats=Def->Stats;
+                Unit->bIsAttacker=!Side;
+                Unit->SetAttackType(Def->AttackType);
+                Unit->FinishSpawning(Pose);
+                if (Unit->GetGrid()!=Grid || Unit->GetCurrentCell()!=At) return;
+                Units.Add(Unit);
+            }
+        }
+        auto* AI=World->SpawnActor<ASkaldAIController>();
+        if (!AI) return;
+        int32 Contact=0, Moves=0, Waiting=0, Started[2]={};
+        for (auto* Unit:Units) {
+            Unit->ActionsRemaining=2;
+            Unit->BeginActivation();
+            const FIntPoint From=Unit->GetCurrentCell();
+            const int32 Side=Unit->bIsAttacker ? 0 : 1;
+            const bool CanHit=Units.ContainsByPredicate([Unit](const AFighterPawn* Other) {
+                return Unit->bIsAttacker!=Other->bIsAttacker && SkaldWar::Resolve(Unit,Other).Legal();
+            });
+            if (CanHit) { ++Contact; continue; }
+            const auto To=SkaldWar::Approach(*Unit,nullptr);
+            TArray<FIntPoint> Path;
+            int32 Cost=0;
+            bool Pendant=false, Engaged=false;
+            if (To==From || !Unit->PreviewMarch(To,Path,Cost,Pendant,Engaged)) {
+                ++Waiting;
+                UE_LOG(LogTemp,Display,TEXT("[CrowdWait] %s %s -> %s"),*Unit->FighterId.ToString(),*From.ToString(),*To.ToString());
+                continue;
+            }
+            ++Moves;
+            if (!Started[Side]) {
+                AI->bAIControlsDefenderSide=Side!=0;
+                Started[Side]=AI->TryMoveTowardsNearestEnemy(Unit) ? 1 : 0;
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("[CrowdProbe] Units=%d Contact=%d Routes=%d Waiting=%d AI=%d/%d"),
+               Units.Num(),Contact,Moves,Waiting,Started[0],Started[1]);
+        AI->Destroy();
+    }
+
     static void Run(UWorld* World)
     {
         if (!World || World->WorldType!=EWorldType::PIE || World->GetNetMode()!=NM_Standalone ||
@@ -167,4 +300,7 @@ struct FSkaldFoundationFixture
 static FAutoConsoleCommandWithWorld GSkaldProbeFoundation(TEXT("Skald.ProbeFoundation"),
     TEXT("Standalone disposable Forest Camp PIE diagnostic. End PIE immediately afterwards."),
     FConsoleCommandWithWorldDelegate::CreateStatic(&FSkaldFoundationFixture::Run));
+static FAutoConsoleCommandWithWorld GSkaldProbeCrowd(TEXT("Skald.ProbeCrowd"),
+    TEXT("Standalone -SkaldCrowdProbe disposable measured worlds only. Quit afterwards."),
+    FConsoleCommandWithWorldDelegate::CreateStatic(&FSkaldFoundationFixture::Crowd));
 #endif

@@ -2131,6 +2131,44 @@ struct FNetworkMatchDriver
             const int32 Owner = Save->GameFlow.TurnOrder[Save->GameFlow.ActiveTurnIndex].PlayerId;
             auto* Seat = Save->Players.FindByPredicate([Owner](const FPlayerSaveStruct& P) { return P.PlayerID == Owner; });
             if (!Seat) return;
+            // Optional standalone cold-load probe. Only seed the disposable copy
+            // before restoration. Never inject a live promotion or edit the source slot.
+            if ((bBattleSave || bBattleRestore) && FParse::Param(FCommandLine::Get(),TEXT("SkaldArchiveProbe"))) {
+                const FGuid Id(0xACADE522,0x48537411,0x8017A48B,0x342A7216);
+                if (bBattleSave && Seat->Campaign.Legends.IsEmpty()) {
+                    const auto Rows=SkaldArmies::Build(Seat->Faction);
+                    if (Rows.IsEmpty()) { FPlatformMisc::RequestExitWithStatus(false,1); return; }
+                    auto& Record=Seat->Campaign.Legends.AddDefaulted_GetRef();
+                    Record.Identity=Id;
+                    Record.WarriorName=TEXT("Archive fixture");
+                    Record.Faction=Seat->Faction;
+                    Record.Profile=Rows[0].Id;
+                    Record.Cost=Rows[0].Stats.ArmyCost;
+                    Record.Marker=1;
+                    Record.bArchived=true;
+                    Record.Titles=1;
+                    Record.Survived=1;
+                    Record.Slain=2;
+                    auto& Earned=Record.History.AddDefaulted_GetRef();
+                    Earned.Battle=FGuid(1,2,3,4);
+                    Earned.Site=3;
+                    Earned.PersonalKills=2;
+                    Earned.Deeds=1;
+                    Earned.bSurvived=true;
+                    auto& Fallen=Record.History.AddDefaulted_GetRef();
+                    Record.LastEngagement=Fallen.Battle=FGuid(5,6,7,8);
+                    Fallen.Site=4;
+                }
+                const auto* Archived=Seat->Campaign.Legends.FindByPredicate([Id](const FSkaldLegendRecord& R){return R.Identity==Id;});
+                if (!Archived || !Archived->bArchived || Archived->WarriorName!=TEXT("Archive fixture") ||
+                    Archived->History.Num()!=2 || !Archived->History[0].bSurvived || Archived->History[1].bSurvived ||
+                    !USkaldSaveGameLibrary::ValidateMatchSnapshot(*Save,Error)) {
+                    UE_LOG(LogTemp,Error,TEXT("[ArtifactStandalone] Archive probe failed: %s"),*Error.ToString());
+                    FPlatformMisc::RequestExitWithStatus(false,1);
+                    return;
+                }
+                UE_LOG(LogTemp,Display,TEXT("[ArtifactStandalone] Archive probe validated Cold=%d"),int32(bBattleRestore));
+            }
             ArtifactFixtureTurn = Seat->Campaign.Turn;
             if (bReturnFleetSave) {
                 // A controlled saved return-state fixture. This exercises cold
@@ -2437,12 +2475,15 @@ struct FNetworkMatchDriver
                                 const auto& X=A.Legends[I];
                                 const auto& Y=E.Legends[I];
                                 if (X.Identity!=Y.Identity || X.Profile!=Y.Profile || X.Faction!=Y.Faction ||
+                                    X.WarriorName!=Y.WarriorName || X.bGuard!=Y.bGuard || X.bAtSea!=Y.bAtSea ||
                                     X.Cost!=Y.Cost || X.Site!=Y.Site || X.Marker!=Y.Marker ||
                                     X.bArchived!=Y.bArchived || X.Titles!=Y.Titles || X.Slain!=Y.Slain ||
                                     X.Survived!=Y.Survived || X.LastEngagement!=Y.LastEngagement ||
                                     X.History.Num()!=Y.History.Num()) return;
                                 for (int32 J=0; J<X.History.Num(); ++J)
                                     if (X.History[J].Battle!=Y.History[J].Battle ||
+                                        X.History[J].Deeds!=Y.History[J].Deeds ||
+                                        X.History[J].bSurvived!=Y.History[J].bSurvived ||
                                         X.History[J].Site!=Y.History[J].Site ||
                                         X.History[J].PersonalKills!=Y.History[J].PersonalKills) return;
                             }

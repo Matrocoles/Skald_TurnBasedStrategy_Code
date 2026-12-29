@@ -3,6 +3,7 @@
 #include "Components/InvalidationBox.h"
 #include "Components/RetainerBox.h"
 #include "Components/TextBlock.h"
+#include "Blueprint/WidgetLayoutLibrary.h"
 #include "Engine/GameViewportClient.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -134,7 +135,10 @@ bool UW_FloatingText::UpdateProjection(const FVector &WorldLocation,
     const float Margin = FMath::Max(ClampMargin, 0.f);
     TargetPosition.X = FMath::Clamp(TargetPosition.X, Margin,
                                     static_cast<float>(ViewportX) - Margin);
-    TargetPosition.Y = FMath::Clamp(TargetPosition.Y, Margin,
+    const float Scale = UWidgetLayoutLibrary::GetViewportScale(this);
+    const bool bOverNotices = FMath::Abs(TargetPosition.X - ViewportX * .5) < 430.f * Scale;
+    const float Minimum = bOverNotices ? FMath::Max(Margin, FMath::Min(ViewportY * .3f, 210.f * Scale)) : Margin;
+    TargetPosition.Y = FMath::Clamp(TargetPosition.Y, Minimum,
                                     static_cast<float>(ViewportY) - Margin);
   }
 

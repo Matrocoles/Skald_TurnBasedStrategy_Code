@@ -1402,6 +1402,7 @@ private:
                                     FText &OutError) const;
   friend class FRallyingShotTurnFlowTest;
   friend class FBattleHudTurnLabelsTest;
+    friend class FSkaldLayeredCutawayTest;
   FSkaldAbilityTargetingInfo GetAbilityTargetingInfo(FName AbilityId) const;
   bool ExecuteAbilityCommandInternal(const FPendingAbilityCommand &Command,
                                      AFighterPawn *TargetFighter,

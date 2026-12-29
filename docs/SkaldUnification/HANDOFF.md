@@ -1,6 +1,14 @@
 # SKALD development handoff
 
-Updated 28 December 2026. Start here when resuming development in ChatGPT or Codex.
+Updated 29 December 2026. Start here when resuming development in ChatGPT or Codex.
+
+## U03.2.2 — The Battlefields of Skald
+
+Integrated candidate `8470a71c324a49a352ee35893b11c2a01eb9680e` on `codex/skald-u0322-battlefields-integrated`. Read [validation and local reconstruction](U03-2-2-Validation.md) before cooking. Six protected redesigned boards, Foundation and Desert II were surveyed across 44 profiles. Private assets are local. Recreate missing derivatives with the guarded full-editor recipe and use the explicit cook list. The final atlas is in `Saved/Diagnostics/U0322/63eb0d71a1f14b40ba60b5091d6be19c`.
+
+Editor and Game built. Unreal 101 default, 7 measured and 7 Champions successes with overlapping coverage, 31 portable suites, 64 Python tests, three catalog checks and 19 Blueprint checks passed. After a DX12 device hang in the first wide run, the shared-GPU normal and reversed chains completed all six battles. The paired boards and all 466 observed roll sequences agreed. Both cold relaunches, populated archive fixtures and fresh resets passed. Elevation remains disabled.
+
+Fresh packaged Development cook and two stock lobby launches passed. Stock Host/Join through combat still requires input and two matching installs. Prioritize the 29 Arena dice recoveries, default-quality device hang and low-light visibility, Ruins stair pockets, Desert II crowd waits and live cutaway picking. Keep the original maps, rejected variants, test saves and screenshots local.
 
 ## U03.2.1 Battlefield Foundation — integrated with remaining checks
 

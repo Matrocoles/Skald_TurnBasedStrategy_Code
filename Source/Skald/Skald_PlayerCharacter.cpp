@@ -344,6 +344,20 @@ void ASkald_PlayerCharacter::InitializeOverviewCamera()
 
 
 // Called every frame
+void ASkald_PlayerCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
+{
+        Super::CalcCamera(DeltaTime, OutResult);
+        // Lift only the shaded end of the tactical view. Respect authored
+        // camera grading, and never persist this on the shared overview rig.
+        auto& Grade = OutResult.PostProcessSettings;
+        if (bBattleCameraActive && SkaldWar::Enabled() && !Grade.bOverride_ColorGammaShadows &&
+            OutResult.PostProcessBlendWeight > 0.f)
+        {
+                Grade.bOverride_ColorGammaShadows = true;
+                Grade.ColorGammaShadows = FVector4(1., 1., 1., 1.18);
+        }
+}
+
 void ASkald_PlayerCharacter::Tick(float DeltaTime)
 {
         Super::Tick(DeltaTime);

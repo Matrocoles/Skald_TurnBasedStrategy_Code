@@ -1,6 +1,7 @@
 """Review static navigation for all printed profiles. Never saves a level."""
 import argparse
 import csv
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -20,6 +21,28 @@ FOUNDATION = MASTER + "_Foundation"
 BOARDS = [FOUNDATION] + [PREFIX + x for x in (
     "Ruins/Ruins_01", "Skald_BM_Tundra_01", "TundraMaps/Skald_Tundra_BM_02",
     "Skald_BM_Desert_01", "DesertMaps/DesertMap_02", "Skald_BM_Island_01")]
+BOARDS.append("/Game/Arena/Maps/Demonstration")
+
+
+def layouts():
+    return json.loads((ROOT / "Scripts/battlefield_layouts.json").read_text(encoding="utf-8"))
+
+
+def selected_boards():
+    """Require all private packages for certification. Never fall back to a master."""
+    plans = layouts()
+    boards = []
+    for board in BOARDS:
+        if board in plans:
+            master = ROOT / ("Content" + board[5:] + ".umap")
+            if hashlib.sha256(master.read_bytes()).hexdigest() != plans[board]["sha256"]:
+                raise ValueError("Source revision changed: " + board)
+            board += plans[board]["suffix"]
+        path = ROOT / ("Content" + board[5:] + ".umap")
+        if not path.is_file() or path.stat().st_size < 1024:
+            raise ValueError("Missing map or LFS pointer: " + board)
+        boards.append(board)
+    return boards
 
 
 def cuts(graph):
@@ -140,19 +163,34 @@ def describe(folder, expected=None):
                 else "REVIEW" if any(g["outside"] or g["cuts"] for g in results) else "CONNECTED")
 
 
-def launch(editor, board, output, timeout):
+def fresh_folder(log, root, previous):
+    tokens = re.findall(r'\[SkaldBoard\] ([0-9A-Fa-f]{32})\b', log)
+    if len(tokens) != 1 or tokens[0].lower() in previous:
+        raise ValueError("expected one fresh survey from the launched process")
+    return root / tokens[0]
+
+
+def launch(editor, board, output, timeout, crowd=False):
     # Run one isolated, non-saving editor game per board. Only accept this process's survey.
     logfile = output / (uuid.uuid4().hex + ".log")
     args = [str(editor.resolve()), str(ROOT/"Skald.uproject"), board, "-game", "-unattended",
             "-NoSound", "-NullRHI", "-NoSplash", "-SkaldMarchTerrain", "-SkaldFourArmies",
             "-SkaldFourArmiesOptimized", "-SkaldArtOfWar", "-SkaldChampions",
             "-abslog="+str(logfile), "-ExecCmds=Skald.ValidateBattlefield,Quit"]
+    if crowd:
+        args[-1:] = ["-SkaldCrowdProbe", "-ExecCmds=skald.VerifyMarch 1,skald.ApproachFilter 2,"
+                     "Skald.ValidateBattlefield,Skald.ProbeCrowd,Quit"]
+    root = ROOT/"Saved/Diagnostics/Battlefields"
+    previous = {p.name.lower() for p in root.glob('*')}
     subprocess.run(args, cwd=ROOT, check=True, timeout=timeout)
-    tokens = re.findall(r'\[SkaldBoard\] ([0-9A-Fa-f]{32})\b',
-                        logfile.read_text(encoding="utf-8-sig", errors="replace"))
-    if len(tokens) != 1:
-        raise ValueError(f"expected one initialized grid, inspect {logfile}")
-    return describe(ROOT/"Saved/Diagnostics/Battlefields"/tokens[0], board)
+    log = logfile.read_text(encoding="utf-8-sig", errors="replace")
+    result = describe(fresh_folder(log, root, previous), board)
+    if crowd:
+        matches = re.findall(r'\[CrowdProbe\] Units=16 Contact=(\d+) Routes=(\d+) Waiting=(\d+) AI=(\d)/(\d)', log)
+        if len(matches) != 1 or "MarchMismatch" in log or "ApproachMismatch" in log:
+            raise ValueError(f"incomplete or inconsistent crowded run, inspect {logfile}")
+        result["crowd"] = dict(zip(("contact","routes","waiting","attacker_ai","defender_ai"),map(int,matches[0])))
+    return result
 
 
 def atlas(results, output):
@@ -220,11 +258,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--editor", type=Path, help="UE 5.5.4 UnrealEditor executable")
+    source.add_argument("--cook-list", action="store_true", help="Emit the configured maps plus verified local variants for UAT")
+    parser.add_argument("--layouts", action="store_true", help="Survey the reviewed private variants")
+    parser.add_argument("--crowd", action="store_true", help="Exercise a disposable 16-fighter formation after the static survey")
     source.add_argument("--surveys", nargs="+", type=Path, help="new host survey directories")
-    parser.add_argument("--maps", nargs="+", help="specific /Game/ packages, default seven boards")
+    parser.add_argument("--maps", nargs="+", help="specific /Game/ packages, default eight boards")
     parser.add_argument("--timeout", type=int, default=300)
     args = parser.parse_args()
-    boards = args.maps or BOARDS
+    if (args.layouts and args.maps) or ((args.layouts or args.crowd) and not args.editor):
+        parser.error("--layouts and --crowd require --editor. Choose either --layouts or --maps.")
+    if args.cook_list:
+        ini = (ROOT/"Config/DefaultGame.ini").read_text(encoding="utf-8-sig")
+        base = re.findall(r'^\+MapsToCook=\(FilePath="([^"]+)"', ini, re.M)
+        if args.maps or not base:
+            parser.error("expected project MapsToCook and no --maps override")
+        print("+".join(dict.fromkeys(base + selected_boards())))
+        return 0
+    boards = selected_boards() if args.layouts else args.maps or BOARDS
     if args.maps and not args.editor or any(not re.fullmatch(r"/Game/[A-Za-z0-9_/]+", b) for b in boards):
         parser.error("--maps requires --editor and valid /Game/ package names")
     if args.timeout <= 0:
@@ -234,7 +284,7 @@ def main():
     results = []
     for key in args.surveys or boards:
         try:
-            results.append(describe(key) if args.surveys else launch(args.editor,key,output,args.timeout))
+            results.append(describe(key) if args.surveys else launch(args.editor,key,output,args.timeout,args.crowd))
         except (OSError, ValueError, KeyError, csv.Error, subprocess.SubprocessError) as exc:
             results.append(dict(status="ERROR", board=str(key), error=str(exc)))
     return report(results, output)

@@ -28,6 +28,7 @@ def main():
     parser.add_argument('--art-of-war', action='store_true', help='Restore an Art of War postbattle fixture in the same combat mode.')
     parser.add_argument('--champions', action='store_true', help='Restore a Champions fixture with the same pilot flags.')
     parser.add_argument('--withdrawal-save', action='store_true', help='Restore the isolated post-withdrawal snapshot.')
+    parser.add_argument('--archive-probe', action='store_true', help='Include a controlled fallen Legend in the disposable copy only.')
     args = parser.parse_args()
     if args.champions and not args.art_of_war:
         parser.error('--champions requires --art-of-war')
@@ -61,12 +62,18 @@ def main():
                '-SkaldArtifactFixtureSlot='+slot, f'-SkaldCouncilCapture={out / mode}', f'-abslog={log}']
         if mode == 'AtlasRestart':
             cmd.extend(['-SkaldFateRestart', '-SkaldAtlasRun'])
+        elif args.archive_probe:
+            cmd.append('-SkaldArchiveProbe')
         if args.art_of_war:
             cmd.append('-SkaldArtOfWar')
         if args.champions:
             cmd.append('-SkaldChampions')
         subprocess.run(cmd, cwd=root, check=True, timeout=360)
-        counts = verify(mode, log.read_text(encoding='utf-8', errors='replace'))
+        text = log.read_text(encoding='utf-8', errors='replace')
+        counts = verify(mode, text)
+        if args.archive_probe and mode != 'AtlasRestart':
+            if not any(counts) or f'Archive probe validated Cold={int(mode == "BattleRestore")}' not in text:
+                raise RuntimeError(f'{mode} did not restore the requested archived Legend')
         print(mode, 'passed', flush=True)
         if mode == 'BattleRestore' and not any(counts):
             print('No populated Legend records in fixture. Legend persistence remains open.')

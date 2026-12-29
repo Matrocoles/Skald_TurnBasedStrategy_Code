@@ -2957,6 +2957,28 @@ void ATurnManager::TriggerGridBattle(const FS_BattlePayload &Battle) {
         SelectedBattleMap = TSoftObjectPtr<UWorld>(Revised);
         UE_LOG(LogSkald, Display, TEXT("[Battlefield] Forest Camp Foundation selected"));
       }
+    } else if (SkaldWar::Enabled() && !(bIsCapitalAttack && CapitalMaps.Num() > 0)) {
+      // Resolve only reviewed local packages. Never use a wildcard that
+      // could select a draft, nor change a dedicated capital siege level.
+      static const struct { const TCHAR* Source; const TCHAR* Suffix; } Layouts[] = {
+          {TEXT("/Game/Blueprints/Maps/Ruins/Ruins_01"), TEXT("_BattlefieldsB")},
+          {TEXT("/Game/Blueprints/Maps/Skald_BM_Tundra_01"), TEXT("_Battlefields")},
+          {TEXT("/Game/Blueprints/Maps/TundraMaps/Skald_Tundra_BM_02"), TEXT("_Battlefields")},
+          {TEXT("/Game/Blueprints/Maps/Skald_BM_Desert_01"), TEXT("_BattlefieldsB")},
+          {TEXT("/Game/Blueprints/Maps/Skald_BM_Island_01"), TEXT("_BattlefieldsB")},
+          {TEXT("/Game/Arena/Maps/Demonstration"), TEXT("_Battlefields")},
+      };
+      const FString Original = SelectedBattleMap.ToSoftObjectPath().GetLongPackageName();
+      for (const auto& Layout : Layouts) {
+        if (Original != Layout.Source) continue;
+        const FString Package = Original + Layout.Suffix;
+        if (FPackageName::DoesPackageExist(Package)) {
+          const FSoftObjectPath Path(Package + TEXT(".") + FPackageName::GetShortName(Package));
+          SelectedBattleMap = TSoftObjectPtr<UWorld>(Path);
+          UE_LOG(LogSkald, Display, TEXT("[Battlefield] Local layout %s"), *Package);
+        }
+        break;
+      }
     }
 
     const ENetMode NetMode = World->GetNetMode();

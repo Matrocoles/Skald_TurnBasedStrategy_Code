@@ -670,6 +670,8 @@ def main():
     parser.add_argument("--maritime", action="store_true", help="Use a controlled ordinary sea route for the natural neutral conquest.")
     parser.add_argument("--tactical-artifacts", action="store_true",
                         help="Add controlled relics to Engineering or natural neutral conquest.")
+    parser.add_argument("--shared-gpu", action="store_true",
+                        help="Use medium shadows, GI, reflections and textures for two tactical renders on one GPU.")
     parser.add_argument("--capture-tactical", choices=("1600x900", "2560x1080"),
                         help="Render artifact carrier planning and inspect the battle HUD in a natural revolt scenario.")
     parser.add_argument("--sound", action="store_true", help="Enable audio during editor gameplay validation")
@@ -682,6 +684,8 @@ def main():
     parser.add_argument("--foundation", action="store_true",
                         help="Require the revised Forest Camp and survey each natural battle")
     args = parser.parse_args()
+    if args.shared_gpu and not args.capture_tactical:
+        parser.error("--shared-gpu requires --capture-tactical")
     if args.foundation and not args.forest_chain:
         parser.error("--foundation requires --forest-chain")
     if args.forest_chain and not (args.withdrawal and args.champions):
@@ -958,6 +962,8 @@ def main():
                  *([f"-SkaldContinuityGate={report_dir / 'OpenNeutralAttack'}"] if args.natural_revolts else []),
                  *(["-SkaldRevoltScenario", "-ExecCmds=" +
                     ("skald.VerifyMarch 1,skald.ApproachFilter 2," if args.foundation else "") +
+                    ("sg.ShadowQuality 1,sg.GlobalIlluminationQuality 1,sg.ReflectionQuality 1,sg.TextureQuality 1,"
+                     if args.shared_gpu else "") +
                     "t.MaxFPS 60" + (",ShowFlag.AmbientCubemap 0" if args.capture_tactical else "")]
                    if args.revolts else []),
                  *(["-SkaldRetreatOnly"] if args.retreat_only else []),
@@ -1472,6 +1478,7 @@ def main():
                   "runtime_seconds": time.monotonic() - started,
                   "budgets_seconds": {"startup": args.startup_timeout, "overall": args.timeout, "idle": args.idle_timeout},
                   "processes": process_status, "engine_root": str(args.engine_root),
+                  "shared_gpu": args.shared_gpu,
                   "five_battles": args.five_battles,
                   "rules_only": args.rules_only, "retreat_only": args.retreat_only,
                   "complete": args.complete, "disconnect": args.disconnect, "capture_overview": args.capture_overview, "capture_dice": args.capture_dice,

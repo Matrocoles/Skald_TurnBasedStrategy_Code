@@ -2108,7 +2108,9 @@ void UBattleHUDWidget::ShowDiceRoll(int32 RollValue, float DisplayDuration) {
 
   const float DiceDisplaySize = 90.f;
   const float DiceBoardPadding = 24.f;
-  const FVector2D DiceOffset(0.f, 80.f);
+  // Reserve the 770-unit centre column for the initiative announcement
+  // and command hints. Move both layers of the 114-unit die together.
+  const FVector2D DiceOffset(460.f, 80.f);
 
   UObject *DiceResource = nullptr;
   const int32 Index = RollValue - 1;

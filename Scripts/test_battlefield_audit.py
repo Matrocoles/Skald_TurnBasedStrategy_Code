@@ -22,6 +22,25 @@ def flood(graph, start, excluded=None):
 
 
 class BoardTests(unittest.TestCase):
+    def test_stale_and_ambiguous(self):
+        key = "AB" * 16
+        line = "[SkaldBoard] " + key + "\n"
+        self.assertEqual(audit.fresh_folder(line, Path("root"), set()), Path("root") / key)
+        for log, old in (("", set()), (line, {key.lower()}), (line + line, set())):
+            with self.assertRaises(ValueError):
+                audit.fresh_folder(log, Path("root"), old)
+
+    def test_private_routes(self):
+        source = (audit.ROOT / "Source/Skald/Skald_TurnManager.cpp").read_text(encoding="utf-8-sig")
+        self.assertIn("/Game/Arena/Maps/Demonstration", audit.BOARDS)
+        for original, recipe in audit.layouts().items():
+            self.assertIn(original, audit.BOARDS)
+            self.assertRegex(recipe["sha256"], r"^[a-f0-9]{64}$")
+            self.assertIn(f'TEXT("{original}"), TEXT("{recipe["suffix"]}")', source)
+            for change in recipe["actors"].values():
+                for pose in ("before", "after"):
+                    self.assertEqual([len(row) for row in change[pose]], [3, 3, 3])
+
     def test_against_removing_each_node(self):
         rng = random.Random(322)
         for _ in range(200):
