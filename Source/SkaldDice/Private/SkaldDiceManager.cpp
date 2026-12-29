@@ -3,6 +3,7 @@
 #include "DiceRollArena.h"
 #include "SkaldDiceD6.h"
 #include "SkaldDiceModule.h"
+#include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
@@ -954,8 +955,39 @@ void USkaldDiceManager::PollPhysicalRoll(FGuid RollId, FActiveRoll& Roll, float 
         return;
     }
 
+    // Capture unresolved bodies only at a decision boundary, before a relaunch
+    // changes their poses. Do not resample faces or consume the launch stream.
+    const auto TraceDecision = [&](const TCHAR* Action)
+    {
+#if !UE_BUILD_SHIPPING
+        const UWorld* World = Roll.World.Get();
+        for (int32 Index = 0; Index < Roll.Dice.Num(); ++Index)
+        {
+            const auto& Entry = Roll.Dice[Index];
+            if (IsValidFace(Entry.ResolvedValue)) continue;
+            const ASkaldDiceD6* Die = Entry.Actor.Get();
+            UPrimitiveComponent* Body = Die ? Cast<UPrimitiveComponent>(Die->GetRootComponent()) : nullptr;
+            const FVector Local = Arena && Die ?
+                Arena->GetActorTransform().InverseTransformPosition(Die->GetActorLocation()) : FVector::ZeroVector;
+            const bool bOutside = Local.ContainsNaN() || FMath::Abs(Local.X) > Extent.X ||
+                FMath::Abs(Local.Y) > Extent.Y || Local.Z < -Extent.Z - 5.f;
+            const TCHAR* Reason = !Arena ? TEXT("MissingArena") : !Die ? TEXT("MissingDie") :
+                bOutside ? TEXT("Escaped") : Die->HasSettled() ? TEXT("InvalidFace") : TEXT("Unsettled");
+            UE_LOG(LogSkaldDice, Log,
+                TEXT("[DiceDecision] Id=%s Attempt=%d Index=%d Action=%s Reason=%s Timeout=%d Age=%.3f FrameMs=%.2f Sim=%d Awake=%d Speed=%.3f SpinDeg=%.3f Local=(%s) Rotation=(%s)"),
+                *RollId.ToString(), Roll.PhysicalRetries + 1, Index, Action, Reason, bTimedOut,
+                Now - Roll.ThrowStarted, World ? World->GetDeltaSeconds() * 1000.f : -1.f,
+                Body && Body->IsSimulatingPhysics(), Body && Body->IsAnyRigidBodyAwake(),
+                Body ? Body->GetPhysicsLinearVelocity().Size() : -1.0,
+                Body ? Body->GetPhysicsAngularVelocityInDegrees().Size() : -1.0,
+                *Local.ToString(), Die ? *Die->GetActorRotation().ToString() : TEXT("missing"));
+        }
+#endif
+    };
+
     if (!ToRethrow.IsEmpty() && Roll.PhysicalRetries < FMath::Clamp(Config->MaxPhysicalRetries, 0, 4))
     {
+        TraceDecision(TEXT("Retry"));
         ++Roll.PhysicalRetries;
         Roll.ThrowStarted = Now;
         UE_LOG(LogSkaldDice, Warning, TEXT("Dice roll %s rethrowing %d dice (timeout=%d retry=%d)"),
@@ -967,6 +999,7 @@ void USkaldDiceManager::PollPhysicalRoll(FGuid RollId, FActiveRoll& Roll, float 
     }
     else if (bTimedOut || !Arena)
     {
+        TraceDecision(TEXT("Fallback"));
         UE_LOG(LogSkaldDice, Warning, TEXT("Dice roll %s exhausted physical recovery; unresolved dice use RNG"),
             *RollId.ToString());
         CompleteRoll(RollId);
