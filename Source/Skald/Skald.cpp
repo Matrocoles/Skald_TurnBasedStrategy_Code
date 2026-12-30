@@ -92,7 +92,7 @@ public:
                 }
                 UE_LOG(LogTemp, Display, TEXT("[ArtOfWar] Measured combat enabled"));
                 FNetworkVersion::RegisterNetworkCustomVersion(
-                    FGuid(0x1DAC334B,0x5A1D402F,0xAB3A2174,0x2953B5C2), 4, 4, TEXT("SkaldArtOfWar"));
+                    FGuid(0x1DAC334B,0x5A1D402F,0xAB3A2174,0x2953B5C2), 5, 5, TEXT("SkaldArtOfWar"));
             }
             FNetworkVersion::InvalidateNetworkChecksum();
         }

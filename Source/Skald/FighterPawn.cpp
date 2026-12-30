@@ -3308,6 +3308,11 @@ void AFighterPawn::RequestAIAutoManualAttackRoll() {
 }
 
 void AFighterPawn::TriggerManualAttackRoll() {
+  if (HasAuthority() && bAwaitingPhysicalAttackRoll && !PendingAttackRollId.IsValid() &&
+      (!PendingPhysicalAttackTarget.IsValid() || !PendingPhysicalAttackTarget->IsAlive())) {
+    ClearQueuedAttackState(true);
+    return;
+  }
   if (!bAwaitingPhysicalAttackRoll || !PendingPhysicalAttackTarget.IsValid()) {
     return;
   }
@@ -3664,8 +3669,8 @@ void AFighterPawn::ProcessPhysicalDiceRollResults(
   AFighterPawn *Target = PendingPhysicalAttackTarget.Get();
   PendingPhysicalAttackTarget.Reset();
 
-  if (!Target) {
-    PendingAttackTarget.Reset();
+  if (!IsValid(Target) || !Target->IsAlive()) {
+    ClearQueuedAttackState(true);
     return;
   }
 
@@ -4544,6 +4549,7 @@ void AFighterPawn::CancelQueuedAttack() {
 }
 
 void AFighterPawn::ClearQueuedAttackState(bool bBroadcastFinalized) {
+  CancelAIDiceRollDelay();
   RuneDamage=0;
   bSongAttack=false;
   SongPool={};

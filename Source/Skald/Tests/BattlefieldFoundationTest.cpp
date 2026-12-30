@@ -1,6 +1,8 @@
 #include "CoreMinimal.h"
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 #include "ArtOfWar.h"
+#include "Omenwood.h"
+#include "Skald_GameInstance.h"
 #include "BattlefieldSurvey.h"
 #include "BattlefieldGrade.h"
 #include "Camera/CameraActor.h"
@@ -12,6 +14,7 @@
 #include "FighterPawn.h"
 #include "FourArmies.h"
 #include "GridOverlayActor.h"
+#include "GridObstacleComponent.h"
 #include "GridOverlayComponent.h"
 #include "Skald_AIController.h"
 #include "Skald_PlayerController.h"
@@ -172,6 +175,162 @@ bool FSkaldLayeredCutawayTest::RunTest(const FString&)
 // connected players. Reconstruct the final public anchors, not a battle result.
 struct FSkaldFoundationFixture
 {
+    static void Cover(FAutomationTestBase& Test,int32 AP,int32 Face,bool Invalidate=false,bool Lethal=false,bool Redirect=false)
+    {
+        Skald::Tests::FScopedAutomationTestWorld Fixture;
+        UWorld* World=Fixture.Get();
+        if (!Test.TestNotNull(TEXT("Cover world"),World)) return;
+        auto* Game=World->GetGameInstance<USkaldGameInstance>();
+        auto* Board=World->SpawnActor<AGridOverlayActor>();
+        if (!Test.TestNotNull(TEXT("Game"),Game) || !Test.TestNotNull(TEXT("Board"),Board)) return;
+        if (!Board->HasActorBegunPlay()) Board->DispatchBeginPlay();
+        auto* Grid=Board->FindComponentByClass<UGridOverlayComponent>();
+        auto* Manager=NewObject<UGridBattleManager>(World);
+        Game->GridBattleManager=Manager;
+        TArray<FFighter> Army;
+        Army.AddDefaulted();
+        Army[0].Stats.Health=10;
+        Army[0].Stats.ArmyCost=2;
+        Army[0].Faction=ESkaldFaction::Human;
+        auto Defence=Army;
+        Defence[0].Faction=ESkaldFaction::Elf;
+        Manager->InitBattle(Army,Defence);
+        FActorSpawnParameters Spawn;
+        Spawn.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+        auto Add=[&](bool Friendly,bool Intervene=false) {
+            auto* P=World->SpawnActor<AFighterPawn>(FVector::ZeroVector,FRotator::ZeroRotator,Spawn);
+            P->CurrentCell=FIntPoint(Grid->GetWidth()/2+(Intervene ? 2 : Friendly ? -3:3),Grid->GetLength()/2);
+            P->FighterId=Friendly ? TEXT("KIN-03"):TEXT("OME-01");
+            P->Faction=Friendly ? ESkaldFaction::Human : ESkaldFaction::Elf;
+            const auto Defs=SkaldArmies::Build(P->Faction);
+            const auto* Def=Defs.FindByPredicate([P](const FFighterDefinition& D){return D.Id==P->FighterId;});
+            if (Def) { P->Stats=Def->Stats; P->SetAttackType(Def->AttackType); }
+            P->InitializeMaxHealth(20);
+            P->Stats.Health=20;
+            Manager->RegisterFighter(P,Friendly);
+            return P;
+        };
+        auto* Archer=Add(true);
+        auto* Enemy=Add(false);
+        auto* Ally=Redirect ? Add(true,true) : nullptr;
+        auto* Next=(AP==2 && Face==0) ? Add(true) : nullptr;
+        if (Next) Next->CurrentCell.Y+=3;
+        auto* AI=World->SpawnActor<ASkaldAIController>();
+        if (!Test.TestNotNull(TEXT("AI"),AI)) return;
+        Manager->StartRound();
+        Manager->ConfirmInitiativeRoll(6,1);
+        Skald::Tests::TickAutomationTimers(*World,12,.25f);
+        if (!Test.TestTrue(TEXT("Archer active"),Manager->ActivateFighter(Archer))) return;
+        if (Next) Enemy->bHasActivatedThisRound=true;
+        if (Lethal) Enemy->Stats.Health=1;
+        Enemy->LionFlags|=SkaldWood::Veil;
+        const auto Order=SkaldWar::Resolve(Archer,Enemy);
+        if (!Test.TestTrue(TEXT("Legal bow attack into Veil"),Order.Legal() && !Order.Melee() && Order.Cover)) return;
+        if (Redirect && !Test.TestTrue(TEXT("One friendly blocker"),Order.Blockers.Num()==1 && Order.Blockers[0]==Ally)) return;
+        int32 Seed=1;
+        while ((FRandomStream(Seed).RandRange(1,6)<4)!=(Redirect || Face==0)) ++Seed;
+        Game->CombatRandomStream.Initialize(Seed);
+        Game->PendingBattle.bAttackerIsAI=true;
+        Archer->ActionsRemaining=AP;
+        AI->CachedBattleManager=Manager;
+        AI->bAIControlsAttackerSide=true;
+        AI->bAIControlsDefenderSide=false;
+        AI->bProcessingActivation=true;
+        AI->ExecuteActivationForFighter(Archer);
+        auto Completed=MakeShared<int32>(0);
+        Archer->OnQueuedAttackFinalized.AddLambda([Completed](){++*Completed;});
+        AI->ProcessQueuedActivationIntent();
+        Test.TestEqual(TEXT("Committed just one action"),Archer->ActionsRemaining,AP-1);
+        if (Face) {
+            if (!Test.TestTrue(TEXT("Passed cover awaits dice"),Archer->IsAwaitingPhysicalAttackRoll())) return;
+            const FGuid Roll=FGuid::NewGuid();
+            Archer->PendingAttackRollId=Roll;
+            if (Invalidate) Enemy->Destroy();
+            Archer->ProcessPhysicalDiceRollResults(Roll,{Face,Face});
+            Archer->ProcessPhysicalDiceRollResults(Roll,{Face,Face});
+            Skald::Tests::TickAutomationTimers(*World,8,.2f);
+        }
+        Test.TestEqual(TEXT("One attack completion"),*Completed,1);
+        Test.TestFalse(TEXT("No stale AI wait"),AI->bAwaitingQueuedAttackResolution);
+        Test.TestFalse(TEXT("Queue drained"),Archer->IsResolvingQueuedAttack());
+        if (Redirect) Test.TestTrue(TEXT("Only redirected ally wounded"),Ally->Stats.Health<20 && Enemy->Stats.Health==20);
+        else if (!Invalidate && !Lethal)
+            Test.TestTrue(TEXT("Only successful hits wound"),Face==6 ? Enemy->Stats.Health<20 : Enemy->Stats.Health==20);
+        if (Manager->IsAwaitingAttackPresentation()) Manager->NotifyAttackPresentationComplete();
+        if (Lethal) Test.TestTrue(TEXT("Target eliminated"),!IsValid(Enemy) || !Enemy->IsAlive());
+        if (AP==1) Test.TestTrue(TEXT("Final action released"),Manager->GetActiveFighter()!=Archer || Manager->HasBroadcastBattleConclusion());
+        else Test.TestTrue(TEXT("Next intent available"),!AI->PendingActivationIntents.IsEmpty() && !AI->bAwaitingQueuedAttackResolution);
+        if (Next) {
+            // Allow the original timer to dispatch the next order after presentation drains.
+            TGuardValue<uint64> RestoreFrame(GFrameCounter,GFrameCounter);
+            for (int32 I=0; I<100 && !Archer->IsAwaitingPhysicalAttackRoll(); ++I) {
+                ++GFrameCounter;
+                World->GetTimerManager().Tick(.05f);
+            }
+            if (!Test.TestTrue(TEXT("AI continues after blocked shot"),Archer->IsAwaitingPhysicalAttackRoll())) return;
+            Test.TestEqual(TEXT("Second shot consumed final action"),Archer->ActionsRemaining,0);
+            Archer->PendingAttackRollId=FGuid::NewGuid();
+            Archer->ProcessPhysicalDiceRollResults(Archer->PendingAttackRollId,{1,1});
+            Skald::Tests::TickAutomationTimers(*World,8,.2f);
+            if (Manager->IsAwaitingAttackPresentation()) Manager->NotifyAttackPresentationComplete();
+            Test.TestEqual(TEXT("Two completed actions"),*Completed,2);
+            if (!Test.TestTrue(TEXT("Same side can activate next archer"),Manager->ActivateFighter(Next))) return;
+            Enemy->LionFlags|=SkaldWood::Veil;
+            Game->CombatRandomStream.Initialize(Seed);
+            Next->ActionsRemaining=1;
+            AI->bProcessingActivation=true;
+            AI->ExecuteActivationForFighter(Next);
+            AI->ProcessQueuedActivationIntent();
+            Test.TestEqual(TEXT("Next activation spent final shot"),Next->ActionsRemaining,0);
+            if (Manager->IsAwaitingAttackPresentation()) Manager->NotifyAttackPresentationComplete();
+            Test.TestTrue(TEXT("Consecutive activation released"),!Manager->GetActiveFighter());
+        }
+        Game->GridBattleManager=nullptr;
+    }
+
+    static void Ground(FAutomationTestBase& Test)
+    {
+        Skald::Tests::FScopedAutomationTestWorld Fixture;
+        UWorld* World=Fixture.Get();
+        if (!Test.TestNotNull(TEXT("World"),World)) return;
+        auto* Floor=World->SpawnActor<AActor>();
+        auto* Box=NewObject<UBoxComponent>(Floor);
+        Floor->SetRootComponent(Box);
+        Box->SetBoxExtent({5000,5000,20});
+        Box->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+        Box->SetCollisionResponseToAllChannels(ECR_Block);
+        Box->RegisterComponent();
+        auto* Board=World->SpawnActor<AGridOverlayActor>();
+        auto* Grid=Board->FindComponentByClass<UGridOverlayComponent>();
+        Grid->DifficultTerrainAuthoringMode=EDifficultTerrainAuthoringMode::Automatic;
+        Grid->bDrawBaseGrid=true;
+        if (!Board->HasActorBegunPlay()) Board->DispatchBeginPlay();
+        Grid->RefreshGridDataFromOrigin();
+        Test.TestTrue(TEXT("Ground sampled"),Grid->ColumnHasGround.Contains(true));
+        Test.TestFalse(TEXT("Serialized Automatic never paints rough"),Grid->ColumnTouchesTerrain.Contains(true));
+        Test.TestFalse(TEXT("Legacy draw toggle does not enable game grid"),Grid->ShouldDrawBaseGrid());
+        auto* Prop=World->SpawnActor<AActor>();
+        auto* Obstacle=NewObject<UGridObstacleComponent>(Prop);
+        Obstacle->bOverrideBlockedCells=true;
+        Obstacle->CustomBlockedCellsMin=Obstacle->CustomBlockedCellsMax=FIntPoint(4,4)-Grid->WorldToGrid(Prop->GetActorLocation());
+        Obstacle->bAddsDifficultTerrain=true;
+        Grid->ApplyObstacleToGrid(Obstacle);
+        Test.TestTrue(TEXT("Solid obstacle preserved"),Grid->HasStaticBlock({4,4}));
+        Test.TestFalse(TEXT("Legacy footprint has no default penalty"),Grid->IsDifficultTerrain({4,4}));
+        Grid->DifficultTerrainAuthoringMode=EDifficultTerrainAuthoringMode::AuthoredObstacles;
+        Grid->ApplyObstacleToGrid(Obstacle);
+        Test.TestTrue(TEXT("Explicit footprint supported"),Grid->IsDifficultTerrain({4,4}));
+        Grid->SetCellDifficult({2,2},true);
+        Test.TestTrue(TEXT("Explicit rough"),Grid->IsDifficultTerrain({2,2}));
+        FSkaldSurfaceFrame Frame;
+        Grid->WriteSurface(Frame);
+        Grid->SetCellDifficult({2,2},false);
+        Grid->SetCellDifficult({3,2},true);
+        Test.TestTrue(TEXT("Host state readable"),Grid->ReadSurface(Frame));
+        Test.TestTrue(TEXT("Approved rough replicated"),Grid->IsDifficultTerrain({2,2}));
+        Test.TestFalse(TEXT("No extra guest penalty"),Grid->IsDifficultTerrain({3,2}));
+        Test.TestTrue(TEXT("Physical support survives replication"),Grid->ColumnHasGround.Contains(true));
+    }
     static void Crowd(UWorld* World)
     {
         if (!World || !World->IsGameWorld() || World->GetNetMode()!=NM_Standalone ||
@@ -395,6 +554,24 @@ struct FSkaldFoundationFixture
         Verify->Set(WasVerify,ECVF_SetByConsole);
     }
 };
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldGroundTest, "Skald.FourArmies.AuthoredGround",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSkaldGroundTest::RunTest(const FString&)
+{
+    FSkaldFoundationFixture::Ground(*this);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldAICoverTest, "Skald.FourArmies.AICover",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSkaldAICoverTest::RunTest(const FString&)
+{
+    if (!SkaldChampions::Enabled()) { AddInfo(TEXT("Veil cases require Champions")); return true; }
+    for (int32 AP : {1,2}) for (int32 Face : {0,1,6}) FSkaldFoundationFixture::Cover(*this,AP,Face);
+    FSkaldFoundationFixture::Cover(*this,1,6,true);
+    FSkaldFoundationFixture::Cover(*this,1,6,false,false,true);
+    FSkaldFoundationFixture::Cover(*this,1,6,false,true);
+    return true;
+}
 static FAutoConsoleCommandWithWorld GSkaldProbeFoundation(TEXT("Skald.ProbeFoundation"),
     TEXT("Standalone disposable Forest Camp PIE diagnostic. End PIE immediately afterwards."),
     FConsoleCommandWithWorldDelegate::CreateStatic(&FSkaldFoundationFixture::Run));

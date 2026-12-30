@@ -2,6 +2,7 @@
 #include "GridOverlayActor.h"
 #include "BattlefieldFoundation.h"
 #include "Misc/Crc.h"
+#include "Misc/CommandLine.h"
 #include "ArtOfWar.h"
 #include "CollisionQueryParams.h"
 #include "Containers/Map.h"
@@ -328,6 +329,8 @@ void UGridOverlayComponent::BeginPlay() {
   SampleEnvironmentAtOrigin();
 
   bHasInitializedGrid = true;
+  UE_LOG(LogTemp,Log,TEXT("[FreeField] Map=%s Mode=%d Base=%d InitialPenalty=%d"),
+      *GetWorld()->GetMapName(),int32(DifficultTerrainAuthoringMode),int32(ShouldDrawBaseGrid()),int32(ColumnTouchesTerrain.Contains(true)));
 
   if (PendingObstacles.Num() > 0) {
     const TArray<TWeakObjectPtr<UGridObstacleComponent>> ObstaclesToProcess =
@@ -425,6 +428,7 @@ void UGridOverlayComponent::SampleCellAt(const FIntPoint &GridCoord, float Trace
 
   FHitResult Hit;
   if (Decorative.IsValidIndex(Idx)) Decorative[Idx]=false;
+  if (ColumnHasGround.IsValidIndex(Idx)) ColumnHasGround[Idx]=false;
   if (EffectiveWorld->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic)) {
     // A scenic cliff is still solid. Keep its sampled height and sight lines,
     // but exclude its surface from legal movement and placement.
@@ -441,10 +445,7 @@ void UGridOverlayComponent::SampleCellAt(const FIntPoint &GridCoord, float Trace
           FMath::Max(ColumnMaxHeights[Idx], CellHeights[Idx] + CellSize);
     }
 
-    if (ShouldApplyAutomaticDifficultTerrain() &&
-        ColumnTouchesTerrain.IsValidIndex(Idx)) {
-      ColumnTouchesTerrain[Idx] = true;
-    }
+    if (ColumnHasGround.IsValidIndex(Idx)) ColumnHasGround[Idx] = true;
 
     if (Cast<ULandscapeComponent>(Hit.GetComponent())) {
       HandleLandscapeHit(Hit, GridCoord, Idx);
@@ -461,6 +462,7 @@ void UGridOverlayComponent::SampleCellAt(const FIntPoint &GridCoord, float Trace
 
 void UGridOverlayComponent::SampleEnvironmentAtOrigin() {
   Decorative.Init(false,Width*Length);
+  ColumnHasGround.Init(false,Width*Length);
   ++MarchRevision;
   if (Width <= 0 || Length <= 0) {
     return;
@@ -791,7 +793,7 @@ bool UGridOverlayComponent::EnsureBaseGridComponentSetup() {
     return false;
   }
 
-  if (!bDrawBaseGrid) {
+  if (!ShouldDrawBaseGrid()) {
     return false;
   }
 
@@ -1076,6 +1078,7 @@ void UGridOverlayComponent::InitialiseColumnTouchesTerrain(int32 TotalCells) {
 
   switch (DifficultTerrainAuthoringMode) {
   case EDifficultTerrainAuthoringMode::Automatic:
+  case EDifficultTerrainAuthoringMode::AuthoredObstacles:
   case EDifficultTerrainAuthoringMode::Disabled:
     ColumnTouchesTerrain.Init(false, TotalCells);
     break;
@@ -1088,8 +1091,14 @@ void UGridOverlayComponent::InitialiseColumnTouchesTerrain(int32 TotalCells) {
   }
 }
 
-bool UGridOverlayComponent::ShouldApplyAutomaticDifficultTerrain() const {
-  return DifficultTerrainAuthoringMode != EDifficultTerrainAuthoringMode::Disabled;
+bool UGridOverlayComponent::ShouldDrawBaseGrid() const {
+  if (!GetWorld() || !GetWorld()->IsGameWorld()) return bDrawBaseGrid;
+#if !UE_BUILD_SHIPPING
+  static const bool DebugGrid = FParse::Param(FCommandLine::Get(),TEXT("SkaldShowGrid"));
+  return DebugGrid;
+#else
+  return false;
+#endif
 }
 
 void UGridOverlayComponent::EnsureColumnTouchesTerrainCapacity() {
@@ -1138,12 +1147,9 @@ void UGridOverlayComponent::UpdateBaseGridVisual(const FIntPoint &GridCoord) {
 }
 
 void UGridOverlayComponent::RebuildBaseGridInstances() {
-  if (!bDrawBaseGrid) {
-    if (bUseDecalBaseGrid) {
-      ClearBaseGridDecals();
-    } else if (BaseGridMeshComponent) {
-      BaseGridMeshComponent->ClearInstances();
-    }
+  if (!ShouldDrawBaseGrid()) {
+    ClearBaseGridDecals();
+    if (BaseGridMeshComponent) BaseGridMeshComponent->ClearInstances();
     BaseGridInstanceIndices.Empty();
     return;
   }
@@ -1515,6 +1521,10 @@ void UGridOverlayComponent::ApplyObstacleToGrid(UGridObstacleComponent *Obstacle
       Min = WorldToGrid(Bounds.Min);
       Max = WorldToGrid(Bounds.Max);
     }
+    if (Obstacle->bAddsDifficultTerrain && FParse::Param(FCommandLine::Get(),TEXT("SkaldMarchTerrain"))) {
+      UE_LOG(LogTemp,Verbose,TEXT("[FreeField] Obstacle=%s bounds=%s..%s mode=%d"),
+             *Owner->GetName(),*Min.ToString(),*Max.ToString(),int32(DifficultTerrainAuthoringMode));
+    }
     const bool bResampleCells = Obstacle->HasCustomTraceHalfHeight();
     const float EffectiveTraceHalfHeight =
         Obstacle->GetTraceHalfHeightOrDefault(SamplingTraceHalfHeight);
@@ -1557,8 +1567,8 @@ void UGridOverlayComponent::ApplyObstacleToGrid(UGridObstacleComponent *Obstacle
             ObscuredCells[Idx] = true;
           }
         }
-        if (ColumnTouchesTerrain.IsValidIndex(Idx) &&
-            Obstacle->bAddsDifficultTerrain) {
+        if (DifficultTerrainAuthoringMode==EDifficultTerrainAuthoringMode::AuthoredObstacles &&
+            ColumnTouchesTerrain.IsValidIndex(Idx) && Obstacle->bAddsDifficultTerrain) {
           ColumnTouchesTerrain[Idx] = true;
         }
         UpdateBaseGridVisual(Cell);
@@ -1614,10 +1624,7 @@ void UGridOverlayComponent::HandleLandscapeHit(const FHitResult &Hit,
     UpdateBaseGridVisual(Cell);
   }
 
-  if (ShouldApplyAutomaticDifficultTerrain() &&
-      ColumnTouchesTerrain.IsValidIndex(CellIndex)) {
-    ColumnTouchesTerrain[CellIndex] = true;
-  }
+
 }
 
 void UGridOverlayComponent::BuildGeneratedCells() {
@@ -1700,20 +1707,10 @@ bool UGridOverlayComponent::CanTraverseVertical(const FIntPoint &From,
                               ColumnHasClimbable[FromIndex];
   const bool bToClimbable = ColumnHasClimbable.IsValidIndex(ToIndex) &&
                             ColumnHasClimbable[ToIndex];
-  const bool bFromTerrain = ColumnTouchesTerrain.IsValidIndex(FromIndex) &&
-                            ColumnTouchesTerrain[FromIndex];
-  const bool bToTerrain = ColumnTouchesTerrain.IsValidIndex(ToIndex) &&
-                          ColumnTouchesTerrain[ToIndex];
-
-  bool bHasTerrainSupport = bFromTerrain || bToTerrain;
-  if (!bHasTerrainSupport && !ShouldApplyAutomaticDifficultTerrain()) {
-    // When automatic difficult-terrain sampling is disabled, columns will no
-    // longer be marked as touching terrain by default. Treat them as
-    // supported so that vertical traversal (and therefore movement
-    // highlighting) still works unless explicit climbable data overrides it.
-    bHasTerrainSupport = true;
-  }
-
+  // Physical support and authored movement penalties are independent.
+  const bool bHasTerrainSupport =
+      (ColumnHasGround.IsValidIndex(FromIndex) && ColumnHasGround[FromIndex]) ||
+      (ColumnHasGround.IsValidIndex(ToIndex) && ColumnHasGround[ToIndex]);
   return bFromClimbable || bToClimbable || bHasTerrainSupport;
 }
 
@@ -2071,7 +2068,7 @@ bool UGridOverlayComponent::HasSurfaceArrays() const {
   if (!bHasInitializedGrid || !SkaldFoundation::Size(Width,Length)) return false;
   const int32 N=Width*Length;
   return CellHeights.Num()==N && Cells.Num()==N && Decorative.Num()==N &&
-      ColumnTouchesTerrain.Num()==N && ColumnHasClimbable.Num()==N &&
+      ColumnHasGround.Num()==N && ColumnTouchesTerrain.Num()==N && ColumnHasClimbable.Num()==N &&
       ObscuredCells.Num()==N && ColumnMaxHeights.Num()==N;
 }
 
@@ -2087,6 +2084,7 @@ void UGridOverlayComponent::WriteSurface(FSkaldSurfaceFrame& Frame) const {
         (ObscuredCells[I]?SkaldFoundation::Opaque:0) |
         (ColumnHasClimbable[I]?SkaldFoundation::Climb:0) |
         (ColumnTouchesTerrain[I]?SkaldFoundation::Rough:0) |
+        (ColumnHasGround[I]?SkaldFoundation::Ground:0) |
         (Decorative[I]?SkaldFoundation::Scenery:0);
     SkaldFoundation::Pack(Frame.Data.GetData()+I*SkaldFoundation::Stride,CellHeights[I],Flags);
   }
@@ -2112,6 +2110,7 @@ bool UGridOverlayComponent::ReadSurface(const FSkaldSurfaceFrame& Frame) {
     Cells[I]=(Bytes[4]&SkaldFoundation::Block)!=0;
     ObscuredCells[I]=(Bytes[4]&SkaldFoundation::Opaque)!=0;
     ColumnHasClimbable[I]=(Bytes[4]&SkaldFoundation::Climb)!=0;
+    ColumnHasGround[I]=(Bytes[4]&SkaldFoundation::Ground)!=0;
     ColumnTouchesTerrain[I]=(Bytes[4]&SkaldFoundation::Rough)!=0;
     Decorative[I]=(Bytes[4]&SkaldFoundation::Scenery)!=0;
   }

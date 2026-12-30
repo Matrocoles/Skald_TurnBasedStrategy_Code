@@ -87,6 +87,7 @@ class SKALD_API AFighterPawn : public APawn {
   friend class FSkaldArtifactHitTest;
   friend struct FSkaldReactionProbe;
   friend struct FSkaldMarchProbe;
+  friend struct FSkaldFoundationFixture;
 
 public:
   AFighterPawn();

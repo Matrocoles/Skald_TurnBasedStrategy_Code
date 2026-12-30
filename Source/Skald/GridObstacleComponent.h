@@ -40,7 +40,7 @@ public:
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
   bool bClimbable = false;
 
-  /** Whether this obstacle should mark its footprint as difficult terrain. */
+  /** Mark this footprint as difficult only on grids with Explicit obstacle footprints enabled. */
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
   bool bAddsDifficultTerrain = false;
 

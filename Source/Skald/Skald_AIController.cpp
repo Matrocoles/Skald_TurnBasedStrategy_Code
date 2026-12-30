@@ -3570,7 +3570,10 @@ void ASkaldAIController::ProcessQueuedActivationIntent() {
   switch (Intent) {
   case EAIBattleActivationIntent::Attack:
     bActionTaken = TryAttackNearestEnemy(Fighter);
-    bRequiresAttackResolution = bActionTaken;
+    // An intercepted shot can finalize *inside* TryAttackNearestEnemy.
+    // Wait only for work which can still broadcast a completion.
+    if (!bProcessingActivation || PendingActivationFighter.Get() != Fighter) return;
+    bRequiresAttackResolution = bActionTaken && Fighter->IsResolvingQueuedAttack();
     if (!bActionTaken && ShouldContinueActivation(Fighter)) {
       QueueActivationIntent(Fighter, EAIBattleActivationIntent::Move);
       ScheduleNextActivationAttempt();

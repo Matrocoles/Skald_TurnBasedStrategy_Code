@@ -42,9 +42,10 @@ class UStaticMesh;
 
 UENUM(BlueprintType)
 enum class EDifficultTerrainAuthoringMode : uint8 {
-  Automatic = 0 UMETA(DisplayName = "Automatic"),
+  Automatic = 0 UMETA(DisplayName = "Legacy (no automatic penalties)"),
   Disabled UMETA(DisplayName = "Disabled"),
-  WholeGrid UMETA(DisplayName = "Whole Grid")
+  WholeGrid UMETA(DisplayName = "Whole Grid"),
+  AuthoredObstacles UMETA(DisplayName = "Explicit obstacle footprints")
 };
 class UMaterialInstanceDynamic;
 struct FTimerHandle;
@@ -342,9 +343,9 @@ public:
   UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Grid|Display")
   UMaterialInterface *GridMaterial = nullptr;
 
-  /** Whether the base grid should be rendered at runtime. */
+  /** Editor preview only. Use -SkaldShowGrid for a development game. */
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid|Display")
-  bool bDrawBaseGrid = true;
+  bool bDrawBaseGrid = false;
 
   /** If true, the persistent grid will spawn decals instead of instanced meshes. */
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid|Display|Decal")
@@ -484,14 +485,16 @@ protected:
   UPROPERTY()
   TArray<bool> ColumnHasClimbable;
 
-  /** Whether a grid column touches sampled terrain. */
+  TArray<bool> ColumnHasGround;
+
+  /** Explicit movement penalties only. Keep the serialized property name. */
   UPROPERTY()
   TArray<bool> ColumnTouchesTerrain;
 
   /** Determines how difficult terrain data is authored for this grid. */
   UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid")
   EDifficultTerrainAuthoringMode DifficultTerrainAuthoringMode =
-      EDifficultTerrainAuthoringMode::Automatic;
+      EDifficultTerrainAuthoringMode::Disabled;
 
   /** Guard to ensure placement randomisation is only applied once. */
   bool bHasRandomizedPlacement = false;
@@ -668,8 +671,7 @@ protected:
   /** Ensure ColumnTouchesTerrain is initialised according to the authoring mode. */
   void InitialiseColumnTouchesTerrain(int32 TotalCells);
 
-  /** True if automatic difficult terrain sampling should be applied. */
-  bool ShouldApplyAutomaticDifficultTerrain() const;
+  bool ShouldDrawBaseGrid() const;
 
   /** Grow the difficult terrain array to match the grid size when needed. */
   void EnsureColumnTouchesTerrainCapacity();

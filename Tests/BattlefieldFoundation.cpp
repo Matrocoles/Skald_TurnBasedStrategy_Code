@@ -20,6 +20,10 @@ int main() {
     assert(!Valid(bytes.data(),11519,48,48));
     Pack(bytes.data(),std::numeric_limits<float>::quiet_NaN(),0);
     assert(!Valid(bytes.data(),11520,48,48));
+    Pack(bytes.data(),0,Ground);
+    assert(Valid(bytes.data(),11520,48,48) && !(bytes[4]&Rough));
+    Pack(bytes.data(),0,Ground|Rough);
+    assert(Valid(bytes.data(),11520,48,48) && (bytes[4]&Ground));
     Pack(bytes.data(),0,32);
     assert(!Valid(bytes.data(),11520,48,48));
     // Near-threshold guest sample must be replaced, never accepted via epsilon.

@@ -2,6 +2,10 @@
 
 Updated 30 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## U03.2.5A - The Free Battlefield, local only
+
+Continue on `codex/skald-u0325-free-battlefield-foundation` from U03.2.4 checkpoint `6ca63caf764c047c5bb9fcc00a6d498f88e01702`. [Cover lifecycle, terrain surveys and grid captures](U03-2-5A-Validation.md). Rebuild both peers for the updated Art of War surface protocol. Use `-SkaldShowGrid` only for a developer comparison. Existing boards no longer inherit difficult terrain from prop bounds. For new authored patches enable Explicit obstacle footprints on the grid and opt in each obstacle, or use SetCellDifficult. Do not conflate ground support with a movement surcharge.
+
 ## U03.2.4 - Battlefield performance and campaign certification, local only
 
 Continue on `codex/skald-u0324-battlefield-performance-local`. The unchanged recovery point is `codex/skald-u0323-runtime-stability-local` at `567435c50907246ba77366ec62e559bb9ea75897`. No merge or publication. [Validation, commands, comparisons and two-PC checklist](U03-2-4-Validation.md). Keep the U03.2.2 private boards, U03.2.3 substepping and disabled Legendary elevation. Use matching builds because the tactical command RPC changed.
