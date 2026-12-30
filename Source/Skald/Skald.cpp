@@ -90,6 +90,11 @@ public:
                         FGuid(0xCB5E1A97,0x802B45EA,0x974B051B,0xB4C3F282),7,7,TEXT("SkaldChampions"));
                     UE_LOG(LogTemp, Display, TEXT("[Champions] Battle feats enabled"));
                 }
+#if UE_BUILD_DEVELOPMENT
+                if (FParse::Param(FCommandLine::Get(),TEXT("SkaldFreeBattlefield")))
+                    FNetworkVersion::RegisterNetworkCustomVersion(
+                        FGuid(0x1AD73932,0xBE8C8C73,0xB2337BC1,0x45033D91),1,1,TEXT("SkaldFreeBattlefield"));
+#endif
                 UE_LOG(LogTemp, Display, TEXT("[ArtOfWar] Measured combat enabled"));
                 FNetworkVersion::RegisterNetworkCustomVersion(
                     FGuid(0x1DAC334B,0x5A1D402F,0xAB3A2174,0x2953B5C2), 5, 5, TEXT("SkaldArtOfWar"));

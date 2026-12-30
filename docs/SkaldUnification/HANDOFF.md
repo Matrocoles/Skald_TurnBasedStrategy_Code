@@ -2,6 +2,12 @@
 
 Updated 30 December 2026. Start here when resuming development in ChatGPT or Codex.
 
+## U03.2.5B - Continuous movement pilot, local only
+
+[Launch, evidence, tabletop override and migration ledger](U03-2-5B-ContinuousMovement.md). Same local branch as stage A (`ad5d5c9ea4ae29e2190465e436b986be826e4618`). The early pilot lives only on the isolated Entry board with -SkaldFreeBattlefield and the development game mode. Run Scripts/check_free_battlefield.py with --editor pointing to UnrealEditor-Cmd.exe. This is a guest-controlled two-action study. Never enable mixed grid combat and free centres in campaign play. Keep the approved original assets and Legendary elevation setting intact.
+
+Next, implement continuous terrain support and authoritative occupancy on one disposable real battlefield. Validate engagement entry, reactions, line of sight and exact withdrawal with the same centres before changing ordinary play. The requested no-friendly-transit change applies to the pilot and is recorded against TT-13-0.B001.
+
 ## U03.2.5A - The Free Battlefield, local only
 
 Continue on `codex/skald-u0325-free-battlefield-foundation` from U03.2.4 checkpoint `6ca63caf764c047c5bb9fcc00a6d498f88e01702`. [Cover lifecycle, terrain surveys and grid captures](U03-2-5A-Validation.md). Rebuild both peers for the updated Art of War surface protocol. Use `-SkaldShowGrid` only for a developer comparison. Existing boards no longer inherit difficult terrain from prop bounds. For new authored patches enable Explicit obstacle footprints on the grid and opt in each obstacle, or use SetCellDifficult. Do not conflate ground support with a movement surcharge.
