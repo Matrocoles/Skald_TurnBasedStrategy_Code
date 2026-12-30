@@ -226,12 +226,23 @@ bool FSkaldDiceCadenceTest::RunTest(const FString&)
     int32 Samples = 4;
     FParse::Value(FCommandLine::Get(), TEXT("SkaldDiceSamples="), Samples);
     Samples = FMath::Clamp(Samples, 1, 256);
+    int32 BatchSeed = 0;
+    const bool Independent = FParse::Value(FCommandLine::Get(), TEXT("SkaldIndependentSeed="), BatchSeed);
+    FRandomStream Launch(BatchSeed);
+    TSet<int32> UsedSeeds;
     for (int32 Hz : {60, 30, 24, 20, 15, 10})
     {
         int32 Physical = 0;
+        TArray<double> EarlyTickUs;
         for (int32 Index = 0; Index < Samples; ++Index)
         {
             Config->Seed = 32300 + Index;
+            if (Independent)
+            {
+                do { Config->Seed = int32(Launch.GetUnsignedInt() & 0x7fffffff); }
+                while (!Config->Seed || UsedSeeds.Contains(Config->Seed));
+                UsedSeeds.Add(Config->Seed);
+            }
             Manager->SetConfig(Config);
             const int32 Counts[] = {2, 1, 2, 6};
             const int32 N = Counts[Index % 4];
@@ -260,7 +271,12 @@ bool FSkaldDiceCadenceTest::RunTest(const FString&)
             for (int32 Frame = 0; Frame < 20 * Hz && Manager->IsRollActive(Id); ++Frame)
             {
                 ++GFrameCounter;
+                // Compare the first half-second only. Longer failed rolls
+                // and recovery launches must not bias the cost comparison.
+                const double Start = FPlatformTime::Seconds();
                 World->Tick(LEVELTICK_All, 1.f / Hz);
+                if (Frame < Hz / 2)
+                    EarlyTickUs.Add(1.e6 * (FPlatformTime::Seconds() - Start));
             }
             if (Manager->IsRollActive(Id))
             {
@@ -289,6 +305,13 @@ bool FSkaldDiceCadenceTest::RunTest(const FString&)
             }
         }
         UE_LOG(LogTemp, Display, TEXT("[DiceCadence] Hz=%d Physical=%d/%d"), Hz, Physical, Samples);
+        EarlyTickUs.Sort();
+        if (EarlyTickUs.Num())
+        {
+            UE_LOG(LogTemp, Display, TEXT("[DiceTick] Hz=%d Frames=%d MedianUs=%.2f P95Us=%.2f"),
+                Hz, EarlyTickUs.Num(), EarlyTickUs[(EarlyTickUs.Num()-1)/2],
+                EarlyTickUs[FMath::CeilToInt(0.95 * EarlyTickUs.Num())-1]);
+        }
         TestEqual(TEXT("Controlled throws settle physically"), Physical, Samples);
     }
     return true;

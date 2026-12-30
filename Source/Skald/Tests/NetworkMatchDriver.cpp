@@ -135,6 +135,7 @@ struct FNetworkMatchDriver
     FString CouncilCapturePrefix;
     int32 DispatchDismissals = 0;
     FString MenuAddress;
+    double NextSeatDiagnostic = 0;
     int32 MenuStep = 0;
     int32 MenuConfigStep = 0;
     bool bMenuDeparture = false;
@@ -158,6 +159,7 @@ struct FNetworkMatchDriver
 
     bool bWarbandChain = false;
     bool bWithdrawalRun = false;
+    bool bPreferMultipleExits = false;
     bool bWithdrawalProbe = false, bWithdrawalIssued = false, bRefugeChosen = false;
     TWeakObjectPtr<AFighterPawn> WithdrawalPawn;
     int32 ExpectedRefuge = 0;
@@ -312,6 +314,8 @@ struct FNetworkMatchDriver
     double LastTacticalProgress = 0.0;
     double TacticalStartedAt = 0.0;
     double AttackObservationDeadline = 0.0;
+    uint32 ObservedAttackRequest = 0;
+    FGuid ObservedActivation;
     TWeakObjectPtr<AFighterPawn> PendingRollPrompt;
     FString TacticalDecision;
     FString LastConfirmedAction;
@@ -632,6 +636,13 @@ struct FNetworkMatchDriver
                     ++MenuConfigStep; UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] MenuConfigured"));
                 }
                 return;
+            }
+            if (FPlatformTime::Seconds() >= NextSeatDiagnostic) {
+                NextSeatDiagnostic = FPlatformTime::Seconds() + 10.0;
+                UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] LobbySeat Player=%d Local=%d Name=%d Combo=%d Faction=%d Expected=%d Lock=%d Ready=%d All=%d Launch=%d"),
+                    Player->GetPlayerId(), State->FindSlotIndexForPlayer(Player->GetPlayerId()), Name != nullptr,
+                    Factions != nullptr, int32(Slot->Faction), int32(Faction), Ready != nullptr, Slot->bIsReady,
+                    State->AreAllSlotsReady(), Launch != nullptr);
             }
             if (!bConfiguredLobby && Factions && Name) {
                 Name->SetText(FText::FromString(bHost ? TEXT("Loopback Host") : TEXT("Loopback Client")));
@@ -1312,7 +1323,13 @@ struct FNetworkMatchDriver
         }
         if (AFighterPawn* Observed = ObservedFighter.Get())
         {
-            if (Observed->GetCurrentCell() != ObservedCell ||
+            const bool Attack = ObservedAction.StartsWith(TEXT("attack"));
+            if (Attack && (Observed->OrderStamp != ObservedActivation ||
+                !Observed->IsCurrentlyActive()))
+            {
+                ObservedFighter.Reset();
+            }
+            else if (Observed->GetCurrentCell() != ObservedCell ||
                 Observed->GetActionsRemaining() < ObservedActions)
             {
                 LastConfirmedAction = ObservedAction;
@@ -1516,13 +1533,22 @@ struct FNetworkMatchDriver
             if (ObservedFighter.Get() == &Fighter && ObservedAction.StartsWith(TEXT("attack")) &&
                 ObservedActions == Actions)
             {
+                const FName Receipt = PC.GetAttackReceipt(ObservedAttackRequest);
+                if (Receipt == TEXT("Ready"))
+                {
+                    ObservedFighter.Reset();
+                    TacticalDecision = TEXT("presentation drained, recheck attack next tick");
+                    return;
+                }
                 PC.ServerTriggerManualAttackRoll(&Fighter);
                 if (Now < AttackObservationDeadline)
                 {
                     TacticalDecision = TEXT("wait for attack acknowledgement");
                     return;
                 }
-                LastUnconfirmedAction = ObservedAction + TEXT(" no action consumed; finish activation");
+                LastUnconfirmedAction = ObservedAction + FString::Printf(
+                    TEXT(" request=%u receipt=%s no action consumed; finish activation"),
+                    ObservedAttackRequest, *Receipt.ToString());
                 UE_LOG(LogTemp, Display, TEXT("[NetworkMatch] TacticalUnconfirmed %s"), *LastUnconfirmedAction);
                 ObservedFighter.Reset();
                 PC.ServerSetTacticalActivation(&Fighter, false);
@@ -1532,7 +1558,9 @@ struct FNetworkMatchDriver
                 *It->GetName(), Actions));
             AttackObservationDeadline = Now + 3.0;
             PendingRollPrompt = &Fighter;
+            ObservedActivation = Fighter.OrderStamp;
             PC.ServerExecuteTacticalCommand(&Fighter, EBattleCommandMode::Attack, It->GetCurrentCell(), *It);
+            ObservedAttackRequest = PC.GetLastAttackRequest();
             return;
         }
 
@@ -3317,6 +3345,17 @@ struct FNetworkMatchDriver
             !(Site.TerritoryName == TEXT("Killbrooke") && Other.TerritoryName == TEXT("Frayton"));
     }
 
+    // Prefer a real two-destination defence without modifying the atlas or
+    // its ownership. The final authority payload and HUD remain the oracle.
+    static int32 CountExits(const ATerritory& Site)
+    {
+        int32 Count = 0;
+        for (const ATerritory* Exit : Site.AdjacentTerritories)
+            if (IsValid(Exit) && Exit != &Site && Exit->OwningPlayer == Site.OwningPlayer &&
+                SkaldSea::CanSail(&Site,Exit,1)) ++Count;
+        return Count;
+    }
+
     void SeedRevoltScenario(ASkaldGameState& State, ATurnManager& Turns, UWorld& World)
     {
         if (!bHost || bRevoltSeeded) return;
@@ -3339,26 +3378,32 @@ struct FNetworkMatchDriver
             ATerritory* Capital = nullptr;
             ATerritory* Loyal = nullptr;
             ATerritory* SeaOrigin = nullptr;
+            bool FoundMultiple = false;
             for (ATerritory* Site : Map->Territories)
             {
                 if (!IsValid(Site) || Site->OwningPlayer != Opener) continue;
                 bool Friendly = false, Hostile = false;
                 bool ChainNeighbor = false;
+                bool Multiple = false;
                 ATerritory* FriendlySea = nullptr;
                 for (ATerritory* Neighbor : Site->AdjacentTerritories)
                 {
                     if (!IsValid(Neighbor)) continue;
                     Friendly |= Neighbor->OwningPlayer == Opener && CanWithdrawTo(*Site, *Neighbor);
                     Hostile |= Neighbor->OwningPlayer != Opener;
-                    ChainNeighbor |= Neighbor->OwningPlayer && Neighbor->OwningPlayer != Opener &&
-                        !Neighbor->bIsCapital && CanWithdrawTo(*Site,*Neighbor) &&
-                        (!bWithdrawalRun || Neighbor->AdjacentTerritories.ContainsByPredicate([&](const ATerritory* Exit) {
-                            return Exit && Exit->OwningPlayer==Neighbor->OwningPlayer && SkaldSea::CanSail(Neighbor,Exit,1);
-                        }));
+                    if (Neighbor->OwningPlayer && Neighbor->OwningPlayer != Opener &&
+                        !Neighbor->bIsCapital && CanWithdrawTo(*Site,*Neighbor)) {
+                        const int32 Routes = bWithdrawalRun ? CountExits(*Neighbor) : 0;
+                        ChainNeighbor |= !bWithdrawalRun || Routes > 0;
+                        Multiple |= Routes > 1;
+                    }
                     if (!Neighbor->bIsCapital && SkaldSea::Between(Site, Neighbor) == SkaldSea::Route::Passage &&
                         (!FriendlySea || Neighbor->OwningPlayer == Opener)) FriendlySea = Neighbor;
                 }
-                if (!Site->bIsCapital && Friendly && Hostile && !Regular && (!bMaritimeRun || FriendlySea) && (!bWarbandChain || ChainNeighbor)) {
+                if (!Site->bIsCapital && Friendly && Hostile &&
+                    (!Regular || (bPreferMultipleExits && Multiple && !FoundMultiple)) &&
+                    (!bMaritimeRun || FriendlySea) && (!bWarbandChain || ChainNeighbor)) {
+                    FoundMultiple = Multiple;
                     Regular = Site;
                     SeaOrigin = FriendlySea;
                 }
@@ -3493,10 +3538,14 @@ struct FNetworkMatchDriver
                 for (const ATerritory* Neighbor : From->AdjacentTerritories)
                     if (Neighbor && Neighbor->OwningPlayer && Neighbor->OwningPlayer!=From->OwningPlayer &&
                         !Neighbor->bIsCapital && CanWithdrawTo(*From,*Neighbor) &&
-                        (!bWithdrawalRun || Neighbor->AdjacentTerritories.ContainsByPredicate([&](const ATerritory* Exit) {
-                            return Exit && Exit->OwningPlayer==Neighbor->OwningPlayer && SkaldSea::CanSail(Neighbor,Exit,1);
-                        })) && (!Target || Neighbor->ArmyUnits<Target->ArmyUnits ||
-                        (Neighbor->ArmyUnits==Target->ArmyUnits && Neighbor->TerritoryID<Target->TerritoryID))) Target=Neighbor;
+                        (!bWithdrawalRun || CountExits(*Neighbor)>0)) {
+                        const bool Multiple = bPreferMultipleExits && CountExits(*Neighbor)>1;
+                        const bool Previous = bPreferMultipleExits && Target && CountExits(*Target)>1;
+                        if (!Target || (Multiple && !Previous) || (Multiple==Previous &&
+                            (Neighbor->ArmyUnits<Target->ArmyUnits ||
+                            (Neighbor->ArmyUnits==Target->ArmyUnits && Neighbor->TerritoryID<Target->TerritoryID))))
+                            Target=Neighbor;
+                    }
                 if (!Target) return;
                 ChainSite=From->TerritoryID;
                 ChainTarget=Target->TerritoryID;
@@ -3945,8 +3994,15 @@ struct FNetworkMatchDriver
                     if (!ExpectedRefuge) {
                         if (Brief->RoutesShown.Num()>1) Brief->RouteButton->OnClicked.Broadcast();
                         ExpectedRefuge=Brief->RoutesShown[Brief->RouteIndex].Site;
+                        PC.ServerChooseRefuge(Brief->DefendedSite,-1);
+                        if (bPreferMultipleExits) return;
                     }
-                    if (!bRefugeChosen) PC.ServerChooseRefuge(Brief->DefendedSite,-1);
+                    if (bPreferMultipleExits && !Ready.bAttackerReady) return;
+                    if (!Brief->RoutesShown.IsValidIndex(Brief->RouteIndex) ||
+                        Brief->RoutesShown[Brief->RouteIndex].Site != ExpectedRefuge) {
+                        UE_LOG(LogTemp,Error,TEXT("[NetworkMatch] Defender destination changed across readiness"));
+                        return;
+                    }
                 }
                 if (!TacticalCapturePrefix.IsEmpty()) {
                     const FString Path=TacticalCapturePrefix+TEXT("-WithdrawalBriefing.png");
@@ -4713,6 +4769,7 @@ FDelayedAutoRegisterHelper RegisterNetworkMatchDriver(EDelayedRegisterRunPhase::
     Driver->bTacticalArtifacts = FParse::Param(FCommandLine::Get(), TEXT("SkaldTacticalArtifacts"));
     Driver->bWarbandChain = FParse::Param(FCommandLine::Get(), TEXT("SkaldWarbandChain"));
     Driver->bWithdrawalRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldWithdrawalRun"));
+    Driver->bPreferMultipleExits = Driver->bWithdrawalRun && FParse::Param(FCommandLine::Get(), TEXT("SkaldMultiRefuge"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldTacticalCapture="), Driver->TacticalCapturePrefix);
     Driver->bArtifactRun = FParse::Param(FCommandLine::Get(), TEXT("SkaldArtifactRun"));
     FParse::Value(FCommandLine::Get(), TEXT("SkaldCouncilCapture="), Driver->CouncilCapturePrefix);

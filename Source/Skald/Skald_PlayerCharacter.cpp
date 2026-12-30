@@ -1,5 +1,7 @@
 #include "Skald_PlayerCharacter.h"
 #include "ArtOfWar.h"
+#include "BattlefieldGrade.h"
+#include "Skald_BattleLevelManager.h"
 #include "Skald_GameUserSettings.h"
 #include "UI/BattleHUDWidget.h"
 #include "Abilities/SkaldAbilityTypes.h"
@@ -347,15 +349,15 @@ void ASkald_PlayerCharacter::InitializeOverviewCamera()
 void ASkald_PlayerCharacter::CalcCamera(float DeltaTime, FMinimalViewInfo& OutResult)
 {
         Super::CalcCamera(DeltaTime, OutResult);
-        // Lift only the shaded end of the tactical view. Respect authored
+        // Lift shaded figures in the tactical view. Respect authored
         // camera grading, and never persist this on the shared overview rig.
         auto& Grade = OutResult.PostProcessSettings;
         if (bBattleCameraActive && SkaldWar::Enabled() && !Grade.bOverride_ColorGammaShadows &&
             OutResult.PostProcessBlendWeight > 0.f)
         {
-                Grade.bOverride_ColorGammaShadows = true;
-                // Preserve bright floor detail while lifting shaded miniature silhouettes.
-                Grade.ColorGammaShadows = FVector4(1., 1., 1., 1.32);
+                const auto* Game = GetGameInstance<USkaldGameInstance>();
+                const auto* Levels = Game ? Game->GetBattleLevelManager() : nullptr;
+                SkaldGrade::Apply(Grade, Levels && Levels->IsArenaBattlefield());
         }
 }
 

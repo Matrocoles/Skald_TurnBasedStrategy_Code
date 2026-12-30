@@ -593,6 +593,41 @@ def validate_army_identity(log, expected):
         raise RuntimeError("Missing native model during roster test")
 
 
+def verify_preparation(log, cache):
+    """Reject silent graph fallback or a successful commandlet with no campaign maps."""
+    normalized = log.replace("\\", "/").lower()
+    expected = cache.resolve().as_posix().lower()
+    if f"using data cache path {expected}: writable" not in normalized:
+        raise RuntimeError("The requested private DDC was not used")
+    for name in ("Skald_Lobby", "L_PersistentRoot", "OverviewMap"):
+        if not re.search(r"(?:processing |loading .*?/content/)(?:/game/)?blueprints/maps/" +
+                         name.lower() + r"(?:\.umap)?(?:\s|$)", normalized):
+            raise RuntimeError(f"Missing prepared map {name}")
+    if "success - 0 error(s)" not in normalized:
+        raise RuntimeError("Editor did not confirm a successful DDC fill")
+
+
+def prepare_travel(editor, project, output, cache):
+    cache = cache.resolve()
+    cache.mkdir(parents=True, exist_ok=True)
+    log = output / "Prepare.log"
+    start = time.monotonic()
+    print(f"Preparing lobby, campaign root and overworld before connecting. Progress: {log}", flush=True)
+    maps = "+".join((project.parent / "Content/Blueprints/Maps" / name).as_posix()
+                    for name in ("Skald_Lobby", "L_PersistentRoot", "OverviewMap"))
+    with (output / "PrepareConsole.txt").open("wb") as console:
+        subprocess.run([str(editor), str(project), "-run=DerivedDataCache", "-fill", f"-Map={maps}",
+                        "-TargetPlatform=WindowsEditor", "-ddc=NoZenLocalFallback",
+                        f"-LocalDataCachePath={cache}", f"-UserDir={output / 'Preflight'}",
+                        f"-abslog={log}", "-nop4", "-unattended", "-NullRHI", "-nosound", "-nosplash"],
+                       cwd=project.parent, stdout=console, stderr=subprocess.STDOUT, check=True,
+                       creationflags=subprocess.CREATE_NO_WINDOW)
+    verify_preparation(log.read_text(errors="replace"), cache)
+    elapsed = round(time.monotonic() - start, 3)
+    print(f"Preparation finished in {elapsed}s. Starting multiplayer.", flush=True)
+    return elapsed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--engine-root", type=Path, default=Path("D:/UE5.5.4"))
@@ -649,6 +684,12 @@ def main():
                         help="Drive legal commands until both peers observe the end screen and lobby return.")
     parser.add_argument("--observe-sync", action="store_true",
                         help="Compare settled public territory and player state after a single battle.")
+    parser.add_argument("--multi-refuge", action="store_true",
+                        help="Prefer two legal exits and verify the defender selection after attacker readiness.")
+    parser.add_argument("--prepare-ddc", type=Path,
+                        help="Build the three editor travel maps in a private cache before opening a connection.")
+    parser.add_argument("--runtime-profile", action="store_true",
+                        help="Collect frame/streaming samples and short GPU captures per rendered peer.")
     parser.add_argument("--dice-fairness", action="store_true",
                         help="Log authoritative physical, recovery and numeric roll records on the host.")
     parser.add_argument("--pkt-lag", type=int, default=0, help="Simulated latency in milliseconds.")
@@ -692,6 +733,10 @@ def main():
     parser.add_argument("--foundation", action="store_true",
                         help="Require the revised Forest Camp and survey each natural battle")
     args = parser.parse_args()
+    if args.multi_refuge and not args.withdrawal:
+        parser.error("--multi-refuge requires --withdrawal")
+    if args.prepare_ddc and (args.package_exe or args.rules_only):
+        parser.error("--prepare-ddc is for editor peers only")
     if args.shared_gpu and not args.capture_tactical:
         parser.error("--shared-gpu requires --capture-tactical")
     if args.arena_neutral and not args.forest_chain:
@@ -898,6 +943,9 @@ def main():
             udp_socket.bind(("127.0.0.1", 0))
             port = udp_socket.getsockname()[1]
 
+        if args.prepare_ddc:
+            observation["prepare_seconds"] = prepare_travel(editor, project, report_dir, args.prepare_ddc)
+
         def launch(role, url):
             log = report_dir / f"{role}.log"
             rendered = args.capture_overview or args.capture_dice or args.capture_council or args.capture_tactical
@@ -948,7 +996,10 @@ def main():
                  f"-SkaldTestFate={int(os.environ.get('SKALD_TEST_FATE', '30'))}",
                  *([f"-SkaldTestNextFate={4 if int(os.environ.get('SKALD_TEST_FATE', '30')) == 30 else 30}"] if args.campaign_turns and int(os.environ.get('SKALD_TEST_FATE', '30')) else []),
                  "-unattended", "-nop4", "-nosplash",
-                 *([] if rendered else ["-ddc=NoZenLocalFallback"]),
+                 *([f"-SkaldRuntimeProfile={report_dir / (role + 'Profile')}", "-csvGpuStats"]
+                   if args.runtime_profile and rendered else []),
+                 *([] if rendered and not args.prepare_ddc else ["-ddc=NoZenLocalFallback"]),
+                 *([f"-LocalDataCachePath={args.prepare_ddc.resolve()}"] if args.prepare_ddc else []),
                  "-LogCmds=LogNet Log,LogNetTraffic Warning,LogNetDormancy Warning" +
                  (",LogTemp Verbose" if args.clash_route_trace else ""),
                  f"-port={port}", f"-SkaldNetworkMatch={role}", f"-abslog={log}",
@@ -960,6 +1011,7 @@ def main():
                    if role == "Host" and ((args.artifacts and args.capture_council) or
                                           (args.tactical_artifacts and args.natural_revolts)) else []),
                  *(["-SkaldWithdrawalRun"] if args.withdrawal else []),
+                 *(["-SkaldMultiRefuge"] if args.multi_refuge else []),
                  *(["-SkaldForestChain"] if args.forest_chain else []),
                  *(["-SkaldArenaNeutral"] if args.arena_neutral else []),
                  *(["-SkaldMarchTerrain"] if args.foundation else []),
@@ -1222,6 +1274,12 @@ def main():
                     observation["chain"] = verify_chain(*texts)
                     if args.withdrawal:
                         observation["withdrawal"] = verify_withdrawal(*texts)
+                        if args.multi_refuge:
+                            options = [int(n) for raw in texts for n in re.findall(
+                                r"\[NetworkMatch\] RefugeSelection Player=\d+ Site=[1-9]\d* Choices=(\d+)", raw)]
+                            observation["withdrawal"]["defender_choices"] = options
+                            if len(options) != 1 or options[0] < 2:
+                                raise RuntimeError("No multi-destination withdrawal exercised on this layout")
                         if args.forest_chain:
                             observation["forest_chain"] = verify_forest_chain(
                                 *texts, foundation=args.foundation, arena_neutral=args.arena_neutral)
@@ -1497,6 +1555,7 @@ def main():
                   "camera_check": args.camera_check,
                   "capture_council": args.capture_council,
                   "capture_tactical": args.capture_tactical,
+                  "multi_refuge": args.multi_refuge, "runtime_profile": args.runtime_profile,
                   "failure": failure, "checkpoints": checkpoints, "observation": observation,
                   "emulation": {"lag_ms": args.pkt_lag, "loss_pct": args.pkt_loss, "jitter_ms": args.pkt_jitter}}
         (report_dir / "Report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")

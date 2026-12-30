@@ -1675,6 +1675,8 @@ void UGridBattleManager::NotifyAttackPresentationComplete()
     }
 
     PendingAttackPresentationCount = 0;
+    OnPresentationDrained.Broadcast();
+    OnPresentationDrained.Clear();
     if (UWorld* World = GetWorld())
     {
         World->GetTimerManager().ClearTimer(AttackPresentationTimeout);

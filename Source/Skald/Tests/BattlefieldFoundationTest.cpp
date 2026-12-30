@@ -2,6 +2,12 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 #include "ArtOfWar.h"
 #include "BattlefieldSurvey.h"
+#include "BattlefieldGrade.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "UnrealClient.h"
+#include "TimerManager.h"
+#include "Engine/World.h"
 #include "EngineUtils.h"
 #include "FighterPawn.h"
 #include "FourArmies.h"
@@ -17,6 +23,29 @@
 #include "UObject/UnrealType.h"
 #include "Serialization/MemoryReader.h"
 #include "Serialization/MemoryWriter.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldGradeTest, "Skald.FourArmies.ArenaShadows",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSkaldGradeTest::RunTest(const FString&)
+{
+    FPostProcessSettings Settings;
+    SkaldGrade::Apply(Settings, false);
+    TestTrue(TEXT("Existing tactical grade"), FMath::IsNearlyEqual(double(Settings.ColorGammaShadows.W),1.32,0.001));
+    TestFalse(TEXT("No gain on other maps"), !!Settings.bOverride_ColorGainMidtones);
+    Settings.ColorGammaShadows.W = 1.07;
+    SkaldGrade::Apply(Settings,true);
+    TestTrue(TEXT("Authored camera wins"), FMath::IsNearlyEqual(double(Settings.ColorGammaShadows.W),1.07,0.001));
+    Settings.bOverride_ColorGammaShadows=false;
+    SkaldGrade::Apply(Settings,true);
+    TestTrue(TEXT("Arena midtones"), FMath::IsNearlyEqual(double(Settings.ColorGainMidtones.W),1.45,0.001));
+    Settings.bOverride_ColorGammaShadows=false;
+    Settings.ColorGainMidtones.W=0.85;
+    SkaldGrade::Apply(Settings,true);
+    TestTrue(TEXT("Authored midtone gain preserved"), FMath::IsNearlyEqual(double(Settings.ColorGainMidtones.W),0.85,0.001));
+    TestTrue(TEXT("Arena-only shadow lift"), FMath::IsNearlyEqual(double(Settings.ColorGammaShadows.W),1.55,0.001));
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSkaldFrameTest, "Skald.FourArmies.SurfaceFrame",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -154,11 +183,18 @@ struct FSkaldFoundationFixture
         Defs.Append(SkaldArmies::Build(ESkaldFaction::Orc));
         const auto Survey=SkaldField::Analyze(Grid,Defs,false);
         TArray<AFighterPawn*> Units;
+        // Counterfactual for a waiting formation slot. Retain every enemy,
+        // the real terrain and normal movement budgets. Compare logs only
+        // when the subject and opposing anchor cells agree with the full run.
+        int32 Solo = INDEX_NONE;
+        if (FParse::Value(FCommandLine::Get(), TEXT("SkaldCrowdSolo="), Solo) &&
+            (Solo < 0 || Solo >= 16)) return;
         // Use the nearest legal stop to each formation slot. Occupation and
         // clearance are recomputed with all previously deployed bodies.
         for (int32 Side=0;Side<2;++Side) {
             const int32 Profiles[]={1,8,9,3,1,8,9,3};
             for (int32 N=0;N<8;++N) {
+                if (Solo != INDEX_NONE && Side == Solo/8 && N != Solo%8) continue;
                 const FName Id(*FString::Printf(TEXT("%s-%02d"),Side ? TEXT("IRN") : TEXT("KIN"),Profiles[N]));
                 const auto* Def=Defs.FindByPredicate([&](const FFighterDefinition& D){return D.Id==Id;});
                 if (!Def) return;
@@ -186,6 +222,8 @@ struct FSkaldFoundationFixture
                 Unit->SetAttackType(Def->AttackType);
                 Unit->FinishSpawning(Pose);
                 if (Unit->GetGrid()!=Grid || Unit->GetCurrentCell()!=At) return;
+                UE_LOG(LogTemp,Display,TEXT("[CrowdSlot] Index=%d Id=%s At=%s Solo=%d"),
+                    Side*8+N,*Id.ToString(),*At.ToString(),Solo);
                 Units.Add(Unit);
             }
         }
@@ -219,6 +257,66 @@ struct FSkaldFoundationFixture
         UE_LOG(LogTemp,Display,TEXT("[CrowdProbe] Units=%d Contact=%d Routes=%d Waiting=%d AI=%d/%d"),
                Units.Num(),Contact,Moves,Waiting,Started[0],Started[1]);
         AI->Destroy();
+
+        // Paired, fixed-view A/B on a directly loaded, disposable Arena.
+        FString Output;
+        if (!FParse::Value(FCommandLine::Get(),TEXT("SkaldArenaStudy="),Output) ||
+            World->GetMapName()!=TEXT("Demonstration_Battlefields") || Units.IsEmpty()) return;
+        auto* PC=World->GetFirstPlayerController();
+        if (!PC || !PC->IsLocalController()) return;
+        const FVector Focus=Units[0]->GetActorLocation();
+        const FRotator View(-56.f, 35.f, 0.f);
+        auto* Camera=World->SpawnActor<ACameraActor>(Focus-View.Vector()*1250.f,View);
+        if (!Camera) return;
+        PC->SetViewTarget(Camera);
+        UCameraComponent* Lens=Camera->GetCameraComponent();
+        Lens->bConstrainAspectRatio=false;
+        Lens->PostProcessBlendWeight=1.f;
+        const FPostProcessSettings Original=Lens->PostProcessSettings;
+        SkaldGrade::Apply(Lens->PostProcessSettings,false);
+        FTimerHandle Timer;
+        auto& Timers=World->GetTimerManager();
+        // Startup possession may replace an ExecCmds view on the first tick.
+        // Reject an invalid pair instead of scoring an unrelated auto camera.
+        const TWeakObjectPtr<APlayerController> Viewer(PC);
+        Timers.SetTimer(Timer,FTimerDelegate::CreateWeakLambda(Lens,[Viewer,Lens]() {
+            if (Viewer.IsValid()) Viewer->SetViewTarget(Lens->GetOwner());
+        }),2.f,false);
+        Timer.Invalidate();
+        auto Capture = [Viewer,Lens,Output](const TCHAR* File) {
+            if (!Viewer.IsValid() || Viewer->GetViewTarget()!=Lens->GetOwner())
+            {
+                UE_LOG(LogTemp, Error, TEXT("[ArenaStudy] View target changed before %s"), File);
+                return;
+            }
+            UE_LOG(LogTemp, Display, TEXT("[ArenaStudy] %s Camera=%s Gamma=%.2f Gain=%.2f"),
+                File, *Lens->GetComponentLocation().ToString(),
+                Lens->PostProcessSettings.ColorGammaShadows.W, Lens->PostProcessSettings.ColorGainMidtones.W);
+            FScreenshotRequest::RequestScreenshot(Output/File,false,false);
+        };
+        Timers.SetTimer(Timer,FTimerDelegate::CreateWeakLambda(Lens,[Capture]() {
+            Capture(TEXT("Before.png"));
+        }),14.f,false);
+        Timer.Invalidate();
+        Timers.SetTimer(Timer,FTimerDelegate::CreateWeakLambda(Lens,[Lens,Original]() {
+            Lens->PostProcessSettings=Original;
+            SkaldGrade::Apply(Lens->PostProcessSettings,true);
+        }),18.f,false);
+        Timer.Invalidate();
+        Timers.SetTimer(Timer,FTimerDelegate::CreateWeakLambda(Lens,[Capture]() {
+            Capture(TEXT("After.png"));
+        }),23.f,false);
+        // Recheck the original grade after the test to detect streaming
+        // or temporal changes that could be mistaken for the treatment.
+        Timer.Invalidate();
+        Timers.SetTimer(Timer,FTimerDelegate::CreateWeakLambda(Lens,[Lens,Original]() {
+            Lens->PostProcessSettings=Original;
+            SkaldGrade::Apply(Lens->PostProcessSettings,false);
+        }),28.f,false);
+        Timer.Invalidate();
+        Timers.SetTimer(Timer,FTimerDelegate::CreateWeakLambda(Lens,[Capture]() {
+            Capture(TEXT("Restored.png"));
+        }),33.f,false);
     }
 
     static void Run(UWorld* World)

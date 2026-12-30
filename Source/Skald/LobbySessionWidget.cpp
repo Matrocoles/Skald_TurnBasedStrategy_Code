@@ -6,6 +6,7 @@
 #include "Styling/CoreStyle.h"
 #include "Skald_GameInstance.h"
 #include "Engine/World.h"
+#include "TimerManager.h"
 #include "ImageUtils.h"
 #include "Engine/Texture2D.h"
 #include "Misc/Paths.h"
@@ -75,6 +76,28 @@ void ULobbySessionWidget::NativeConstruct()
     }
 
     RefreshFromState();
+    // PlayerState, the ID and the slot list can arrive on different frames.
+    // A view that is not being painted cannot rely on NativeTick to bind.
+    if (LastLocalSlotIndex == INDEX_NONE && GetWorld())
+    {
+        GetWorld()->GetTimerManager().SetTimer(SeatBootstrap, this,
+            &ULobbySessionWidget::ResolveInitialSeat, 0.1f, true);
+    }
+}
+
+void ULobbySessionWidget::ResolveInitialSeat()
+{
+    if (!CachedController) CachedController = GetOwningPlayer<ALobbyPlayerController>();
+    if (!CachedGameState || ResolveLocalSlotIndex() != LastLocalSlotIndex)
+    {
+        RefreshFromState();
+        if (LastLocalSlotIndex != INDEX_NONE)
+        {
+            UE_LOG(LogTemp, Display, TEXT("[LobbySeat] Bound late local slot %d before Slate refresh"), LastLocalSlotIndex);
+        }
+    }
+    if (LastLocalSlotIndex != INDEX_NONE && GetWorld())
+        GetWorld()->GetTimerManager().ClearTimer(SeatBootstrap);
 }
 
 void ULobbySessionWidget::NativeTick(const FGeometry& Geometry, float Seconds)
@@ -88,11 +111,15 @@ void ULobbySessionWidget::NativeTick(const FGeometry& Geometry, float Seconds)
 
 void ULobbySessionWidget::NativeDestruct()
 {
+    if (GetWorld()) GetWorld()->GetTimerManager().ClearTimer(SeatBootstrap);
     if (CachedGameState)
     {
         CachedGameState->OnLobbySlotsUpdated.RemoveDynamic(this, &ULobbySessionWidget::HandleLobbySlotsUpdated);
     }
 
+    CachedGameState = nullptr;
+    CachedController = nullptr;
+    LastLocalSlotIndex = INDEX_NONE;
     Super::NativeDestruct();
 }
 

@@ -27,6 +27,7 @@
 #include "Abilities/SkaldAbilityComponent.h"
 #include "Abilities/SkaldAbilityTypes.h"
 #include "GridBattleManager.h"
+#include "ChampionRules.h"
 #include "GridOverlayComponent.h"
 #include "GridOverlayActor.h"
 #include "InputCoreTypes.h"
@@ -8490,11 +8491,79 @@ void ASkaldPlayerController::ClientSetTacticalActiveFighter_Implementation(
   HandleActiveFighterChanged(Fighter);
 }
 
-void ASkaldPlayerController::ServerExecuteTacticalCommand_Implementation(
+void ASkaldPlayerController::ServerExecuteTacticalCommand(
     AFighterPawn* Fighter, EBattleCommandMode Command, FIntPoint Cell,
     AFighterPawn* Target) {
+  const bool Attack = Command == EBattleCommandMode::Attack;
+  const uint32 Request = Attack ? ++SentAttack : 0;
+  const int32 Actions = IsValid(Fighter) ? Fighter->GetActionsRemaining() : 0;
+  const FGuid Stamp = IsValid(Fighter) ? Fighter->OrderStamp : FGuid();
+  if (Attack) {
+    UE_LOG(LogTemp, Log, TEXT("[AttackRequest] Send Id=%u Stamp=%s Slot=%d Target=%d AP=%d"),
+        Request, *Stamp.ToString(), IsValid(Fighter) ? Fighter->BattleSlot : -1,
+        IsValid(Target) ? Target->BattleSlot : -1, Actions);
+  }
+  ServerIssueTacticalCommand(Fighter, Command, Cell, Target, Request, Stamp, Actions);
+}
+
+void ASkaldPlayerController::ClientAttackReceipt_Implementation(
+    uint32 Request, FName Status, int32 Actions) {
+  UE_LOG(LogTemp, Log, TEXT("[AttackRequest] Ack Id=%u Status=%s AP=%d"),
+      Request, *Status.ToString(), Actions);
+  if (Request != SentAttack || !Request) return;
+  ReceivedAttack = Request;
+  AttackReceipt = Status;
+  if (Status != TEXT("Accepted") && Status != TEXT("Ready") && BattleHudWidget) {
+    NotifyActionError(Status == TEXT("Presenting") ?
+        TEXT("Attack results are still playing. Wait for them to finish.") :
+        TEXT("Attack unavailable. Check the active fighter, target and remaining actions."));
+  }
+  if (BattleHudWidget) UpdateBattleHUDButtons();
+}
+
+void ASkaldPlayerController::ServerIssueTacticalCommand_Implementation(
+    AFighterPawn* Fighter, EBattleCommandMode Command, FIntPoint Cell,
+    AFighterPawn* Target, uint32 Request, FGuid Activation, int32 ExpectedActions) {
   UGridBattleManager* Battle = GetBattleManager();
   DetermineControlledBattleSide();
+  if (Command == EBattleCommandMode::Attack) {
+    // Reliable RPCs on this controller are ordered. A repeat must never
+    // consume the second action, even after all presentation has finished.
+    if (!Request || Request <= ProcessedAttack) {
+      UE_LOG(LogTemp, Warning, TEXT("[AttackRequest] Duplicate Id=%u Last=%u"), Request, ProcessedAttack);
+      return;
+    }
+    ProcessedAttack = Request;
+    auto Decide = [&]() -> FName {
+      if (!Battle || Battle->HasBroadcastBattleConclusion()) return TEXT("Inactive");
+      if (!IsValid(Fighter) || !IsFriendlyFighter(Fighter) ||
+          Battle->GetActiveFighter() != Fighter || !Fighter->IsAlive() ||
+          !Fighter->IsCurrentlyActive()) return TEXT("NotActive");
+      if (SkaldChampions::Enabled() && (!Activation.IsValid() || Activation != Fighter->OrderStamp))
+        return TEXT("StaleActivation");
+      if (ExpectedActions <= 0 || ExpectedActions != Fighter->GetActionsRemaining()) return TEXT("StaleBudget");
+      if (Fighter->IsResolvingQueuedAttack()) return TEXT("Resolving");
+      if (!IsValid(Target) || !Target->IsAlive() || Target->bIsAttacker == Fighter->bIsAttacker ||
+          !Battle->GetInitiativeOrderSnapshot().Contains(Target)) return TEXT("InvalidTarget");
+      if (Battle->IsAwaitingAttackPresentation()) {
+        // Signal eligibility to re-evaluate. Never queue or replay player intent.
+        Battle->OnPresentationDrained.RemoveAll(this);
+        Battle->OnPresentationDrained.AddWeakLambda(this, [this, Request, ExpectedActions]() {
+          if (Request == ProcessedAttack) ClientAttackReceipt(Request, TEXT("Ready"), ExpectedActions);
+        });
+        return TEXT("Presenting");
+      }
+      Fighter->PerformAttack(Target);
+      return Fighter->GetActionsRemaining() < ExpectedActions ? TEXT("Accepted") : TEXT("NotLegal");
+    };
+    const FName Result = Decide();
+    const int32 Remaining = IsValid(Fighter) && IsFriendlyFighter(Fighter) ? Fighter->GetActionsRemaining() : INDEX_NONE;
+    UE_LOG(LogTemp, Log, TEXT("[AttackRequest] Authority Id=%u Stamp=%s Slot=%d Target=%d Status=%s AP=%d"),
+        Request, *Activation.ToString(), IsValid(Fighter) ? Fighter->BattleSlot : -1,
+        IsValid(Target) ? Target->BattleSlot : -1, *Result.ToString(), Remaining);
+    ClientAttackReceipt(Request, Result, Remaining);
+    return;
+  }
   if (!Battle || !IsValid(Fighter) || !IsFriendlyFighter(Fighter) ||
       Battle->HasBroadcastBattleConclusion() ||
       Battle->GetActiveFighter() != Fighter || !Fighter->IsAlive() ||
@@ -8512,12 +8581,6 @@ void ASkaldPlayerController::ServerExecuteTacticalCommand_Implementation(
     break;
   case EBattleCommandMode::Disengage:
     Fighter->TryDisengageToCell(Cell);
-    break;
-  case EBattleCommandMode::Attack:
-    if (IsValid(Target) && Target->bIsAttacker != Fighter->bIsAttacker &&
-        Battle->GetInitiativeOrderSnapshot().Contains(Target)) {
-      Fighter->PerformAttack(Target);
-    }
     break;
   default:
     break;

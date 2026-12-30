@@ -238,21 +238,12 @@ void UBattleHUDWidget::BuildCompactLayout() {
   Frame.SetResourceObject(FrameTexture);
   Frame.DrawAs = ESlateBrushDrawType::Box;
   Frame.Margin = FMargin(.15f);
-  const FString AtlasPath=FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldLionIron.png");
-  if (SkaldChampions::Enabled() && !LionAtlas && IFileManager::Get().FileExists(*AtlasPath)) {
-    auto* Texture=FImageUtils::ImportFileAsTexture2D(AtlasPath);
-    if (Texture && Texture->GetSizeX()==1536 && Texture->GetSizeY()==1024) LionAtlas=Texture;
-  }
-  const FString WoodPath=FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldOmenwood.png");
-  if (SkaldChampions::Enabled() && !WoodAtlas && IFileManager::Get().FileExists(*WoodPath)) {
-    auto* Texture=FImageUtils::ImportFileAsTexture2D(WoodPath);
-    if (Texture && Texture->GetSizeX()==Texture->GetSizeY()) WoodAtlas=Texture;
-  }
-  const FString RunePath=FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldRunebound.png");
-  if (SkaldChampions::Enabled() && !RuneAtlas && IFileManager::Get().FileExists(*RunePath)) {
-    auto* Texture=FImageUtils::ImportFileAsTexture2D(RunePath);
-    if (Texture && Texture->GetSizeX()==Texture->GetSizeY()) RuneAtlas=Texture;
-  }
+  // A sheet uses only its own faction atlas. Keep the slot available
+  // without decoding all three full-resolution sheets at deployment.
+  const bool HasIllustrations = SkaldChampions::Enabled() &&
+      (FPaths::FileExists(FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldLionIron.png")) ||
+       FPaths::FileExists(FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldRunebound.png")) ||
+       FPaths::FileExists(FPaths::ProjectContentDir()/TEXT("SkaldHUD/SkaldOmenwood.png")));
   auto *Symbols = FImageUtils::ImportFileAsTexture2D(
       FPaths::ProjectContentDir() / TEXT("SkaldHUD/Commands.jpg"));
   SkaldCompact::FLayout L{WidgetTree, Frame, HealthText->GetFont(), Symbols};
@@ -588,13 +579,13 @@ void UBattleHUDWidget::BuildCompactLayout() {
     if (SkaldChampions::Enabled()) {
       const int32 Side=bEnemy ? 1 : 0;
       ChampionName[Side]=L.Text(TEXT(""),16);
-      if (LionAtlas || RuneAtlas || WoodAtlas) {
+      if (HasIllustrations) {
         auto* Icon=L.Make<UImage>();
         LionIcon[Side]=Icon;
         L.Place(Card,Icon,16,557,34,34);
         Icon->SetVisibility(ESlateVisibility::Hidden);
       }
-      L.Fit(Card,ChampionName[Side].Get(),(LionAtlas || RuneAtlas || WoodAtlas) ? 54 : 15,559,(LionAtlas || RuneAtlas || WoodAtlas) ? 255 : 294,32);
+      L.Fit(Card,ChampionName[Side].Get(),(HasIllustrations) ? 54 : 15,559,(HasIllustrations) ? 255 : 294,32);
       auto* Scroll=L.Make<UScrollBox>();
       Scroll->SetAllowRightClickDragScrolling(false);
       Scroll->SetAlwaysShowScrollbar(true);
@@ -985,6 +976,23 @@ void UBattleHUDWidget::SyncCompactLayout() {
     const int32 Tile=SkaldWood::Profile(TCHAR_TO_UTF8(*Key));
     if (auto* Icon=LionIcon[Side].Get()) {
       Icon->SetVisibility(ESlateVisibility::Hidden);
+      if (Profile && Tile >= 0) {
+        const bool Lion = Tile < 24;
+        auto& Atlas = Lion ? LionAtlas : (Tile >= 37 ? WoodAtlas : RuneAtlas);
+        if (!Atlas) {
+          const TCHAR* File = Lion ? TEXT("SkaldLionIron.png") :
+              (Tile >= 37 ? TEXT("SkaldOmenwood.png") : TEXT("SkaldRunebound.png"));
+          const FString Path = FPaths::ProjectContentDir()/TEXT("SkaldHUD")/File;
+          if (FPaths::FileExists(Path)) {
+            auto* Texture = FImageUtils::ImportFileAsTexture2D(Path);
+            if (Texture && (Lion ? Texture->GetSizeX()==1536 && Texture->GetSizeY()==1024 :
+                                  Texture->GetSizeX()==Texture->GetSizeY())) {
+              Atlas = Texture;
+              UE_LOG(LogTemp, Log, TEXT("[CombatArt] Loaded %s for %s"), File, *Key);
+            }
+          }
+        }
+      }
       auto* SquareAtlas=Tile>=37 ? WoodAtlas.Get() : RuneAtlas.Get();
       if (SquareAtlas && Tile>=25 && Profile) {
         const int32 Index=Tile-(Tile>=37 ? 37 : 25);

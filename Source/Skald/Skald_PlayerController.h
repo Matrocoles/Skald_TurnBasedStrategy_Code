@@ -727,9 +727,28 @@ public:
   UFUNCTION(Server, Reliable)
   void ServerSetTacticalActivation(AFighterPawn* Fighter, bool bActivate);
 
-  UFUNCTION(Server, Reliable)
+  // Preserve the existing native entry point. Stamp basic attacks on the
+  // submitting peer, before the request can race with a new activation.
   void ServerExecuteTacticalCommand(AFighterPawn* Fighter, EBattleCommandMode Command,
                                     FIntPoint Cell, AFighterPawn* Target);
+  uint32 GetLastAttackRequest() const { return SentAttack; }
+  FName GetAttackReceipt(uint32 Request) const {
+    return Request && Request == ReceivedAttack ? AttackReceipt : NAME_None;
+  }
+
+private:
+  UFUNCTION(Server, Reliable)
+  void ServerIssueTacticalCommand(AFighterPawn* Fighter, EBattleCommandMode Command,
+                                  FIntPoint Cell, AFighterPawn* Target, uint32 Request,
+                                  FGuid Activation, int32 ExpectedActions);
+  UFUNCTION(Client, Reliable)
+  void ClientAttackReceipt(uint32 Request, FName Status, int32 Actions);
+  uint32 SentAttack = 0;
+  uint32 ProcessedAttack = 0;
+  uint32 ReceivedAttack = 0;
+  FName AttackReceipt;
+
+public:
 
   UFUNCTION(Client, Reliable)
   void ClientSetTacticalActiveFighter(AFighterPawn* Fighter);

@@ -479,6 +479,7 @@ public:
     /** Fired whenever an individual attack roll resolves. */
     UPROPERTY(BlueprintAssignable, Category="Battle|Events")
     FOnAttackResolved OnAttackResolved;
+    FSimpleMulticastDelegate OnPresentationDrained;
 
     /** Fired when an attack command is rejected. */
     UPROPERTY(BlueprintAssignable, Category="Battle|Events")

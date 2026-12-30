@@ -196,6 +196,8 @@ protected:
     /** Whether the widget is currently applying replicated state. */
     bool bIsUpdatingFromState = false;
     int32 LastLocalSlotIndex = INDEX_NONE;
+    FTimerHandle SeatBootstrap;
+    void ResolveInitialSeat();
 
     void BuildLayout();
     void RebuildFactionOptions(UComboBoxString* Combo) const;

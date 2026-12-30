@@ -1,6 +1,15 @@
 # SKALD development handoff
 
-Updated 29 December 2026. Start here when resuming development in ChatGPT or Codex.
+Updated 30 December 2026. Start here when resuming development in ChatGPT or Codex.
+
+## U03.2.4 - Battlefield performance and campaign certification, local only
+
+Continue on `codex/skald-u0324-battlefield-performance-local`. The unchanged recovery point is `codex/skald-u0323-runtime-stability-local` at `567435c50907246ba77366ec62e559bb9ea75897`. No merge or publication. [Validation, commands, comparisons and two-PC checklist](U03-2-4-Validation.md). Keep the U03.2.2 private boards, U03.2.3 substepping and disabled Legendary elevation. Use matching builds because the tactical command RPC changed.
+
+* Both rendered editor campaigns completed three engagements each, including multi-destination withdrawal. Both standalone restore/reset checks passed. Across 360 requests there were 359 accepted attacks and one rejection while presenting. All receipts matched server statuses and action balances. There were 424 physical submissions with four retries and no RNG fallback. The 3,072 controlled rolls also needed no fallback.
+* The headless menu run exposed a guest seat that could wait for a Slate tick. Replicated state now binds before paint when necessary. Both widget runs passed after correction, including impaired networking. Use `--prepare-ddc <private-path>` for optional offline preparation in the editor harness. This can take hours on a new cache.
+* Use `--runtime-profile` only for measurement. Arena exceeded the guest DXGI budget throughout both sampled fights. Reversed Forest reached about 75 ms p95. No repeated device hang, and no established cause for the historical removal. Champion atlases load on first sheet use. Arena camera grading was checked separately with a restored control.
+* Both targets, 103 default and the overlapping 8 Measured / 8 Champions tests, 19 Blueprint checks, 31 portable and 79 Python tests passed. Stock Development cook staged under the private path in `Saved/Diagnostics/U0324/StagePath.txt`. The two stock DX12 launches reached the lobby and exited 0. Stock two-machine play, live UI and input certification are open. Next capture Arena residency and shutdown on matching independent devices before changing quality or allocation policy.
 
 ## U03.2.3 — Battlefield runtime stability, local only
 

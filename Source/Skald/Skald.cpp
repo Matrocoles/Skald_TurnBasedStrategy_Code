@@ -56,11 +56,25 @@ bool SkaldPlaytest::FullTabletop()
 #endif
 }
 
+#if UE_BUILD_DEVELOPMENT
+namespace SkaldProfile { void Start(); void Stop(); }
+#endif
+
 class FSkaldModule : public FDefaultGameModuleImpl
 {
 public:
+    void ShutdownModule() override
+    {
+#if UE_BUILD_DEVELOPMENT
+        SkaldProfile::Stop();
+#endif
+        FDefaultGameModuleImpl::ShutdownModule();
+    }
     void StartupModule() override
     {
+#if UE_BUILD_DEVELOPMENT
+        SkaldProfile::Start();
+#endif
         UE_LOG(LogTemp, Display, TEXT("[SkaldPlaytest] EditorDefault=%d FourArmies=%d ArtOfWar=%d Champions=%d"),
                int32(SkaldPlaytest::EditorDefault()), int32(SkaldArmies::Enabled()),
                int32(SkaldWar::Enabled()), int32(SkaldChampions::Enabled()));

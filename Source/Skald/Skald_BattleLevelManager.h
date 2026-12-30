@@ -44,6 +44,11 @@ public:
   /** Returns whether a streamed battle level is currently active. */
   bool IsBattleLevelActive() const { return ActiveStreamingLevel.IsValid(); }
   bool IsBattleLevelFullyReady() const;
+  bool IsArenaBattlefield() const {
+    static const FName Arena(TEXT("/Game/Arena/Maps/Demonstration_Battlefields"));
+    return ActiveStreamingLevel.IsValid() &&
+        RequestedBattleLevel.ToSoftObjectPath().GetAssetPath().GetPackageName() == Arena;
+  }
 
   /** Marks the active streamed battle level visible/active when it has finished loading. */
   bool PromoteLoadedBattleLevelIfReady(const TCHAR* ContextLabel = TEXT("ManualPromotion"));
